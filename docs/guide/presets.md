@@ -7,7 +7,7 @@ A **template** is a kind of image Simposter draws. A **preset** is a look you sa
 - **Poster** — movies and TV shows (and their season posters): places the clearlogo inside a configurable bounding box zone, with matte, fade, top-matte/top-fade, vignette, grain, and wash effects, plus optional overlay badges. (Internally `uniformlogo`.)
 - **Thumb art** — the 16:9 image Jellyfin and Emby show in thumbnail views.
 - **Title card** — an episode's 16:9 image: its still, the show's logo and the episode's name.
-- **Collection** — Plex collections (see [Collections](collections.md)), in two types: **Kometa** (flat/gradient background, centered logo, optional text and border, with its own presets; internally `kometa`) and **Simposter** (the poster editor with your poster presets).
+- **Collection** — Plex collections (see [Collections](artwork.md#collections)), in two types: **Kometa** (flat/gradient background, centered logo, optional text and border, with its own presets; internally `kometa`) and **Simposter** (the poster editor with your poster presets).
 
 Backdrops are sent as they are (from TMDb, MediUX or the server), so they have no template or presets.
 

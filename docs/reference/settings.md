@@ -29,7 +29,7 @@ Theme, posters per page, timezone (for schedules and History times), hiding dupl
 |---|---|
 | **Artwork and metadata** | TMDb, TVDB and Fanart.tv keys; the MediUX switch and creator ranking (below) |
 | **Overlay ratings** | Where audience and critic ratings come from: your media server, TMDb or MDBList; the MDBList key (see [Ratings and lists](../overlays/ratings-and-lists.md#ratings)) |
-| **OMDb** | Free key for the Awards pill and award rules when MDBList isn't used (MDBList goes first when both are set; see [Ratings & info pills](../overlays/info-pills.md#keys)) |
+| **OMDb** | Free key for the Awards pill and award rules when MDBList isn't used (MDBList goes first when both are set; see [Ratings & info pills](../overlays/ratings-and-lists.md#keys)) |
 | **Lists and other services** | WeTrakr, SIMKL and Floppy lists, Maintainerr and Seerr |
 | **Poster API** | The on/off switch (see [Poster API](../poster-api.md)) |
 
@@ -66,12 +66,12 @@ Click **Edit** on a library group to see all its settings:
 | Section | What's in it |
 |---|---|
 | **Linked libraries** | Which libraries belong together, and merging a title found on more than one server into one card |
-| **Artwork** | The Library default: poster plan, design preset, what is sent on its own (poster, backdrop, thumb art), making posters for new titles. Explained in [Poster plans and automatic posters](../guide/poster-plans.md#get-posters-automatically-for-new-movies-and-episodes) |
-| **Rules** | Poster plan rules from Plex labels or Radarr/Sonarr tags (see [Poster plans](../guide/poster-plans.md#poster-plans)) |
+| **Artwork** | The Library default: poster plan, design preset, what is sent on its own (poster, backdrop, thumb art), making posters for new titles. Explained in [Poster plans and automatic posters](../guide/poster-plans.md#the-boxes) |
+| **Rules** | Poster plan rules from Plex labels or Radarr/Sonarr tags (see [Poster plans](../guide/poster-plans.md#the-plan-box)) |
 | **Server changes** | What happens when art changes on the server, and Plex labels to remove |
 | **Scan and remove** | Scanning and removing the group |
 
-More in [Library groups](../servers/library-groups.md).
+More in [Library groups](../servers/index.md#library-groups).
 
 ## Media Servers
 
@@ -84,7 +84,7 @@ More in [Library groups](../servers/library-groups.md).
     - **Webhooks**: add and remove Simposter's webhooks (one for each library).
     - **Tag the titles Simposter manages**.
 
-See [Media servers](../servers/index.md) and [Radarr and Sonarr](../automation/radarr-sonarr.md).
+See [Media servers](../servers/index.md) and [Radarr and Sonarr](../automation/webhooks.md).
 
 ## Output
 
@@ -146,8 +146,8 @@ The optional login and which addresses Simposter answers to. See [Security and l
 ![Settings → Advanced](../images/settings-advanced.png)
 
 - **API Source Priority**: the order used for every poster Simposter picks.
-- **Title behind the subject**: install or remove the subject cut-out add-on, explained in [Title behind the subject](../guide/title-behind-subject.md).
-- **Settings backup** (export and restore) and the full database copy, explained in [Backups and restore](../guide/backups.md#settings-backup).
+- **Title behind the subject**: install or remove the subject cut-out add-on, explained in [Title behind the subject](../guide/poster-editor.md#title-behind-the-subject).
+- **Settings backup** (export and restore) and the full database copy, explained in [Backups and restore](../guide/history.md#settings-backup).
 - **Run setup wizard** and **Run the v2 tour** again.
 
 ## Cleanup

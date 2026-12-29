@@ -1,89 +1,8 @@
-# Overlays on other artwork
+# Overlays on other artwork, spoiler blur and Overlay Refresh
 
 Overlays aren't only for posters Simposter designs. They can go on another app's poster, on episode title cards and on thumb art, including the images already on your server.
 
-## Posters from another app
-
-Some people let another app (Aura, or any tool that uploads posters) choose the poster for some titles, but still want Simposter's overlays on them. That's part of each title's **poster plan** (the full story is [Poster plans](../guide/poster-plans.md#poster-plans)):
-
-- It's set per library group: the same title in two groups can have two plans, and every server in a group shares it.
-- Two plans keep the server's poster:
-
-| Poster plan | What Simposter does |
-|---|---|
-| **Simposter design** | The default. Simposter renders the whole poster (art, logo, text, effects, overlays) and sends it. |
-| **Keep the server's poster, add overlays** | Simposter never replaces the poster. It draws only a preset's overlays on the poster the other app chose and sends that. No logo, text, matte, fade, vignette, grain or border. Which preset: see below. |
-| **Keep server poster** | Simposter doesn't touch the poster on its own: webhooks, auto-generate, retries, Overlay Refresh, Batch Edit (unless you tick **Include titles kept as the server's poster or from MediUX**) and Media Mirror (posters) all skip it. A poster you send from the editor still replaces it. |
-
-Older versions called these Full, Overlay only and Leave alone.
-
-**Set a plan** in **Batch Edit** (select titles, then **Set poster plan...**) or per title in the editor's **Poster plan** card.
-
-- Movies and TV Shows show an icon on titles that aren't Simposter design, and have a **Mode** filter.
-- A title with no TMDb or TVDB id can't have a plan (it is always Simposter design).
-- Series and season posters follow the show's plan.
-
-### Rules
-
-In each library group's **Rules** (Settings → Libraries → **Edit**), add **poster plan rules** that set the plan from a Plex label or a Radarr/Sonarr tag (e.g. label `Aura` means Keep the server's poster, add overlays, label `Custom` means Keep server poster).
-
-- **Several rules matching** stack piece by piece. For the poster: Keep server poster beats Keep the server's poster, add overlays and MediUX, and those beat Simposter design; a tie goes to the higher rule.
-- **A plan set by hand** always beats a rule; **Use library rules** in the Poster plan card removes it.
-- Jellyfin/Emby tags are planned. The old per-library "webhook ignore labels" became Keep server poster rules on upgrade.
-
-**Radarr/Sonarr tags.** Jellyfin and Emby have no labels, so for those libraries use a tag in Radarr or Sonarr (Aura can add one):
-
-1. Connect Radarr/Sonarr in **Settings → Media Servers**.
-2. Tick the library under **Libraries** on its Radarr or Sonarr card there (the library's page shows which one it uses).
-3. Add a rule with the source set to Radarr tag or Sonarr tag. The plan applies to every server in the group.
-
-Good to know:
-
-- For rules, Simposter only reads tags (it writes to Radarr or Sonarr only when you use **Add webhook** or **Tag the titles Simposter manages**).
-- Tags are read after each library scan, when you save a group's rules, and when a webhook or a newly scanned title needs its plan (at most once a minute there).
-- Movies are matched by TMDb id, shows by TVDB id (or TMDb id).
-- If Radarr or Sonarr can't be reached, the plans its tags set earlier stay as they are until it can be read again. The log has a warning.
-
-**When a rule stops matching**, a title that kept the server's poster because of a label or tag goes back to Simposter design, since Simposter may now replace its poster with a full one.
-
-- Its card shows an amber warning icon, the editor shows the reason, and the **Mode** filter has **Lost its rule** to list them.
-- The warning goes away when the label or tag comes back, you set a plan by hand, you click Dismiss in the editor, or Simposter sends a full poster for the title.
-
-### How "Keep the server's poster, add overlays" works {#how-server-poster--overlays-works}
-
-**The clean copy.** To draw overlays without stacking them, Simposter keeps the other app's poster, without overlays, in `config/cache/clean_base/` (one per server and title, at full size). Every render starts from that copy, so a refresh never draws overlays on a poster that already has them.
-
-```mermaid
-flowchart TD
-  S[Server's current poster] --> Q{Sent by Simposter?}
-  Q -- no --> C[Becomes the clean copy]
-  Q -- yes --> E{Clean copy exists?}
-  E -- yes --> U[Use it]
-  E -- no --> A{Art that poster was<br/>rendered from?}
-  A -- yes --> U2[Use that art]
-  A -- no --> W[Wait for the other app's poster]
-```
-
-- Each server in a group gets its own clean copy, since the other app may only have changed one of them.
-- Cleanup has a "Clean base posters" category for copies of titles that left the library.
-
-**Which preset's overlays**
-
-| When | Preset used |
-|---|---|
-| From the editor or Batch Edit | The preset you pick there |
-| On its own (the other app changed the poster, Overlay Refresh) | The first of: the preset last drawn on that title, the preset it was last sent with, the library's overlay preset (**Overlays from** in the group's Library default, Settings → Libraries), the library's design preset |
-
-The editor's Poster plan card names the preset for that title. With none of these, no overlays are drawn until you send the title once or set a design preset.
-
-**When the other app changes a poster**
-
-- A library scan notices the change (the poster no longer matches what Simposter sent), stores it as the new clean copy and sends the overlays again.
-- For a title Simposter never sent, the first change the scan sees is taken as the other app's poster (assumed clean) and gets the overlays, using the library's preset as above.
-- Season posters aren't checked by scans yet.
-- The change is not listed under Changed Outside Simposter for a Keep the server's poster, add overlays title.
-
-**Overlay Refresh** keeps Keep the server's poster, add overlays posters up to date from the clean copy. If a preset has no overlays, the title is left as it is.
+Overlays on another app's poster are a poster plan: see [Posters from another app](../guide/poster-plans.md#posters-from-another-app).
 
 ## Overlays on title cards
 
@@ -116,7 +35,7 @@ An episode's card is checked like a poster of its season: the show's ids, rating
 
 | Trigger | What happens |
 |---|---|
-| Every [Overlay Refresh](refresh.md) run of the library group | Goes through the title cards after the posters, and only uploads the cards whose overlay changed. Give the library group a scheduled Overlay Refresh, daily for `{leaving}`. |
+| Every [Overlay Refresh](#overlay-refresh) run of the library group | Goes through the title cards after the posters, and only uploads the cards whose overlay changed. Give the library group a scheduled Overlay Refresh, daily for `{leaving}`. |
 | Saving a title card overlay, or a title card preset's overlays | Offers to refresh the shows that use it |
 | A new episode | Gets its card a couple of minutes after Sonarr or Tautulli reports it, and once more 15 minutes later in case the server fetches the episode's image after the file |
 
@@ -124,7 +43,7 @@ An episode's card is checked like a poster of its season: the show's ids, rating
 
 | Card | Its clean copy |
 |---|---|
-| **The server's own image** | Kept in `config/cache/title_card_base/`, as with [posters from another app](#posters-from-another-app). The overlays are always drawn on that copy. A run only downloads an episode's image when the server says it changed: a new image (the server fetched one, or another app changed it) becomes the new clean copy and gets the overlays again; the same card re-encoded changes nothing. |
+| **The server's own image** | Kept in `config/cache/title_card_base/`, as with [posters from another app](../guide/poster-plans.md#posters-from-another-app). The overlays are always drawn on that copy. A run only downloads an episode's image when the server says it changed: a new image (the server fetched one, or another app changed it) becomes the new clean copy and gets the overlays again; the same card re-encoded changes nothing. |
 | **A card Simposter designed** with a title card preset | The card as designed. When what the preset's overlays show changes (the episode joins or leaves a Maintainerr collection, or the preset's overlays change), Overlay Refresh draws them again on that copy; when none applies the card goes back to the design. Turning a library's overlays off doesn't touch designed cards. |
 | **A creator's MediUX card** | The creator's card, which stays followed (below) |
 
@@ -138,11 +57,11 @@ Pick the preset in one of three places; **the first one set wins**:
 2. **A rule**: a label or tag rule with **MediUX** or **MediUX + overlays** has **Title card overlays** (the library's, or from a title card preset). A **MediUX + overlays** rule also has **Poster overlays**, its own poster overlay preset instead of the library's.
 3. **The library**: **Artwork**, **Title cards: From MediUX**, **Overlays**. Used while the library's posters come from MediUX, or for Simposter design shows when the library's title cards are **From MediUX** (with any poster choice).
 
-Overlay Refresh redraws their overlays when what they show changes, draws them on cards sent before you picked a preset, and puts the creator's card back when you turn them off. New cards from the set get them as they arrive. Leave alone shows keep these cards current too.
+Overlay Refresh redraws their overlays when what they show changes, draws them on cards sent before you picked a preset, and puts the creator's card back when you turn them off. New cards from the set get them as they arrive. Don't touch shows keep these cards current too.
 
 ### Other details
 
-- **Left alone**: title cards from a MediUX set without card overlays, the server's own cards in a Leave alone or MediUX show, and a card changed outside Simposter. A show whose artwork plan can't be read is left as it is and listed as failed.
+- **Left alone**: title cards from a MediUX set without card overlays, the server's own cards in a Don't touch or MediUX show, and a card changed outside Simposter. A show whose artwork plan can't be read is left as it is and listed as failed.
 - **Refresh button**: in a show's **Title cards** (title window), each card has a refresh button in its corner.
 
     | Card | What the refresh does |
@@ -180,3 +99,123 @@ A library can also keep the thumb art Jellyfin or Emby already has and draw a th
 - Saving a thumb art preset or a thumb art overlay offers to refresh the titles that use it.
 
 **Not covered**: thumb art Simposter made and sent itself (its overlays come from the preset it was made with), and titles a rule or a hand choice set to be left alone. This works on Jellyfin and Emby only (Silo uses the backdrop as its thumb art).
+
+## Spoiler blur
+
+Title cards can give away an episode before you've watched it. The spoiler blur blurs the card and hides its name until the episode is watched, then puts the card back sharp. Added in v2.1.0.
+
+Add one from **Overlays → Starter overlays**, then tick it in a title card preset (or in the library's title card overlays).
+
+| Starter | Blurs | Until | Servers |
+| --- | --- | --- | --- |
+| **Spoiler blur - one person** | Each episode the person hasn't watched | That person watches it | Plex, Jellyfin, Emby, Silo |
+| **Spoiler blur - show label** | Every episode of the show | You remove the label `spoiler` | Plex (labels are Plex only) |
+
+Both draw a strong blur over the whole card (which hides the episode name too), then the episode code (`S01E05`) sharp on top. The one-person version adds "Not watched yet".
+
+### Pick the person
+
+A title card is one image that everyone on the server sees, so "watched" has to follow one person.
+
+1. Open **Spoiler blur - one person** in the Overlay Manager.
+2. In its whole-overlay rule **Watched by is not**, pick the person from the list (it lists everyone on your servers). Until you do, nothing is blurred.
+3. Save. To follow someone else in another library, duplicate the overlay and pick that person.
+
+The name is matched without case. If the same person has a different name on another server (EnglandPJ on Plex, PJ97 on Silo), list both, separated by a comma: `EnglandPJ, PJ97`. Each server uses the name it has, and the card is sharp once that person has watched the episode there.
+
+The preview's **Example values** use the **Watched the episode** test value, not your server. Pick **A real show** to see the card as it will be drawn.
+
+### Where "watched" comes from
+
+| Server | Who can be picked | How Simposter knows they watched |
+| --- | --- | --- |
+| Plex | Every account on the server (Settings → Users) | The owner: Plex's watched mark. Anyone else: their play history on the server |
+| Jellyfin / Emby | Every user | Their played mark |
+| Silo | Every profile | The profile's watched mark. A profile with a PIN can't be read, except the main profile when its PIN is in Settings → Media Servers |
+
+If Simposter can't tell (the person isn't on that server, or the server can't be reached), the card is **not** blurred, and the render log says why.
+
+### When the card turns sharp
+
+| Trigger | Delay | Setup |
+| --- | --- | --- |
+| Tautulli webhook (Plex) | About 20 seconds | Add `"username": "{username}"` and `"grandparent_rating_key": "{grandparent_rating_key}"` to the Tautulli webhook's JSON, and turn on its **Watched** trigger. Only the person you picked counts; anyone else watching changes nothing |
+| Jellyfin's Webhook plugin | About 20 seconds | See [Jellyfin](#jellyfin) below. Only the person you picked counts. Marking an episode unwatched blurs its card again |
+| Overlay Refresh | Its schedule | Nothing: every scheduled run checks the watched state again (all servers, including Jellyfin, Emby and Silo). Overlay Refresh is off until you turn it on with a schedule |
+
+The Tautulli webhook doesn't need `watched` in its `event_types` for this, so it doesn't redraw posters when someone watches.
+
+Emby and Silo have no instant trigger yet, so their cards turn sharp on the next Overlay Refresh.
+
+#### Jellyfin
+
+Install **Webhook** from Jellyfin's plugin catalog (Dashboard → Plugins → Catalog), restart Jellyfin, then in Dashboard → Plugins → Webhook:
+
+1. **Server Url**: your Jellyfin address (any value works for Simposter).
+2. **Add Generic Destination**:
+    - **Webhook Url**: `http://your-simposter:8003/api/webhook/jellyfin` (Settings → Automation → Webhooks → Jellyfin makes it for you).
+    - **Notification Type**: tick **Playback Stop** and **User Data Saved**.
+    - **Item Type**: tick **Episodes**.
+    - Tick **Send All Properties (ignores template)**.
+    - If you set a webhook secret in Simposter, add a request header `X-Webhook-Secret` with it.
+3. Save.
+
+Playback Stop counts when the episode was played to the end; User Data Saved counts when it's marked watched or unwatched by hand. Every other event is ignored, and so is anyone a **Watched by** rule doesn't name. The webhook only checks title cards: it never makes posters.
+
+To check it, play an episode to the end (or mark one watched) as the person you picked: Simposter's log shows a `[JELLYFIN_WEBHOOK]` line saying what it did. With `?test=true` on the address it only says what it would do.
+
+### Your own rules
+
+`watched_by` is a rule field in the overlay editor (group Item): **Watched by is not Sam** draws a layer until Sam has watched the episode; **Watched by is Sam** draws it once Sam has. It only works on title cards. The preview has a **Watched the episode** test value to see both states.
+
+## Overlay Refresh
+
+A poster's overlay can change after it's been sent: a better rating, a new list membership, a 4K upgrade, an edited overlay. **Overlay Refresh** (each library's **Tools** page in the sidebar) finds posters whose overlay would now come out differently and re-renders them.
+
+![Overlay Refresh](../images/overlay-refresh.png)
+
+- **Check for changes** lists the posters that would change, with the reason: what changed in the item's data, then the layers, e.g. "now on list Trending: added Trending frame" or "Audience rating 8.4 → 8.7: added High score". Only data that crossed one of the overlay's rules is named, so a rating moving from 8.4 to 8.5 without crossing a threshold isn't a change. It doesn't send anything.
+- **Refresh changed posters** re-renders and sends those posters. **Re-send all** re-sends every tracked poster.
+- **Posters and Title cards**: a TV library that draws overlays on its title cards has a **Title cards** part next to **Posters**, each with its own Check, Refresh and Re-send all, and the results are listed apart. **Refresh both now** does both, as a scheduled run does.
+- **Schedule** runs it automatically (e.g. nightly). A scheduled run that changes nothing sends no notification.
+- **Plex label**: posters refreshed on Plex get this label (default `Simposter-Overlay`), like Kometa's `Overlay` label.
+- **Tracked posters** lists every poster Simposter is tracking, with the overlays each was sent with. Filter by an overlay to re-send just the posters that use it, or re-send one poster.
+- **After editing an overlay**: when you save a changed overlay in the Overlay Manager, Simposter lists the tracked posters sent with it, per library, and offers to refresh them. Only posters whose overlay now looks different are re-sent. A title card overlay lists the shows whose title cards use it and the title card preset they get it from.
+
+How it works and its limits:
+
+- Only posters sent by Simposter since this feature existed are tracked. A poster is re-rendered from the artwork it was originally rendered from, not from what's on the server now.
+- A poster keeps the overlays it was sent with. Turning an overlay on or off in a preset reaches already-sent posters the next time they're sent (use Re-send in Tracked posters).
+- New data (resolution, file name, date added, media server ratings) arrives with library scans; MDBList ratings and lists arrive from MDBList.
+- Runs are logged and send a summary notification (toggle "Overlay Refresh" in Settings → Notifications). A poster sent to several servers is listed once, with the servers.
+- A TV library that draws overlays on its title cards has them checked in the same scheduled run, after the posters (see [Overlays on title cards](#overlays-on-title-cards)).
+
+### Scheduler
+
+Overlay Manager → **Scheduler** sets how often the outside data overlays use is fetched again. These are the only settings that cost API calls:
+
+- **Re-check ratings every N days** (default 45, or your old MDBList setting if you'd changed it): a rating older than this is fetched again, 100 items per request, only for items whose overlay uses a rating.
+- **Re-check lists every N hours** (default 24): a list older than this is downloaded again. That's one request per page of the list (100 to 1,000 items a page depending on the service), not one per item, and only for lists an overlay uses. It applies to MDBList, WeTrakr, SIMKL and Floppy lists.
+
+A file name, quality or edition doesn't need this: a library scan or webhook picks up those changes. Labels come from your last library scan.
+
+**Refresh ratings & lists now** fetches everything due right away instead of waiting.
+
+The section also lists every library group's **Overlay Refresh** schedule (below), with **Run now** and a link to each. Example: lists every 3 hours, ratings every 7 days and an hourly Overlay Refresh means lists are downloaded every 3 hours and each rating once a week, and the hourly run uses the stored values, fetching whatever is due first, so it makes no other API calls.
+
+### Reading the overlay log
+
+Each poster rendered with overlays writes one block to the log (the **Logs** page), for example:
+
+```
+[OVERLAY] Dune (2021): overlays 'Media Info' (81 layers); drew 3 of 81 layers
+[OVERLAY]   Data: 4K, HEVC, TRUEHD, 8ch, TMDb ID 438631, file Dune (2021) {edition-IMAX} ... .mkv, ratings: none found
+[OVERLAY]   Drew: Ultra-HD; IMAX; DV-HDR-TrueHD-Atmos
+[OVERLAY]   Skipped 1080P: Resolution is 4k; needs: is 1080p
+[OVERLAY]   Skipped Dolby Vision: hidden by DV-HDR-TrueHD-Atmos
+```
+
+- **Data** shows what the rules were checked against, and why something is missing (no MDBList key, no TMDb ID, no date added yet, "scan the library").
+- **Skipped** lines give the first rule that didn't match with the item's actual value, another layer winning its badge set, or a hide rule. Up to 8 are listed; set the log level to DEBUG to see the rest.
+
+If a layer you expect isn't drawn, this is the first place to look.

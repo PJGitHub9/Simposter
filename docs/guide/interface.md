@@ -1,4 +1,4 @@
-# The interface
+# The interface and the title window
 
 A quick tour of what you see when Simposter opens: the top bar, the sidebar and each library's grid.
 
@@ -21,13 +21,13 @@ A quick tour of what you see when Simposter opens: the top bar, the sidebar and 
 ??? note "The numbered points"
     1. **Top bar.** The version, and a status pill for each media server: green means Simposter can reach it. [More](#the-layout)
     2. **Search.** Finds any movie, show or collection. Pick a result and choose what to edit: poster, logo, backdrop or square art.
-    3. **Your libraries.** One entry per library group, each with its own pages under it: Batch Edit, Collections, Tools and more. [Library groups](../servers/library-groups.md)
+    3. **Your libraries.** One entry per library group, each with its own pages under it: Batch Edit, Collections, Tools and more. [Library groups](../servers/index.md#library-groups)
     4. **Workspace.** Presets (your saved looks), Overlays (badges), the Poster API and History. [Presets](presets.md)
     5. **Settings, Logs and Help.** Settings has a tab for everything; Logs groups the day's problems at the top. [Settings](../reference/settings.md)
     6. **Show.** The poster grid, or one kind of artwork at a time: Logos, Backdrops, Square Art, Thumb Art. [Artwork types](artwork.md)
     7. **Sort and filter.** Sort, Order, Label and Mode (the title's poster plan) narrow what's shown; Generated shows only titles Simposter made a poster for. [Library grid](#library-grid)
-    8. **Show posters from.** When a title is on more than one server, which server's poster its card shows. [Merged browsing](../servers/library-groups.md#merged-browsing)
-    9. **A title's card.** The small icons say which servers have it. Click the card to open its title window. [The title window](title-window.md)
+    8. **Show posters from.** When a title is on more than one server, which server's poster its card shows. [Merged browsing](../servers/index.md#merged-browsing)
+    9. **A title's card.** The small icons say which servers have it. Click the card to open its title window. [The title window](#the-title-window)
 
 
 - **Top bar**: the version, a status pill for each media server (green = reachable), and a search box that finds any movie, show or collection. Picking a search result asks what you want to edit: poster, logo, backdrop or square art.
@@ -38,7 +38,7 @@ A quick tour of what you see when Simposter opens: the top bar, the sidebar and 
     - A running Batch Edit has a **Stop** button there.
 - **Show** switch at the top of a library: **Posters** (the grid) or one artwork type: **Logos**, **Backdrops**, **Square Art**, **Thumb Art**. These replace the old Artwork menu entry.
 
-A *library group* is one library as Simposter sees it, even when it's on more than one server (Plex "Movies" plus Jellyfin "Movies"). See [Media Servers](../servers/library-groups.md).
+A *library group* is one library as Simposter sees it, even when it's on more than one server (Plex "Movies" plus Jellyfin "Movies"). See [Media Servers](../servers/index.md#library-groups).
 
 ## Library grid
 
@@ -52,7 +52,7 @@ Every library group opens on a grid of its posters (the screenshot above).
 - **More** (right of the filters): **Reload list** loads the library list again; **Re-download posters on this page** fetches the posters shown on this page from the server again.
 - The small icons under each card show which servers have the title (Plex, Jellyfin, Emby, Silo). A **Changed** badge means the poster was changed on the server after Simposter sent it (see [History](history.md)).
 - Cards Simposter has made a poster for have a resend arrow: it sends that poster again, without rendering, to the servers you pick.
-- Click a card to open the editor (collections), or the [title window](title-window.md) (movies and TV shows).
+- Click a card to open the editor (collections), or the [title window](#the-title-window) (movies and TV shows).
 
 ### List view
 
@@ -61,7 +61,7 @@ Every library group opens on a grid of its posters (the screenshot above).
 | Column | What it shows |
 |---|---|
 | **Poster** | MediUX set or MediUX with the creator, Simposter design with its preset, sent by hand, or the server's own. A poster sent by hand that the plan will replace shows a badge (see below) |
-| **Poster plan** | The plan, with where it comes from: **rule 3**, **set by hand** or **library default**. Click it to change the plan right there (see below). A poster that follows a MediUX set shows **Follows the MediUX set**, because the follow keeps it current, with the stored plan under it: that one only applies if you stop following. (Importing a set stores Keep server poster so the poster stays put then.) |
+| **Poster plan** | The plan, with where it comes from: **rule 3**, **set by hand** or **library default**. Click it to change the plan right there (see below). A poster that follows a MediUX set shows **Follows the MediUX set**, because the follow keeps it current, with the stored plan under it: that one only applies if you stop following. (Importing a set stores Don't touch so the poster stays put then.) |
 | **Title cards** (TV) | Where they came from and how many episodes have one Simposter sent |
 | **Overlays** | One line per piece: **Poster**, and for TV **Seasons** and **Title cards**, each with the overlay preset drawn on it (and how many seasons or episodes), or **none**. **none yet** in amber means the plan adds overlays to the poster but none are drawn on it yet |
 | **Rules** | The rule that decides the plan, such as **3 Plan: Aura-poster** (or, when no rule sets the plan, the first rule that sets a piece). **+N** opens every rule the title matches with what each one decides here, for example **Season posters** or **nothing here (another rule wins)**. The same list shows when you point at the cell |
@@ -83,7 +83,113 @@ Every library group opens on a grid of its posters (the screenshot above).
 
 - **Will be replaced** (red): the plan is MediUX, so MediUX's poster goes out over the one you sent. This happens when a rule (a label or tag) or a plan you pick moves a title into MediUX after you sent its poster by hand. A poster you send by hand while the title is already on MediUX is kept, and shows **Kept by hand**.
 - **Can be replaced** (amber): the plan is Simposter design, so the next automatic send (a new download, an upgrade or a label change) puts the design back. It only shows when the library or the rule has a design preset to send and you sent a different one.
-- **Keep mine** keeps your poster. On a MediUX plan it marks the poster as kept by hand, and MediUX still does the seasons and title cards (**Resume plan** in the editor undoes it). On a Simposter design plan it sets the title's plan by hand to **Keep server poster**, so automatic sends skip it (**Back to rules** undoes it). With titles ticked, **Keep mine (N)** in the bottom bar does the same for each ticked title with a badge.
+- **Keep mine** keeps your poster. On a MediUX plan it marks the poster as kept by hand, and MediUX still does the seasons and title cards (**Resume plan** in the editor undoes it). On a Simposter design plan it sets the title's plan by hand to **Don't touch**, so automatic sends skip it (**Back to rules** undoes it). With titles ticked, **Keep mine (N)** in the bottom bar does the same for each ticked title with a badge.
 
 A poster changed on the server outside Simposter still shows what Simposter last sent (the **Changed** badge in the Posters view tells you).
 
+## The title window
+
+Clicking a movie or TV show opens a large window in two parts:
+
+| Left: **On your server** | Right: **MediUX sets** |
+|---|---|
+| Every piece of its artwork at its real shape: **Poster, Backdrop, Logo, Square art, Thumb art** | Creators' sets for this title, to preview and import |
+
+![The title window](../images/title-window.png)
+
+### On your server
+
+Each piece shows what's on the server now and a tag:
+
+- **Following <creator>**: it follows a MediUX set and updates itself (see [Following MediUX sets](mediux.md#following-mediux-sets)).
+- **Your own**: you made or picked it, or it never followed a set.
+- **Removed by the creator**: the creator took it out of the set; you keep the last one.
+- A piece no server in the group can take says why, for example "Square art is Plex only".
+
+Click a piece's picture (it carries an **Edit** label) to open its usual editor: the poster editor full screen (**Back** returns to the window), the others as their usual pop-ups. Sending from an editor stops that piece following.
+
+### Collection and boxsets
+
+For a movie in a collection, **Collection** (under the pieces):
+
+- names the collection with a link to it on MediUX, for example *Part of Iron Man Collection on MediUX*;
+- lists its **boxsets**: a creator's artwork for every title in the series;
+- **Open boxset** opens one on the [Boxsets](mediux.md#boxsets) page, where you see every title in it and apply it to all of them at once.
+
+### MediUX sets
+
+**MediUX sets for this movie** are one creator's artwork for this title only.
+
+#### Reading the list
+
+- Each set shows as its poster, with its backdrop and logo inset in the corner and the pieces it has listed below.
+- **Order**: sets you follow first (marked **Following**), then your preferred creators in rank order (**Preferred #1** and so on, from Settings → Sources), then the rest, most popular first.
+- **Filter** by creator or set name, or with the **Has** chips (for example only sets with a backdrop).
+- A set that comes from a boxset is tagged **In** *boxset name*. Importing it here changes this title only; the bar at the bottom links the boxset if you want the whole series.
+
+#### Preview a set: After import
+
+Clicking a set switches the left side to **After import**. Each piece shows what that set would put on your server, with what's there now in the corner. Use **On your server** to switch back.
+
+| A piece says | Meaning |
+|---|---|
+| **Import + follow** (outlined) | Will be imported and followed |
+| **Not ticked, stays** | You unticked it; the server keeps its own |
+| **Not in set, stays** | The set doesn't have it |
+| **Follow when added** | Ticked although the set lacks it: when the creator adds it, Simposter sends and follows it (On your server shows **Waiting for** *creator* until then) |
+
+- Click a piece to tick or untick it.
+- For a show whose set has no title cards yet, tick **Get them when** *creator* **adds them** to wait for those.
+- For a show, the set's season posters are listed under the pieces; they come with the poster.
+
+#### Import + follow
+
+1. Tick the pieces you want and pick a set.
+2. In the bar at the bottom, tick **Overlays** to draw a poster preset's overlays on the set's poster, and pick the preset next to it (for example simposter-main or stock-poster).
+3. Press **Import + follow**.
+
+| Bar option | Details |
+|---|---|
+| **Overlays** | Starts ticked when the title already follows a set with overlays. The list starts on the library's **design preset** (Settings → Libraries) and shows only poster presets: Collection (Kometa) presets such as Plex-Requests make collection posters, so they aren't listed. A preset with no overlays is shown but can't be picked. The overlays are drawn again with the same preset whenever the set's poster updates; the other pieces go as they are. Batch Edit's MediUX apply and the boxset window have the same picker. |
+| **Title cards** (shows, when the set has them) | Ticked by default: imports the cards ticked under Title cards in the same click, with progress shown there. |
+
+**After the import**, the pieces follow the set: when the creator updates one, Simposter sends it again, and changing one by hand stops that piece following. Pieces you didn't tick aren't touched or followed. **Stop following ticked** (next to the On your server heading) stops the ticked pieces.
+
+### TV shows and season posters
+
+- **The poster**: clicking it closes the window and opens the TV editor as before.
+- **Season posters** come with a set's poster. The window lists each season's tag under **Season posters**, with **Stop** for one season and **Follow again** for a season you stopped (it sends that season's poster from the set and follows it again; the rest of the show is left alone).
+- **A season your server doesn't have yet** gets its poster from the set as soon as it arrives (after a library scan, or a Sonarr or Tautulli message), the same way new episodes get their title cards.
+- **Stop following ticked** on the poster stops the series and every season.
+- **Follow** *creator* **again**, under a piece you stopped following or changed by hand, does the same for that piece.
+
+### Title cards
+
+TV shows have a **Title cards** section under the pieces, one season at a time, where you can import a MediUX set's cards, make your own with a title card preset, or edit one episode's card by hand. It's all explained in [Title cards](title-cards.md).
+
+### Opening the editor directly
+
+If you open a movie or show with `?edit=<id>` in the address, or from search or History, the poster editor opens directly as before.
+
+## Logs and help
+
+Where to look when something didn't happen, and where to get help inside the app.
+
+### Logs
+
+![Logs](../images/logs.png)
+
+The application log, with filters for level and category. **Problems** at the top groups repeated warnings and errors from the whole day and explains what to do about common ones. Check here first when something didn't happen.
+
+**Download** (next to Refresh) saves the log so you can send it from whatever device you're on, phone included, without opening the log folder:
+
+- **Today** or **This day** saves the day you're looking at as `simposter-2026-12-28.log`.
+- **All days** saves every day Simposter keeps (Max Backups) as one `simposter-logs-<date>.zip`.
+
+API keys, tokens, passwords, webhook secrets and the login cookie are hidden in the downloaded copy, so it's safe to attach to a bug report. With the login on, the download needs the login like every other page.
+
+### Help page
+
+**Help** at the bottom of the sidebar has quick tips for each way to set up posters, buttons to open the poster setup guide, the page tour and What's new again, a **Docs** button that opens this site, and links to report a bug or request a feature on GitHub (the bug form gets your version filled in).
+
+![Help page](../images/help.png)

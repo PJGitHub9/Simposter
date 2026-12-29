@@ -169,7 +169,7 @@ flowchart TD
 - Each server in a group gets its own clean copy, since the other app may only have changed one of them.
 - A library scan notices when the other app changes a poster, stores it as the new clean copy and draws the overlays again. Season posters aren't checked by scans yet.
 - For a title Simposter never sent, the first poster the scan sees is taken as the other app's (assumed clean).
-- [Overlay Refresh](../overlays/refresh.md) keeps these posters up to date from the clean copy. A preset with no overlays leaves the title as it is.
+- [Overlay Refresh](../overlays/other-artwork.md#overlay-refresh) keeps these posters up to date from the clean copy. A preset with no overlays leaves the title as it is.
 - Cleanup has a **Clean base posters** category for copies of titles that left the library.
 
 ## What the automatic paths do with each plan {#what-the-automatic-paths-do}
@@ -178,7 +178,7 @@ Webhooks, scans and retries look at the plan before they make anything:
 
 | Plan | What an automatic path does |
 |---|---|
-| **Simposter design** | [Makes the poster](../how-it-works/simposter-design.md) with the rule's preset, else the library's design preset. An older webhook address with a preset in it keeps drawing with that preset (a matching rule's preset still wins). |
+| **Simposter design** | [Makes the poster](../how-it-works/triggers.md#making-a-simposter-design) with the rule's preset, else the library's design preset. An older webhook address with a preset in it keeps drawing with that preset (a matching rule's preset still wins). |
 | **Server's poster + overlays** | Draws overlays on the clean copy, with the preset chosen as in [The plan box](#the-plan-box). |
 | **MediUX** (either) | Asks MediUX to look for new pieces for that title. MediUX sends them itself; nothing is rendered by the trigger. |
 | **Don't touch** | Sends nothing. |

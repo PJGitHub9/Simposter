@@ -18,11 +18,11 @@
 
     Servers, libraries, API keys, Radarr and Sonarr, and your default look, step by step.
 
--   :material-palette: **[Your first poster](getting-started/first-poster.md)**
+-   :material-palette: **[Your first poster](getting-started/setup-wizard.md#your-first-poster)**
 
     Pick a title, pick a preset, send it to your server.
 
--   :material-update: **[Upgrading to v2](getting-started/upgrading.md)**
+-   :material-update: **[Upgrading to v2](getting-started/install.md#upgrading-to-v2)**
 
     Coming from v1.8? What the v2 tour asks and what carries over.
 
@@ -36,11 +36,11 @@
 
     Simposter on one page, as diagrams you can click: servers, libraries, rules, presets and what happens when a new movie arrives.
 
--   :material-compass: **[What should I use?](getting-started/choose.md)**
+-   :material-compass: **[What should I use?](getting-started/big-picture.md#what-should-i-use)**
 
     Answer a question or two and get the setting to use: poster plans, how titles get posters, which artwork is which, where overlays go.
 
--   :material-view-gallery: **[Starter overlay gallery](overlays/gallery.md)**
+-   :material-view-gallery: **[Starter overlay gallery](overlays/index.md#starter-overlay-gallery)**
 
     Every ready-made overlay with its picture, straight from simposter-assets.
 
@@ -82,7 +82,7 @@
 
     Plex, Jellyfin, Emby and Silo in any mix, linked as library groups, with Media Mirror to keep them in step.
 
--   :material-backup-restore: **[Backups](guide/backups.md)**
+-   :material-backup-restore: **[Backups](guide/history.md#backups-and-restore)**
 
     A full copy of your servers' artwork before Simposter changes anything, and restore by title, library or everything.
 
@@ -100,3 +100,31 @@ Use the search box at the top to jump straight to a setting or a button by its n
 
 !!! tip "Something not working?"
     Start with **[Troubleshooting](reference/troubleshooting.md)** and the app's **Logs** page. Bugs and feature requests go to [GitHub issues](https://github.com/PJGitHub9/Simposter/issues).
+
+## Why Simposter?
+
+Simposter makes posters, title cards and other artwork for your media server from presets you design once, with a live editor for the titles you want to tune by hand and automation for everything else. It works with Plex, Jellyfin, Emby and Silo, in any mix.
+
+### How it compares
+
+A few related projects solve overlapping problems. There's no affiliation with any of them; this is just to help you pick what fits.
+
+| Project | Best for | What it does | Next to Simposter |
+|---|---|---|---|
+| **[Kometa](https://kometa.wiki/)** | Your whole Plex metadata and collection setup | Manages metadata and collections, with posters from its own defaults repo | Pairs well. Simposter only makes artwork, and its Kometa-type collection posters follow Kometa's own poster conventions |
+| **[Posterizarr](https://github.com/fscorrupt/Posterizarr)** | Whole libraries on autopilot | Automation-first, with a web UI for single titles too: Manual mode makes or replaces one item's artwork (search, upload or URL, with a logo browser), the Asset Replacer picks a new image from its providers, and Dynamic Overlays (Kometa-style YAML, live preview studio) are drawn without touching the clean files. Plex, Jellyfin and Emby (Silo experimental); Tautulli, Sonarr and Radarr triggers | Simposter centres on a visual editor: design presets, then fine-tune any title's poster by hand, with automation alongside |
+| **[PosterTools](https://postertools.org/square-lab/)** | People who don't self-host | Hosted poster and title card maker | No server to run |
+| **[TitleCardMaker](https://github.com/CollinHeist/TitleCardMaker)** | TV episode title cards | Title cards only | A different kind of artwork than posters |
+| **[UMTK](https://github.com/netplexflix/Upcoming-Movies-TV-Shows-for-Kometa)** | "Coming soon" overlays | Narrower, complementary | Its Kometa overlay files can be imported into Simposter and kept in sync |
+
+**Poster styles that inspired Simposter:** [darkmatte](https://www.reddit.com/r/PlexPosters/) and [ikonok](https://www.reddit.com/r/PlexPosters/) — both from r/PlexPosters.
+
+### Credits
+
+Built with [FastAPI](https://fastapi.tiangolo.com/), [Vue 3](https://vuejs.org/), [Pillow](https://python-pillow.org/), [TMDb API](https://www.themoviedb.org/documentation/api), [TVDB API](https://thetvdb.com/api-information), and [Fanart.tv API](https://fanart.tv/get-an-api-key/).
+
+Developed with the assistance of [Claude](https://claude.ai/). All features are designed, directed, and tested by a human. (Still learning! :D)
+
+### License
+
+Simposter is released under the [MIT License](https://github.com/PJGitHub9/Simposter/blob/webui-overhaul-dev/LICENSE).

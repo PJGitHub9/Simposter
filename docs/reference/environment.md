@@ -1,4 +1,4 @@
-# Environment variables
+# Environment, files and fonts
 
 **None of these are required.** Everything below — Plex connection, API keys, library names — can be set (and changed later) through the setup wizard or the Settings UI instead, with no env vars or config file editing at all. Setting them as env vars is purely a convenience for pre-filling values (e.g. scripted/repeatable Docker deployments) so you don't have to re-enter them through the UI.
 
@@ -36,3 +36,33 @@
 | `JELLYFIN_URL` / `JELLYFIN_API_KEY` | Add the server once; after that it's managed in Settings → Media Servers. A server you remove there isn't added back, and a different `JELLYFIN_URL` adds that server. |
 | `TVDB_API_KEY` / `FANART_API_KEY` | Used until a key is saved in Settings → Sources |
 | Emby | Set up in the UI only |
+
+## Files and folders
+
+Everything Simposter keeps lives in the `/config` folder (the `./config` bind mount in Docker). Back it up and you've backed up Simposter.
+
+```
+config/
+├── settings/
+│   └── simposter.db       # SQLite — settings, presets, history, cache
+├── logs/
+│   └── simposter.log      # Application logs
+├── cache/
+│   └── poster_renders/    # Cached rendered posters for resend mode
+├── overlays/              # Pre-rendered effect layers (matte/fade/vignette), rebuilt automatically
+├── assets/                # Overlay images (uploaded or imported from Kometa files)
+├── fonts/                 # Your own fonts, and fonts added with Kometa imports
+├── fonts_cache/           # Fonts Simposter downloaded (starter fonts, Kometa's fonts)
+└── output/                # Saved poster files
+    └── {Library}/
+        └── {Title} ({Year}).jpg
+```
+
+Legacy `presets.json` and `ui_settings.json` migrate automatically to SQLite on first run. A database backup is created automatically on version upgrades.
+
+## Fonts
+
+- **Starter fonts**: importing the Simposter defaults (in the setup wizard, or Presets → **Import Simposter defaults**) also downloads a set of free fonts: Arimo, Roboto, Inter, Montserrat, Lato, Comfortaa and Bebas Neue. Fonts used by any presets you import are downloaded too.
+- **More free fonts**: Simposter can also download any font from its own font collection (24 open-licensed families such as Poppins, Oswald and Playfair Display) the first time a preset or overlay asks for it, so shared presets render the same on another install.
+- **Arial and Helvetica** aren't free to ship, and the Docker image doesn't have them. When a preset asks for one and it isn't installed, Simposter uses Arimo, a free font with the same shape and spacing as Arial.
+- **Your own fonts**: put `.ttf`/`.otf` files in `config/fonts` and use the file name (without extension) as the font name. They take priority over everything else, so you can use a font you own, like Helvetica.

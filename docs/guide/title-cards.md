@@ -68,7 +68,7 @@ The second box goes out everywhere the preset is used: cards made from a show, B
 
 ## Make title cards for one show
 
-Open the show's [title window](title-window.md). Its **Title cards** section shows one season at a time (pick it with the S1, S2 chips), with each episode's card on your servers now.
+Open the show's [title window](interface.md#the-title-window). Its **Title cards** section shows one season at a time (pick it with the S1, S2 chips), with each episode's card on your servers now.
 
 ![Title cards in the title window](../images/title-cards.png)
 
@@ -137,10 +137,10 @@ If a followed card is replaced on a server (by Kometa, another app or by hand), 
 
 ## Title cards for new episodes
 
-Each TV library's [artwork plan](poster-plans.md#get-posters-automatically-for-new-movies-and-episodes) (**Settings → Libraries → Edit → Artwork**) has a **Title cards** box that decides what new shows and episodes get:
+Each TV library's [artwork plan](poster-plans.md#the-boxes) (**Settings → Libraries → Edit → Artwork**) has a **Title cards** box that decides what new shows and episodes get:
 
 - **Simposter design** with a title card preset: a new show gets cards for every episode, and later episodes of a show Simposter carded get one too. Older episodes without a card aren't touched.
 - **Keep the server's**, with or without the overlays of a title card preset (**Overlays from**) drawn on each episode's own image.
 - **MediUX** (your ranked creators): each episode gets the best-ranked creator's card, with **Overlays** (a title card preset's overlays, or none) and **If missing** (keep the server's image, or make it with a preset). It works with any poster choice; with a Simposter design poster, turn on **Auto-send** and new shows and episodes get them, checked daily for a better-ranked creator's card.
 
-**Auto-send** in the box's corner makes Simposter send cards on its own when Sonarr adds an episode. A [poster plan rule](poster-plans.md#poster-plans) can give some shows a different title card choice, for example MediUX cards for shows with a certain Plex label. The setup wizard's **Also for new titles → Title cards** turns this on for new installs.
+**Auto-send** in the box's corner makes Simposter send cards on its own when Sonarr adds an episode. A [poster plan rule](poster-plans.md#the-plan-box) can give some shows a different title card choice, for example MediUX cards for shows with a certain Plex label. The setup wizard's **Also for new titles → Title cards** turns this on for new installs.

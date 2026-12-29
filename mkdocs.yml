@@ -24,6 +24,41 @@ exclude_docs: |
   requirements.txt
   /overrides/
 
+
+# v2.2.0 release 4: pages folded into others keep their address as a short
+# "this page moved" note, built but not in the menu.
+not_in_nav: |
+  /automation/radarr-sonarr.md
+  /developers/workflow.md
+  /getting-started/choose.md
+  /getting-started/first-poster.md
+  /getting-started/upgrading.md
+  /getting-started/why-simposter.md
+  /guide/backups.md
+  /guide/collections.md
+  /guide/logs-and-help.md
+  /guide/poster-looks.md
+  /guide/title-behind-subject.md
+  /guide/title-window.md
+  /guide/tools.md
+  /how-it-works/index.md
+  /how-it-works/mediux.md
+  /how-it-works/poster-plan.md
+  /how-it-works/retries-and-upgrades.md
+  /how-it-works/simposter-design.md
+  /how-it-works/skipped.md
+  /overlays/awards-season.md
+  /overlays/building.md
+  /overlays/gallery.md
+  /overlays/info-pills.md
+  /overlays/refresh.md
+  /overlays/spoiler-blur.md
+  /reference/files.md
+  /reference/fonts.md
+  /servers/library-groups.md
+  /servers/media-mirror.md
+  /servers/silo.md
+
 theme:
   name: material
   # Adds the "you're reading the dev docs" banner (docs/overrides/main.html).
@@ -119,77 +154,41 @@ markdown_extensions:
 
 validation:
   nav:
-    omitted_files: warn
-    not_found: warn
-  links:
-    not_found: warn
-    anchors: warn
-    unrecognized_links: warn
-
-nav:
   - Home: index.md
   - Getting started:
-      - Why Simposter?: getting-started/why-simposter.md
       - The big picture: getting-started/big-picture.md
-      - What should I use?: getting-started/choose.md
-      - Install: getting-started/install.md
-      - Setup wizard: getting-started/setup-wizard.md
-      - Your first poster: getting-started/first-poster.md
-      - Upgrading to v2: getting-started/upgrading.md
+      - Install and upgrade: getting-started/install.md
+      - Setup wizard and your first poster: getting-started/setup-wizard.md
+  - Poster plans:
+      - Poster plans: guide/poster-plans.md
+      - Common setups: guide/common-setups.md
+      - MediUX: guide/mediux.md
   - Using Simposter:
-      - The interface: guide/interface.md
-      - The title window: guide/title-window.md
-      - Poster editor: guide/poster-editor.md
-      - Poster looks: guide/poster-looks.md
-      - Title behind the subject: guide/title-behind-subject.md
+      - The interface and the title window: guide/interface.md
+      - Poster editor and looks: guide/poster-editor.md
       - Presets and templates: guide/presets.md
       - Batch Edit: guide/batch-edit.md
       - Title cards: guide/title-cards.md
-      - Logos, backdrops and thumb art: guide/artwork.md
-      - Collections: guide/collections.md
-      - Poster plans and automatic posters: guide/poster-plans.md
-      - MediUX: guide/mediux.md
-      - Backups and restore: guide/backups.md
-      - History, retry queue and changes: guide/history.md
-      - Library tools: guide/tools.md
-      - Logs and help: guide/logs-and-help.md
+      - Logos, backdrops, thumb art and collections: guide/artwork.md
+      - History, backups and tools: guide/history.md
   - Overlays:
       - overlays/index.md
-      - Starter overlay gallery: overlays/gallery.md
-      - Building overlays: overlays/building.md
-      - Ratings and lists: overlays/ratings-and-lists.md
-      - Ratings & info pills: overlays/info-pills.md
-      - Spoiler blur: overlays/spoiler-blur.md
-      - Awards season: overlays/awards-season.md
+      - Ratings, lists, pills and awards: overlays/ratings-and-lists.md
+      - Other artwork, spoiler blur and Overlay Refresh: overlays/other-artwork.md
       - Kometa overlays: overlays/kometa.md
-      - Overlays on other artwork: overlays/other-artwork.md
-      - Overlay Refresh: overlays/refresh.md
   - How it works:
-      - how-it-works/index.md
-      - Triggers: how-it-works/triggers.md
-      - The poster plan gate: how-it-works/poster-plan.md
-      - Making a Simposter design: how-it-works/simposter-design.md
-      - MediUX paths: how-it-works/mediux.md
-      - Retries, upgrades and changes: how-it-works/retries-and-upgrades.md
-      - What's never touched: how-it-works/skipped.md
+      - How a poster is made: how-it-works/triggers.md
   - Servers and automation:
-      - Media servers: servers/index.md
-      - Library groups: servers/library-groups.md
-      - Silo: servers/silo.md
-      - Media Mirror: servers/media-mirror.md
-      - Radarr and Sonarr: automation/radarr-sonarr.md
-      - Webhooks: automation/webhooks.md
+      - Media servers and library groups: servers/index.md
+      - Radarr, Sonarr and webhooks: automation/webhooks.md
       - Poster API: poster-api.md
   - Reference:
       - Settings: reference/settings.md
-      - Environment variables: reference/environment.md
+      - Environment, files and fonts: reference/environment.md
       - Security and login: reference/security.md
-      - Fonts: reference/fonts.md
-      - Files and folders: reference/files.md
-      - Troubleshooting: reference/troubleshooting.md
+      - Poster doctor and troubleshooting: reference/troubleshooting.md
       - Changelog: reference/changelog.md
   - Developers:
       - Architecture: developers/architecture.md
-      - How a poster is made: developers/workflow.md
       - Contributing: developers/contributing.md
       - Security: developers/security.md
