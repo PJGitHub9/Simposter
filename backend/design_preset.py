@@ -122,10 +122,13 @@ def resolve(server_id: Optional[str], rating_key: str, library_id: Optional[str]
 
 
 def mediux_fallback(server_id: str, library_id: Optional[str], media_type: str,
-                    rule: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, str]]:
+                    rule: Optional[Dict[str, Any]] = None, legacy_unset: bool = False) -> Optional[Dict[str, str]]:
     """The preset a MediUX title gets when no ranked creator has the piece
-    (v1.9.90, LibraryGroup.mediuxFallbackPresetId). Unset: the design preset
-    when "make posters for new titles" is on, as before; "none": no fallback.
+    (v1.9.90, LibraryGroup.mediuxFallbackPresetId). Unset: the library's design
+    preset, whether or not scans make posters (v2.2.0 release 1; before, only
+    with "make posters for new titles" on, so titles with scans off got
+    nothing). `legacy_unset`: the older rule, for library-wide sweeps, so
+    titles skipped before wait for their own trigger. "none": no fallback.
     `rule` (v1.9.105): the title's MediUX rule; its pieces.poster.waiting
     ("server" or "design" with presetId, else the design preset) wins."""
     from . import overlay_only
@@ -146,7 +149,9 @@ def mediux_fallback(server_id: str, library_id: Optional[str], media_type: str,
         g = get_library_group_for(server_id or "plex-1", str(library_id), media_type) or {}
         p = g.get("mediuxFallbackPresetId")
         if p is None:
-            return overlay_only._group_auto_generate(server_id, library_id, media_type)
+            if legacy_unset:
+                return overlay_only._group_auto_generate(server_id, library_id, media_type)
+            return library_preset(server_id, library_id, media_type)
         if p == "none":
             return None
         t = g.get("mediuxFallbackTemplateId") or "uniformlogo"

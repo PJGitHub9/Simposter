@@ -69,8 +69,8 @@ def from_legacy(group: Dict[str, Any], ui: Dict[str, Any]) -> Dict[str, Any]:
     mediux = source == "mediux"
 
     fb = g.get("mediuxFallbackPresetId")
-    if fb is None:  # the older rule: the design preset when scans make posters
-        waiting, wt, wp = ("design", dt, dp) if scan and dp else ("server", None, None)
+    if fb is None:  # unset: the design preset, scans on or off (v2.2.0 release 1)
+        waiting, wt, wp = ("design", dt, dp) if dp else ("server", None, None)
     elif fb == "none":
         waiting, wt, wp = "server", None, None
     else:
