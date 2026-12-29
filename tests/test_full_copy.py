@@ -2,6 +2,7 @@
 kept once and never overwritten, restored per title / library / all, and the
 setup's existing-titles run waits for it."""
 import io
+import shutil
 import time
 from unittest import mock
 
@@ -161,6 +162,7 @@ def test_bad_copy_ids_are_refused():
 
 def test_estimate_counts_titles_seasons_and_cards():
     from contextlib import ExitStack
+    shutil.rmtree(full_copy.root(), ignore_errors=True)  # the other tests' copies
     with ExitStack() as st:
         for p in _patches(FakeClient()):
             st.enter_context(p)
@@ -171,6 +173,36 @@ def test_estimate_counts_titles_seasons_and_cards():
     assert with_cards["mb"] > without["mb"]
 
 
+def test_estimate_uses_the_sizes_of_the_last_copy():
+    from contextlib import ExitStack
+    shutil.rmtree(full_copy.root(), ignore_errors=True)  # the other tests' copies
+    mb = 1048576
+    with ExitStack() as st:
+        for p in _patches(FakeClient()):
+            st.enter_context(p)
+
+        def copy(copy_id, title_cards, art, cards):
+            base = full_copy.copy_dir(copy_id)
+            (base / "TV").mkdir(parents=True)
+            files = {"posters/a.jpg": {"asset_type": "poster", "size": art * mb}}
+            if title_cards:
+                files["title_cards/a/S01E01.png"] = {"asset_type": "title_card", "size": cards * mb}
+            full_copy._write_json(base / "TV" / "manifest.json", {"files": files})
+            full_copy._write_json(base / "copy.json", {
+                "id": copy_id, "state": "done", "title_cards": title_cards,
+                "libraries": [{"key": "jf-1|t1", "folder": "TV", "titles": 2, "state": "done"}]})
+
+        def tv(with_cards):
+            return next(l for l in full_copy.estimate(with_cards)["libraries"] if l["library_id"] == "t1")["mb"]
+
+        copy("2099-01-01_000000", True, 40, 200)      # 2 titles then, 1 now
+        assert (tv(True), tv(False)) == (120, 20)
+        copy("2099-01-02_000000", False, 60, 0)       # newer, without title cards: their size stays known
+        assert (tv(True), tv(False)) == (130, 30)
+        movies = next(l for l in full_copy.estimate()["libraries"] if l["library_id"] == "m1")
+        assert movies["mb"] == 4, movies               # never backed up: the rough sizes
+
+
 if __name__ == "__main__":
     _harness.run([
         test_copy_saves_every_kind_once_and_never_overwrites,
@@ -179,4 +211,5 @@ if __name__ == "__main__":
         test_existing_titles_run_waits_for_the_backup_and_skips_if_it_failed,
         test_bad_copy_ids_are_refused,
         test_estimate_counts_titles_seasons_and_cards,
+        test_estimate_uses_the_sizes_of_the_last_copy,
     ])

@@ -35,6 +35,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
@@ -52,7 +53,8 @@ _SERVER_ART = {
     "emby": {"logo", "backdrop", "thumb_art", "title_card"},
     "silo": {"logo", "backdrop", "title_card"},
 }
-# Rough sizes for the wizard's estimate (MB), from typical TMDb/Fanart art.
+# Rough sizes for the estimate (MB), from typical TMDb/Fanart art: for a library
+# no full backup has yet. After that its own files are measured (_measured).
 EST_MB = {"movie": 2.0, "show": 2.0, "season": 0.6, "episode": 0.3}
 EST_EPISODES_PER_SEASON = 10
 WORKERS = 4
@@ -156,15 +158,61 @@ def _items(lib: Dict[str, Any]) -> List[Dict[str, Any]]:
     return [r for r in rows or [] if (r.get("server_id") or "plex-1") == sid and r.get("rating_key")]
 
 
+@lru_cache(maxsize=64)
+def _manifest_bytes(path: str, _mtime: float) -> Tuple[int, int]:
+    """(bytes of title cards, bytes of all other art) in one library of a copy."""
+    cards = other = 0
+    for e in (_read_json(Path(path)).get("files") or {}).values():
+        if e.get("asset_type") == "title_card":
+            cards += int(e.get("size") or 0)
+        else:
+            other += int(e.get("size") or 0)
+    return cards, other
+
+
+def _measured() -> Dict[str, Dict[str, float]]:
+    """Library key -> MB per title ("art", and "cards" when a copy has them) in
+    the newest copy that finished the library. Real art differs too much
+    between servers for fixed sizes: posters with overlays are often PNGs."""
+    out: Dict[str, Dict[str, float]] = {}
+    for info in list_copies():  # newest first
+        for row in info.get("libraries") or []:
+            got = out.setdefault(str(row.get("key")), {})
+            n = int(row.get("titles") or 0)
+            want_cards = bool(info.get("title_cards")) and "cards" not in got
+            if row.get("state") != "done" or n <= 0 or ("art" in got and not want_cards):
+                continue
+            path = copy_dir(info["id"]) / str(row.get("folder") or "") / "manifest.json"
+            try:
+                cards, other = _manifest_bytes(str(path), path.stat().st_mtime)
+            except OSError:
+                continue
+            got.setdefault("art", other / 1048576 / n)
+            if want_cards:
+                got["cards"] = cards / 1048576 / n
+    return out
+
+
 def estimate(include_title_cards: bool = True) -> Dict[str, Any]:
-    """Titles per library from the scan cache, and a rough size in MB."""
+    """Titles per library from the scan cache, and a size in MB: from the
+    library's last full backup, or a rough one when it has none."""
     libs = []
+    try:
+        measured = _measured()
+    except Exception as e:
+        logger.debug("%s Couldn't measure the earlier copies: %s", LOG, e)
+        measured = {}
     total_mb = 0.0
     for lib in libraries():
         items = _items(lib)
         seasons = sum(len(i.get("seasons") or []) for i in items) if lib["media_type"] == "tv" else 0
         mb = len(items) * EST_MB["movie" if lib["media_type"] == "movie" else "show"] + seasons * EST_MB["season"]
         cards_mb = seasons * EST_EPISODES_PER_SEASON * EST_MB["episode"] if lib["media_type"] == "tv" else 0.0
+        real = measured.get(lib_key(lib["server_id"], lib["library_id"])) or {}
+        if "art" in real:
+            mb = len(items) * real["art"]
+        if "cards" in real:
+            cards_mb = len(items) * real["cards"]
         if include_title_cards:
             mb += cards_mb
         total_mb += mb
