@@ -1711,6 +1711,7 @@ def init_database():
                         ("scheduler.cleanupCategories", json.dumps([
                             "poster_cache", "logo_cache", "backdrop_cache", "square_art_cache",
                             "overlay_effect_cache", "uploaded_files", "overlay_assets", "poster_history", "poster_api_renders", "clean_base",
+                            "title_card_base",
                             "poster_renders", "drift_sent", "history_thumbnails",
                         ])),
                         ("scheduler.cleanupHistoryDays", "180"),

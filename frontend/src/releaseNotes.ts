@@ -10,6 +10,21 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.2.0-beta.27',
+    date: '2026-12-29',
+    sections: [
+      {
+        title: 'Less disk space',
+        items: [
+          'The clean copy of a title card is kept once when Plex and Jellyfin have the same card, instead of once per server. Copies you already have are shared on the first start.',
+          'Copies kept for resending a poster are saved at JPEG quality 90 instead of 95 (same size in pixels), about 30% smaller, and the two copies of each poster are one file.',
+          'Settings, Cleanup has a new Leftover title card bases category, for shows that are no longer in your library.',
+          'Your file manager may still show the old sizes, since it counts shared files twice. du -sh shows the real size.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.2.0-beta.26',
     date: '2026-12-29',
     sections: [

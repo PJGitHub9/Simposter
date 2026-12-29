@@ -389,12 +389,8 @@ def _delete(server_id: str, item_id: str) -> None:
         _ensure(conn)
         conn.execute("DELETE FROM title_card_overlays WHERE server_id = ? AND item_id = ?", (server_id, str(item_id)))
         conn.commit()
-    path = clean_path(server_id, item_id)
-    if path is not None:
-        try:
-            path.unlink()
-        except OSError:
-            pass
+    from . import shared_files
+    shared_files.release(clean_path(server_id, item_id))
 
 
 def forget(server_id: str, item_id: str) -> None:
@@ -409,10 +405,12 @@ def remove_server(server_id: str) -> int:
         n = conn.execute("DELETE FROM title_card_overlays WHERE server_id = ?", (server_id,)).rowcount
         conn.commit()
     prefix = f"{_safe(server_id)}__"
+    from . import shared_files
     try:
         for f in _clean_dir().iterdir():
             if f.is_file() and f.name.startswith(prefix):
                 f.unlink(missing_ok=True)
+        shared_files.prune(_clean_dir())
     except OSError:
         pass
     return n
@@ -449,13 +447,47 @@ def _save_clean(server_id: str, item_id: str, data: bytes) -> None:
         ext = _FORMAT_EXT.get(Image.open(io.BytesIO(data)).format or "", "jpg")
     except Exception:
         ext = "jpg"
+    from . import shared_files
     old = clean_path(server_id, item_id)
     path = _clean_dir() / f"{_safe(server_id)}__{_safe(item_id)}.{ext}"
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_bytes(bytes(data))
-    os.replace(tmp, path)
+    # One file for identical copies (the same card on Plex and Jellyfin), v2.2.0-beta.27.
+    shared_files.write(path, bytes(data))
     if old is not None and old != path:
-        old.unlink(missing_ok=True)
+        shared_files.release(old)
+
+
+def leftover_bases() -> List[Path]:
+    """Clean copies nothing will draw on again, for Settings -> Cleanup
+    (v2.2.0-beta.27): a copy with no record here, or whose show is in no
+    library any more as of the last scan (a show Jellyfin re-imported under a
+    new id keeps its old episodes' copies otherwise). Never lists anything
+    when no show is known yet (no library scanned)."""
+    from .database import get_all_known_rating_keys
+    try:
+        shows = {str(k) for k in get_all_known_rating_keys()}
+    except Exception:
+        shows = set()
+    kept: Dict[str, Optional[str]] = {}
+    try:
+        with db.get_db() as conn:
+            _ensure(conn)
+            for r in conn.execute("SELECT server_id, item_id, show_key FROM title_card_overlays").fetchall():
+                kept[f"{_safe(r[0])}__{_safe(r[1])}"] = str(r[2] or "") or None
+    except Exception as e:
+        logger.debug("%s Leftover scan: %s", LOG, e)
+        return []
+    out: List[Path] = []
+    try:
+        for f in _clean_dir().iterdir():
+            if not f.is_file() or f.name.endswith(".tmp"):
+                continue
+            if f.stem not in kept:
+                out.append(f)
+            elif shows and kept[f.stem] and kept[f.stem] not in shows:
+                out.append(f)
+    except OSError:
+        pass
+    return out
 
 
 def _read_clean(server_id: str, item_id: str) -> Optional[bytes]:

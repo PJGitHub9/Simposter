@@ -468,7 +468,7 @@ const apiOrder = ref<string[]>(['tmdb', 'tvdb', 'fanart', 'mediux'])
 export const DEFAULT_CLEANUP_CATEGORIES = [
   'poster_cache', 'logo_cache', 'backdrop_cache', 'square_art_cache',
   'overlay_effect_cache', 'uploaded_files', 'overlay_assets', 'poster_history', 'poster_api_renders', 'clean_base',
-  'poster_renders', 'drift_sent', 'history_thumbnails',
+  'title_card_base', 'poster_renders', 'drift_sent', 'history_thumbnails',
 ]
 const scheduler = ref<SchedulerSettings>({
   enabled: false, cronExpression: '0 1 * * *', libraryId: null, libraryIds: [],

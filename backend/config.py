@@ -1781,7 +1781,7 @@ _WRITTEN: "_OrderedDict[str, Path]" = _OrderedDict()   # sha256 of a JPEG -> a f
 
 
 def _shrunk_render(img_bytes: bytes) -> bytes:
-    from .cache_images import shrink_render  # PNG -> full-size JPEG 95
+    from .cache_images import shrink_render  # full-size JPEG 90 (v2.2.0-beta.27)
     key = _hashlib.sha256(img_bytes).hexdigest()
     with _RENDER_LOCK:
         hit = _SHRUNK.get(key)

@@ -1,5 +1,17 @@
 # Changelog
 
+## v2.2.0-beta.27 (2026-12-29)
+
+Smaller cache: about a third of `config/cache` was copies of the same pictures.
+
+### Less disk space
+- **Title card clean copies are kept once** (backend/shared_files.py): the clean copy of an episode's card (`cache/title_card_base/`, and thumb art's `cache/thumb_base/`) was kept once per server, so the same card on Plex and Jellyfin took twice the space. Identical copies are now hard links to one file in the folder's `_shared/` folder. Every reader still reads the per-episode name, and a server that gets a new image only changes its own copy. On the first start, existing identical copies are linked (once, in the background; the log says how much it freed).
+- **Resend copies at JPEG quality 90** (was 95, still full size and 4:4:4): about 30% smaller. On the first start, older copies above quality 90 are re-encoded once, and identical copies in `cache/poster_renders/` and `cache/poster_renders_by_tmdb/` become one file (new sends already shared one since 2.2.0-beta.1). A copy is never re-encoded twice: its quality is read from the file.
+- **Leftover title card bases** in Settings → Cleanup: clean copies with no record, or whose show is no longer in a library as of the last scan (a show re-imported under a new id). Nothing is listed when no library has been scanned yet. Emptying the trash also removes shared files nothing uses any more.
+
+### Note
+- File managers that add up file sizes count each hard link, so these folders can look as big as before; `du -sh` shows the real size.
+
 ## v2.2.0-beta.26 (2026-12-29)
 
 Release 4 of the simpler-setup plan: the docs.

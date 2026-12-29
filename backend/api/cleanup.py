@@ -211,6 +211,21 @@ def api_cleanup_scan(history_days: int = Query(180, ge=1)):
         "bytes": _dir_size(clean_orphans),
     })
 
+    # --- Title card clean copies nothing will draw on again (v2.2.0-beta.27) ---
+    from ..title_card_overlays import leftover_bases
+    card_leftovers = leftover_bases()
+    scan["title_card_base"] = [str(p) for p in card_leftovers]
+    categories.append({
+        "id": "title_card_base",
+        "label": "Leftover title card bases",
+        "description": "Clean copies of episode title cards (kept so overlays are drawn on the server's own card) "
+                        "for shows no longer in your library as of the last scan, for example a show your media "
+                        "server re-imported under a new id.",
+        "kind": "files",
+        "count": len(card_leftovers),
+        "bytes": _dir_size(card_leftovers),
+    })
+
     # --- Resend cache, kept sent copies, History thumbnails ------------------
     all_item_keys = db.get_all_item_keys()
     resend_orphans = _scan_dir_orphans(Path(settings.CONFIG_DIR) / "cache" / "poster_renders", all_item_keys)
@@ -629,6 +644,17 @@ def api_cleanup_restore(req: TrashActionRequest):
     return {"restored_files": restored_files, "restored_rows": restored_rows}
 
 
+def _prune_shared() -> None:
+    """Emptied trash can leave a title card base's shared file with no episode
+    copy linking to it (backend/shared_files.py): remove those."""
+    from .. import shared_files
+    for name in ("title_card_base", "thumb_base"):
+        try:
+            shared_files.prune(Path(settings.CONFIG_DIR) / "cache" / name)
+        except Exception as e:
+            logger.debug("[CLEANUP] Shared file prune in %s: %s", name, e)
+
+
 @router.post("/cleanup/trash/empty")
 def api_cleanup_empty_batch(req: TrashActionRequest):
     batch_dir = _batch_dir(req.batch_id)
@@ -636,6 +662,7 @@ def api_cleanup_empty_batch(req: TrashActionRequest):
         raise HTTPException(404, f"Trash batch {req.batch_id} not found")
     freed = sum(f.stat().st_size for f in batch_dir.rglob("*") if f.is_file())
     shutil.rmtree(batch_dir, ignore_errors=True)
+    _prune_shared()
     logger.info("[CLEANUP] Permanently emptied trash batch %s (%s)", req.batch_id, _human_bytes(freed))
     return {"bytes_freed": freed}
 
@@ -647,6 +674,7 @@ def api_cleanup_empty_all_trash():
     freed = sum(f.stat().st_size for f in TRASH_DIR.rglob("*") if f.is_file())
     shutil.rmtree(TRASH_DIR, ignore_errors=True)
     TRASH_DIR.mkdir(parents=True, exist_ok=True)
+    _prune_shared()
     logger.info("[CLEANUP] Permanently emptied all cleanup trash (%s)", _human_bytes(freed))
     return {"bytes_freed": freed}
 
