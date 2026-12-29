@@ -450,6 +450,11 @@ def _now(plan: Dict[str, Any], rating_key: str, group_id: str, media_type: str,
                 return {"kind": "mediux_fallback",
                         "text": f"None of your ranked MediUX creators has this yet, so {preset} was sent. "
                                 f"It switches to a ranked creator's poster when one posts."}
+            if src == mediux_first.SERVER_OV:
+                return {"kind": "mediux_fallback",
+                        "text": "None of your ranked MediUX creators has this yet, so the server's poster was kept "
+                                "and the plan's overlays were drawn on it. It switches to a ranked creator's poster "
+                                "when one posts."}
             if src == "mediux":
                 f = _follow_row(group_id, media_type, ikey)
                 creator = (f or {}).get("creator") or ""

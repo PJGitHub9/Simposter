@@ -95,7 +95,72 @@ def test_sweeps_are_marked():
         mx.refresh, mx.queue = REAL["refresh"], REAL["queue"]
 
 
+def _mediux_overlay_title(sets, seasons=()):
+    tmx.setup(sets, seasons=seasons, mode="mediux_overlay")
+
+
+def _overlays_missing_run(sweep):
+    _mediux_overlay_title([tmx.show_set("w", "willtong93")])
+    real = mx.overlay_preset
+    mx.overlay_preset = lambda *a, **k: None
+    try:
+        return mx.refresh(tmx.GID, "tv", 1399, 383203, ask_mediux=True, sweep=sweep)
+    finally:
+        mx.overlay_preset = real
+
+
+def test_overlays_missing_still_sends_mediux():
+    out = _overlays_missing_run(sweep=False)
+    assert tmx.SENT == [("willtong93", [-1], False)], tmx.SENT
+    assert any("sent without overlays" in e for e in out["errors"]), out
+
+
+def test_overlays_missing_sweep_sends_nothing():
+    out = _overlays_missing_run(sweep=True)
+    assert tmx.SENT == [], tmx.SENT
+    assert any("no overlays to draw" in e for e in out["errors"]), out
+
+
+def _keep_server_run(sweep, times=1):
+    from backend import overlay_only
+    _mediux_overlay_title([tmx.show_set("w", "willtong93", poster=False)])
+    drawn = []
+    real = (mx.overlay_preset, overlay_only.apply_for_title)
+    mx.overlay_preset = lambda *a, **k: {"template_id": "uniformlogo", "preset_id": "ovp", "preset_name": "ovp",
+                                         "source": "library"}
+    overlay_only.apply_for_title = lambda *a, **k: drawn.append((a[4], a[5], k.get("include_series"),
+                                                                 k.get("include_seasons"))) or {"status": "ok",
+                                                                                                "results": []}
+    design_preset.mediux_fallback = lambda *a, **k: None   # "Keep the server's"
+    outs = []
+    try:
+        for _ in range(times):
+            outs.append(mx.refresh(tmx.GID, "tv", 1399, 383203, ask_mediux=True, sweep=sweep))
+    finally:
+        mx.overlay_preset, overlay_only.apply_for_title = real
+        design_preset.mediux_fallback = REAL["mediux_fallback"]
+    return drawn, outs
+
+
+def test_keep_server_with_overlays_draws_once():
+    drawn, outs = _keep_server_run(sweep=False, times=2)
+    assert drawn == [("uniformlogo", "ovp", True, False)], drawn
+    assert mx._pieces(tmx.GID, "tv", "tmdb:1399")[-1] == mx.SERVER_OV
+    assert outs[0]["template"] == ["poster (overlays on the server's poster)"], outs[0]
+    # The plan card says what happened.
+    from backend import poster_plan
+    now = poster_plan._now({"mode": "mediux_overlay"}, "tv-p", tmx.GID, "tv", "tmdb:1399")
+    assert now and "server's poster was kept" in now["text"], now
+
+
+def test_keep_server_with_overlays_sweep_draws_nothing():
+    drawn, outs = _keep_server_run(sweep=True)
+    assert drawn == [], drawn
+
+
 TESTS = [test_unset_fallback_uses_design_preset, test_queue_merge_prefers_targeted, test_sweep_keeps_old_fallback,
+         test_overlays_missing_still_sends_mediux, test_overlays_missing_sweep_sends_nothing,
+         test_keep_server_with_overlays_draws_once, test_keep_server_with_overlays_sweep_draws_nothing,
          test_sweeps_are_marked]
 
 if __name__ == "__main__":

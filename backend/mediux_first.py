@@ -41,6 +41,9 @@ logger = logging.getLogger("simposter")
 MODES = ("mediux", "mediux_overlay")
 SOURCE = "mediux_first"
 MEDIUX, TEMPLATE, MANUAL = "mediux", "template", "manual"
+# v2.2.0: no creator has the piece, "If missing" keeps the server's poster, and
+# the plan has overlays: they were drawn on the server's poster.
+SERVER_OV = "server_overlays"
 # Follow rows dropped for these reasons were the user's choice: leave the piece alone.
 _USER_REASONS = ("Changed by hand", "Stopped by you")
 
@@ -753,6 +756,11 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
     # most pieces this title needs leads; the rest are filled by rank.
     preferred = (_preferred(ranked, [i for i in wanted if i < 0 or season_pick["source"] != "design"], want_backdrop, is_tv)
                  if plan["one_creator"] else None)
+    with_overlays = mode == "mediux_overlay"
+    # v2.2.0: a targeted run sends a piece that went out without overlays (no
+    # overlay preset then) again once a preset with overlays is there.
+    ov_now = (overlay_preset(group_id, media_type, ikey, copies[0]["server_id"], copies[0].get("library_id"),
+                             copies[0].get("rating_key"), tmdb_id) if with_overlays and not sweep else None)
     for idx in wanted:
         row = follows.get(("poster", idx))
         if _held_back(row) or sources.get(idx) == MANUAL:
@@ -765,24 +773,34 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
         best = _pick(ranked, preferred, lambda s: _poster_entry(s, idx))
         if best:
             # resend: the overlays changed, so the current MediUX pieces go out again.
-            if _better(row, best[0], rk, preferred) or (resend and sources.get(idx) == MEDIUX):
+            add_overlays = (ov_now is not None and sources.get(idx) == MEDIUX and row is not None
+                            and row.get("status") == "following" and not row.get("with_overlays"))
+            if _better(row, best[0], rk, preferred) or ((resend or add_overlays) and sources.get(idx) == MEDIUX):
                 sid = str(best[0].get("set_id"))
                 send.setdefault(sid, {})[idx] = best[1]
                 set_by_id[sid] = best[0]
-        elif cur is None and sources.get(idx) != TEMPLATE:
+        elif cur is None and sources.get(idx) not in (TEMPLATE, SERVER_OV):
             need_template.append(idx)
 
-    with_overlays = mode == "mediux_overlay"
     from . import design_preset
     preset = design_preset.mediux_fallback(member[0], member[1], media_type, _title_rule, legacy_unset=sweep)
     ov = None
-    if with_overlays and send:
+    send_overlays = with_overlays
+    if ov_now is not None:
+        ov = ov_now
+    elif with_overlays and (send or (need_template and not (preset and preset.get("preset_id")))):
         ov = overlay_preset(group_id, media_type, ikey, copies[0]["server_id"], copies[0].get("library_id"),
                             copies[0].get("rating_key"), tmdb_id)
-        if not ov:
+    if with_overlays and send and not ov:
+        if sweep:
             out["errors"].append("no overlays to draw: pick a preset with overlays in the editor (the auto pick "
                                  "note) or set a design preset in Settings, Libraries")
             send = {}
+        else:
+            # v2.2.0: send the MediUX poster all the same, and say why it has no overlays.
+            send_overlays = False
+            out["errors"].append("sent without overlays: no preset with overlays (pick one in the editor or in "
+                                 "Settings, Libraries)")
     # A run takes a while (downloads, overlays, cards). If the title stops
     # being MediUX first meanwhile (Import + follow in the title window, a new
     # plan), stop before the next step instead of sending over it (v1.9.64).
@@ -801,8 +819,8 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
         sent: List[str] = []
         errors: List[str] = []
         mf._import_posters(group_id, media_type, tmdb_id, tvdb_id, ikey, copies, entries, sid, creator,
-                           with_overlays, title, year, sent, errors, set_mode=False,
-                           overlay_preset=ov if with_overlays else None)
+                           send_overlays, title, year, sent, errors, set_mode=False,
+                           overlay_preset=ov if send_overlays else None)
         out["errors"].extend(errors)
         now = {(r["piece"], int(r["season_index"])): r for r in mf.list_for_item(group_id, media_type, ikey)}
         for idx in entries:
@@ -812,7 +830,20 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
                 out["sent"].append(f"{_label(idx)} from {mr.creator_label(creator, rk) or creator}")
 
     if need_template and still_on():
-        if not preset or not preset.get("preset_id"):
+        if (not preset or not preset.get("preset_id")) and with_overlays and ov and not sweep:
+            # v2.2.0: "If missing" keeps the server's poster, but the plan has
+            # overlays: draw them on the server's poster (once; marked).
+            c0 = copies[0]
+            seasons_ov = [i for i in need_template if i >= 0]
+            overlay_only.apply_for_title(c0["server_id"], str(c0["rating_key"]), c0.get("library_id"), is_tv,
+                                         ov.get("template_id") or "uniformlogo", ov["preset_id"], SOURCE,
+                                         include_series=-1 in need_template, include_seasons=bool(seasons_ov),
+                                         affected_seasons=seasons_ov or None, tmdb_id=tmdb_id, tvdb_id=tvdb_id,
+                                         title_hint=title, year_hint=year)
+            for idx in need_template:
+                _mark(group_id, media_type, ikey, idx, SERVER_OV)
+            out["template"] = [f"{_label(i)} (overlays on the server's poster)" for i in need_template]
+        elif not preset or not preset.get("preset_id"):
             out["errors"].append("no auto-generate preset for this library, so there's no preset to fall back to")
         else:
             _render_template(copies[0], media_type, preset, need_template)

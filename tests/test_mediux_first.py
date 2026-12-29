@@ -155,17 +155,23 @@ def test_leaving_the_mode_stops_following_what_it_sent():
 def test_overlays_mode_and_gate():
     setup([show_set("w", "willtong93")], seasons=(), mode="mediux_overlay")
     real = overlay_only._overlay_lists
-    # The preset has no overlays (v1.9.33): nothing is sent, and the run says why
+    # The preset has no overlays: v2.2.0 sends the MediUX poster without them and
+    # says why (v1.9.33 sent nothing); the daily sweep still sends nothing.
     overlay_only._overlay_lists = lambda t, p, si, o: ([], [])
     overlay_only._legacy_overlay = lambda t, p: None
-    out = refresh()
+    out = mx.refresh(GID, "tv", 1399, 383203, ask_mediux=True, sweep=True)
     assert SENT == [] and any("no overlays to draw" in e for e in out["errors"]), out
+    out = refresh()
+    assert SENT == [("willtong93", [-1], False)] and any("sent without overlays" in e for e in out["errors"]), out
+    SENT.clear()
+    # Once a preset with overlays is there, the next run sends it again with them.
     overlay_only._overlay_lists = lambda t, p, si, o: (["ov1"], [])
     try:
         refresh()
+        refresh()   # and only once
     finally:
         overlay_only._overlay_lists = real
-    assert SENT == [("willtong93", [-1], True)]
+    assert SENT == [("willtong93", [-1], True)], SENT
     nudged = []
     mx.nudge = lambda *a, **k: nudged.append(a)
     # Followed with overlays: automatic renders treat it as Overlay only
