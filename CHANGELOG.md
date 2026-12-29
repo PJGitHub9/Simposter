@@ -1,5 +1,20 @@
 # Changelog
 
+## v2.2.0-beta.24 (2026-12-29)
+
+Release 2 of the simpler-setup plan: a badge with Fix, and the full plan box per title.
+
+### Added
+- **"Should have overlays" flag** (backend/overlay_check.py): a title whose plan wants overlays on its poster but has none on record shows the reason in the List view (overlays column, the "Should have overlays, doesn't" filter and Needs a look) and in the editor's Poster plan card. Reasons: imported from MediUX without overlays, MediUX has no poster yet, sent without overlays (no preset with overlays), overlays not drawn yet. Plans set by an older MediUX import or the setup wizard are checked against the title's tag rule or library default; plans set by hand in the editor or list, newer imports and Poster Import "as is" are choices and never flagged.
+- **Fix** (`POST /api/library-list/fix-overlays`): only the titles pressed or ticked, after one confirm. A set imported without overlays is sent again from the set with the library's overlays and stays followed (mediux_follow.add_overlays); MediUX plans are looked at again now; Server's poster + overlays titles get the overlays drawn.
+- **"This is fine"** (`POST /api/library-list/overlays-fine`): stops flagging a title while its plan stays the same.
+- **A title's own MediUX "If missing"** (`POST /api/poster-plan/if-missing`, table poster_plan_if_missing): the editor's plan card has an If missing row; it beats the tag rule's and the library's choice.
+
+### Changed
+- **set_by on hand-set plans** (poster_modes.set_by): editor, list, import, wizard, poster_import or fix. Older import-set plans on titles that follow a MediUX poster are noted once as import_legacy.
+- **Import windows** (Title window, Batch Edit → Import from MediUX): "Poster overlays" starts ticked when the library's default plan draws overlays.
+- **Why this poster**: says when MediUX is off, and "else the server's poster is kept" when no backup design is set.
+
 ## v2.2.0-beta.23 (2026-12-29)
 
 Release 1 of the simpler-setup plan: no more quiet overlay gaps.

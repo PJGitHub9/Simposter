@@ -10,6 +10,28 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.2.0-beta.24',
+    date: '2026-12-29',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'A title that should have overlays but has none is flagged with the reason, like "Imported from MediUX without overlays" or "Sent without overlays: no preset with overlays". It shows in the List view (filter "Should have overlays, doesn\'t", and Needs a look) and in the editor\'s Poster plan card.',
+          'Fix sends a flagged poster again with the overlays its plan wants, after one confirm. A set imported without overlays keeps being followed, now with overlays. "This is fine" stops flagging a title until its plan changes. Both work on ticked rows too.',
+          'The editor\'s Poster plan card can set "If missing" for one title: the rule\'s or library\'s choice, Keep the server\'s, or any design preset.',
+        ],
+      },
+      {
+        title: 'Changed',
+        items: [
+          'Importing a MediUX set starts with "Poster overlays" ticked when the library\'s default plan draws overlays. Unticking it is still a normal choice, and such titles aren\'t flagged.',
+          'A plan set by hand now remembers who set it (the editor, the list, an import, the setup wizard or Poster Import). Plans set by an older MediUX import are noted once, so those titles can be flagged and fixed.',
+          '"Why this poster" says when MediUX is off, and when a MediUX title keeps the server\'s poster because no backup design is set.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.2.0-beta.23',
     date: '2026-12-29',
     sections: [
