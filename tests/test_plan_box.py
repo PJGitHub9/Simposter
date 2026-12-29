@@ -90,7 +90,7 @@ def test_why_line_names_the_winning_rule():
     key = ("tvdb", "55")
     poster_mode.replace_group_hits("gt", "tv", {key: ["plex_label:aura-poster", "plex_label:kids", "plex_label:only-cards"]})
     text = poster_plan.rule_contest("gt", "tv", key, "overlay_only", 'plex label "Aura-poster"')
-    assert 'plex label "kids"' in text and "MediUX, with overlays" in text, text
+    assert 'plex label "kids"' in text and "MediUX + overlays" in text, text
     assert "higher in the rule list" in text, text
     # Hands-off wins.
     poster_mode.replace_group_hits("gt", "tv", {key: ["plex_label:kids", "plex_label:keep"]})
