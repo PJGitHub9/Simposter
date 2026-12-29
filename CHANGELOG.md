@@ -1,5 +1,19 @@
 # Changelog
 
+## v2.2.0-beta.26 (2026-12-29)
+
+Release 4 of the simpler-setup plan: the docs.
+
+### Changed
+- **Docs folded from 63 pages into 30**, one page per idea. Each old page address is kept as a short "this page moved" note (built, not in the menu; `not_in_nav` in mkdocs.yml), so links from outside keep working. Links and anchors inside the docs and the question guides point to the new places.
+- **One Poster plans page** (guide/poster-plans.md) replaces the plan parts of the old Poster plans page, the poster plan gate, What's never touched, What should I use?'s plan part and Posters from another app. New **Common setups** page: MediUX + overlays else a Simposter design, Aura-labelled titles, MediUX with no overlays, one show on another plan.
+- **Poster doctor**: new branches for a title with no overlays (each overlay-check reason) and a title with the wrong plan.
+- **Contradictions fixed** against the code: a Plex label rule beats a tag rule on a tie; a title whose rule stops matching follows the library default; no Apply step; which preset draws overlays; season posters; MediUX with no poster uses If missing (else the design preset); which preset a webhook uses; the webhook switch in Automation.
+- Release 3's plan names everywhere in the docs; version stamps like "(v1.9.140)" are out of headings (anchors kept working).
+
+### Fixed
+- The "lost its rule" note said the title is treated as "Full"; it now says it follows the library default (poster_mode.warning_text).
+
 ## v2.2.0-beta.25 (2026-12-29)
 
 Release 3 of the simpler-setup plan: one set of names and a tidier Settings.

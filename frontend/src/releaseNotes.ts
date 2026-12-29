@@ -10,6 +10,27 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.2.0-beta.26',
+    date: '2026-12-29',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'The docs are shorter: 63 pages became 30, one page per idea. Old page addresses still work and point to the new place.',
+          'One Poster plans page explains the plan box, which plan a title gets, rules, Aura and other apps\' posters, and what\'s never touched. A new Common setups page has the four setups people ask for most.',
+          'The Poster doctor has answers for "a title should have overlays but has none" and "a title has the wrong poster plan".',
+          'The docs use the same plan names as the app, and say plainly that a Plex label rule beats a tag rule on a tie, and that a title whose rule stops matching follows the library default.',
+        ],
+      },
+      {
+        title: 'Fixed',
+        items: [
+          'A title whose label or tag rule stopped matching no longer says it is treated as "Full"; it says it follows the library default now.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.2.0-beta.25',
     date: '2026-12-29',
     sections: [
