@@ -3128,7 +3128,11 @@
 <tbody>
 <tr>
 <td>The editor's <strong>Poster plan</strong> card, under the current poster</td>
-<td>One title</td>
+<td>One title, sent right away</td>
+</tr>
+<tr>
+<td>The library page's <strong>List</strong> view: tick titles, then <strong>Set poster plan...</strong></td>
+<td>The ticked titles, sent right away after one question</td>
 </tr>
 <tr>
 <td>Batch Edit, <strong>Set poster plan...</strong></td>
@@ -3147,6 +3151,9 @@
 <pre class="mermaid"><code>flowchart LR
   H[Set by hand on the title] --&gt;|beats| R[Matching rules]
   R --&gt;|beat| L[Library default]</code></pre>
+<p><strong>Plans act as soon as they apply</strong> (v2.1.19). A plan you set in the editor or the List view is sent at once; there's no separate Apply step. A title that gets <strong>Keep the server's poster, add overlays</strong>, by hand or because it gets a tagged label, has the overlays drawn on its current poster about a minute later, not only the next time another app changes the poster. A poster Simposter sent itself never gets them drawn twice.</p>
+<p><strong>Back to rules</strong> on the card (and in the List view's menu) clears a plan set by hand, so the tag rules or the library default decide again.</p>
+<p><strong>Overlays always have a preset.</strong> When a title or rule names none, the overlays come from the library's overlay preset, else its design preset, whether or not <strong>Also check for new titles when a library scan runs</strong> is on.</p>
 <h3 id="rules">Rules<a class="headerlink" href="#rules" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -3228,6 +3235,7 @@
 </tr>
 </tbody>
 </table>
+<p><strong>Why this poster</strong> says in one line where the plan comes from (set by hand, a tag rule or the library default), what it does, and when Simposter last sent the poster or drew its overlays.</p>
 <p><strong>Overlays</strong>: draw a preset's overlays on that poster. A Simposter design draws the overlays saved in its own preset. For the other sources, <strong>Overlays from</strong> picks the preset: picking one draws its overlays on your servers now, and later redraws (and a followed set's updates) use it.</p>
 <p><strong>If it changes on the server</strong>: what happens when something else replaces the poster.</p>
 <ul>
@@ -3251,7 +3259,7 @@
 <tr>
 <td><strong>Default: ...</strong></td>
 <td>Always</td>
-<td>The Changed outside Simposter setting (or, for Server poster + overlays, redraws the overlays)</td>
+<td>The Changed outside Simposter setting (or, for Keep the server's poster, add overlays, redraws the overlays)</td>
 </tr>
 <tr>
 <td><strong>Put our poster back</strong></td>
@@ -3323,7 +3331,7 @@
 </tr>
 <tr>
 <td>Overlay only</td>
-<td><strong>Server poster + overlays</strong></td>
+<td><strong>Keep the server's poster, add overlays</strong></td>
 </tr>
 <tr>
 <td>Leave alone</td>
@@ -3335,7 +3343,7 @@
 </tr>
 <tr>
 <td>MediUX first with overlays</td>
-<td><strong>MediUX (auto pick) + overlays</strong></td>
+<td><strong>MediUX, with overlays</strong></td>
 </tr>
 </tbody>
 </table>

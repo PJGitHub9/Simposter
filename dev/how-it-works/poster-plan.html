@@ -2757,10 +2757,10 @@
 <pre class="mermaid"><code>flowchart TD
   P[Title's plan] --&gt; M{MediUX auto pick?}
   M -- yes --&gt; N["Nudge MediUX to look for new pieces"] --&gt; MF{Poster follows a set&lt;br/&gt;with overlays?}
-  MF -- yes --&gt; OO[Server poster + overlays]
+  MF -- yes --&gt; OO[Keep the server's poster, add overlays]
   MF -- no --&gt; LA1[Keep server poster]
   M -- no --&gt; F{Simposter design?}
-  F -- no --&gt; SAME[Keep server poster or&lt;br/&gt;Server poster + overlays, as set]
+  F -- no --&gt; SAME[Keep server poster or&lt;br/&gt;Keep the server's poster, add overlays, as set]
   F -- yes --&gt; FS{Poster follows a MediUX set&lt;br/&gt;you imported?}
   FS -- "yes, with overlays" --&gt; OO
   FS -- "yes, no overlays" --&gt; LA2[Keep server poster]
@@ -2780,7 +2780,7 @@
 <td><a href="simposter-design.html">Makes the poster</a></td>
 </tr>
 <tr>
-<td><strong>Server poster + overlays</strong></td>
+<td><strong>Keep the server's poster, add overlays</strong></td>
 <td>Draws the preset's overlays on the clean copy of the server's poster, for this title and its copies in the library group. Nothing if sending is off or no preset is known.</td>
 </tr>
 <tr>

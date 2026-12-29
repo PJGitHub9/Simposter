@@ -2845,7 +2845,7 @@
   S[Scan: the server has a new image] --&gt; F{Differs from what&lt;br/&gt;Simposter sent?}
   F -- "no, just re-encoded" --&gt; X[Nothing]
   F -- yes --&gt; P{Title's plan}
-  P -- Server poster + overlays --&gt; C[New image becomes the clean copy,&lt;br/&gt;overlays drawn again]
+  P -- Keep the server's poster, add overlays --&gt; C[New image becomes the clean copy,&lt;br/&gt;overlays drawn again]
   P -- other --&gt; A{Changed Outside Simposter setting&lt;br/&gt;or the title's own choice}
   A -- List --&gt; L[Listed in History]
   A -- Notify --&gt; N[Listed + one summary message per scan]
