@@ -2,7 +2,7 @@
 import io
 import _harness
 from PIL import Image
-from backend import database as db, mediux_client, custom_posters, poster_mode, overlay_only
+from backend import database as db, mediux_client, custom_posters, poster_mode, overlay_only, design_preset
 from backend import mediux_ranking as mr, mediux_first as mx
 from backend.api import mediux_follow as api
 
@@ -34,6 +34,8 @@ def setup(sets, mode="mediux"):
     custom_posters.group_members = lambda s, l, m: (GID, [("plex-1", "2")])
     mr.ranking = lambda: ["willtong93", "pejamas"]
     overlay_only._group_auto_generate = lambda s, l, m: {"template_id": "uniformlogo", "preset_id": "simposter-main"}
+    # v2.2.0: an unset "If missing" is the library's design preset, scans on or off.
+    design_preset.library_preset = lambda s, l, m: {"template_id": "uniformlogo", "preset_id": "simposter-main"}
     overlay_only.preset_name = lambda t, p: "Simposter Main"
     overlay_only._overlay_lists = lambda t, p, s, o: (["ov1"], [])
 
