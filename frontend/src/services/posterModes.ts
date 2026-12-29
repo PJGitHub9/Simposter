@@ -11,10 +11,10 @@ export type PosterMode = 'full' | 'overlay_only' | 'leave_alone' | 'mediux' | 'm
 // from, plus overlays. The stored mode names (full, overlay_only, ...) are unchanged.
 export const MODE_LABELS: Record<PosterMode, string> = {
   full: 'Simposter design',
-  overlay_only: "Keep the server's poster, add overlays",
-  leave_alone: "Don't touch (keep the server's poster)",
+  overlay_only: "Server's poster + overlays",
+  leave_alone: "Don't touch",
   mediux: 'MediUX, no overlays',
-  mediux_overlay: 'MediUX, with overlays',
+  mediux_overlay: 'MediUX + overlays',
 }
 
 /** What each mode does, for tooltips on the mode pickers. */

@@ -286,13 +286,14 @@ function inactiveNote(rule: PosterModeRule): string {
     <template v-if="canRule !== false || rules.length">
     <span class="rules-title">Poster plan rules</span>
 <p class="rules-help">{{ labelOrTag }} changes what a title gets. A title can match several rules, and they add up piece by piece.</p>
+    <p class="rules-help rules-order">Set by hand beats rules, and rules beat the library default. If two rules match, the more hands-off one wins; if they still tie, a Plex label rule beats a tag rule, then the higher rule wins.</p>
     <div v-if="rules.length" class="rules-how" aria-label="How rules work together">
       <span class="how-title">How rules work together</span>
       <ol class="how-steps">
         <li>A title uses <b>every</b> rule whose label or tag it has.</li>
         <li>Each piece ({{ pieceList.map(p => PIECE_LABELS[p].toLowerCase()).join(', ') }}) is decided on its own, only by the rules that set it.</li>
         <li><b>Same as library</b> means the rule leaves that piece alone (shown dimmed below).</li>
-        <li>If two rules set a piece differently, the hands-off choice wins: <b>Don't touch</b>, <b>Keep the server's</b> or <b>Don't send</b>. If they still tie, the higher rule wins.</li>
+        <li>If two rules set a piece differently, the hands-off choice wins: <b>Don't touch</b>, <b>Keep the server's</b> or <b>Don't send</b>. If they still tie, a Plex label rule beats a tag rule, then the higher rule wins.</li>
         <li>A piece no rule sets follows the Library default. A plan you set by hand on a title beats every rule.</li>
       </ol>
     </div>
@@ -429,7 +430,7 @@ function inactiveNote(rule: PosterModeRule): string {
             </select>
           </div>
         </template>
-        <span class="rp-help">For new titles this rule matches, sent automatically like the Library default. "Send it" sends the backdrop from the library's source, TMDb or MediUX. "Make it with a preset" and "Make them with a preset" use the preset picked next to them (a MediUX (auto pick) title's title cards still come from MediUX; the preset is used while no creator has one). "From MediUX" takes the piece from your ranked creators' sets and follows it; while no creator has it, the title gets what the library would send. MediUX thumb art, and overlays on the server's thumb art, go to Jellyfin and Emby only.</span>
+        <span class="rp-help">For new titles this rule matches, sent automatically like the Library default. "Send it" sends the backdrop from the library's source, TMDb or MediUX. "Make it with a preset" and "Make them with a preset" use the preset picked next to them (a MediUX title's title cards still come from MediUX; the preset is used while no creator has one). "From MediUX" takes the piece from your ranked creators' sets and follows it; while no creator has it, the title gets what the library would send. MediUX thumb art, and overlays on the server's thumb art, go to Jellyfin and Emby only.</span>
       </div>
     </div>
     <div v-if="tryChoices.length" class="rules-try">

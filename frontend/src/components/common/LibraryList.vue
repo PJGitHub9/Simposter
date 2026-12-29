@@ -179,7 +179,7 @@ function whyTitle(r: Row): string {
     lines.push("Simposter hasn't sent this poster yet.")
   }
   const others = r.rules.filter(n => n !== p.rule)
-  if (p.rule && others.length) lines.push(`Also matches rule ${others.join(', ')}; rule ${p.rule} decides the poster (the more hands-off plan wins, then the higher rule).`)
+  if (p.rule && others.length) lines.push(`Also matches rule ${others.join(', ')}; rule ${p.rule} decides the poster (the more hands-off plan wins; on a tie a Plex label rule beats a tag rule, then the higher rule wins).`)
   if (p.manual && r.rules.length) lines.push(`Matches rule ${r.rules.join(', ')}, but a plan set by hand beats rules.`)
   return lines.join('\n')
 }
@@ -445,7 +445,7 @@ function report(items: T[]) {
 function keepTip(r: Row): string {
   return r.plan.mode === 'mediux' || r.plan.mode === 'mediux_overlay'
     ? 'Keep the poster you sent. MediUX still does the seasons and title cards. Resume plan in the editor undoes it.'
-    : 'Keep the poster you sent: the plan is set by hand to Keep server poster. Back to rules in the plan menu undoes it.'
+    : 'Keep the poster you sent: the plan is set by hand to Don\'t touch. Back to rules in the plan menu undoes it.'
 }
 
 // Ticked rows.

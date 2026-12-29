@@ -205,7 +205,7 @@ def api_cleanup_scan(history_days: int = Query(180, ge=1)):
     categories.append({
         "id": "clean_base",
         "label": "Clean base posters",
-        "description": "Other apps' posters kept for Overlay only titles that are no longer in your library.",
+        "description": "Other apps' posters kept for Server's poster + overlays titles that are no longer in your library.",
         "kind": "files",
         "count": len(clean_orphans),
         "bytes": _dir_size(clean_orphans),

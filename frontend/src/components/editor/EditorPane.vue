@@ -2906,7 +2906,7 @@ watch(
         <div class="preview-main">
           <div class="preview-header-row">
             <div class="preview-label">
-              Preview<span v-if="mxShowing" class="status-badge" title="The poster MediUX sends for this title"> MediUX</span><span v-if="overlayOnly" class="status-badge" title="Overlay only: the selected preset's overlays drawn on the poster that's on the server now"> Overlay only</span>
+              Preview<span v-if="mxShowing" class="status-badge" title="The poster MediUX sends for this title"> MediUX</span><span v-if="overlayOnly" class="status-badge" title="Server's poster + overlays: the selected preset's overlays drawn on the poster that's on the server now"> Server's poster + overlays</span>
               <button type="button" class="mobile-preview-toggle" @click="toggleMobilePreview">{{ mobilePreviewSmall ? 'Larger' : 'Smaller' }}</button>
               <span v-if="loading" class="status-badge">Rendering...</span>
               <span v-else-if="lastPreview && previewDirty" class="status-badge stale" title="Settings changed since this render. It re-renders on its own after a moment; click Preview if it does not.">Not up to date</span>

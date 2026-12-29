@@ -380,7 +380,7 @@ def api_poster_drift_resend(server_id: str, rating_key: str, asset: str = "poste
     if asset == "poster":
         mode, season_index = poster_drift.poster_mode_for(server_id, rating_key)
         if mode == "leave_alone":
-            raise HTTPException(409, "This title is set to Leave alone, so Simposter doesn't put its poster back.")
+            raise HTTPException(409, "This title is set to Don't touch, so Simposter doesn't put its poster back.")
         if mode == "overlay_only":
             # Overlay-only: the server's poster is the other app's; keep it as
             # the clean copy and draw the overlays on it again.

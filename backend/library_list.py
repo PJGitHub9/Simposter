@@ -64,13 +64,7 @@ CARD_LABELS = {
     "made": "Made in Simposter",
     "server": "Server's title cards",
 }
-MODE_LABELS = {
-    "full": "Simposter design",
-    "overlay_only": "Keep the server's poster, add overlays",
-    "leave_alone": "Don't touch (keep the server's poster)",
-    "mediux": "MediUX, no overlays",
-    "mediux_overlay": "MediUX, with overlays",
-}
+from .plan_names import MODE_NAMES as MODE_LABELS  # noqa: E402
 
 
 def _chunks(values: List[Any]) -> Iterable[List[Any]]:
@@ -516,7 +510,7 @@ def keep_mine(server_id: str, library_id: Optional[str], media_type: str,
     if to_leave:
         plan_set = poster_mode.set_manual(gid, media_type, to_leave, "leave_alone", set_by="list")
         skipped += len(to_leave) - plan_set
-    logger.info("[LIST] Keep mine: %d kept in MediUX, %d set to Keep server poster, %d skipped",
+    logger.info("[LIST] Keep mine: %d kept in MediUX, %d set to Don't touch, %d skipped",
                 kept, plan_set, skipped)
     return {"kept": kept, "plan_set": plan_set, "skipped": skipped}
 

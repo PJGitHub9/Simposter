@@ -677,7 +677,7 @@ const timezones = computed(() => {
             <input v-model="newCreator" type="text" placeholder="MediUX username" @keydown.enter.prevent="addCreator" />
             <button type="button" class="secondary" :disabled="!newCreator.trim()" @click="addCreator">Add</button>
           </div>
-          <span class="help-text" title="Titles keep retrying until they get the highest-ranked creator available. Retrying needs &quot;Retry until the preset can be met&quot; on (Settings → Automation).">Up to 5, best first. Their sets are tried first. With none listed, MediUX (auto pick) takes each title's most popular set.</span>
+          <span class="help-text" title="Titles keep retrying until they get the highest-ranked creator available. Retrying needs &quot;Retry until the preset can be met&quot; on (Settings → Automation).">Up to 5, best first. Their sets are tried first. With none listed, MediUX takes each title's most popular set.</span>
           <span v-if="mdxRanking.length && mediuxNotFirst" class="help-text mdx-warning">MediUX has to come before the other sources for these to be used (Advanced → API Source Priority).</span>
           <label class="mdx-unranked">
             <input v-model="retryUnranked" type="checkbox" />
@@ -689,7 +689,7 @@ const timezones = computed(() => {
             <input v-model="switchToRanked" type="checkbox" />
             <span>
               Switch followed sets to a higher-ranked creator
-              <span class="help-text">When a creator higher in this list than the one a title follows posts a set for it, the nightly check imports that set and follows it instead, and you get a notification. Creators not in this list are never switched to. Pieces you stopped or changed by hand and title cards you picked by hand stay as they are. Anything the new set doesn't have stays on the old set, or gets the show's Batch Edit fill, until the new creator adds it. MediUX (auto pick) titles already work this way.</span>
+              <span class="help-text">When a creator higher in this list than the one a title follows posts a set for it, the nightly check imports that set and follows it instead, and you get a notification. Creators not in this list are never switched to. Pieces you stopped or changed by hand and title cards you picked by hand stay as they are. Anything the new set doesn't have stays on the old set, or gets the show's Batch Edit fill, until the new creator adds it. MediUX titles already work this way.</span>
             </span>
           </label>
           <label class="mdx-unranked mdx-switch mdx-switch-sub" :class="{ 'mdx-off': !switchToRanked }">
@@ -700,7 +700,7 @@ const timezones = computed(() => {
             </span>
           </label>
           <div class="input-with-button mdx-check">
-            <span class="help-text">Followed sets and MediUX (auto pick) titles are checked every night around 4 AM.</span>
+            <span class="help-text">Followed sets and MediUX titles are checked every night around 4 AM.</span>
             <button type="button" class="secondary" :disabled="mdxChecking" @click="checkMediuxNow">
               {{ mdxChecking ? 'Starting...' : 'Check now' }}
             </button>

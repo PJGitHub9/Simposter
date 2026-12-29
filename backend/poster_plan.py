@@ -513,13 +513,7 @@ def last_send(server_id: str, rating_key: str) -> Optional[Dict[str, Any]]:
         return None
 
 
-_PLAN_NAMES = {
-    "full": "Simposter design",
-    "overlay_only": "the server's poster with overlays",
-    "leave_alone": "Don't touch",
-    "mediux": "MediUX, no overlays",
-    "mediux_overlay": "MediUX, with overlays",
-}
+from .plan_names import MODE_NAMES as _PLAN_NAMES  # noqa: E402
 
 
 def rule_contest(group_id: str, media_type: str, key, mode: str, reason: str) -> str:

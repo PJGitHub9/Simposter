@@ -237,7 +237,7 @@ function onCardWaiting(v: string) {
           <select :value="plan.backdrop.source" aria-label="Backdrop from" @change="onBackdropSource(val($event))">
             <option value="design" :disabled="!(backdropPresets || []).length">Simposter design</option>
             <option value="tmdb">TMDb (first textless)</option>
-            <option value="mediux">MediUX (auto pick)</option>
+            <option value="mediux">MediUX</option>
             <option value="server">Keep the server's</option>
           </select>
           <div class="ap-sub">
@@ -307,7 +307,7 @@ function onCardWaiting(v: string) {
           <span class="ap-label">From</span>
           <select :value="card.source" aria-label="Title cards from" :disabled="mediuxPoster" :title="mediuxPoster ? 'With MediUX posters, title cards come from MediUX too' : ''" @change="onCardSource(val($event))">
             <option value="design">Simposter design</option>
-            <option value="mediux">MediUX (auto pick)</option>
+            <option value="mediux">MediUX</option>
             <option value="server">Keep the server's</option>
           </select>
           <div class="ap-sub">

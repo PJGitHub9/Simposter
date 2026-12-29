@@ -4836,7 +4836,7 @@ watch(tmdbId, () => {
           <div class="preview-header-row">
             <div class="preview-label">
               <div class="preview-title-row">
-                <span>Preview<span v-if="mxShowing" class="status-badge" title="The poster MediUX sends for this piece"> MediUX</span><span v-if="overlayOnly" class="status-badge" title="Overlay only: the selected preset's overlays drawn on the poster that's on the server now"> Overlay only</span></span>
+                <span>Preview<span v-if="mxShowing" class="status-badge" title="The poster MediUX sends for this piece"> MediUX</span><span v-if="overlayOnly" class="status-badge" title="Server's poster + overlays: the selected preset's overlays drawn on the poster that's on the server now"> Server's poster + overlays</span></span>
                 <button type="button" class="mobile-preview-toggle" @click="toggleMobilePreview">{{ mobilePreviewSmall ? 'Larger' : 'Smaller' }}</button>
               </div>
               <div v-if="currentSeason" class="current-season-label">{{ currentSeason.title }}</div>

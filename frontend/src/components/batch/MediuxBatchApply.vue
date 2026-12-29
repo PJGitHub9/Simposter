@@ -114,7 +114,7 @@ const START_OVER_HELP = computed(() => props.mediaType === 'tv'
 const startOverOn = computed(() => startOver.value && fillOn.value)
 // Start over needs a fill; without one, titles that follow a set are left alone.
 watch(fillOn, on => { if (!on && before.value === 'startover') before.value = 'skip' })
-// pr-116 edits: titles on MediUX (auto pick) are left alone unless ticked,
+// pr-116 edits: titles on MediUX are left alone unless ticked,
 // and with your creator order, gaps can come from your other creators first.
 const includeAutoPick = ref(START.includeAutoPick)
 const fillOthers = ref(START.fillOthers)
@@ -343,7 +343,7 @@ defineExpose({ run, openGuide, canRun, running, done, total, nowLine, shortLine,
     <div v-if="showAll" class="mba-all">
     <p class="bt-note mba-small">
       Following keeps one set per title. To have each piece come from your best-ranked creator that has it, and move up
-      when a better one posts it, set the library's or the title's poster plan to MediUX (auto pick) instead.
+      when a better one posts it, set the library's or the title's poster plan to MediUX instead.
     </p>
 
     <fieldset class="bt-group" :disabled="running">
@@ -487,7 +487,7 @@ defineExpose({ run, openGuide, canRun, running, done, total, nowLine, shortLine,
       <p v-if="source === 'ranking' && !startOverOn" class="bt-sub bt-indent">{{ replaceBlocked || "They get the fill above, then wait for your creators. Title cards you picked by hand are kept." }}</p>
       <label class="bt-check">
         <input v-model="includeAutoPick" type="checkbox" />
-        Include titles on MediUX (auto pick)
+        Include titles on MediUX
       </label>
       <p class="bt-sub bt-indent">{{ includeAutoPick ? 'They follow the set from now on, instead of auto pick.' : 'Left as they are: auto pick already sends each piece from your best-ranked creator.' }}</p>
     </fieldset>

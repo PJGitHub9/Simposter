@@ -1518,7 +1518,7 @@ onMounted(async () => {
         </label>
         <p class="bt-sub">
           <template v-if="selectedOverlayOnlyCount > 0">{{ selectedOverlayOnlyCount }} selected title{{ selectedOverlayOnlyCount === 1 ? ' is' : 's are' }} Server poster + overlays: the preset's overlays are drawn on their current poster, and no new poster is made. </template>
-          <template v-if="selectedLeaveAloneCount > 0">{{ selectedLeaveAloneCount }} selected title{{ selectedLeaveAloneCount === 1 ? ' is' : 's are' }} Keep server poster or MediUX ({{ includeLeaveAlone ? 'processed because the box above is ticked' : 'skipped unless you tick the box above' }}).</template>
+          <template v-if="selectedLeaveAloneCount > 0">{{ selectedLeaveAloneCount }} selected title{{ selectedLeaveAloneCount === 1 ? ' is' : 's are' }} Don't touch or MediUX ({{ includeLeaveAlone ? 'processed because the box above is ticked' : 'skipped unless you tick the box above' }}).</template>
           <template v-if="selectedFollowingCount > 0">{{ selectedFollowingCount }} selected title{{ selectedFollowingCount === 1 ? ' follows' : 's follow' }} a MediUX set for the poster (counted above by the plan the set gave {{ selectedFollowingCount === 1 ? 'it' : 'them' }}).</template>
         </p>
       </fieldset>

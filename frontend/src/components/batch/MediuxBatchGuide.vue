@@ -86,7 +86,7 @@ const lines = computed<string[]>(() => describeChoices(c, {
       <h3>Give {{ titleCount }} {{ titleCount === 1 ? kind.replace(/s$/, '') : kind }} a MediUX set</h3>
       <p v-if="!titleCount" class="g-warn">No {{ kind }} are selected yet. Close this, tick the {{ kind }} in the list, then walk through it again.</p>
       <p>Each selected title gets a creator's set and follows it, so their changes come in on their own. A few questions set up the import; you can check the form before pressing Import.</p>
-      <p class="g-note">Following keeps one set per title. If you'd rather have each piece from whichever of your ranked creators has it, and move up when a better one posts it, use Set poster plan… → MediUX (auto pick) instead. Nothing to import then.</p>
+      <p class="g-note">Following keeps one set per title. If you'd rather have each piece from whichever of your ranked creators has it, and move up when a better one posts it, use Set poster plan… → MediUX instead. Nothing to import then.</p>
     </template>
 
     <template v-else-if="step === 'whose'">
@@ -176,7 +176,7 @@ const lines = computed<string[]>(() => describeChoices(c, {
       <label class="g-opt" :class="{ off: !fillOn }"><input v-model="c.before" type="radio" value="startover" :disabled="!fillOn" />
         <span>Start over with these choices<span class="g-sub">{{ fillOn ? (isTv ? 'As if nothing was sent before. Title cards you picked by hand are kept.' : 'As if nothing was sent before.') : 'Needs a fill: go back and choose Fill it for now, or Fill it now and keep looking.' }}</span></span></label>
       <label class="g-opt"><input v-model="c.includeAutoPick" type="checkbox" />
-        <span>Include titles on MediUX (auto pick)<span class="g-sub">{{ c.includeAutoPick ? 'They follow the set from now on, instead of auto pick.' : 'Left alone: auto pick already sends each piece from your best-ranked creator.' }}</span></span></label>
+        <span>Include titles on MediUX<span class="g-sub">{{ c.includeAutoPick ? 'They follow the set from now on, instead of auto pick.' : 'Left alone: auto pick already sends each piece from your best-ranked creator.' }}</span></span></label>
     </template>
 
     <template v-else-if="step === 'overlays'">

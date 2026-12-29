@@ -51,7 +51,7 @@ const typeLabel = (t: string) => (t === 'tv' ? 'shows' : 'movies')
 const OPTIONS: { mode: FirstRunMode; title: string; desc: string }[] = [
   { mode: 'new_only', title: 'New titles only', desc: "Nothing that's already there is touched. Titles added later get posters in the libraries with Auto-send on." },
   { mode: 'full', title: 'Make posters for everything', desc: "Makes a poster for every title with this library's preset, on every server in the group." },
-  { mode: 'overlay_only', title: 'Overlays on the current posters', desc: "Keeps each title's own poster (from Kometa, Aura or anything else) and draws only the preset's overlays on it. Sets these titles to Overlay only." },
+  { mode: 'overlay_only', title: 'Overlays on the current posters', desc: "Keeps each title's own poster (from Kometa, Aura or anything else) and draws only the preset's overlays on it. Sets these titles to Server's poster + overlays." },
 ]
 </script>
 
@@ -95,7 +95,7 @@ const OPTIONS: { mode: FirstRunMode; title: string; desc: string }[] = [
     <p v-if="!groups.length" class="ob-hint-text">There are no library groups, so there is nothing to run.</p>
     <p class="ob-hint-text">
       The count is what has been scanned so far. The run waits for the library scan to finish first.
-      Titles set to Overlay only stay that way; new titles still get a full poster.
+      Titles set to Server's poster + overlays stay that way; new titles still get a full poster.
     </p>
   </div>
 </template>

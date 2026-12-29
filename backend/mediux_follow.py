@@ -1718,7 +1718,7 @@ def _remember_fill(server_id, library_id, media_type, tmdb_id, tvdb_id, title, p
         logger.debug("[MEDIUX_FOLLOW] Couldn't keep the fill choice for tmdb %s: %s", tmdb_id, e)
 
 
-AUTO_PICK_LEFT = "Uses MediUX (auto pick); left as is"
+AUTO_PICK_LEFT = "Uses MediUX; left as is"
 
 
 def _auto_pick(server_id: str, library_id: str, media_type: str, tmdb_id: int, tvdb_id) -> bool:

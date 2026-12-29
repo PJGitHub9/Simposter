@@ -104,7 +104,7 @@ const lines = computed<string[]>(() => {
     const until = waitingValue.value === 'server' ? 'the poster on the server stays'
       : `${nameOf(props.posterPresets, waitingValue.value)} makes one`
     const ov = po.overlays ? `, with ${nameOf(props.posterPresets, overlayValue.value)}'s overlays` : ''
-    out.push(`Posters: MediUX (auto pick), from your best-ranked creator that has one${ov}. Until one of them does, ${until}. A better-ranked creator's poster replaces it later.`)
+    out.push(`Posters: MediUX, from your best-ranked creator that has one${ov}. Until one of them does, ${until}. A better-ranked creator's poster replaces it later.`)
   } else {
     out.push(`Posters: the server keeps its own${po.overlays ? `, with ${nameOf(props.posterPresets, overlayValue.value)}'s overlays drawn on it` : ', untouched'}.`)
   }
@@ -117,14 +117,14 @@ const lines = computed<string[]>(() => {
     const tc = p.value.titlecard
     const ccOv = tc.source === 'mediux' && tc.mediuxOverlayPresetId ? `, with ${nameOf(props.cardPresets, tc.mediuxOverlayPresetId)}'s overlays` : ''
     out.push(tc.source === 'mediux'
-      ? `Title cards: MediUX (auto pick)${ccOv}. Until a creator has one, ${cardWaiting.value ? `${nameOf(props.cardPresets, cardWaiting.value)} makes it` : 'the server keeps its own'}.`
+      ? `Title cards: MediUX${ccOv}. Until a creator has one, ${cardWaiting.value ? `${nameOf(props.cardPresets, cardWaiting.value)} makes it` : 'the server keeps its own'}.`
       : tc.source === 'design'
         ? `Title cards: made with ${nameOf(props.cardPresets, tc.presetId) || 'a title card preset (pick one)'}${tc.auto ? ' for new episodes' : ', only when you make them'}.`
         : `Title cards: the server keeps its own${tc.overlays ? `, with ${nameOf(props.cardPresets, tc.overlayPresetId)}'s overlays` : ''}.`)
   }
   const bd = p.value.backdrop
   out.push(bd.source === 'server' || !bd.auto ? 'Backdrop: left as the server has it.'
-    : bd.source === 'mediux' ? `Backdrop: MediUX (auto pick), else ${bd.waiting === 'server' ? 'the server keeps its own'
+    : bd.source === 'mediux' ? `Backdrop: MediUX, else ${bd.waiting === 'server' ? 'the server keeps its own'
       : bd.waiting === 'design' && bd.presetId ? `made with ${nameOf(props.backdropPresets || [], bd.presetId)}` : 'TMDb\'s textless one'}.`
       : bd.source === 'design' ? `Backdrop: made with ${nameOf(props.backdropPresets || [], bd.presetId) || 'a backdrop preset (pick one)'}.`
       : 'Backdrop: TMDb\'s first textless one.')
@@ -160,7 +160,7 @@ const lines = computed<string[]>(() => {
         </select>
       </div>
       <label class="g-opt"><input type="radio" :checked="p.poster.source === 'mediux'" @change="setPoster('mediux')" />
-        <span>MediUX (auto pick)<span class="g-sub">Each poster{{ isTv ? ', season poster and title card' : '' }} comes from your best-ranked MediUX creator that has it, and moves up when a better one posts it.</span></span></label>
+        <span>MediUX<span class="g-sub">Each poster{{ isTv ? ', season poster and title card' : '' }} comes from your best-ranked MediUX creator that has it, and moves up when a better one posts it.</span></span></label>
       <p v-if="p.poster.source === 'mediux' && !mediuxOn" class="g-warn">MediUX is off (Settings → Sources), so every title gets the "If missing" choice on the next screen.</p>
       <p v-else-if="p.poster.source === 'mediux' && !ranking.length" class="g-note">No creators are ranked yet (Settings → Sources), so each title takes its most popular MediUX set.</p>
       <label class="g-opt"><input type="radio" :checked="p.poster.source === 'server'" @change="setPoster('server')" />
@@ -212,7 +212,7 @@ const lines = computed<string[]>(() => {
     <template v-else-if="step === 'cards'">
       <h3>Title cards (each episode's picture)</h3>
       <template v-if="p.poster.source === 'mediux'">
-        <p>With MediUX (auto pick) posters, title cards come from your MediUX creators too.</p>
+        <p>With MediUX posters, title cards come from your MediUX creators too.</p>
       </template>
       <template v-else>
         <label class="g-opt"><input type="radio" :checked="p.titlecard.source === 'design'" @change="setCards('design')" />
@@ -228,7 +228,7 @@ const lines = computed<string[]>(() => {
           <input type="checkbox" :checked="!!p.titlecard.auto" @change="plan = withPiece(plan, 'titlecard', { auto: chk($event) })" />
           <span>Make them automatically for new shows and episodes</span></label>
         <label class="g-opt"><input type="radio" :checked="p.titlecard.source === 'mediux'" @change="setCards('mediux')" />
-          <span>MediUX (auto pick)<span class="g-sub">Each episode gets your best-ranked creator's card, checked daily.</span></span></label>
+          <span>MediUX<span class="g-sub">Each episode gets your best-ranked creator's card, checked daily.</span></span></label>
         <label class="g-opt"><input type="radio" :checked="p.titlecard.source === 'server'" @change="setCards('server')" />
           <span>Keep the server's<span class="g-sub">Each episode keeps its own picture. Simposter can draw a title card preset's overlays on it.</span></span></label>
         <div v-if="p.titlecard.source === 'server'" class="g-row">
@@ -272,7 +272,7 @@ const lines = computed<string[]>(() => {
             : { source: val($event), presetId: null })">
             <option value="design" :disabled="!(backdropPresets || []).length">Simposter design</option>
             <option value="tmdb">TMDb (first textless)</option>
-            <option value="mediux">MediUX (auto pick)</option>
+            <option value="mediux">MediUX</option>
           </select>
         </div>
         <div v-if="p.backdrop.auto && p.backdrop.source === 'design'" class="g-row">
@@ -319,7 +319,7 @@ const lines = computed<string[]>(() => {
       <label v-if="isTv" class="g-opt"><input type="checkbox" :checked="p.fillFollowedGaps" @change="plan = { ...plan, fillFollowedGaps: chk($event) }" />
         <span>Fill new seasons and episodes the set doesn't have yet<span class="g-sub">They're made with your presets until the creator adds theirs, then replaced. Shows you imported with Batch Edit and a Fill with choice use that choice instead.</span></span></label>
       <label v-if="anyMediux" class="g-opt"><input type="checkbox" :checked="!!p.oneCreator" @change="plan = { ...plan, oneCreator: chk($event) }" />
-        <span>For MediUX (auto pick), keep a title's pieces from one creator when possible<span class="g-sub">Off: each piece comes from your best-ranked creator that has it, so one show can mix creators.</span></span></label>
+        <span>For MediUX, keep a title's pieces from one creator when possible<span class="g-sub">Off: each piece comes from your best-ranked creator that has it, so one show can mix creators.</span></span></label>
     </template>
 
     <template v-else-if="step === 'rules'">

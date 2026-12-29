@@ -138,7 +138,7 @@ export type LibraryGroup = {
   autoGeneratePresetId?: string | null
   autoGenerateTemplateId?: string | null
   labelsToRemove?: string[]
-  posterModeRules?: PosterModeRule[]  // Poster modes: label/tag rules giving matching titles Overlay only / Leave alone
+  posterModeRules?: PosterModeRule[]  // Poster modes: label/tag rules giving matching titles another poster plan
   // v1.9.80: what webhooks and auto-generate send for a new title (backend/auto_extras.py)
   autoSendPoster?: boolean  // default true
   autoSendBackdrop?: boolean

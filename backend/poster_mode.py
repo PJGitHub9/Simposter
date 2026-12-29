@@ -282,7 +282,7 @@ def automatic_mode(mode: str, reason: str, followed: Optional[str]) -> Tuple[str
     if mode == "full" and followed:
         return followed, "following a MediUX set"
     if mode in MEDIUX_MODES:
-        return followed or "leave_alone", "MediUX (auto pick)"
+        return followed or "leave_alone", "MediUX"
     return mode, reason
 
 
@@ -329,8 +329,7 @@ def infer_is_tv(rating_key: str) -> bool:
 
 RULE_SOURCES = ("plex_label", "arr_tag")
 _ARR_REASONS = ("radarr tag", "sonarr tag")
-_MODE_NAMES = {"overlay_only": "Overlay only", "leave_alone": "Leave alone", "full": "Full",
-               "mediux": "MediUX (auto pick)", "mediux_overlay": "MediUX (auto pick) + overlays"}
+from .plan_names import MODE_NAMES as _MODE_NAMES  # noqa: E402
 # Leave alone wins over the others; among equals the earlier rule wins.
 # "full" (v1.9.89): a rule can say Simposter design, usually with its own
 # preset. It ranks below the others, so Keep server poster or MediUX still win.

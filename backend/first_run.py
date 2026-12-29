@@ -345,7 +345,7 @@ def _run(choices: List[dict], backup: Optional[Dict[str, Any]] = None) -> None:
                         continue
                     n = poster_mode.set_manual(group["id"], group.get("mediaType") or "movie", titles, "overlay_only",
                                                set_by="wizard")
-                    logger.info("[FIRST_RUN] %s: %d title(s) set to Overlay only", group.get("name"), n)
+                    logger.info("[FIRST_RUN] %s: %d title(s) set to Server's poster + overlays", group.get("name"), n)
                 req, is_tv = _build_request(group, preset_id, template_id, keys)
                 _set(i, state="running", total=len(keys))
                 _remember()
