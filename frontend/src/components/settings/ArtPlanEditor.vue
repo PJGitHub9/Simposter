@@ -21,7 +21,9 @@ const props = withDefaults(defineProps<{
   backdropPresets?: Ref[]
   // v2.2.0-beta.12: false when no server of this library takes thumb art.
   hasThumb?: boolean
-}>(), { hasThumb: true, backdropPresets: undefined })
+  // v2.2.0 release 3: the first-run wizard shows only the poster's plan box.
+  posterOnly?: boolean
+}>(), { hasThumb: true, backdropPresets: undefined, posterOnly: false })
 const emit = defineEmits<{ (e: 'update:modelValue', plan: ArtPlan): void }>()
 
 const plan = computed(() => props.modelValue)
@@ -200,7 +202,7 @@ function onCardWaiting(v: string) {
       </section>
 
       <!-- Season posters (TV) -->
-      <section v-if="isTv" class="ap-piece">
+      <section v-if="isTv && !posterOnly" class="ap-piece">
         <header class="ap-head">
           <span class="ap-title">Season posters</span>
         </header>
@@ -226,7 +228,7 @@ function onCardWaiting(v: string) {
       </section>
 
       <!-- Backdrop -->
-      <section class="ap-piece">
+      <section v-if="!posterOnly" class="ap-piece">
         <header class="ap-head">
           <span class="ap-title" title="The wide background behind a title. Every server uses it: Plex, Jellyfin, Emby and Silo.">Backdrop <span class="ap-note">All servers</span></span>
           <label class="ap-auto" title="Send it automatically when Radarr or Sonarr adds a new title" :class="{ off: plan.backdrop.source === 'server' }">
@@ -264,7 +266,7 @@ function onCardWaiting(v: string) {
       </section>
 
       <!-- Thumb art -->
-      <section v-if="hasThumb" class="ap-piece">
+      <section v-if="hasThumb && !posterOnly" class="ap-piece">
         <header class="ap-head">
           <span class="ap-title" :title="'The wide tile Jellyfin and Emby show in rows.' + (hasPlex ? ' Plex has none.' : '') + (hasSilo ? ' Silo shows its backdrop, or this thumb art when it takes thumb art as its backdrop (Settings → Media Servers).' : '')">Thumb art <span class="ap-note">Jellyfin, Emby</span></span>
           <label class="ap-auto" title="Send it automatically when Radarr or Sonarr adds a new title" :class="{ off: plan.thumb.source === 'server' }">
@@ -298,7 +300,7 @@ function onCardWaiting(v: string) {
       </section>
 
       <!-- Title cards -->
-      <section v-if="isTv" class="ap-piece">
+      <section v-if="isTv && !posterOnly" class="ap-piece">
         <header class="ap-head">
           <span class="ap-title">Title cards</span>
           <label class="ap-auto" title="Send them automatically when Sonarr adds a new show or episode" :class="{ off: card.source === 'server' || mediuxPoster }">
@@ -350,7 +352,7 @@ function onCardWaiting(v: string) {
     </div>
 
     <!-- Options -->
-    <div class="ap-options">
+    <div v-if="!posterOnly" class="ap-options">
       <label class="ap-check" title="Radarr's and Sonarr's webhook tells Simposter about a new title straight away. Tick this for a library they don't manage, or as a backup if a webhook is missed.">
         <input type="checkbox" :checked="plan.scan" @change="set({ scan: chk($event) })" />
         Also check for new titles when a library scan runs

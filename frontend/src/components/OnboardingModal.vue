@@ -50,7 +50,7 @@ const isRerun = settings.onboardingCompleted.value
 // 'servers' picks any combination of Plex/Jellyfin/Emby; 'connect' then shows
 // one identical section per picked server (all three treated the same), and
 // 'libraries' lists every connected server's libraries together.
-const STEPS = ['welcome', 'servers', 'connect', 'libraries', 'groups', 'apikeys', 'look', 'arr', 'grouprules', 'extras', 'posterapi', 'automation', 'performance', 'notifications', 'firstrun', 'finish'] as const
+const STEPS = ['welcome', 'servers', 'connect', 'libraries', 'groups', 'apikeys', 'look', 'arr', 'grouprules', 'extras', 'posterapi', 'automation', 'notifications', 'firstrun', 'finish'] as const
 type Step = typeof STEPS[number]
 const step = ref<Step>('welcome')
 
@@ -1118,7 +1118,9 @@ const goNextInner = async () => {
   }
   if (step.value === 'libraries') buildGroupDraft()
   if (step.value === 'groups') await saveGroups()
-  if (step.value === 'performance') await saveSettings()
+  // v2.2.0 release 3: the Performance step is gone (its defaults stay, and
+  // Settings has them), so the wizard's settings save when Automation is left.
+  if (step.value === 'automation') await saveSettings()
   if (step.value === 'notifications') {
     // Save notification prefs, then auto-import the default preset in the background
     settings.notifications.value = {
@@ -1167,7 +1169,7 @@ const goBack = () => {
 const markOnboardingDone = async (saveWizardSettings = true) => {
   try {
     // Defense-in-depth: saveSettings() (above) is only ever triggered from
-    // ONE specific step-transition (`if (step.value === 'performance')` in
+    // ONE specific step-transition (`if (step.value === 'automation')` in
     // goNext()) -- if that exact moment is ever missed for any reason (an
     // odd navigation path, a step-index edge case, etc.), the wizard's real
     // collected automation/performance/Plex/library-group fields never make
@@ -1914,64 +1916,6 @@ onMounted(() => {
 
           <div class="ob-actions">
             <button class="ob-btn-ghost" @click="goBack">Back</button>
-            <button class="ob-btn-primary" @click="goNext">Next</button>
-          </div>
-        </template>
-
-        <!-- ── Performance ── -->
-        <template v-else-if="step === 'performance'">
-          <div class="ob-icon">⚡</div>
-          <h2 class="ob-title">Performance</h2>
-          <p class="ob-sub">Set rendering defaults. These can be changed any time in Settings → Performance.</p>
-          <div class="ob-form">
-            <div class="ob-field-group">
-              <div class="ob-field-label">When Simposter already made this poster</div>
-              <div class="ob-field-desc">For automatic sends only.</div>
-              <div class="ob-toggle-group">
-                <button class="ob-toggle-btn" :class="{ active: existingContentMode === 'regenerate' }" @click="existingContentMode = 'regenerate'">
-                  <span class="ob-toggle-icon">🔄</span>
-                  <div><div class="ob-toggle-name">Make it again</div></div>
-                </button>
-                <button class="ob-toggle-btn" :class="{ active: existingContentMode === 'resend' }" @click="existingContentMode = 'resend'">
-                  <span class="ob-toggle-icon">📤</span>
-                  <div><div class="ob-toggle-name">Send the saved copy (faster)</div></div>
-                </button>
-              </div>
-            </div>
-            <div class="ob-field-group">
-              <div class="ob-field-label">Concurrent renders</div>
-              <div class="ob-field-desc">Posters generated in parallel during batch runs (1–4).</div>
-              <div class="ob-slider-row">
-                <input v-model.number="concurrentRenders" type="range" min="1" max="4" class="ob-slider" />
-                <span class="ob-slider-val">{{ concurrentRenders }}</span>
-              </div>
-            </div>
-            <div class="ob-field-group">
-              <div class="ob-field-label">Output format</div>
-              <div class="ob-field-desc">File format for generated posters. JPEG is recommended for Plex compatibility.</div>
-              <div class="ob-seg">
-                <button class="ob-seg-btn" :class="{ active: outputFormat === 'jpg' }" @click="outputFormat = 'jpg'">JPEG</button>
-                <button class="ob-seg-btn" :class="{ active: outputFormat === 'png' }" @click="outputFormat = 'png'">PNG</button>
-                <button class="ob-seg-btn" :class="{ active: outputFormat === 'webp' }" @click="outputFormat = 'webp'">WebP</button>
-              </div>
-            </div>
-            <div v-if="outputFormat === 'jpg'" class="ob-field-group">
-              <div class="ob-field-label">JPEG quality <span class="ob-quality-val">{{ jpgQuality }}</span></div>
-              <div class="ob-slider-row">
-                <input v-model.number="jpgQuality" type="range" min="60" max="100" class="ob-slider" />
-                <span class="ob-slider-val">{{ jpgQuality }}</span>
-              </div>
-            </div>
-            <div v-if="outputFormat === 'webp'" class="ob-field-group">
-              <div class="ob-field-label">WebP quality <span class="ob-quality-val">{{ webpQuality }}</span></div>
-              <div class="ob-slider-row">
-                <input v-model.number="webpQuality" type="range" min="60" max="100" class="ob-slider" />
-                <span class="ob-slider-val">{{ webpQuality }}</span>
-              </div>
-            </div>
-          </div>
-          <div class="ob-actions">
-            <button class="ob-btn-ghost" @click="goBack">Back</button>
             <button class="ob-btn-primary" :disabled="saving" @click="goNext">
               <span v-if="saving" class="ob-spinner" />
               {{ saving ? 'Saving...' : 'Next' }}
@@ -1983,12 +1927,12 @@ onMounted(() => {
         <template v-else-if="step === 'notifications'">
           <div class="ob-icon">🔔</div>
           <h2 class="ob-title">Notifications</h2>
-          <p class="ob-sub">Get notified when posters are generated via Discord, Slack, email, or 70+ services through Apprise.</p>
+          <p class="ob-sub">Get notified when posters are made, through Apprise. It sends to Discord, Slack, Telegram, email and 70+ other services.</p>
 
           <div class="ob-switch-row" @click="wantsNotifications = !wantsNotifications">
             <div class="ob-switch-body">
               <div class="ob-switch-label">Enable notifications?</div>
-              <div class="ob-switch-desc">Uses Apprise — supports Discord, Slack, Telegram, email, and 70+ more via URL schemes.</div>
+              <div class="ob-switch-desc">Paste an Apprise URL for each place to send to. A Discord webhook URL works as it is.</div>
             </div>
             <div class="ob-switch" :class="{ on: wantsNotifications }"><div class="ob-switch-thumb" /></div>
           </div>
