@@ -1,5 +1,26 @@
 # Changelog
 
+## v2.2.0-beta.30 (2026-12-29)
+
+Brings over v2.1.24 from dev (PR 130 by Xornop; its notes follow). Where it met this branch's own changes, both were kept:
+
+- Making title cards still draws several cards at once and sends each to every server at the same time (beta.14), and History still keeps their small pictures (beta.28). Each card now picks its picture as dev does: the TMDb still, else the episode's own image on the media server, else the picture its last card was drawn on, else Jellyfin's or Emby's online lookup, and only then the show's backdrop. A server picture that can't be read falls back to the backdrop. The server's records of sent cards are read once per run, before the cards are drawn.
+- The title window's preview and the cards keep this branch's season names ({season name}).
+- A TV batch run that fails on the series poster is still listed as failed (beta.12), and a show drawn on the server's own poster (no TMDb key) doesn't take a MediUX set for its seasons.
+- Docs: the full backup size note went to History, backups and tools (the old Backups page is a "moved" note here); the title card note on "Don't touch" shows keeps this branch's plan name.
+
+## v2.1.24 (2026-12-29)
+
+Merges PR 130 by Xornop (thank you!).
+
+### Fixed
+- **Title cards without a TMDb key use the episode stills**: with no TMDb key (or no still on TMDb), Batch Edit and the title window drew every card on the show's backdrop and so replaced the stills the server had. A card is now drawn on the episode's own image on the media server, else the picture its last card was drawn on (kept in the new `title_card_sent.still` column), else the one Jellyfin or Emby finds online (`/Items/{id}/RemoteImages`), and only then on the backdrop. A card Simposter made is never taken for a still, and overlays Simposter drew on the server's image aren't drawn over again. The log says what a show's cards were drawn on. If that picture can't be downloaded (say a dead link from Jellyfin's online lookup), the card falls back to the backdrop. The title window's preview looks at every server that has the show, as making the cards does.
+- **Overlay Refresh uses a title card image replaced on the server**: after a metadata refresh put the server's own still back, a card made with a preset was still counted as Simposter's, so no overlay was drawn on the new image. It's now compared with what was sent, and a replaced image gets the overlays when the show's plan draws them on the server's cards. Re-send all still sends Simposter's own card again.
+- **Batch Edit works for shows without a TMDb key**: the poster pick, preview and render failed with "TMDB_API_KEY not set". A show and each of its seasons now draw on the media server's own poster, as movies have since v2.1.15. A season's preview no longer takes its Jellyfin id for a Plex one.
+- **Maintainerr on title cards and season posters**: the show is also found by its own id on the media server, so its leaving date no longer goes missing when the TMDb/TVDB ids differ.
+- **Full backup size estimate**: it comes from the real file sizes in the last backup, per title, season and title card, instead of a fixed guess.
+- **Presets**: the Logo tag says "No logo" when a preset's logo is off, instead of "Any".
+
 ## v2.2.0-beta.29 (2026-12-29)
 
 ### Fixed

@@ -2,6 +2,7 @@
 kept once and never overwritten, restored per title / library / all, and the
 setup's existing-titles run waits for it."""
 import io
+import shutil
 import time
 from unittest import mock
 
@@ -161,6 +162,7 @@ def test_bad_copy_ids_are_refused():
 
 def test_estimate_counts_titles_seasons_and_cards():
     from contextlib import ExitStack
+    shutil.rmtree(full_copy.root(), ignore_errors=True)  # the other tests' copies
     with ExitStack() as st:
         for p in _patches(FakeClient()):
             st.enter_context(p)
@@ -171,6 +173,45 @@ def test_estimate_counts_titles_seasons_and_cards():
     assert with_cards["mb"] > without["mb"]
 
 
+def test_estimate_uses_the_sizes_of_the_last_copy():
+    from contextlib import ExitStack
+    shutil.rmtree(full_copy.root(), ignore_errors=True)  # the other tests' copies
+    mb = 1048576
+    # The library now: 10 shows of 3 seasons; the copy had one show of 1 season.
+    shows = [{"rating_key": f"n{i}", "title": f"Show {i}", "year": 2020, "server_id": "jf-1",
+              "seasons": [{"index": 1}, {"index": 2}, {"index": 3}]} for i in range(10)]
+    with ExitStack() as st:
+        for p in _patches(FakeClient()):
+            st.enter_context(p)
+        st.enter_context(mock.patch.object(
+            db, "get_cached_tv_shows", side_effect=lambda library_id=None: shows if library_id == "t1" else []))
+
+        def copy(copy_id, poster, season, cards):
+            base = full_copy.copy_dir(copy_id)
+            (base / "TV").mkdir(parents=True)
+            files = {"p.png": {"asset_type": "poster", "rating_key": "a", "size": (poster - 1) * mb},
+                     "l.png": {"asset_type": "logo", "rating_key": "a", "size": mb},
+                     "s.png": {"asset_type": "season", "rating_key": "a1", "show_key": "a", "season_index": 1,
+                               "size": season * mb}}
+            for n in range(cards):
+                files[f"c{n}.jpg"] = {"asset_type": "title_card", "rating_key": f"e{n}", "show_key": "a",
+                                      "season_index": 1, "episode": n, "size": mb}
+            full_copy._write_json(base / "TV" / "manifest.json", {"files": files})
+            full_copy._write_json(base / "copy.json", {
+                "id": copy_id, "state": "done", "title_cards": bool(cards),
+                "libraries": [{"key": "jf-1|t1", "folder": "TV", "titles": 1, "state": "done"}]})
+
+        def tv(with_cards):
+            return next(l for l in full_copy.estimate(with_cards)["libraries"] if l["library_id"] == "t1")["mb"]
+
+        copy("2099-01-01_000000", 4, 2, 5)
+        assert (tv(False), tv(True)) == (10 * 4 + 30 * 2, 10 * 4 + 30 * 2 + 30 * 5)
+        copy("2099-01-02_000000", 6, 3, 0)            # newer, without title cards: their size stays known
+        assert (tv(False), tv(True)) == (10 * 6 + 30 * 3, 10 * 6 + 30 * 3 + 30 * 5)
+        movies = next(l for l in full_copy.estimate()["libraries"] if l["library_id"] == "m1")
+        assert movies["mb"] == 4, movies               # never backed up: the rough sizes
+
+
 if __name__ == "__main__":
     _harness.run([
         test_copy_saves_every_kind_once_and_never_overwrites,
@@ -179,4 +220,5 @@ if __name__ == "__main__":
         test_existing_titles_run_waits_for_the_backup_and_skips_if_it_failed,
         test_bad_copy_ids_are_refused,
         test_estimate_counts_titles_seasons_and_cards,
+        test_estimate_uses_the_sizes_of_the_last_copy,
     ])

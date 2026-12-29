@@ -36,7 +36,11 @@ the overlays off puts the clean copies back on the next run.
 
 Cards Simposter made itself (a MediUX set, a title card preset) are left alone:
 they are in title_card_sent. Sending one of those to an episode drops its
-record here (forget(), called from title_cards._remember_sent).
+record here (forget(), called from title_cards._remember_sent). One made with a
+title card preset whose image was replaced on the server since (say by a
+metadata refresh) is the server's own card again when the show's plan draws
+overlays on those (_replaced_on_server). Re-send all doesn't look for that: it
+sends again what Simposter has.
 
 MediUX title cards with Simposter's overlays (pr-116 edits): a title card
 preset's overlays can be drawn on the cards Simposter takes from MediUX sets.
@@ -749,6 +753,25 @@ def _drifted(old_fp: Optional[str], data: bytes) -> bool:
         return True
 
 
+def _replaced_on_server(typ: str, server_id: str, ep: Dict[str, Any], sent: Dict[str, Any]) -> Optional[bytes]:
+    """The image the server has now, when it isn't the card Simposter made for
+    this episode any more; None when it is, or when that can't be told. Only
+    downloads it when the server's change stamp moved."""
+    from . import poster_drift, title_cards as tc
+    key, stamp = str(ep["key"]), ep.get("stamp") or None
+    if sent.get("origin") != "made" or not sent.get("fingerprint") or (stamp and stamp == sent.get("stamp")):
+        return None
+    data = tc.download(typ, server_id, key)
+    fp = poster_drift.fingerprint(data) if data else None
+    if not fp:
+        return None
+    if poster_drift.compare(sent["fingerprint"], fp)["drift"]:
+        return data
+    if stamp:
+        tc._set_stamp(server_id, key, stamp)  # our card, re-encoded or re-stamped
+    return None
+
+
 def process_show(show: Dict[str, Any], group_id: str, preset_id: Optional[str], mode: str = "apply",
                  force: bool = False, report: Optional[Callable[[Dict[str, Any]], None]] = None,
                  only: Optional[Set[str]] = None) -> Dict[str, int]:
@@ -796,7 +819,21 @@ def process_show(show: Dict[str, Any], group_id: str, preset_id: Optional[str], 
         if only is not None and key not in only:
             continue
         row = rows.get(key)
-        if key in own:
+        replaced: Optional[bytes] = None
+        if key in own and ids and mode != "remove" and not force:
+            try:
+                replaced = _replaced_on_server(typ, server_id, ep, own[key])
+            except Exception as e:
+                logger.debug("%s Couldn't compare %s on %s: %s", LOG, _label(show, ep), server_id, e)
+            if replaced is not None:
+                # The server's own card again: a new clean copy, not the design.
+                row = None
+                if mode == "apply":
+                    logger.info("%s %s on %s was replaced on the server: using that image", LOG, _label(show, ep),
+                                server_id)
+                    _delete(server_id, key)
+                    tc.forget_sent(server_id, key)
+        if key in own and replaced is None:
             # Simposter's own card (MediUX set or a title card preset); a
             # designed card with its preset's overlays is redrawn from its copy.
             # A MediUX card's preset is the show's choice now (it may change).
@@ -843,7 +880,9 @@ def process_show(show: Dict[str, Any], group_id: str, preset_id: Optional[str], 
 
             if mode == "check":
                 reason = ""
-                if row is None:
+                if replaced is not None:
+                    reason = "the image on the server changed" if want else ""
+                elif row is None:
                     reason = "new episode" if want else ""
                 elif not same_stamp and (want or ours):
                     reason = "the image on the server changed"
@@ -862,7 +901,7 @@ def process_show(show: Dict[str, Any], group_id: str, preset_id: Optional[str], 
             if same_stamp and clean_path(server_id, key) is not None:
                 base = _read_clean(server_id, key)
             else:
-                data = tc.download(typ, server_id, key)
+                data = replaced if replaced is not None else tc.download(typ, server_id, key)
                 if not data:
                     if row is None:
                         logger.debug("%s %s on %s: no image yet", LOG, label, server_id)
@@ -905,7 +944,9 @@ def process_show(show: Dict[str, Any], group_id: str, preset_id: Optional[str], 
             record.update(fingerprint=poster_drift.fingerprint(payload), stamp=None)
             _save(record)
             uploaded.append(key)
-            if row is None:
+            if replaced is not None:
+                reason = "new image on the server"
+            elif row is None:
                 reason = "overlays added"
             elif new_image:
                 reason = "new image on the server"

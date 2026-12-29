@@ -351,14 +351,18 @@ const toggleExpand = (key: string) => {
   expandedPresets.value = s
 }
 
+// Logo mode "No logo" wins: the preset may still hold a logo style from before.
+const logoChoice = (opts: Record<string, unknown>) =>
+  opts.logo_mode === 'none' ? 'none' : String(opts.logo_preference || opts.logo_mode || 'first')
+
 const logoLabel = (opts: Record<string, unknown>) => {
-  const mode = String(opts.logo_preference || opts.logo_mode || 'first')
+  const mode = logoChoice(opts)
   const map: Record<string, string> = { white: 'White', color: 'Color', first: 'Any', none: 'No logo', original: 'Original', stock: 'Stock' }
   return map[mode] || mode
 }
 
 const logoChipClass = (opts: Record<string, unknown>) => {
-  const mode = String(opts.logo_preference || opts.logo_mode || 'first')
+  const mode = logoChoice(opts)
   const map: Record<string, string> = { white: 'chip-white', color: 'chip-accent', none: 'chip-muted', first: 'chip-default', original: 'chip-default', stock: 'chip-default' }
   return map[mode] || 'chip-default'
 }

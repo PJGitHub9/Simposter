@@ -102,7 +102,8 @@ def _fill_maintainerr(ctx: Dict[str, Any], notes: Dict[str, str]) -> None:
             server = server[0] if isinstance(server, list) and server else server
             match = md.lookup_episode(ctx["episode_rating_key"], str(server or "") or None)
         if not match:
-            match = md.lookup(ctx.get("rating_key"), tmdb_id, tvdb_id, media_type)
+            match = md.lookup(ctx.get("rating_key"), tmdb_id, tvdb_id, media_type,
+                              show_key=ctx.get("show_rating_key"))
     except Exception as e:
         notes["removal_date"] = f"Maintainerr lookup failed: {e}"
         return

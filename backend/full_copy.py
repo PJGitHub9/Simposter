@@ -35,6 +35,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
@@ -52,7 +53,8 @@ _SERVER_ART = {
     "emby": {"logo", "backdrop", "thumb_art", "title_card"},
     "silo": {"logo", "backdrop", "title_card"},
 }
-# Rough sizes for the wizard's estimate (MB), from typical TMDb/Fanart art.
+# Rough sizes for the estimate (MB), from typical TMDb/Fanart art: for a library
+# no full backup has yet. After that its own files are measured (_measured).
 EST_MB = {"movie": 2.0, "show": 2.0, "season": 0.6, "episode": 0.3}
 EST_EPISODES_PER_SEASON = 10
 WORKERS = 4
@@ -156,15 +158,61 @@ def _items(lib: Dict[str, Any]) -> List[Dict[str, Any]]:
     return [r for r in rows or [] if (r.get("server_id") or "plex-1") == sid and r.get("rating_key")]
 
 
+@lru_cache(maxsize=64)
+def _manifest_sizes(path: str, _mtime: float) -> Dict[str, Tuple[int, int]]:
+    """What one library of a copy holds: kind -> (bytes, how many). "title" is a
+    title's own art, counted per title; "season" its season posters, counted per
+    season; "cards" its title cards, counted per season that has them."""
+    size = {"title": 0, "season": 0, "cards": 0}
+    seen: Dict[str, set] = {k: set() for k in size}
+    for e in (_read_json(Path(path)).get("files") or {}).values():
+        kind = {"season": "season", "title_card": "cards"}.get(str(e.get("asset_type")), "title")
+        size[kind] += int(e.get("size") or 0)
+        seen[kind].add((str(e.get("show_key") or e.get("rating_key")),
+                        e.get("season_index") if kind != "title" else None))
+    return {k: (size[k], len(seen[k])) for k in size}
+
+
+def _measured() -> Dict[str, Dict[str, float]]:
+    """Library key -> MB per title, per season poster and of title cards per
+    season, each from the newest copy that has them. Sizes per piece, so a copy
+    of 2 shows also tells what 40 take. The files are measured because a copy
+    takes them as the server has them: Settings' image quality is only for
+    files saved locally, while posters Simposter sends are lossless PNGs."""
+    out: Dict[str, Dict[str, float]] = {}
+    for info in list_copies():  # newest first
+        for row in info.get("libraries") or []:
+            if row.get("state") != "done":
+                continue
+            path = copy_dir(info["id"]) / str(row.get("folder") or "") / "manifest.json"
+            try:
+                sizes = _manifest_sizes(str(path), path.stat().st_mtime)
+            except OSError:
+                continue
+            got = out.setdefault(str(row.get("key")), {})
+            for kind, (size, n) in sizes.items():
+                if n:
+                    got.setdefault(kind, size / 1048576 / n)
+    return out
+
+
 def estimate(include_title_cards: bool = True) -> Dict[str, Any]:
-    """Titles per library from the scan cache, and a rough size in MB."""
+    """Titles per library from the scan cache, and a size in MB: from the
+    library's last full backup, or a rough one when it has none."""
     libs = []
+    try:
+        measured = _measured()
+    except Exception as e:
+        logger.debug("%s Couldn't measure the earlier copies: %s", LOG, e)
+        measured = {}
     total_mb = 0.0
     for lib in libraries():
         items = _items(lib)
         seasons = sum(len(i.get("seasons") or []) for i in items) if lib["media_type"] == "tv" else 0
-        mb = len(items) * EST_MB["movie" if lib["media_type"] == "movie" else "show"] + seasons * EST_MB["season"]
-        cards_mb = seasons * EST_EPISODES_PER_SEASON * EST_MB["episode"] if lib["media_type"] == "tv" else 0.0
+        real = measured.get(lib_key(lib["server_id"], lib["library_id"])) or {}
+        mb = (len(items) * real.get("title", EST_MB["movie" if lib["media_type"] == "movie" else "show"])
+              + seasons * real.get("season", EST_MB["season"]))
+        cards_mb = seasons * real.get("cards", EST_EPISODES_PER_SEASON * EST_MB["episode"])
         if include_title_cards:
             mb += cards_mb
         total_mb += mb

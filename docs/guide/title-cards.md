@@ -74,7 +74,7 @@ Open the show's [title window](interface.md#the-title-window). Its **Title cards
 
 Under the MediUX part of the section, **Or make your own with a title card preset** lists your title card presets. Pick one, then the current season or **All seasons**, and press **Make N title cards**.
 
-- Each episode gets its own card, drawn from its TMDb still (or the show's first textless backdrop when TMDb has no still) with the show's logo and the preset's text. It goes to every server that has the show.
+- Each episode gets its own card, drawn from its TMDb still. With no TMDb key, or no still there, it's drawn on the episode's own picture on your media server (Jellyfin and Emby also look it up online when a card already replaced it), and only then on the show's first textless backdrop. Each card has the show's logo and the preset's text. It goes to every server that has the show.
 - The job waits its turn behind other title card jobs, like an import. The Activity pill shows its progress.
 - History has one line per server, for example **Title cards on Jellyfin: 8 title cards made with Clean card**.
 - MediUX title cards you followed for those episodes stop being followed, so they aren't replaced later.
