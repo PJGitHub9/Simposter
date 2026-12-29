@@ -1,5 +1,16 @@
 # Changelog
 
+## v2.2.0-beta.25 (2026-12-29)
+
+Release 3 of the simpler-setup plan: one set of names and a tidier Settings.
+
+### Changed
+- **One set of poster plan names** (backend/plan_names.py, posterModes.ts MODE_LABELS): Simposter design, MediUX + overlays, MediUX no overlays, Server's poster + overlays, Don't touch. Used by the list view, the plan menus, logs and messages. "Overlay only", "Leave alone", "Keep server poster" and "MediUX (auto pick)" are gone from the screens; stored mode names are unchanged.
+- **Under Advanced, still working:** the library map, a rule's Other pieces and Try a title (a rule that already sets another piece keeps showing it), MediUX retrying and set switching, Performance's rendering and rate limits, Output's custom file names, the all-libraries poster setup guide, and the followed-sets option on non-MediUX TV libraries. Each fold opens when it holds a setting in use or unsaved changes.
+- **Webhooks:** Automation points to the Radarr & Sonarr card in Media Servers; the URL maker is labelled Advanced.
+- **Rule order** in one sentence on the rules list; the List view's hover text now says a Plex label rule beats a tag rule on a tie (as poster_mode._combine does).
+- **First-run wizard:** no Performance step (settings save when Automation is left); Group settings shows one poster plan box per library (ArtPlanEditor poster-only) and Walk me through it; Notifications says it sends through Apprise.
+
 ## v2.2.0-beta.24 (2026-12-29)
 
 Release 2 of the simpler-setup plan: a badge with Fix, and the full plan box per title.

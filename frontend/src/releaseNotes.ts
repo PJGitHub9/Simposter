@@ -10,6 +10,22 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.2.0-beta.25',
+    date: '2026-12-29',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Poster plans have one set of names everywhere: MediUX + overlays, MediUX no overlays, Simposter design, Server\'s poster + overlays, and Don\'t touch. A followed set still reads "MediUX: creator\'s set".',
+          'Older, rarely used options are folded under Advanced. They still work and open on their own when in use: the library map, a rule\'s other pieces and Try a title, MediUX retrying and set switching, rendering and rate limits, custom file names, and the poster setup guide for every library.',
+          'Radarr and Sonarr webhooks are set up on their card in Media Servers. Automation points there; making a webhook URL by hand is under Advanced.',
+          'The rule order is said in one place: set by hand beats rules, and rules beat the library default. When two rules tie, a Plex label rule beats a tag rule, then the higher rule wins.',
+          'The first-run setup is shorter. The Performance step is gone (its defaults suit most setups, and Settings has them), and each library shows one poster plan box. Rules and the other pieces are set later in Settings.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.2.0-beta.24',
     date: '2026-12-29',
     sections: [
