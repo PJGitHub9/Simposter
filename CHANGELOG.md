@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.2.0-beta.22 (2026-12-29)
+
+Brings over v2.1.23 from dev.
+
+### Fixed
+- **A new show on Jellyfin/Emby gets its poster from Sonarr's webhook**: a show Sonarr had just added was looked for 5 times 15 seconds apart, by its TVDB id only, then given up, and its later episode events were skipped as duplicates. The lookup now also uses the TMDb and IMDb ids Sonarr sends (Radarr's IMDb id too), then the name and year when exactly one title fits; it keeps looking for about 10 minutes with growing waits; and a lookup that gives up clears the 5-minute cooldown so the next event tries again. The log says how long it waited and which ids it tried.
+
 ## v2.2.0-beta.21 (2026-12-29)
 
 Brings over v2.1.22 from dev.
