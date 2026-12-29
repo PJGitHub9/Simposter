@@ -1089,8 +1089,8 @@ def warning_text(row) -> str:
         return ""
     was = _MODE_NAMES.get(row["lost_mode"], row["lost_mode"])
     why = f" ({row['lost_reason']})" if row["lost_reason"] else ""
-    return (f"Was {was}{why}. That rule no longer matches, so Simposter treats this title as Full "
-            f"and may replace its poster.")
+    return (f"Was {was}{why}. That rule no longer matches, so the title follows the library default "
+            f"now, and Simposter may replace its poster.")
 
 
 def clear_lost(group_id: str, media_type: str, keys: List[Tuple[str, str]]) -> int:
