@@ -1,5 +1,17 @@
 # Changelog
 
+## v2.1.21 (2026-12-29)
+
+### Changed
+- **One plan box for the poster**: Settings → Libraries (the library default), each tag rule and the editor's Poster plan card now use the same box. **From** picks MediUX, Simposter design, Server's poster or Don't touch; **Overlays** sits beside MediUX or the server's poster (None or a preset; a Simposter design shows its preset instead, since it brings its own overlays); **If missing** sits under MediUX: Simposter design with a preset, or keep the server's. It replaces the five plan names in these places and takes in "While MediUX has none" and, for MediUX libraries, "Fill gaps in followed MediUX sets". On phones, Overlays goes under From. Example: From MediUX, Overlays pj2; If missing Simposter design: pj.
+- **Tag rules for the server's poster pick their overlay preset**: a "Server's poster" rule can name the preset whose overlays are drawn, before the preset last sent and the library's. An overlay preset left on such a rule from an earlier MediUX choice (it did nothing then) is cleared once on update, so nothing draws differently.
+- **Which tag won**: when a title has two labels or tags whose rules want different poster plans, "Why this poster" in the editor names the other rule and says which won and why (the more hands-off plan, or the higher rule).
+- **Why this poster in the List view**: hover over a title's poster or plan to see where its plan comes from, what the poster is now and when Simposter last sent it.
+- **Batch Edit's Set poster plan...** says after a change that Make posters (or Process) sends the Simposter design posters and that the other plans start on their own, so nothing is sent twice.
+- "Until then" and "While MediUX has none" read **If missing** everywhere. The editor no longer says a MediUX plan waits for Apply (it hasn't since v2.1.19).
+
+Nothing you've set changes: every library default, rule and title keeps its plan, overlays and fallback, and nothing is sent again because of the update.
+
 ## v2.1.20 (2026-12-29)
 
 ### Fixed

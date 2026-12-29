@@ -5,6 +5,7 @@
 import { computed } from 'vue'
 import type { ArtPiece, ArtPlan } from '@/stores/settings'
 import { withCardSource, withPosterSource } from '@/services/artPlanEdit'
+import PlanBox, { type PlanValue } from '@/components/common/PlanBox.vue'
 
 type Ref = { id: string; name?: string }
 const props = defineProps<{
@@ -54,24 +55,61 @@ const waitingValue = computed(() => poster.value.waiting === 'design'
   ? joined(poster.value.waitingTemplateId || poster.value.templateId, poster.value.waitingPresetId || poster.value.presetId)
   : 'server')
 
-function onPosterSource(v: string) {
-  emit('update:modelValue', withPosterSource(plan.value, v))
-}
 function onPosterPreset(v: string) {
   const [t, p] = split(v)
   setPiece('poster', { templateId: t, presetId: p })
 }
-// Overlays always name their preset (the design preset is offered first).
-function onOverlays(v: string) {
-  if (v === 'off') { setPiece('poster', { overlays: false }); return }
-  const [t, p] = split(v)
-  setPiece('poster', { overlays: true, overlayTemplateId: t, overlayPresetId: p })
-}
-const overlaySelect = computed(() => !poster.value.overlays ? 'off' : (overlayValue.value || posterValue.value || 'off'))
-function onWaiting(v: string) {
-  if (v === 'server') { setPiece('poster', { waiting: 'server' }); return }
-  const [t, p] = split(v)
-  setPiece('poster', { waiting: 'design', waitingTemplateId: t, waitingPresetId: p })
+
+// v2.1.21: the poster as one plan box (From, Overlays, If missing), the same
+// box rules and the editor use. If missing also sets "fill gaps in followed
+// MediUX sets", so a MediUX library says it once.
+const planValue = computed<PlanValue>(() => {
+  const p = poster.value
+  const from = p.source === 'design' ? 'design' : p.source === 'mediux' ? 'mediux' : (p.overlays ? 'server' : 'leave')
+  return {
+    from,
+    // Overlays on with no preset of their own use the design preset ('inherit').
+    overlay: p.overlays ? (overlayValue.value || 'inherit') : '',
+    missing: waitingValue.value,
+    design: posterValue.value,
+  }
+})
+// The followed-set gap fill disagrees with If missing (set apart before v2.1.21).
+const followGapsDiffer = computed(() => props.isTv && mediuxPoster.value
+  && !!plan.value.fillFollowedGaps !== (poster.value.waiting === 'design'))
+function onPlanBox(nv: PlanValue) {
+  const cur = planValue.value
+  let next: ArtPlan = plan.value
+  if (nv.from !== cur.from) next = withPosterSource(next, nv.from === 'leave' ? 'server' : nv.from)
+  const po = { ...next.poster }
+  if (nv.from === 'mediux' || nv.from === 'server') {
+    if (nv.overlay === 'inherit') {
+      Object.assign(po, { overlays: true, overlayTemplateId: null, overlayPresetId: null })
+    } else if (nv.overlay) {
+      const [t, id] = split(nv.overlay)
+      Object.assign(po, { overlays: true, overlayTemplateId: t, overlayPresetId: id })
+    } else {
+      po.overlays = false
+    }
+  } else if (nv.from === 'leave') {
+    po.overlays = false
+  }
+  if (nv.design !== cur.design && nv.design) {
+    const [t, id] = split(nv.design)
+    Object.assign(po, { templateId: t, presetId: id })
+  }
+  let gaps = next.fillFollowedGaps
+  if (nv.missing !== cur.missing) {
+    if (nv.missing === 'server') {
+      po.waiting = 'server'
+      gaps = false
+    } else {
+      const [t, id] = split(nv.missing)
+      Object.assign(po, { waiting: 'design', waitingTemplateId: t, waitingPresetId: id })
+      gaps = true
+    }
+  }
+  emit('update:modelValue', { ...next, poster: po, fillFollowedGaps: gaps })
 }
 
 // Backdrop (v1.9.163): Simposter design draws the TMDb backdrop with a backdrop
@@ -136,39 +174,10 @@ function onCardWaiting(v: string) {
             <input type="checkbox" :checked="poster.source !== 'design' || poster.auto !== false" :disabled="poster.source !== 'design'" @change="setPiece('poster', { auto: chk($event) })" /> Auto-send
           </label>
         </header>
-        <div class="ap-fields">
-          <span class="ap-label">From</span>
-          <select :value="poster.source" aria-label="Poster from" @change="onPosterSource(val($event))">
-            <option value="design">Simposter design</option>
-            <option value="mediux">MediUX (auto pick)</option>
-            <option value="server">Keep the server's</option>
-          </select>
-          <!-- v2.1.18: rows that depend on From sit indented under it. -->
-          <div class="ap-sub">
-            <template v-if="poster.source === 'design'">
-              <span class="ap-label">Preset</span>
-              <select :value="posterValue" aria-label="Poster preset" @change="onPosterPreset(val($event))">
-                <option value="">Pick a preset</option>
-                <option v-for="p in posterPresets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
-              </select>
-            </template>
-            <template v-else>
-              <span class="ap-label">Overlays</span>
-              <select :value="overlaySelect" aria-label="Overlays" @change="onOverlays(val($event))">
-                <option value="off">None</option>
-                <option v-for="p in posterPresets" :key="p.id" :value="p.id">From {{ p.name || p.id }}</option>
-              </select>
-            </template>
-            <template v-if="mediuxPoster">
-              <span class="ap-label" title="What a title gets while none of your ranked MediUX creators has a poster for it">While MediUX has none</span>
-              <select :value="waitingValue" aria-label="While MediUX has no poster" @change="onWaiting(val($event))">
-                <option value="server">Keep the server's</option>
-                <option v-for="p in posterPresets" :key="p.id" :value="p.id">Make it with {{ p.name || p.id }}</option>
-              </select>
-            </template>
-          </div>
-        </div>
-        <span v-if="mediuxPoster" class="ap-help">Auto pick: each piece comes from your best-ranked creator that has it, and moves up when a better one posts it. To keep one creator's set for a title instead, import it in the title's window or with Batch Edit; that title then follows the set.</span>
+        <PlanBox :value="planValue" :presets="posterPresets" aria-prefix="Poster"
+          :inherit-overlay-label="`the design preset (${posterName || 'none set'})`" @change="onPlanBox" />
+        <span v-if="followGapsDiffer" class="ap-help">Shows that follow one creator's MediUX set still {{ plan.fillFollowedGaps ? 'get your design for missing pieces' : 'keep the server\'s for missing pieces' }}, as set before. Changing If missing sets both.</span>
+        <span v-if="mediuxPoster" class="ap-help">MediUX: each piece comes from your best-ranked creator who has it, and moves up when a better one posts it. If missing is what a title gets until then, and for the pieces a followed set doesn't have. To keep one creator's set for a title, import it in the title's window or with Batch Edit.</span>
         <!-- v2.1.18: the library's design preset, apart from From, since this
              plan's posters don't use it. It's for titles that leave the plan. -->
         <div v-if="poster.source !== 'design'" class="ap-group">
@@ -235,7 +244,7 @@ function onCardWaiting(v: string) {
               </select>
             </template>
             <template v-if="plan.backdrop.source === 'mediux'">
-              <span class="ap-label" title="What a title gets while none of your ranked MediUX creators has a backdrop for it">While MediUX has none</span>
+              <span class="ap-label" title="What a title gets while none of your ranked MediUX creators has a backdrop for it">If missing</span>
               <select :value="backdropWaitingValue" aria-label="While MediUX has no backdrop" @change="onBackdropWaiting(val($event))">
                 <option v-for="p in backdropPresets || []" :key="p.id" :value="`design:${p.id}`">Make it with {{ p.name || p.id }}</option>
                 <option value="tmdb">Send the TMDb one</option>
@@ -318,7 +327,7 @@ function onCardWaiting(v: string) {
                 <option value="">None</option>
                 <option v-for="p in cardPresets" :key="p.id" :value="p.id">Overlays from {{ p.name || p.id }}</option>
               </select>
-              <span class="ap-label" title="What an episode gets while none of your ranked MediUX creators has a title card for it">While MediUX has none</span>
+              <span class="ap-label" title="What an episode gets while none of your ranked MediUX creators has a title card for it">If missing</span>
               <select :value="card.waiting === 'design' ? (card.presetId || '') : ''" aria-label="While MediUX has no title card" @change="onCardWaiting(val($event))">
                 <option value="">Keep the server's</option>
                 <option v-for="p in cardPresets" :key="p.id" :value="p.id">Make it with {{ p.name || p.id }}</option>
@@ -345,11 +354,11 @@ function onCardWaiting(v: string) {
         <input type="checkbox" :checked="!!plan.oneCreator" @change="set({ oneCreator: chk($event) })" />
         MediUX: keep pieces from one creator when possible
       </label>
-      <label v-if="isTv" class="ap-check">
+      <label v-if="isTv && !mediuxPoster" class="ap-check">
         <input type="checkbox" :checked="plan.fillFollowedGaps" @change="set({ fillFollowedGaps: chk($event) })" />
         <span>
-          Fill gaps in followed MediUX sets
-          <span class="ap-help ap-block">A new season or episode the followed set doesn't have yet is made with the design preset and title card preset until the creator adds theirs. Shows you imported with Batch Edit and a "Fill with" choice use that choice instead. MediUX (auto pick) shows use the "While MediUX has none" choice above.</span>
+          Followed MediUX sets: make missing pieces with Simposter design
+          <span class="ap-help ap-block">A new season or episode the followed set doesn't have yet is made with the design preset and title card preset until the creator adds theirs. Shows you imported with Batch Edit and a "Fill with" choice use that choice instead. With MediUX as the poster's From, the If missing row sets this.</span>
         </span>
       </label>
     </div>

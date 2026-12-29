@@ -10,6 +10,23 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.21',
+    date: '2026-12-29',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'One poster plan box in Settings, Libraries, in each tag rule and in the editor: From (MediUX, Simposter design, Server\'s poster or Don\'t touch), Overlays beside it for MediUX or the server\'s poster, and If missing under MediUX (Simposter design with a preset, or keep the server\'s). It replaces the five plan names and takes in "While MediUX has none" and "Fill gaps in followed MediUX sets".',
+          'A "Server\'s poster" tag rule can pick which preset\'s overlays are drawn.',
+          'When two tags want different plans, "Why this poster" says which one won and why.',
+          'Hover over a title in the List view to see why its poster looks the way it does.',
+          'Batch Edit\'s Set poster plan... says which plans start on their own and which wait for Make posters.',
+          'Nothing you\'ve set changes, and nothing is sent again because of the update.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.20',
     date: '2026-12-29',
     sections: [

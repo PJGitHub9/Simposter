@@ -206,7 +206,8 @@ def _presets(plan: Dict[str, Any], server_id: str, library_id: Optional[str], me
                                              rating_key, tmdb_id)
         elif plan["overlays"] and rating_key:
             state = db.get_overlay_state(server_id, str(rating_key), None) or {}
-            ov = overlay_only.resolve_preset(state, media_type, tmdb_id, server_id, library_id)
+            ov = overlay_only.resolve_preset(state, media_type, tmdb_id, server_id, library_id,
+                                             rating_key=str(rating_key))
             if ov and ov.get("preset_id"):
                 ov = dict(ov, preset_name=overlay_only.preset_name(ov.get("template_id") or "uniformlogo",
                                                                    ov["preset_id"]))
@@ -254,6 +255,10 @@ def plan_for(server_id: str, rating_key: str, library_id: Optional[str], is_tv: 
         plan["now"] = _now(plan, str(rating_key), group_id, media_type, ikey)
         if with_presets:
             plan["why"] = why(plan, server_id, str(rating_key))
+            if res and plan.get("origin") != "following":
+                extra = rule_contest(group_id, media_type, res[2], mode, reason)
+                if extra:
+                    plan["why"] = (plan["why"] + " " + extra).strip()
             plan["last_send"] = last_send(server_id, str(rating_key))
         if with_presets:
             # v1.9.121: each piece, what it resolves to and which rule decided it.
@@ -490,6 +495,57 @@ def last_send(server_id: str, rating_key: str) -> Optional[Dict[str, Any]]:
         return {"kind": kind, "preset_id": r["preset_id"], "at": r["created_at"]}
     except Exception:
         return None
+
+
+_PLAN_NAMES = {
+    "full": "Simposter design",
+    "overlay_only": "the server's poster with overlays",
+    "leave_alone": "Don't touch",
+    "mediux": "MediUX, no overlays",
+    "mediux_overlay": "MediUX, with overlays",
+}
+
+
+def rule_contest(group_id: str, media_type: str, key, mode: str, reason: str) -> str:
+    """v2.1.21: when the title has two or more tags or labels whose rules want
+    different poster plans, one plain sentence on which won and why. Set by
+    hand and the library default don't contest. Never raises."""
+    try:
+        from . import poster_mode as pm
+        if not reason or reason in ("manual", pm.DEFAULT_REASON):
+            return ""
+        hits = pm.stored_hits_for(group_id, media_type, tuple(key)) or []
+        if len(hits) < 2:
+            return ""
+        rules = {pm.rule_ident(r): r for r in reversed(pm.rules_for(group_id))}
+        order = [pm.rule_ident(r) for r in pm.rules_for(group_id)]
+        arr_type = None
+        if any(h.startswith("arr_tag:") for h in hits):
+            arr_type = pm.group_arr(group_id, max_age=None)[1]
+        posters = [rules[h] for h in hits if h in rules and rules[h].get("mode") not in (None, pm.LIBRARY_POSTER)]
+        winner = next((r for r in posters if r["mode"] == mode and pm._rule_reason(r, arr_type) == reason), None)
+        if not winner:
+            winner = next((r for r in posters if r["mode"] == mode), None)
+        losers = [r for r in posters if r["mode"] != mode]
+        if not winner or not losers:
+            return ""
+        other = losers[0]
+        w_rank, o_rank = pm._RULE_RANK.get(winner["mode"], 0), pm._RULE_RANK.get(other["mode"], 0)
+        if w_rank > o_rank:
+            because = "the more hands-off plan wins"
+        elif winner["source"] != other["source"]:
+            because = "a Plex label rule wins a tie with a tag rule" if winner["source"] == "plex_label" else "it's the stronger match"
+        else:
+            wi = order.index(pm.rule_ident(winner)) if pm.rule_ident(winner) in order else 0
+            oi = order.index(pm.rule_ident(other)) if pm.rule_ident(other) in order else 0
+            because = "it's higher in the rule list" if wi < oi else "it wins the tie"
+        more = f" and {len(losers) - 1} more" if len(losers) > 1 else ""
+        return (f"It also has the {pm._rule_reason(other, arr_type)}{more}, which asks for "
+                f"{_PLAN_NAMES.get(other['mode'], other['mode'])}; the {pm._rule_reason(winner, arr_type)} wins "
+                f"because {because}.")
+    except Exception as e:
+        logger.debug("[PLAN] Rule contest line failed for %s: %s", key, e)
+        return ""
 
 
 def why(plan: Dict[str, Any], server_id: str, rating_key: str) -> str:

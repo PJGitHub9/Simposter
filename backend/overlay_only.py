@@ -754,7 +754,7 @@ def on_external_poster(server_id: str, rating_key: str, season_index: Optional[i
         except Exception:
             library_id = None
 
-    found = resolve_preset(state, media_type, ident.get("tmdb_id"), server_id, library_id)
+    found = resolve_preset(state, media_type, ident.get("tmdb_id"), server_id, library_id, rating_key=rating_key)
     template_id, preset_id = (found or {}).get("template_id"), (found or {}).get("preset_id")
     if not preset_id:
         logger.info("[OVERLAY_ONLY] %s: new poster kept as the clean copy, but no preset is known "
@@ -911,7 +911,8 @@ def upgrade_once(delay: float = 90.0) -> None:
 
 
 def resolve_preset(state: Dict[str, Any], media_type: str, tmdb_id: Any,
-                   server_id: str, library_id: Optional[str]) -> Optional[Dict[str, Any]]:
+                   server_id: str, library_id: Optional[str],
+                   rating_key: Optional[str] = None) -> Optional[Dict[str, Any]]:
     """Which template and preset an Overlay only title's overlays come from when
     Simposter draws them on its own (another app changed the poster, Overlay
     Refresh): the preset last drawn on it, else the one it was last sent with,
@@ -919,6 +920,16 @@ def resolve_preset(state: Dict[str, Any], media_type: str, tmdb_id: Any,
     `source` says which: "last_drawn", "last_sent" or "auto_generate"."""
     if state.get("preset_id"):
         return {"template_id": state.get("template_id"), "preset_id": state.get("preset_id"), "source": "last_drawn"}
+    # v2.1.21: a "Server's poster" tag rule can name its own overlay preset.
+    if rating_key:
+        try:
+            from . import piece_plan
+            rule = piece_plan.title_rule(server_id, str(rating_key), library_id, media_type == "tv", tmdb_id)
+            if rule and rule.get("mode") == "overlay_only" and rule.get("overlayPresetId"):
+                return {"template_id": rule.get("overlayTemplateId") or "uniformlogo",
+                        "preset_id": rule["overlayPresetId"], "source": "rule"}
+        except Exception as e:
+            logger.debug("[OVERLAY_ONLY] Rule overlay lookup failed for %s: %s", rating_key, e)
     last = db.get_last_plex_send_preset(media_type, tmdb_id) or {}
     if last.get("preset_id"):
         return {"template_id": last.get("template_id"), "preset_id": last.get("preset_id"), "source": "last_sent"}

@@ -139,6 +139,6 @@ Each TV library's [artwork plan](poster-plans.md#get-posters-automatically-for-n
 
 - **Simposter design** with a title card preset: a new show gets cards for every episode, and later episodes of a show Simposter carded get one too. Older episodes without a card aren't touched.
 - **Keep the server's**, with or without the overlays of a title card preset (**Overlays from**) drawn on each episode's own image.
-- **MediUX** (your ranked creators): each episode gets the best-ranked creator's card, with **Overlays** (a title card preset's overlays, or none) and **While no ranked creator has one** (keep the server's image, or make it with a preset). It works with any poster choice; with a Simposter design poster, turn on **Auto-send** and new shows and episodes get them, checked daily for a better-ranked creator's card.
+- **MediUX** (your ranked creators): each episode gets the best-ranked creator's card, with **Overlays** (a title card preset's overlays, or none) and **If missing** (keep the server's image, or make it with a preset). It works with any poster choice; with a Simposter design poster, turn on **Auto-send** and new shows and episodes get them, checked daily for a better-ranked creator's card.
 
 **Auto-send** in the box's corner makes Simposter send cards on its own when Sonarr adds an episode. A [poster plan rule](poster-plans.md#poster-plans) can give some shows a different title card choice, for example MediUX cards for shows with a certain Plex label. The setup wizard's **Also for new titles → Title cards** turns this on for new installs.

@@ -1117,6 +1117,7 @@ onMounted(async () => {
             :group-id="modeGroupId"
             media-type="movie"
             :items="selectedModeItems"
+            run-sends
             @changed="onModeChanged"
           />
         </div>

@@ -54,7 +54,7 @@ def api_overlay_only_preset(server_id: str = "plex-1", rating_key: str = "", lib
         raise HTTPException(400, "media_type must be movie or tv")
     state = (db.get_overlay_state(server_id, rating_key, None) or {}) if rating_key else {}
     found = overlay_only.resolve_preset(state, media_type, tmdb_id or state.get("tmdb_id"), server_id,
-                                        library_id or state.get("library_id"))
+                                        library_id or state.get("library_id"), rating_key=rating_key or None)
     if not found:
         return {"preset": None}
     template_id = str(found.get("template_id") or "uniformlogo")

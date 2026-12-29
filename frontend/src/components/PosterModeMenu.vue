@@ -12,6 +12,9 @@ const props = defineProps<{
   // v2.1.19 (List view): ask once, then make the Simposter design posters now too
   // (the other plans start on their own as soon as they apply).
   sendNow?: boolean
+  // v2.1.21 (Batch Edit): the page's Make posters / Process button sends Simposter design posters,
+  // so the message says so instead of sending them twice.
+  runSends?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -36,15 +39,18 @@ async function apply() {
   message.value = ''
   try {
     const updated = await setPosterModes(props.groupId, props.mediaType, props.items, mode, !!props.waitForApply, !!props.sendNow)
-    message.value = updated
-      ? `${updated} title${updated === 1 ? '' : 's'} updated${props.sendNow ? ', sending now' : ''}`
-      : 'Nothing to change'
+    const n = `${updated} title${updated === 1 ? '' : 's'} updated`
+    message.value = !updated ? 'Nothing to change'
+      : props.sendNow ? `${n}, sending now`
+      : props.runSends && (mode === 'full' || mode === null) ? `${n}. Make posters (or Process) sends the Simposter design posters; the other plans start on their own.`
+      : props.runSends ? `${n}. This plan starts on its own, so there's no need to press Make posters for it.`
+      : n
     emit('changed', mode, updated)
   } catch {
     message.value = 'Could not set the plan'
   } finally {
     busy.value = false
-    setTimeout(() => { message.value = '' }, 3000)
+    setTimeout(() => { message.value = '' }, props.runSends ? 8000 : 3000)
   }
 }
 </script>
