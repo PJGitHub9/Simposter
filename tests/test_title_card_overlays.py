@@ -237,6 +237,30 @@ def test_maintainerr_leaving_date_of_the_show_is_on_its_cards():
     assert pixel(ON_SERVER["e11"], (165, 115)) == pixel(ON_SERVER["e11"], (1000, 600))   # no badge left
 
 
+def test_a_leaving_show_is_found_by_its_own_id_when_the_other_ids_differ():
+    from backend import maintainerr_data as md
+    setup()
+    with db.get_db() as c:
+        key = c.execute("SELECT rating_key FROM tv_cache WHERE server_id = 'jellyfin-1'").fetchone()[0]
+        c.execute("DELETE FROM season_media_info")
+        c.commit()
+    # Maintainerr has other TMDb/TVDB ids (or none) for the show
+    _maintainerr([("show", key, 1, None, "Delete Series", "2027-01-12T10:00:00.000Z")])
+    save_overlay([dict(BADGE, text="Leaving {leaving_date}")])
+    counts, items = run()
+    assert counts["updated"] == 2, counts
+    assert "Leaving Jan 12" in " ".join(items[0]["overlay"]), items[0]
+    # A season poster: its show comes from the last scan
+    assert md.lookup("season-x", 46952, 266189, "tv") is None
+    db.set_season_media_info("jellyfin-1", key, {"season-x": {"video_resolution": "1080"}})
+    assert md.lookup("season-x", 46952, 266189, "tv")["collections"] == ["Delete Series"]
+    # A season's own row is matched on Jellyfin too, and wins
+    _maintainerr([("show", key, 1, None, "Delete Series", "2027-01-12T10:00:00.000Z"),
+                  ("season", "season-x", 1, None, "Delete Season", "2027-01-05T10:00:00.000Z")])
+    assert md.lookup("season-x", 46952, 266189, "tv")["collections"] == ["Delete Season"]
+    assert md.lookup(key, 46952, 266189, "tv")["collections"] == ["Delete Series"]
+
+
 def test_without_the_clean_copy_our_card_is_never_drawn_on_again():
     setup()
     run()
