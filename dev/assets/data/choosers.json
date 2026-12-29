@@ -37,7 +37,7 @@
       },
       "r-mediux": {
         "r": "MediUX",
-        "d": "Rank up to 5 creators in Settings → Sources. Each piece comes from the highest-ranked creator that has it, and moves up when a better-ranked one posts it. Until then says what a title gets while none of them has it: keep the server's poster, or make it with a preset.",
+        "d": "Rank up to 5 creators in Settings → Sources. Each piece comes from the highest-ranked creator that has it, and moves up when a better-ranked one posts it. If missing says what a title gets while none of them has it: keep the server's poster, or make it with a preset.",
         "links": [["MediUX", "guide/mediux.md"], ["Rank your creators", "guide/mediux.md#turn-it-on-and-rank-your-creators"], ["MediUX paths", "how-it-works/mediux.md"]]
       },
       "r-rules": {

@@ -3211,7 +3211,7 @@
 <li><strong>Auto pick</strong>: each piece from whichever ranked creator has it, moving up when a better one posts it.</li>
 </ul>
 </div>
-<p><strong>Set it</strong> per title (<strong>Poster from</strong> in the editor's Poster plan card, or <strong>Set poster plan...</strong> in Batch Edit) or with a rule on the library group (a Plex label or a Radarr/Sonarr tag). It uses your creator ranking from Settings → Sources.</p>
+<p><strong>Set it</strong> per title (<strong>From</strong> in the editor's Poster plan card, or <strong>Set poster plan...</strong> in Batch Edit) or with a rule on the library group (a Plex label or a Radarr/Sonarr tag). It uses your creator ranking from Settings → Sources.</p>
 <pre class="mermaid"><code>flowchart TD
   P[A poster, season poster or title card] --&gt; R{Does a ranked creator have it?}
   R -- yes --&gt; B[Take it from the highest-ranked one]
@@ -3251,7 +3251,7 @@
 </tr>
 <tr>
 <td><strong>Set in the editor</strong></td>
-<td>Sends nothing yet: the preview and note show what would go out, and <strong>Apply MediUX now</strong> sends it. Until then the title waits (automatic runs and the nightly check skip it). Set from Batch Edit or a rule, it starts at once.</td>
+<td>Starts at once, like Batch Edit and rules (there's no separate Apply step since v2.1.19).</td>
 </tr>
 <tr>
 <td><strong>The editor preview</strong></td>
@@ -3413,7 +3413,7 @@
 </tr>
 <tr>
 <td><strong>The rule's or library's choice</strong></td>
-<td>What the title's rule or library sends while no ranked creator has the piece: the MediUX <strong>While no ranked creator has it</strong> preset (poster), the <strong>Season posters</strong> choice (seasons), TMDb or the server's (backdrop), the thumb art choice (thumb art), the title cards' <strong>While no ranked creator has one</strong> preset (cards)</td>
+<td>What the title's rule or library sends while no ranked creator has the piece: the MediUX <strong>If missing</strong> preset (poster), the <strong>Season posters</strong> choice (seasons), TMDb or the server's (backdrop), the thumb art choice (thumb art), the title cards' <strong>If missing</strong> preset (cards)</td>
 </tr>
 <tr>
 <td><strong>A preset</strong></td>
