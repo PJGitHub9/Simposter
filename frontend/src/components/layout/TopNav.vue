@@ -3,6 +3,8 @@ import { computed, ref, onMounted, onUnmounted, watch } from 'vue'
 import { APP_VERSION } from '@/version'
 import { getApiBase } from '@/services/apiBase'
 import { useSettingsStore } from '@/stores/settings'
+import { activityOpen, useActivity } from '@/stores/activity'
+import { startHealth, useHealth } from '@/composables/useHealth'
 import { useServerless } from '@/composables/useServerless'
 import { openApiEditor } from '@/composables/useApiEditorLauncher'
 // Aliased to avoid colliding with this file's own local `mediaServerLabel`
@@ -47,6 +49,9 @@ const emit = defineEmits<{
   (e: 'selectMovie', movie: Movie): void
   (e: 'showChangelog'): void
 }>()
+
+const { running } = useActivity()
+const { count: healthCount, hasError: healthError } = useHealth()
 
 const searchFocused = ref(false)
 const posterCache = ref<Record<string, string | null>>({})
@@ -361,6 +366,7 @@ let plexStatusInterval: number | null = null
 let mediaServerStatusInterval: number | null = null
 
 onMounted(() => {
+  startHealth()
   loadPosterCache()
   fetchVersionInfo()
   checkPlexStatus()
@@ -465,16 +471,6 @@ onUnmounted(() => {
           rel="noopener"
           :title="branchNotice.title"
         >↪ {{ branchNotice.label }}</a>
-        <div
-          v-for="s in allServerStatuses"
-          :key="s.key"
-          class="plex-status-badge"
-          :class="s.status"
-          :title="s.title"
-        >
-          <span class="plex-status-dot"></span>
-          <span class="plex-status-label">{{ s.label }}</span>
-        </div>
       </div>
     </div>
     <div class="search-container">
@@ -522,6 +518,27 @@ onUnmounted(() => {
           </div>
         </template>
       </div>
+    </div>
+    <div class="nav-right">
+      <button v-if="running" type="button" class="nav-chip info" title="Show what is running" @click.stop="activityOpen = !activityOpen">
+        <span class="spin" aria-hidden="true"></span>{{ running }} <span class="chip-word">{{ running === 1 ? 'task running' : 'tasks running' }}</span>
+      </button>
+      <router-link v-if="healthCount" :to="{ name: 'system' }" class="nav-chip" :class="healthError ? 'bad' : 'warn'" title="Open System status">
+        {{ healthCount }} <span class="chip-word">{{ healthCount === 1 ? 'warning' : 'warnings' }}</span>
+      </router-link>
+      <div class="servers" role="group" aria-label="Media servers">
+         <div
+          v-for="s in allServerStatuses"
+          :key="s.key"
+          class="plex-status-badge"
+          :class="s.status"
+          :title="s.title"
+        >
+          <span class="plex-status-dot"></span>
+          <span class="plex-status-label">{{ s.label }}</span>
+        </div>
+      </div>
+      <router-link :to="{ name: 'help' }" class="help-btn" aria-label="Help" title="Help">?</router-link>
     </div>
   </header>
 </template>
@@ -939,6 +956,20 @@ onUnmounted(() => {
     font-size: var(--fs-caption);
   }
 }
+
+.nav-right { display: flex; align-items: center; gap: 8px; margin-left: auto; flex-shrink: 0; }
+.servers { display: flex; align-items: center; gap: 6px; }
+.nav-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 1px solid transparent; border-radius: 999px; font: inherit; font-size: var(--fs-meta); font-weight: 600; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.nav-chip.info { color: var(--info); background: color-mix(in srgb, var(--info) 14%, transparent); }
+.nav-chip.warn { color: var(--warning); background: color-mix(in srgb, var(--warning) 14%, transparent); }
+.nav-chip.bad { color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent); }
+.spin { width: 9px; height: 9px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: nav-spin 0.9s linear infinite; }
+@keyframes nav-spin { to { transform: rotate(360deg); } }
+.help-btn { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 1px solid var(--border); border-radius: 50%; color: var(--text-secondary); font-weight: 600; text-decoration: none; }
+.help-btn:hover, .help-btn.router-link-active { color: var(--text-primary); border-color: var(--accent); }
+.nav-chip:focus-visible, .help-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 1200px) { .chip-word { display: none; } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
 </style>
 
 <style scoped>

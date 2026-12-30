@@ -2,7 +2,7 @@
 import { ref, computed, onMounted, onUnmounted, watch, defineAsyncComponent } from 'vue'
 // v2.2.0: windows that only open now and then (and the 300 KB of release notes the
 // changelog carries) load when first opened, not with the first page.
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import Sidebar, { type MenuItem } from './components/layout/Sidebar.vue'
 import { extraArtFor, thumbSlot } from '@/services/thumbTargets'
 import TopNav from './components/layout/TopNav.vue'
@@ -18,7 +18,7 @@ const ChangelogModal = defineAsyncComponent(() => import('./components/Changelog
 const OnboardingModal = defineAsyncComponent(() => import('./components/OnboardingModal.vue'))
 const PosterSetupGuide = defineAsyncComponent(() => import('./components/settings/PosterSetupGuide.vue'))
 const QuickStartGuide = defineAsyncComponent(() => import('./components/QuickStartGuide.vue'))
-import SectionTabs, { type SectionTab } from './components/layout/SectionTabs.vue'
+import SectionTabs, { type SectionBar, type SectionTab } from './components/layout/SectionTabs.vue'
 import SearchEditChoiceModal, { type SearchEditChoice } from './components/SearchEditChoiceModal.vue'
 const LogoEditorModal = defineAsyncComponent(() => import('./components/LogoEditorModal.vue'))
 const BackdropEditorModal = defineAsyncComponent(() => import('./components/BackdropEditorModal.vue'))
@@ -40,45 +40,19 @@ const V2TourModal = defineAsyncComponent(() => import('./components/V2TourModal.
 import { apiEditorRequest } from '@/composables/useApiEditorLauncher'
 import { APP_VERSION } from '@/version'
 
-// Phase 8a -- a LibraryGroup with at least one member but NO Plex member represents a
-// standalone Jellyfin/Emby-only library (created via Settings -> Libraries's "Jellyfin/
-// Emby Libraries" section). Gives each one its own sidebar tab, keyed
-// `movies-group-{id}`/`tv-shows-group-{id}` so handleTabSelect/handleSubmenuClick's
-// existing `tab.replace('movies-', '')`-style parsing naturally yields `group-{id}`,
-// which resolveLibraryTarget() below already knows how to turn into a real
-// {server, library} pair -- no prefix-branching needed at the call sites.
-// Which Artwork/Tools tabs a library shows is decided by sectionTabs below.
-const nonPlexGroupTabs = (mediaType: 'movie' | 'tv'): MenuItem[] => {
+// One entry per library, for the switcher above the library pages and the Movies /
+// TV Shows menu links. Keys are `movies-{plexLibraryId}` for a library with a Plex
+// member and `movies-group-{groupId}` for a Jellyfin/Emby/Silo-only one
+// (`tv-shows-...` for TV); resolveLibraryTarget() turns the part after the prefix
+// into the page's ?library=&server= address.
+type LibraryTab = { key: string; label: string }
+const nonPlexGroupTabs = (mediaType: 'movie' | 'tv'): LibraryTab[] => {
   // Saved groups only: a group renamed or added in Settings appears after Save.
-  const groups = (settings.savedLibraryGroups.value || []).filter(g =>
-    g.mediaType === mediaType &&
-    (g.members?.length ?? 0) > 0 &&
-    !(g.members || []).some(m => m.serverId === 'plex-1')
-  )
   const prefix = mediaType === 'movie' ? 'movies' : 'tv-shows'
-  const icon = mediaType === 'movie' ? '\u{1F3AC}' : '\u{1F4FA}'
-  // Same entries as a Plex library's menu; the Artwork and Tools pages decide
-  // which tabs apply (no Square Art without Plex, Media Mirror only with two or
-  // more servers).
-  const movieItems: [string, string][] = [
-    ['batch', '\u{270F}\uFE0F Batch Edit'],
-    ['boxsets', 'Boxsets'],
-    ['collections', '\u{1F4DA} Collections'],
-    ['tools', '\u{1F9F0} Tools'],
-  ]
-  const tvItems: [string, string][] = [
-    ['tv-batch', '\u{270F}\uFE0F Batch Edit'],
-    ['tv-boxsets', 'Boxsets'],
-    ['tv-collections', '\u{1F4DA} Collections'],
-    ['tv-tools', '\u{1F9F0} Tools'],
-  ]
-  const items = mediaType === 'movie' ? movieItems : tvItems
-  return groups.map(g => ({
-    key: `${prefix}-group-${g.id}`,
-    label: `${icon} ${g.name || 'Library'}`,
-    submenu: items
-      .map(([k, label]) => ({ key: `${k}-group-${g.id}`, label }))
-  }))
+  return (settings.savedLibraryGroups.value || [])
+    .filter(g => g.mediaType === mediaType && (g.members?.length ?? 0) > 0
+      && !(g.members || []).some(m => m.serverId === 'plex-1'))
+    .map(g => ({ key: `${prefix}-group-${g.id}`, label: g.name || 'Library' }))
 }
 
 // Resolves a tab-derived `libId` (either a raw Plex library id, as today, or
@@ -96,92 +70,69 @@ const resolveLibraryTarget = (libId: string): { library: string; server?: string
   return { library: libId }
 }
 
-const tabs = computed<MenuItem[]>(() => {
-  // Check if Plex is configured
-  const plexConfigured = settings.plexActive.value
-  // Phase 8a -- a Jellyfin/Emby-only install (no Plex at all) is no longer locked out
-  // of the app; it just has no Plex-derived tabs below. See onMounted()'s matching gate.
-  // Server-less mode (onboarding done, no server): reduced nav built on the Poster API.
-  // No Backup / Restore: that page backs up per-library server artwork. The
-  // database backup (presets, overlays, settings, pinned posters) is in
-  // Settings -> Advanced.
-  if (serverless.value) {
-    return [
-      { key: 'poster-api', label: '\u{1F50C} Poster API' },
-      { key: 'template-manager', label: '\u{1F3A8} Presets' },
-      { key: 'overlay-config-manager', label: '\u{1F4D0} Overlays' },
-      { key: 'logs', label: '\u{1F4DD} Logs' },
-      { key: 'settings', label: '\u{2699}\uFE0F Settings' },
-      { key: 'help', label: '\u{2753} Help' }
-    ]
+// A library page needs a linked library: a Plex server with nothing linked yet has
+// none, so its Movies and TV Shows entries stay hidden until one is linked.
+const libraryTabs = computed<{ movie: LibraryTab[]; tv: LibraryTab[] }>(() => {
+  if (serverless.value || !anyServerConfigured.value) return { movie: [], tv: [] }
+  const plex = settings.plexActive.value
+  const movieLibs = plex ? settings.plex.value.libraryMappings || [] : []
+  const tvLibs = plex ? settings.plex.value.tvShowLibraryMappings || [] : []
+  return {
+    movie: [
+      ...movieLibs.map((lib, idx) => ({ key: `movies-${lib.id || idx}`, label: lib.displayName || lib.title || `Library ${idx + 1}` })),
+      ...nonPlexGroupTabs('movie'),
+    ],
+    tv: [
+      ...tvLibs.map((lib, idx) => ({ key: `tv-shows-${lib.id || idx}`, label: lib.displayName || lib.title || `TV Library ${idx + 1}` })),
+      ...nonPlexGroupTabs('tv'),
+    ],
   }
+})
 
-  // Not onboarded yet and nothing configured: only show Settings
-  if (!anyServerConfigured.value) {
-    return [
-      { key: 'settings', label: '\u{2699}\uFE0F Settings' }
-    ]
+const libraryKind = (name: string): 'movie' | 'tv' | null => {
+  if (name === 'backup') return route.query.type === 'tv-show' ? 'tv' : 'movie'
+  return MOVIE_LIBRARY_ROUTES.has(name) ? 'movie' : TV_LIBRARY_ROUTES.has(name) ? 'tv' : null
+}
+const libraryQuery = (kind: 'movie' | 'tv', t: LibraryTab) => resolveLibraryTarget(t.key.slice(kind === 'movie' ? 'movies-'.length : 'tv-shows-'.length))
+// Movies and TV Shows open the library you looked at last.
+const LAST_LIBRARY = 'simposter-last-library-'
+const lastLibrary = ref<Record<string, string>>({
+  movie: (() => { try { return localStorage.getItem(LAST_LIBRARY + 'movie') || '' } catch { return '' } })(),
+  tv: (() => { try { return localStorage.getItem(LAST_LIBRARY + 'tv') || '' } catch { return '' } })(),
+})
+const defaultLibrary = (kind: 'movie' | 'tv') => {
+  const list = libraryTabs.value[kind]
+  return list.find(t => t.key === lastLibrary.value[kind]) || list[0]
+}
+
+const DESIGN_ROUTES = ['overlay-config-manager', 'template-manager', 'starters']
+const SYSTEM_ROUTES = ['system', 'system-tasks', 'system-storage', 'logs', 'system-backups', 'system-updates', 'poster-api']
+const menu = computed<MenuItem[]>(() => {
+  const name = String(route.name || '')
+  const kind = libraryKind(name)
+  const settingsItem: MenuItem = { key: 'settings', label: 'Settings', icon: 'settings', to: { name: 'settings' }, active: name === 'settings' }
+  // Not onboarded yet and nothing configured: only show Settings.
+  if (!serverless.value && !anyServerConfigured.value) return [settingsItem]
+  const lib = (k: 'movie' | 'tv', label: string): MenuItem[] => {
+    const t = defaultLibrary(k)
+    return t ? [{ key: k, label, icon: k, to: { name: k === 'movie' ? 'movies' : 'tv-shows', query: libraryQuery(k, t) }, active: kind === k }] : []
   }
-
-  // A Plex-configured install with no real library mappings yet gets ZERO
-  // Plex-derived tabs -- not a phantom "Movies" tab. That fallback used to
-  // synthesize one from the legacy movieLibraryName setting, from before
-  // library tracking went through explicit per-group linking
-  // (LibraryGroupCard.vue's "Link a Plex library..." picker) -- a real,
-  // reported bug once testPlexConnection() stopped auto-populating
-  // libraryMappings on a successful test (see SettingsView.vue): every
-  // Plex-configured-but-nothing-linked-yet install now hit this fallback
-  // and got a tab with no corresponding entry anywhere in Settings ->
-  // Libraries at all. A Plex-less install with only Jellyfin/Emby
-  // configured already correctly gets zero Plex-derived tabs here too --
-  // its libraries show up via nonPlexGroupTabs() below instead, and a
-  // linked Plex library shows up here the moment it's actually linked
-  // (settings.plex.value.libraryMappings gains a real entry then).
-  const libs = plexConfigured && settings.plex.value.libraryMappings
-    ? settings.plex.value.libraryMappings
-    : []
-
-  const movieTabs: MenuItem[] = libs.map((lib, idx) => ({
-    key: `movies-${lib.id || idx}`,
-    label: `\u{1F3AC} ${lib.displayName || lib.title || `Library ${idx + 1}`}`,
-    submenu: [
-      { key: `batch-${lib.id || idx}`, label: '\u{270F}\uFE0F Batch Edit' },
-      { key: `boxsets-${lib.id || idx}`, label: 'Boxsets' },
-      { key: `collections-${lib.id || idx}`, label: '\u{1F4DA} Collections' },
-      { key: `tools-${lib.id || idx}`, label: '\u{1F9F0} Tools' }
-    ]
-  }))
-
-  const tvLibs = plexConfigured && settings.plex.value.tvShowLibraryMappings && settings.plex.value.tvShowLibraryMappings.length
-    ? settings.plex.value.tvShowLibraryMappings
-    : []
-
-  const tvShowTabs: MenuItem[] = tvLibs.length > 0 ? tvLibs.map((lib, idx) => ({
-    key: `tv-shows-${lib.id || idx}`,
-    label: `\u{1F4FA} ${lib.displayName || lib.title || `TV Library ${idx + 1}`}`,
-    submenu: [
-      { key: `tv-batch-${lib.id || idx}`, label: '\u{270F}\uFE0F Batch Edit' },
-      { key: `tv-boxsets-${lib.id || idx}`, label: 'Boxsets' },
-      { key: `tv-collections-${lib.id || idx}`, label: '\u{1F4DA} Collections' },
-      { key: `tv-tools-${lib.id || idx}`, label: '\u{1F9F0} Tools' }
-    ]
-  })) : []
-
+  const apiOnly = serverless.value
   return [
-    ...movieTabs,
-    ...nonPlexGroupTabs('movie'),
-    ...tvShowTabs,
-    ...nonPlexGroupTabs('tv'),
-    { key: 'template-manager', label: '\u{1F3A8} Presets' },
-    { key: 'overlay-config-manager', label: '\u{1F4D0} Overlays' },
-    // Only once enabled (Settings -> Media Servers -> Poster API).
-    ...(settings.posterApiEnabledSaved.value ? [{ key: 'poster-api', label: '\u{1F50C} Poster API' }] : []),
-    { key: 'history', label: '\u{1F4CB} History' },
-    { key: 'settings', label: '\u{2699}\uFE0F Settings' },
-    { key: 'logs', label: '\u{1F4DD} Logs' },
-    { key: 'help', label: '\u{2753} Help' }
+    ...(apiOnly
+      ? [{ key: 'poster-api', label: 'Poster API', icon: 'api', to: { name: 'poster-api' }, active: name === 'poster-api' }] as MenuItem[]
+      : [
+          { key: 'home', label: 'Home', icon: 'home', to: { name: 'home' }, active: name === 'home' } as MenuItem,
+          ...lib('movie', 'Movies'),
+          ...lib('tv', 'TV Shows'),
+        ]),
+    { key: 'designs', label: 'Designs', icon: 'designs', to: { name: 'overlay-config-manager' }, active: DESIGN_ROUTES.includes(name) },
+    ...(apiOnly ? [] : [{ key: 'activity', label: 'Activity', icon: 'activity', to: { name: 'history' }, active: name === 'history' } as MenuItem]),
+    { key: 'system', label: 'System', icon: 'system', to: { name: 'system' }, active: SYSTEM_ROUTES.includes(name) && !(apiOnly && name === 'poster-api') },
+    settingsItem,
   ]
 })
+const closeEditorFromMenu = () => { if (ui.selectedMovie.value) ui.setSelectedMovie(null); closeSidebar() }
 
 const ui = useUiStore()
 const route = useRoute()
@@ -290,18 +241,7 @@ const checkPendingPosterGuide = () => {
 }
 const handleQuickGuideDone = () => {
   showQuickGuide.value = false
-  const firstLib = settings.plex.value.libraryMappings?.[0]
-  if (firstLib?.id) {
-    router.push({ name: 'movies', query: { library: firstLib.id } })
-    return
-  }
-  // Phase 8a -- no Plex library at all, fall back to the first Jellyfin/Emby-only group
-  const firstGroup = nonPlexGroupTabs('movie')[0]
-  if (firstGroup) {
-    router.push({ name: 'movies', query: resolveLibraryTarget(firstGroup.key.replace('movies-', '')) })
-  } else {
-    router.push({ name: 'movies' })
-  }
+  router.push({ name: serverless.value ? 'poster-api' : 'home' })
 }
 
 const toggleSidebar = () => {
@@ -570,17 +510,9 @@ const groupedContentForSearch = computed(() => {
 // Reverse of resolveLibraryTarget() above -- given the CURRENT route's
 // already-resolved library/server query params, finds which non-Plex-only
 // LibraryGroup (if any) they belong to and returns its `group-{id}` suffix,
-// matching the tab key nonPlexGroupTabs() generated for it. Without this,
-// activeTab/activeSubmenu below would rebuild a tab key straight from
-// route.query.library (correct for a Plex tab, where that query param IS
-// already the tab-key suffix) -- but for a Jellyfin/Emby-only group tab, the
-// URL carries the group's *resolved member's own* library id (e.g. a real
-// Jellyfin library id), never the group id itself, so the rebuilt key could
-// never match the tab's actual `group-{id}` key -- Sidebar.vue's
-// `tab.key === activeKey` check always failed, so a group tab's submenu
-// (Logos/Backdrops/etc) silently never rendered at all, and the tab never
-// showed as active/highlighted either. Plex tabs are unaffected (serverId
-// defaults to/equals 'plex-1', early-returns libQuery unchanged).
+// matching the key nonPlexGroupTabs() gave it: a Jellyfin/Emby-only library's
+// address carries its member's own library id, never the group id. Plex
+// libraries return libQuery unchanged.
 const resolveTabSuffix = (libQuery: string, serverQuery: string): string => {
   if (!libQuery) return libQuery
   const serverId = serverQuery || 'plex-1'
@@ -598,45 +530,57 @@ const resolveTabSuffix = (libQuery: string, serverQuery: string): string => {
 const MOVIE_LIBRARY_ROUTES = new Set(['movies', 'batch-edit', 'boxsets', 'collections', 'logos', 'backdrops', 'square-art', 'thumb-art', 'media-mirror', 'overlay-refresh', 'poster-import', 'local-assets'])
 const TV_LIBRARY_ROUTES = new Set(['tv-shows', 'tv-batch-edit', 'tv-boxsets', 'tv-collections', 'tv-logos', 'tv-backdrops', 'tv-square-art', 'tv-thumb-art', 'tv-media-mirror', 'tv-overlay-refresh', 'tv-poster-import', 'tv-local-assets'])
 watch(
-  [() => route.name, () => route.query.library, () => settings.loaded.value, tabs],
+  [() => route.name, () => route.query.library, () => settings.loaded.value, libraryTabs],
   () => {
     if (!settings.loaded.value || route.query.library) return
     const name = String(route.name || '')
-    let prefix: string | null = null
-    if (MOVIE_LIBRARY_ROUTES.has(name)) prefix = 'movies-'
-    else if (TV_LIBRARY_ROUTES.has(name)) prefix = 'tv-shows-'
-    else if (name === 'backup') prefix = route.query.type === 'tv-show' ? 'tv-shows-' : 'movies-'
-    if (!prefix) return
-    const first = tabs.value.find(t => t.key.startsWith(prefix as string))
-    if (!first) return
-    router.replace({ name: route.name as string, query: { ...route.query, ...resolveLibraryTarget(first.key.slice(prefix.length)) } })
+    const kind = libraryKind(name)
+    const first = kind && defaultLibrary(kind)
+    if (!kind || !first) return
+    router.replace({ name: route.name as string, query: { ...route.query, ...libraryQuery(kind, first) } })
   },
   { immediate: true }
 )
 
-// Artwork and Tools: one sidebar entry each per library; the pages inside them
-// keep their own routes and show a tab strip (SectionTabs.vue) to switch.
-const ARTWORK_ROUTES = {
-  movie: ['logos', 'backdrops', 'square-art', 'thumb-art'],
-  tv: ['tv-logos', 'tv-backdrops', 'tv-square-art', 'tv-thumb-art'],
-}
-const TOOLS_ROUTES = {
-  movie: ['overlay-refresh', 'media-mirror', 'poster-import', 'local-assets'],
-  tv: ['tv-overlay-refresh', 'tv-media-mirror', 'tv-poster-import', 'tv-local-assets'],
-}
-
-const sectionTabs = computed<{ title: string; tabs: SectionTab[] } | null>(() => {
-  if (serverless.value) return null
+// The bar above a page: the library switcher with Titles / Collections / Other art
+// and the Library tools menu, or the tabs of Designs and System.
+const ART_ROUTES = ['logos', 'backdrops', 'square-art', 'thumb-art']
+const sectionBar = computed<SectionBar | null>(() => {
   const name = String(route.name || '')
-  const isBackup = name === 'backup'
-  const isTv = isBackup ? route.query.type === 'tv-show' : name.startsWith('tv-')
-  const kind = isTv ? 'tv' : 'movie'
-  const gridRoute = isTv ? 'tv-shows' : 'movies'
-  // The library grid shares the artwork switch (Posters | Logos | ...), so the
-  // artwork pages are reached from the library itself, not a separate menu entry.
-  const section = (ARTWORK_ROUTES[kind].includes(name) || name === gridRoute) ? 'artwork'
-    : (TOOLS_ROUTES[kind].includes(name) || isBackup) ? 'tools' : null
-  if (!section) return null
+  const tab = (key: string, label: string, to: RouteLocationRaw, active: boolean): SectionTab => ({ key, label, to, active })
+  if (DESIGN_ROUTES.includes(name)) {
+    const kind = String(route.query.kind || 'poster')
+    const show = String(route.query.show || 'posters')
+    const overlays = name === 'overlay-config-manager'
+    const designs = name === 'template-manager'
+    return {
+      title: 'Designs',
+      tabs: [
+        tab('ov-poster', 'Overlays for posters', { name: 'overlay-config-manager' }, overlays && kind === 'poster'),
+        tab('ov-card', 'Overlays for title cards', { name: 'overlay-config-manager', query: { kind: 'card' } }, overlays && kind !== 'poster'),
+        tab('d-poster', 'Poster designs', { name: 'template-manager' }, designs && show === 'posters'),
+        tab('d-card', 'Title card designs', { name: 'template-manager', query: { show: 'cards' } }, designs && show === 'cards'),
+        tab('d-other', 'Other art designs', { name: 'template-manager', query: { show: 'other' } }, designs && show === 'other'),
+        tab('starters', 'Starters', { name: 'starters' }, name === 'starters'),
+      ],
+    }
+  }
+  if (SYSTEM_ROUTES.includes(name) && !(serverless.value && name === 'poster-api')) {
+    const t = (key: string, label: string) => tab(key, label, { name: key }, name === key)
+    return {
+      title: 'System',
+      tabs: [
+        t('system', 'Status'),
+        ...(serverless.value ? [] : [t('system-tasks', 'Tasks')]),
+        t('system-storage', 'Storage'), t('logs', 'Logs'), t('system-backups', 'Backups'), t('system-updates', 'Updates'),
+        ...(settings.posterApiEnabledSaved.value && !serverless.value ? [t('poster-api', 'Poster API')] : []),
+      ],
+    }
+  }
+  const kind = libraryKind(name)
+  if (!kind || serverless.value) return null
+  const isTv = kind === 'tv'
+  const p = isTv ? 'tv-' : ''
   const library = String(route.query.library || '')
   const server = String(route.query.server || 'plex-1')
   const query: Record<string, string> = { library }
@@ -648,34 +592,35 @@ const sectionTabs = computed<{ title: string; tabs: SectionTab[] } | null>(() =>
   const hasPlex = members.some(m => m.serverId === 'plex-1')
   // Thumb Art needs a Jellyfin/Emby member, or a Silo sending it as the backdrop (v1.9.98).
   const hasNonPlex = members.some(m => thumbSlot(m.serverId, settings.mediaServers.value) !== null)
-  const p = isTv ? 'tv-' : ''
-  const tab = (routeName: string, label: string): SectionTab => ({
-    key: routeName, label, to: { name: routeName, query }, active: name === routeName,
-  })
-  if (section === 'artwork') {
-    return {
-      title: 'Show',
-      tabs: [
-        tab(gridRoute, 'Posters'),
-        tab(`${p}logos`, 'Logos'),
-        tab(`${p}backdrops`, 'Backdrops'),
-        ...(hasPlex ? [tab(`${p}square-art`, 'Square Art')] : []),
-        ...(hasNonPlex ? [tab(`${p}thumb-art`, 'Thumb Art')] : []),
-      ],
-    }
-  }
+  const lt = (r: string, label: string) => tab(r, label, { name: r, query }, name === r)
+  const grid = isTv ? 'tv-shows' : 'movies'
+  const isArt = ART_ROUTES.includes(name.replace(/^tv-/, ''))
+  const art = [
+    lt(`${p}logos`, 'Logos'), lt(`${p}backdrops`, 'Backdrops'),
+    ...(hasPlex ? [lt(`${p}square-art`, 'Square art')] : []),
+    ...(hasNonPlex ? [lt(`${p}thumb-art`, 'Thumb art')] : []),
+  ]
   return {
-    title: 'Tools',
+    title: isTv ? 'TV Shows' : 'Movies',
+    // Switching library keeps you on the same kind of page.
+    libraries: libraryTabs.value[kind].map(l => ({
+      key: l.key, label: l.label, active: l.key === activeTab.value,
+      to: { name, query: { ...libraryQuery(kind, l), ...(name === 'backup' ? { type: route.query.type as string } : {}) } },
+    })),
     tabs: [
-      tab(`${p}overlay-refresh`, 'Overlay Refresh'),
-      ...(members.length > 1 ? [tab(`${p}media-mirror`, 'Media Mirror')] : []),
-      { ...tab(`${p}poster-import`, 'Poster Import'), groupStart: true },
-      tab(`${p}local-assets`, 'Local Assets'),
-      {
-        key: 'backup', label: 'Backup / Restore',
-        to: { name: 'backup', query: { ...query, type: isTv ? 'tv-show' : 'movie' } },
-        active: isBackup,
-      },
+      lt(grid, 'Titles'),
+      lt(`${p}collections`, 'Collections'),
+      tab('art', 'Other art', { name: `${p}logos`, query }, isArt),
+    ],
+    subTabs: isArt ? art : [],
+    action: { label: 'Import from MediUX', to: { name: `${p}boxsets`, query }, active: name === `${p}boxsets` },
+    tools: [
+      ...(members.length > 1 ? [{ ...lt(`${p}media-mirror`, 'Media Mirror'), hint: 'Copy artwork from one server to the others' }] : []),
+      { ...lt(`${p}poster-import`, 'Poster Import'), hint: 'Posters from Kometa YML files' },
+      { ...lt(`${p}local-assets`, 'Local Assets'), hint: 'Artwork files in your own folder' },
+      { ...tab('backup', 'Backup and restore', { name: 'backup', query: { ...query, type: isTv ? 'tv-show' : 'movie' } }, name === 'backup'), hint: "Copies of this library's artwork" },
+      { ...lt(`${p}overlay-refresh`, 'Overlay check'), hint: "This library's overlay check: settings, log and re-send" },
+      { ...lt(isTv ? 'tv-batch-edit' : 'batch-edit', 'Batch Edit'), hint: 'The full batch page, with every option' },
     ],
   }
 })
@@ -703,22 +648,11 @@ const activeTab = computed<TabKey>(() => {
   return (route.name as TabKey) || 'movies'
 })
 
-const activeSubmenu = computed<string>(() => {
-  const libQuery = resolveTabSuffix((route.query.library as string) || '', (route.query.server as string) || '')
-  if (route.name === 'batch-edit') return `batch-${libQuery || 'default'}`
-  if (route.name === 'boxsets') return `boxsets-${libQuery || 'default'}`
-  if (route.name === 'tv-boxsets') return `tv-boxsets-${libQuery || 'default'}`
-  if (route.name === 'tv-batch-edit') return `tv-batch-${libQuery || 'default'}`
-  if (route.name === 'collections') return `collections-${libQuery || 'default'}`
-  if (route.name === 'tv-collections') return `tv-collections-${libQuery || 'default'}`
-  const lib = libQuery || 'default'
-  const name = String(route.name || '')
-  if (ARTWORK_ROUTES.movie.includes(name)) return `artwork-${lib}`
-  if (ARTWORK_ROUTES.tv.includes(name)) return `tv-artwork-${lib}`
-  if (TOOLS_ROUTES.movie.includes(name)) return `tools-${lib}`
-  if (TOOLS_ROUTES.tv.includes(name)) return `tv-tools-${lib}`
-  if (name === 'backup') return route.query.type === 'tv-show' ? `tv-tools-${lib}` : `tools-${lib}`
-  return ''
+watch(activeTab, (key) => {
+  const kind = libraryKind(String(route.name || ''))
+  if (!kind || !libraryTabs.value[kind].some(t => t.key === key)) return
+  lastLibrary.value = { ...lastLibrary.value, [kind]: key }
+  try { localStorage.setItem(LAST_LIBRARY + kind, key) } catch { /* private window */ }
 })
 const showBackButton = computed(() => !!ui.selectedMovie.value)
 
@@ -736,22 +670,6 @@ const handleSelect = (movie: { key: string; title: string; year?: number | strin
   // Push a new history entry so the browser back button returns to the exact page/sort state
   const itemId = mediaType === 'tv-show' ? (movie.tvdb_id || movie.key) : (movie.tmdb_id || movie.key)
   router.push({ query: { ...route.query, edit: String(itemId) } })
-}
-
-const handleTabSelect = (tab: TabKey) => {
-  // Always close editor if open
-  if (ui.selectedMovie.value) {
-    ui.setSelectedMovie(null)
-  }
-  if (tab.startsWith('movies-')) {
-    const libId = tab.replace('movies-', '')
-    router.push({ name: 'movies', query: resolveLibraryTarget(libId) })
-  } else if (tab.startsWith('tv-shows-')) {
-    const libId = tab.replace('tv-shows-', '')
-    router.push({ name: 'tv-shows', query: resolveLibraryTarget(libId) })
-  } else {
-    router.push({ name: tab })
-  }
 }
 
 const handleBack = () => {
@@ -800,7 +718,7 @@ onMounted(async () => {
 
   // Check if any server is configured — show onboarding for new users. Phase 8a: an
   // install with only Jellyfin/Emby configured (no Plex) is no longer redirected to
-  // Settings — matches the tabs computed's identical anyServerConfigured check above.
+  // Settings — matches the menu computed's identical anyServerConfigured check above.
   // Only a settings load that SUCCEEDED can say "not set up yet". A refused or
   // failed load (rate limit, server restarting) leaves onboardingCompleted at
   // its default false, which used to open the setup wizard on a configured
@@ -1218,74 +1136,6 @@ const handleSearchChoice = (choice: SearchEditChoice) => {
   }
 }
 
-const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
-  // Always close editor if open
-  if (ui.selectedMovie.value) {
-    ui.setSelectedMovie(null)
-  }
-
-  if (parentKey.startsWith('movies-')) {
-    const libId = parentKey.replace('movies-', '')
-    const target = resolveLibraryTarget(libId)
-    if (submenuKey.startsWith('artwork-')) {
-      router.push({ name: 'logos', query: target })
-    } else if (submenuKey.startsWith('tools-')) {
-      router.push({ name: 'overlay-refresh', query: target })
-    } else if (submenuKey.startsWith('boxsets-')) {
-      router.push({ name: 'boxsets', query: target })
-    } else if (submenuKey.startsWith('batch-')) {
-      router.push({ name: 'batch-edit', query: target })
-    } else if (submenuKey.startsWith('collections-')) {
-      router.push({ name: 'collections', query: target })
-    } else if (submenuKey.startsWith('logos-')) {
-      router.push({ name: 'logos', query: target })
-    } else if (submenuKey.startsWith('backdrops-')) {
-      router.push({ name: 'backdrops', query: target })
-    } else if (submenuKey.startsWith('square-art-')) {
-      router.push({ name: 'square-art', query: target })
-    } else if (submenuKey.startsWith('thumb-art-')) {
-      router.push({ name: 'thumb-art', query: target })
-    } else if (submenuKey.startsWith('media-mirror-')) {
-      router.push({ name: 'media-mirror', query: target })
-    } else if (submenuKey.startsWith('overlay-refresh-')) {
-      router.push({ name: 'overlay-refresh', query: target })
-    } else if (submenuKey.startsWith('assets-')) {
-      router.push({ name: 'local-assets', query: target })
-    } else if (submenuKey.startsWith('backup-')) {
-      router.push({ name: 'backup', query: { ...target, type: 'movie' } })
-    }
-  } else if (parentKey.startsWith('tv-shows-')) {
-    const libId = parentKey.replace('tv-shows-', '')
-    const target = resolveLibraryTarget(libId)
-    if (submenuKey.startsWith('tv-artwork-')) {
-      router.push({ name: 'tv-logos', query: target })
-    } else if (submenuKey.startsWith('tv-tools-')) {
-      router.push({ name: 'tv-overlay-refresh', query: target })
-    } else if (submenuKey.startsWith('tv-boxsets-')) {
-      router.push({ name: 'tv-boxsets', query: target })
-    } else if (submenuKey.startsWith('tv-batch-')) {
-      router.push({ name: 'tv-batch-edit', query: target })
-    } else if (submenuKey.startsWith('tv-collections-')) {
-      router.push({ name: 'tv-collections', query: target })
-    } else if (submenuKey.startsWith('tv-logos-')) {
-      router.push({ name: 'tv-logos', query: target })
-    } else if (submenuKey.startsWith('tv-backdrops-')) {
-      router.push({ name: 'tv-backdrops', query: target })
-    } else if (submenuKey.startsWith('tv-square-art-')) {
-      router.push({ name: 'tv-square-art', query: target })
-    } else if (submenuKey.startsWith('tv-thumb-art-')) {
-      router.push({ name: 'tv-thumb-art', query: target })
-    } else if (submenuKey.startsWith('tv-media-mirror-')) {
-      router.push({ name: 'tv-media-mirror', query: target })
-    } else if (submenuKey.startsWith('tv-overlay-refresh-')) {
-      router.push({ name: 'tv-overlay-refresh', query: target })
-    } else if (submenuKey.startsWith('tv-assets-')) {
-      router.push({ name: 'tv-local-assets', query: target })
-    } else if (submenuKey.startsWith('tv-backup-')) {
-      router.push({ name: 'backup', query: { ...target, type: 'tv-show' } })
-    }
-  }
-}
 </script>
 
 <template>
@@ -1399,17 +1249,17 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
     </div>
 
     <!-- Normal workspace (movies/settings/logs) -->
-    <div v-if="!ui.selectedMovie.value" class="workspace" :style="{ '--sidebar-w': sidebarCollapsed ? '52px' : '260px' }">
-      <Sidebar :tabs="tabs" :active="activeTab" :active-submenu="activeSubmenu" :mobile-open="sidebarOpen" :collapsed="sidebarCollapsed" @select="(tab) => { handleTabSelect(tab); closeSidebar() }" @submenu-click="(parentKey, submenuKey) => { handleSubmenuClick(parentKey, submenuKey); closeSidebar() }" @toggle-collapse="toggleSidebarCollapsed" />
+    <div v-if="!ui.selectedMovie.value" class="workspace" :style="{ '--sidebar-w': sidebarCollapsed ? '52px' : '220px' }">
+      <Sidebar :items="menu" :mobile-open="sidebarOpen" :collapsed="sidebarCollapsed" @navigate="closeEditorFromMenu" @toggle-collapse="toggleSidebarCollapsed" />
       <section class="main-pane glass">
-        <SectionTabs v-if="sectionTabs" :title="sectionTabs.title" :tabs="sectionTabs.tabs" />
+        <SectionTabs v-if="sectionBar" v-bind="sectionBar" />
         <router-view :key="activeTab" :search="searchQuery" @select="handleSelect" />
       </section>
     </div>
 
     <!-- Inline editor when a movie is selected -->
-    <div v-else class="workspace" :style="{ '--sidebar-w': sidebarCollapsed ? '52px' : '260px' }">
-      <Sidebar :tabs="tabs" :active="activeTab" :active-submenu="activeSubmenu" :mobile-open="sidebarOpen" :collapsed="sidebarCollapsed" @select="(tab) => { handleTabSelect(tab); closeSidebar() }" @submenu-click="(parentKey, submenuKey) => { handleSubmenuClick(parentKey, submenuKey); closeSidebar() }" @toggle-collapse="toggleSidebarCollapsed" />
+    <div v-else class="workspace" :style="{ '--sidebar-w': sidebarCollapsed ? '52px' : '220px' }">
+      <Sidebar :items="menu" :mobile-open="sidebarOpen" :collapsed="sidebarCollapsed" @navigate="closeEditorFromMenu" @toggle-collapse="toggleSidebarCollapsed" />
       <section class="main-pane glass">
         <TvShowEditorPane
           v-if="ui.selectedMovie.value.mediaType === 'tv-show'"
@@ -1469,7 +1319,7 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
   display: grid;
   /* minmax(0, 1fr): .main-pane is overflow:clip, which keeps a plain 1fr
      column from shrinking below its widest content */
-  grid-template-columns: var(--sidebar-w, 260px) minmax(0, 1fr);
+  grid-template-columns: var(--sidebar-w, 220px) minmax(0, 1fr);
   gap: 14px;
   flex: 1;
   align-items: stretch;

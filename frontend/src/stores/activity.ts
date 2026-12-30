@@ -24,6 +24,9 @@ export interface ActivityJob {
   client?: boolean
 }
 
+/** The activity panel (bottom right), also opened from the top bar. */
+export const activityOpen = ref(false)
+
 const serverJobs = ref<ActivityJob[]>([])
 const clientJobs = ref<ActivityJob[]>([])
 let fastUntil = 0

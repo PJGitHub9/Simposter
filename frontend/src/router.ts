@@ -23,12 +23,19 @@ const MediaMirrorView = () => import('./views/MediaMirrorView.vue')
 const PosterImportView = () => import('./views/PosterImportView.vue')
 const OverlayRefreshView = () => import('./views/OverlayRefreshView.vue')
 const PosterApiView = () => import('./views/PosterApiView.vue')
+const HomeView = () => import('./views/HomeView.vue')
+const StartersView = () => import('./views/StartersView.vue')
+const SystemStatusView = () => import('./views/system/SystemStatusView.vue')
+const SystemTasksView = () => import('./views/system/SystemTasksView.vue')
+const SystemStorageView = () => import('./views/system/SystemStorageView.vue')
+const SystemBackupsView = () => import('./views/system/SystemBackupsView.vue')
+const SystemUpdatesView = () => import('./views/system/SystemUpdatesView.vue')
 const BoxsetsView = () => import('./views/BoxsetsView.vue')
 
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: '/', redirect: '/movies' },
+    { path: '/', alias: '/home', name: 'home', component: HomeView },
     { path: '/movies', name: 'movies', component: MoviesView },
     { path: '/movies/batch-edit', name: 'batch-edit', component: BatchEditView },
     { path: '/movies/boxsets', name: 'boxsets', component: BoxsetsView },
@@ -54,12 +61,18 @@ export const router = createRouter({
     { path: '/tv-shows/poster-import', name: 'tv-poster-import', component: PosterImportView },
     { path: '/tv-shows/overlay-refresh', name: 'tv-overlay-refresh', component: OverlayRefreshView },
     { path: '/backup', name: 'backup', component: BackupRestoreView },
-    { path: '/templates', alias: '/presets', name: 'template-manager', component: TemplateManagerView },
-    { path: '/overlays', name: 'overlay-config-manager', component: OverlayConfigManagerView },
-    { path: '/history', name: 'history', component: HistoryView },
+    { path: '/designs/designs', alias: ['/templates', '/presets'], name: 'template-manager', component: TemplateManagerView },
+    { path: '/designs', alias: ['/overlays', '/designs/overlays'], name: 'overlay-config-manager', component: OverlayConfigManagerView },
+    { path: '/activity', alias: '/history', name: 'history', component: HistoryView },
     { path: '/settings', name: 'settings', component: SettingsView },
     { path: '/poster-api', name: 'poster-api', component: PosterApiView },
-    { path: '/logs', name: 'logs', component: LogsView },
+    { path: '/designs/starters', name: 'starters', component: StartersView },
+    { path: '/system', name: 'system', component: SystemStatusView },
+    { path: '/system/tasks', name: 'system-tasks', component: SystemTasksView },
+    { path: '/system/storage', name: 'system-storage', component: SystemStorageView },
+    { path: '/system/backups', name: 'system-backups', component: SystemBackupsView },
+    { path: '/system/updates', name: 'system-updates', component: SystemUpdatesView },
+    { path: '/system/logs', alias: '/logs', name: 'logs', component: LogsView },
     { path: '/help', name: 'help', component: HelpView },
     // An unknown address used to render an empty page; send it home instead.
     { path: '/:pathMatch(.*)*', redirect: '/' }
@@ -73,7 +86,7 @@ export const LIBRARY_ROUTE_NAMES = new Set([
   'thumb-art', 'media-mirror', 'overlay-refresh', 'poster-import', 'boxsets',
   'tv-shows', 'tv-batch-edit', 'tv-collections', 'tv-local-assets', 'tv-logos', 'tv-backdrops', 'tv-square-art',
   'tv-thumb-art', 'tv-media-mirror', 'tv-overlay-refresh', 'tv-poster-import', 'tv-boxsets',
-  'history', 'backup'  // backup = per-library server artwork, nothing to do without a server
+  'home', 'system-tasks', 'history', 'backup'  // backup = per-library server artwork, nothing to do without a server
 ])
 
 router.beforeEach(async (to) => {

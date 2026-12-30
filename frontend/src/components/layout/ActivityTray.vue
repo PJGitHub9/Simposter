@@ -2,12 +2,11 @@
 // The activity tray (v1.9.32): bottom-right on every page while Simposter
 // works in the background, with each job's progress. See stores/activity.ts.
 import { computed, ref, watch } from 'vue'
-import { useActivity, type ActivityJob } from '@/stores/activity'
+import { activityOpen as open, useActivity, type ActivityJob } from '@/stores/activity'
 import { getApiBase } from '@/services/apiBase'
 import { flash } from '@/directives/flash'
 
 const { jobs, dismiss } = useActivity()
-const open = ref(false)
 
 // Batch Edit shows here too (v1.9.101; it had its own box at the top before).
 const shown = computed(() => jobs.value)
