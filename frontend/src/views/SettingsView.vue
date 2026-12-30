@@ -32,6 +32,7 @@ import PageHeader from '@/components/ui/PageHeader.vue'
 import SettingsSearch from '@/components/settings/SettingsSearch.vue'
 import SaveBar from '@/components/settings/SaveBar.vue'
 import SettingsCard from '@/components/settings/SettingsCard.vue'
+import UiButton from '@/components/ui/UiButton.vue'
 import { showAdvanced } from '@/components/settings/rows'
 
 interface LibraryMapping {
@@ -56,7 +57,7 @@ interface Movie {
 
 const notify = useNotification()
 const settings = useSettingsStore()
-const { serverless } = useServerless()
+const { serverless, anyServerConfigured } = useServerless()
 const saved = ref('')
 const allLibraryLabels = ref<Record<string, { type: 'movie' | 'show'; name: string; labels: string[] }>>({})
 const labelsLoading = ref(false)
@@ -1649,12 +1650,25 @@ const visited = ref<Set<Section>>(new Set([activeTab.value]))
 const contentRef = ref<HTMLElement | null>(null)
 watch(activeTab, t => { visited.value.add(t) })
 
-// With no media server, Libraries / Output / Automation are hidden (they only
-// configure server libraries, saving to disk and webhooks).
-const SERVER_ONLY = new Set<Section>(['libraries', 'output', 'automation'])
+// With no media server, New titles and Files are hidden (webhooks and saving to
+// disk). Library groups stays, to show it is the next step.
+const SERVER_ONLY = new Set<Section>(['output', 'automation'])
 const shownSections = computed(() => SECTIONS.filter(x => !serverless.value || !SERVER_ONLY.has(x.id)))
 const built = (id: Section) => visited.value.has(id) && !(serverless.value && SERVER_ONLY.has(id))
 function buildAll() { for (const x of shownSections.value) visited.value.add(x.id) }
+
+// The next thing a new install needs, on the pages before it. Nothing once it's set up.
+const next = computed(() => {
+  if (serverless.value || !['media-servers', 'libraries'].includes(activeTab.value)) return null
+  if (!settings.libraryGroups.value.some(g => g.members.length)) {
+    return activeTab.value === 'media-servers' && anyServerConfigured.value ? { text: 'Next: put your libraries in groups.', label: 'Library groups', tab: 'libraries' as Section } : null
+  }
+  return settings.tmdb.value.apiKey || localTmdbApiKey.value || route.query.group ? null
+    : { text: 'Next: add a TMDb key. Posters and logos come from there.', label: 'Artwork sources', tab: 'sources' as Section }
+})
+// Came from a group's page to its Radarr or Sonarr: the way back.
+const backGroup = computed(() => activeTab.value === 'media-servers' && route.query.group
+  ? settings.libraryGroups.value.find(g => g.id === route.query.group) : undefined)
 
 async function scrollToCard(title?: string) {
   if (!title) return
@@ -1843,6 +1857,11 @@ onMounted(() => {
       </div>
 
       <div ref="contentRef" class="settings-content">
+        <button v-if="backGroup" type="button" class="link-btn set-back" @click="activeTab = 'libraries'">‹ Back to {{ backGroup.name || 'the new group' }}</button>
+        <p v-if="next" class="set-next">{{ next.text }} <UiButton size="sm" variant="primary" @click="activeTab = next.tab">{{ next.label }}</UiButton></p>
+        <SettingsCard v-if="serverless && activeTab === 'libraries'" title="Library groups" description="A group is one library across your servers, like Movies on Plex and Movies on Jellyfin.">
+          <p class="set-next">Add a server first. Its libraries then show up here. <UiButton size="sm" variant="primary" @click="activeTab = 'media-servers'">Connections</UiButton></p>
+        </SettingsCard>
         <div v-if="built('media-servers')" v-columns v-show="activeTab === 'media-servers'" data-section="media-servers" :key="`media-servers-${formKey}`">
       <MediaServersTab
         :plexUrl="localPlexUrl"
@@ -1864,7 +1883,7 @@ onMounted(() => {
         @primary-plex-removed="onPrimaryPlexRemoved"
       />
         </div>
-        <div v-if="built('libraries')" v-columns v-show="activeTab === 'libraries'" data-section="libraries" :key="`libraries-${formKey}`">
+        <div v-if="built('libraries') && !serverless" v-columns v-show="activeTab === 'libraries'" data-section="libraries" :key="`libraries-${formKey}`">
       <LibrariesTab
         :changed="sectionsWithChanges"
         :plexUrl="localPlexUrl"
@@ -2042,6 +2061,8 @@ onMounted(() => {
 .nav-item.on { background: color-mix(in srgb, var(--text-primary) 8%, transparent); color: var(--text-primary); font-weight: 600; }
 .settings-pick { display: none; width: 100%; }
 .settings-content { min-width: 0; }
+.set-next { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin: 0 0 var(--space-4); font-size: var(--fs-body); color: var(--text-primary); }
+.settings-page .set-back { display: block; margin: 0 0 var(--space-3); }
 /* One column stays readable; two columns (v-columns) use the whole width. */
 .settings-content > :not(.two-columns, [data-section='media-servers'], [data-section='libraries']) { max-width: 1240px; }
 .adv-switch { display: flex; align-items: center; gap: var(--space-2); font-size: var(--fs-small); color: var(--text-secondary); cursor: pointer; }

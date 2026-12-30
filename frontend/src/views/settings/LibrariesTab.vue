@@ -594,6 +594,9 @@ const loadGroupStatus = async () => {
 }
 onMounted(loadGroupStatus)
 
+// A server added, changed or removed and saved while this page was built already.
+watch(() => JSON.stringify(settingsStore.savedServerUrls.value), () => { void fetchDiscoveredLibraries() })
+
 onMounted(async () => {
   fetchPresets()
   fetchDiscoveredLibraries()
@@ -649,6 +652,13 @@ const selected = computed<string>({
     nextTick(() => { for (const el of [document.scrollingElement, document.querySelector('.main-pane')]) if (el) el.scrollTop = 0 })
   },
 })
+// A new group left as it was made (no library, no name) is dropped, not saved empty.
+watch(() => String(route.query.group || ''), (_now, before) => {
+  const g = settingsStore.libraryGroups.value.find(x => x.id === before)
+  if (g && !g.members.length && !g.name && !(props.initialLibraryGroups || []).some(x => x?.id === g.id)) {
+    settingsStore.libraryGroups.value = settingsStore.libraryGroups.value.filter(x => x.id !== g.id)
+  }
+})
 // A search hit on the list's own cards leaves the group's page.
 function onReveal(e: Event) {
   if (!(e.target as HTMLElement).closest('.lib-detail')) selected.value = ''
@@ -673,6 +683,8 @@ function createGroup(group: LibraryGroup) {
   settingsStore.libraryGroups.value = [...settingsStore.libraryGroups.value, withArr(group)]
   const plex = group.members.find(m => m.serverId === 'plex-1')
   if (plex) onLinkPlex(group.mediaType, group, plex.libraryId, plex.libraryName || plex.libraryId)
+  // Every way to make a group ends on its page, where its steps are.
+  selected.value = group.id
 }
 async function joinGroups(from: LibraryGroup, into: LibraryGroup) {
   if (!(await confirmDialog({

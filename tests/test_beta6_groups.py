@@ -96,7 +96,7 @@ def test_the_group_page_is_in_order():
 
 def test_the_list_answers_the_same_questions():
     table = src("components/settings/LibraryGroupsTable.vue")
-    for col in ("Radarr / Sonarr", "Artwork", "Tag rules"):
+    for col in ("Libraries", "Radarr / Sonarr", "Poster", "Title cards", "Backdrop", "Thumb art", "Tag rules"):
         assert f"<th>{col}</th>" in table, col
     tab = src("views/settings/LibrariesTab.vue")
     assert "route.query.group" in tab and "All library groups" in tab

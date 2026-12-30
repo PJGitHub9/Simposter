@@ -1,5 +1,23 @@
 # Changelog
 
+## v2.3.0-beta.7 (2026-12-30)
+
+Adding a library group shows what is required and what is still missing. Saved settings and existing groups don't change, and nothing is sent by updating.
+
+### Changed
+- **A new group shows its steps at the top**, marked Required or done: at least one library, and a design if its posters are made by Simposter. All four steps show from the start. A finished group doesn't show the line (`tests/test_beta7_groups.py`).
+- **Every button that makes a group opens its page**, also the ones under "On your servers, not in a group".
+- **Each server has its own library picker** on the group. A library that is in another group is greyed out, with that group's name.
+- **The list shows each kind of art**: poster, title cards, backdrop and thumb art, by design name or source, or Off. The servers share one Libraries column. A poster without a design says "Pick a design".
+- **Library groups is always in the Settings menu.** With no media server it says to add one first.
+- **Connections and Library groups say what comes next** on a new install, until there is a group and a TMDb key.
+- **Add a Radarr** (or Sonarr) on a group opens the form, with a link back to the group.
+
+### Fixed
+- Opening Library groups before adding a server left that server's libraries out until the page was reloaded.
+- A new group left without a name or library is no longer kept as an unsaved change.
+- A broken link in the troubleshooting page stopped the docs site from building.
+
 ## v2.3.0-beta.6 (2026-12-30)
 
 Settings follows the order you set things up, and libraries are built around the library group. Saved settings carry over and nothing is sent by updating.

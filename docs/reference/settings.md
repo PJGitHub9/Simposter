@@ -37,7 +37,7 @@ See [Media servers](../servers/index.md) and [Radarr and Sonarr](../automation/w
 - **When a poster is sent**: send the logo along, a Plex label to add, and the Plex labels to remove for each library.
 - **Add or remove libraries**. Removing one purges that library's cache and database rows, keeping History.
 
-Click a group to open it. Its page has four steps, with **What titles end up with** beside them:
+Click a group to open it. Its page has four steps, with **What titles end up with** beside them. On a new or unfinished group, the top of the page shows which steps are required and what is still missing:
 
 ![A library group opened from the list](../images/settings-library-edit.png)
 

@@ -224,8 +224,8 @@
     <div class="ms-block arr-block" data-setting="Radarr and Sonarr" data-help="Connect them for webhooks for new titles and tags for poster plan rules. Webhook address, API key, libraries">
       <h3 class="ms-block-title">Radarr &amp; Sonarr <span class="ms-block-what">Optional: webhooks for new titles, and tags for poster plan rules</span></h3>
       <div v-if="arrVisible.radarr || arrVisible.sonarr" class="server-groups-grid">
-        <ArrInstancesSection v-if="arrVisible.radarr" type="radarr" :changed="radarrChanged" :adding="arrAdding.radarr" @add-closed="arrAdding.radarr = false" />
-        <ArrInstancesSection v-if="arrVisible.sonarr" type="sonarr" :changed="sonarrChanged" :adding="arrAdding.sonarr" @add-closed="arrAdding.sonarr = false" />
+        <ArrInstancesSection v-if="arrVisible.radarr" data-arr-type="radarr" type="radarr" :changed="radarrChanged" :adding="arrAdding.radarr" @add-closed="arrAdding.radarr = false" />
+        <ArrInstancesSection v-if="arrVisible.sonarr" data-arr-type="sonarr" type="sonarr" :changed="sonarrChanged" :adding="arrAdding.sonarr" @add-closed="arrAdding.sonarr = false" />
       </div>
       <p v-else class="empty-state">None connected.</p>
       <div class="add-bar">
@@ -239,7 +239,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, reactive, ref } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import PlexSignIn from '@/components/PlexSignIn.vue'
 import { siloSharedNotes } from '@/services/siloGroups'
 import { useSettingsStore, type MediaServerEntry } from '@/stores/settings'
@@ -448,6 +449,19 @@ function hostOf(url: string | undefined): string {
   try { return url ? new URL(url).host : '' } catch { return url || '' }
 }
 const arrAdding = reactive({ radarr: false, sonarr: false })
+// A library group with no Radarr or Sonarr to pick links here with ?arr=new-radarr.
+const route = useRoute()
+const router = useRouter()
+watch(() => route.query.arr, async arr => {
+  const type = arr === 'new-radarr' ? 'radarr' : arr === 'new-sonarr' ? 'sonarr' : null
+  if (!type) return
+  arrAdding[type] = true
+  const query = { ...route.query }
+  delete query.arr
+  void router.replace({ query })
+  await nextTick()
+  document.querySelector(`[data-arr-type="${type}"]`)?.scrollIntoView({ block: 'center' })
+}, { immediate: true })
 const arrVisible = computed(() => ({
   radarr: arrAdding.radarr || settingsStore.arrInstances.value.some(i => i.type === 'radarr'),
   sonarr: arrAdding.sonarr || settingsStore.arrInstances.value.some(i => i.type === 'sonarr'),

@@ -10,6 +10,29 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.3.0-beta.7',
+    date: '2026-12-30',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'A new library group shows which steps are required and what is still missing.',
+          'Every button that makes a group opens its page.',
+          'Each server has its own library picker. A library in another group is greyed out, with that group\'s name.',
+          'The list of groups shows the poster, title cards, backdrop and thumb art of each group, or Off.',
+          'Library groups is always in the Settings menu, and a new install says what comes next.',
+          'Add a Radarr or Sonarr from a group and go straight back to it.',
+        ],
+      },
+      {
+        title: 'Fixed',
+        items: [
+          'Libraries of a server you just added show up in Library groups without a reload.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.3.0-beta.6',
     date: '2026-12-30',
     sections: [

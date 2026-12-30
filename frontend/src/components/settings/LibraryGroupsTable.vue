@@ -1,10 +1,12 @@
 <script setup lang="ts">
-// Settings, Library groups: one row per group, one column per media server, so it
-// shows which library on each server belong together. A row opens its settings.
-import { computed } from 'vue'
+// Settings, Library groups: one row per group: its libraries, its Radarr or
+// Sonarr, where each kind of art comes from. A row opens its settings.
+import { computed, ref } from 'vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import { useSettingsStore, type LibraryGroup, type LibraryGroupMember } from '@/stores/settings'
-import { defaultArtPlan } from '@/services/artPlanEdit'
+import { extraArtFor } from '@/services/thumbTargets'
+import { backdropCell, cardCell, groupMissing, posterCell, thumbCell, type ArtCell, type Designs } from '@/services/groupSetup'
+import { loadBackdropPresets, loadCardPresets, loadThumbPresets, type ThumbPresetRef } from '@/services/thumbPresets'
 import { libraryArrId } from '@/services/arrWebhook'
 import { mediaServerLabel } from '@/services/mediaServerLabel'
 import { bucketKey, memberKey, proposeGroups, splitGroups, type LibCandidate } from '@/components/onboarding/groupProposals'
@@ -42,7 +44,9 @@ const kinds = computed(() => [
 
 const libraryName = (m: LibraryGroupMember) =>
   (m.serverId === 'plex-1' && props.plexLibraries.find(p => p.key === m.libraryId)?.title) || m.libraryName || m.libraryId
-const inCell = (g: LibraryGroup, serverId: string) => g.members.filter(m => m.serverId === serverId)
+// "Plex" where the library is called like the group, else "Plex: Movies".
+const libText = (g: LibraryGroup, m: LibraryGroupMember) =>
+  libraryName(m).toLowerCase() === (g.name || '').toLowerCase() ? serverName(m.serverId) : `${serverName(m.serverId)}: ${libraryName(m)}`
 
 const free = computed<LibCandidate[]>(() => {
   const used = new Set(props.groups.flatMap(g => g.members.map(memberKey)))
@@ -54,12 +58,16 @@ const free = computed<LibCandidate[]>(() => {
     })),
   ].filter(c => !used.has(memberKey(c)))
 })
-const freeFor = (g: LibraryGroup, serverId: string) => free.value.filter(c => c.serverId === serverId && c.mediaType === g.mediaType)
+// Libraries of servers this group has nothing from yet.
+const freeFor = (g: LibraryGroup) => servers.value
+  .filter(s => !g.members.some(m => m.serverId === s.id))
+  .map(s => ({ ...s, libs: free.value.filter(c => c.serverId === s.id && c.mediaType === g.mediaType) }))
+  .filter(s => s.libs.length)
 const asMember = (c: LibCandidate): LibraryGroupMember => ({ serverId: c.serverId, libraryId: c.libraryId, libraryName: c.libraryName })
 
-function pick(g: LibraryGroup, serverId: string, e: Event) {
+function pick(g: LibraryGroup, e: Event) {
   const select = e.target as HTMLSelectElement
-  const c = freeFor(g, serverId).find(x => x.libraryId === select.value)
+  const c = free.value.find(x => memberKey(x) === select.value)
   select.value = ''
   if (c) emit('add', g, [asMember(c)])
 }
@@ -70,22 +78,21 @@ const arrName = (g: LibraryGroup) => {
   return i ? i.name || (i.type === 'sonarr' ? 'Sonarr' : 'Radarr') : ''
 }
 const ruleTotal = (g: LibraryGroup) => (g.posterModeRules || []).length
-// Step 3 in one line: the poster, then what else goes out by itself.
-function artText(g: LibraryGroup): string {
-  const p = g.artPlan || defaultArtPlan()
-  const po = p.poster
-  const id = po.presetId?.includes(':') ? po.presetId : `${po.templateId || 'uniformlogo'}:${po.presetId}`
-  const design = po.presetId ? props.presets.find(x => x.id === id)?.name || po.presetId : ''
-  const poster = po.source === 'mediux' ? `MediUX${po.overlays ? ' + overlays' : ''}`
-    : po.source === 'server' ? `Server's own${po.overlays ? ' + overlays' : ''}`
-    : `${design || 'No design'}${po.auto === false ? ' (by hand)' : ''}`
-  const more = [
-    g.mediaType === 'tv' && (p.titlecard.source === 'mediux' && po.source === 'mediux' || p.titlecard.auto) && p.titlecard.source !== 'server' ? 'title cards' : '',
-    p.backdrop.auto && p.backdrop.source !== 'server' ? 'backdrops' : '',
-    p.thumb.auto && p.thumb.source !== 'server' ? 'thumb art' : '',
-  ].filter(Boolean)
-  return [poster, ...more].join(', ')
-}
+// Step 3, one column per kind of art.
+const cards = ref<ThumbPresetRef[]>([])
+const thumbs = ref<ThumbPresetRef[]>([])
+const backdrops = ref<ThumbPresetRef[]>([])
+void loadCardPresets().then(x => { cards.value = x })
+void loadThumbPresets().then(x => { thumbs.value = x })
+void loadBackdropPresets().then(x => { backdrops.value = x })
+const designs = computed<Designs>(() => ({ posters: props.presets, cards: cards.value, thumbs: thumbs.value, backdrops: backdrops.value }))
+const NONE: ArtCell = { text: '–', off: true }
+const art = (g: LibraryGroup) => [
+  { label: 'Poster', ...posterCell(g, designs.value) },
+  { label: 'Title cards', ...(g.mediaType === 'tv' ? cardCell(g, designs.value) : NONE), title: g.mediaType === 'tv' ? '' : 'Movies have no title cards' },
+  { label: 'Backdrop', ...backdropCell(g, designs.value) },
+  { label: 'Thumb art', ...(extraArtFor(g.members.map(m => m.serverId), settings.mediaServers.value).thumbArt ? thumbCell(g, designs.value) : NONE), title: 'For Jellyfin and Emby' },
+]
 
 const splits = computed(() => splitGroups(props.groups))
 // A free library that fits a group with nothing from its server yet, else a new group.
@@ -105,31 +112,34 @@ const onServers = (g: LibraryGroup) => g.members.map(m => serverName(m.serverId)
   <div class="lgt-scroll">
     <table class="lgt">
       <thead>
-        <tr><th>Group</th><th v-for="s in servers" :key="s.id">{{ s.name }}</th><th>Radarr / Sonarr</th><th>Artwork</th><th>Tag rules</th><th></th></tr>
+        <tr><th>Group</th><th>Libraries</th><th>Radarr / Sonarr</th><th>Poster</th><th>Title cards</th><th>Backdrop</th><th>Thumb art</th><th>Tag rules</th><th></th></tr>
       </thead>
       <tbody v-for="kind in kinds" :key="kind.type">
-        <tr class="lgt-kind"><th :colspan="servers.length + 5">{{ kind.label }} <UiButton size="sm" variant="ghost" @click="emit('new-group', kind.type)">{{ kind.add }}</UiButton></th></tr>
+        <tr class="lgt-kind"><th :colspan="9">{{ kind.label }} <UiButton size="sm" variant="ghost" @click="emit('new-group', kind.type)">{{ kind.add }}</UiButton></th></tr>
         <tr v-for="g in kind.groups" :key="g.id" class="lgt-row" @click="emit('select', g.id)">
           <td class="lgt-name">
             <button type="button" :title="`Settings for ${g.name || 'this group'}`" @click.stop="emit('select', g.id)">{{ g.name || 'New group' }}</button>
             <span v-if="dirty.includes(g.id)" class="lgt-dot" title="Not saved yet">●</span>
           </td>
-          <td v-for="s in servers" :key="s.id" :data-server="s.name" :class="{ 'lgt-empty': !inCell(g, s.id).length && !freeFor(g, s.id).length }">
-            <span v-for="m in inCell(g, s.id)" :key="m.libraryId" class="lgt-lib">{{ libraryName(m) }}</span>
-            <template v-if="!inCell(g, s.id).length">
-              <select v-if="freeFor(g, s.id).length" class="lgt-add" :aria-label="`Add a ${s.name} library to ${g.name || 'this group'}`" @click.stop @change="pick(g, s.id, $event)">
-                <option value="">+ Add</option>
-                <option v-for="c in freeFor(g, s.id)" :key="c.libraryId" :value="c.libraryId">{{ c.libraryName }}</option>
-              </select>
-              <span v-else class="lgt-none" :title="`No ${s.name} library in this group`">–</span>
-            </template>
+          <td data-server="Libraries" class="lgt-libs">
+            <span v-if="g.members.length" class="lgt-lib">{{ g.members.map(m => libText(g, m)).join(', ') }}</span>
+            <span v-else class="lgt-missing">Add a library</span>
+            <select v-if="freeFor(g).length" class="lgt-add" :aria-label="`Add a library to ${g.name || 'this group'}`" @click.stop @change="pick(g, $event)">
+              <option value="">+ Add</option>
+              <optgroup v-for="x in freeFor(g)" :key="x.id" :label="x.name">
+                <option v-for="c in x.libs" :key="c.libraryId" :value="memberKey(c)">{{ c.libraryName }}</option>
+              </optgroup>
+            </select>
           </td>
           <td data-server="Radarr / Sonarr"><span :class="arrName(g) ? 'lgt-lib' : 'lgt-none'">{{ arrName(g) || 'None' }}</span></td>
-          <td data-server="Artwork"><span class="lgt-lib">{{ artText(g) }}</span></td>
+          <td v-for="a in art(g)" :key="a.label" :data-server="a.label" :title="'title' in a ? a.title || undefined : undefined" :class="{ 'lgt-empty': a.text === '–' }">
+            <span :class="a.missing && groupMissing(g, presets) !== 'library' ? 'lgt-missing' : a.off || a.missing ? 'lgt-none' : 'lgt-lib'">{{ a.text }}</span>
+            <small v-if="a.note" class="lgt-note">{{ a.note }}</small>
+          </td>
           <td data-server="Tag rules"><span :class="ruleTotal(g) ? 'lgt-lib' : 'lgt-none'">{{ ruleTotal(g) || 'None' }}</span></td>
           <td class="lgt-go" aria-hidden="true">›</td>
         </tr>
-        <tr v-if="!kind.groups.length"><td :colspan="servers.length + 5" class="lgt-none">None yet.</td></tr>
+        <tr v-if="!kind.groups.length"><td :colspan="9" class="lgt-none">None yet.</td></tr>
       </tbody>
     </table>
   </div>
@@ -156,24 +166,27 @@ const onServers = (g: LibraryGroup) => g.members.map(m => serverName(m.serverId)
 <style scoped>
 .lgt-scroll { overflow-x: auto; }
 .lgt { width: 100%; border-collapse: collapse; font-size: var(--fs-body); }
-.lgt th { text-align: left; font-weight: 500; font-size: var(--fs-small); color: var(--text-tertiary); padding: 6px 12px; }
-.lgt td { padding: 9px 12px; border-top: 1px solid var(--border); }
+.lgt th { white-space: nowrap; text-align: left; font-weight: 500; font-size: var(--fs-small); color: var(--text-tertiary); padding: 6px 10px; }
+.lgt td { padding: 9px 10px; border-top: 1px solid var(--border); }
 .lgt-kind th { padding-top: var(--space-4); color: var(--text-secondary); font-weight: 600; }
 .lgt-row { cursor: pointer; }
 .lgt-row:hover { background: color-mix(in srgb, var(--text-primary) 4%, transparent); }
 .lgt-name button { padding: 0; border: 0; background: none; color: var(--text-primary); font: inherit; font-weight: 600; cursor: pointer; text-align: left; }
 .lgt-dot { margin-left: 6px; color: var(--warning); }
 .lgt-lib { color: var(--text-secondary); }
-.lgt-lib + .lgt-lib::before { content: ', '; }
 .lgt-go { width: 24px; color: var(--text-tertiary); text-align: right; }
 .lgt-none { color: var(--text-tertiary); }
-.lgt-add { width: auto; max-width: 180px; padding: 3px 8px; font-size: var(--fs-small); }
+.lgt-row td[data-server='Poster'] .lgt-lib { white-space: nowrap; }
+.lgt-missing { color: var(--warning); white-space: nowrap; }
+.lgt-note { display: block; font-size: var(--fs-caption); color: var(--text-tertiary); }
+.lgt-libs { max-width: 300px; }
+.lgt-add { width: auto; max-width: 90px; margin-left: 8px; padding: 3px 8px; font-size: var(--fs-small); }
 .lgt-tips { margin-top: var(--space-4); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md, 8px); }
 .lgt-tips h4 { margin: 0 0 var(--space-2); font-size: var(--fs-body); }
 .lgt-tips p { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin: 0; padding: 6px 0; font-size: var(--fs-small); color: var(--text-secondary); }
 .lgt-tips b { color: var(--text-primary); font-weight: 600; }
 .lgt-fresh { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-/* Phones: a group is a block, with one line per server. */
+/* Phones: a group is a block, with one line per question. */
 @media (max-width: 700px) {
   .lgt, .lgt tbody, .lgt tr, .lgt td, .lgt-kind th { display: block; }
   .lgt thead, .lgt .lgt-go { display: none; }

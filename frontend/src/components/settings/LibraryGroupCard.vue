@@ -46,8 +46,18 @@
       <UiButton size="sm" variant="ghost" @click="designSaved = false">Not now</UiButton>
     </p>
 
+    <!-- New, or something is missing: the steps, with what is done. -->
+    <ol v-if="!groupSaved || missing" class="gc-todo" aria-label="Steps for this group">
+      <li v-for="(s, i) in steps" :key="s.name" :class="s.state">
+        <button type="button" @click="goStep(i)">
+          <span class="gc-mark" aria-hidden="true">{{ s.state === 'done' ? '✓' : i + 1 }}</span>
+          <span><b>{{ s.name }}</b><em v-if="s.required">Required</em><small>{{ s.text }}</small></span>
+        </button>
+      </li>
+    </ol>
+
     <div class="gc-flow">
-    <div class="gc-steps">
+    <div ref="stepsRef" class="gc-steps">
     <SettingsCard title="1. Libraries" description="The same library on each of your servers. A title gets the same art on all of them." :unsaved="secDirty['lp-linked']">
       <div data-setting="Linked libraries" data-help="Link or unlink a Plex, Jellyfin, Emby or Silo library">
           <div class="linked-card">
@@ -67,30 +77,22 @@
                     <button type="button" class="chip-remove" title="Unlink" @click="unlinkMember(m)">✕</button>
                   </span>
                 </div>
-                <span v-else class="server-row-empty">Not linked</span>
+                <select v-if="row.options.length" class="linked-add-select" :aria-label="`Add a ${row.label} library`" @change="addPicked">
+                  <option value="">+ Add a library</option>
+                  <option v-for="o in row.options" :key="o.key" :value="o.key" :disabled="!!o.usedIn">{{ o.text }}</option>
+                </select>
+                <span v-else-if="!row.members.length" class="server-row-empty">No {{ isTv ? 'TV' : 'movie' }} libraries found</span>
               </div>
             </div>
 
-            <div class="add-linked-row">
-              <select v-model="pickedKey" class="linked-add-select" @change="addPicked">
-                <option value="">+ Link a library...</option>
-                <optgroup v-for="srv in pickerGroups" :key="srv.serverId" :label="srv.label">
-                  <option v-for="o in srv.options" :key="`${o.serverId}:${o.libraryId}`" :value="`${o.serverId}:${o.libraryId}`">
-                    {{ o.libraryName }}
-                  </option>
-                </optgroup>
-              </select>
-            </div>
             <p v-if="siloSharedNote" class="link-hint silo-shared-hint">{{ siloSharedNote }}</p>
-            <p v-if="!pickerGroups.length && !group.members.length" class="no-labels-hint">
-              No media servers set up yet, or none reachable. Add one in Settings → Connections.
+            <p v-if="!serverRows.length" class="no-labels-hint">
+              No media server yet. Add one in <router-link to="/settings?tab=media-servers">Connections</router-link>.
             </p>
           </div>
       </div>
     </SettingsCard>
 
-    <p v-if="!hasAnyMember" class="gc-first">Link a library first. The other steps show up after that.</p>
-    <template v-if="hasAnyMember">
       <SettingsCard :title="`2. ${arrLabel}`" :description="`The ${arrLabel} that adds ${isTv ? 'shows' : 'movies'} to this group. It tells Simposter about new ones, and tag rules read its tags.`" :unsaved="secDirty['lp-arr']">
         <SettingsRow v-if="arrChoices.length" :label="`Assigned ${arrLabel}`" group :help="arrHookText">
           <select :value="arrLinkedId || ARR_NONE" :aria-label="`${arrLabel} of this group`" @change="setArr(($event.target as HTMLSelectElement).value)">
@@ -222,7 +224,6 @@
           </div>
         </div>
       </details>
-    </template>
     </div>
 
     <aside v-if="hasAnyMember" class="gc-result">
@@ -276,6 +277,7 @@ import UiButton from '@/components/ui/UiButton.vue'
 import LibraryArtGuide from './LibraryArtGuide.vue'
 import LibraryMap from './LibraryMap.vue'
 import { defaultArtPlan } from '@/services/artPlanEdit'
+import { groupMissing, posterCell } from '@/services/groupSetup'
 import { buildMap } from '@/services/libraryMap'
 import { loadThumbPresets, loadCardPresets, loadBackdropPresets } from '@/services/thumbPresets'
 import { MODE_LABELS, ruleMatchCounts } from '@/services/posterModes'
@@ -406,6 +408,8 @@ const advChanged = computed(() => !!props.group.onServerChange || props.group.me
 const warnings = computed(() => {
   const out: string[] = []
   if (props.group.members.some(m => !memberAvailable(m))) out.push('A linked server is missing or disabled')
+  // The steps at the top already say to pick one.
+  if (missing.value) return out
   const preset = props.allPresets.some(p => p.id === presetValue.value)
   if (autoGenEnabled.value && !preset) out.push('Auto-send is on, but no design is set (step 3)')
   // v1.9.165: a webhook draws with the design preset too.
@@ -512,7 +516,7 @@ const serverRowDefs = [
 ] as const
 const serverRows = computed(() =>
   serverRowDefs
-    .map(d => ({ ...d, members: props.group.members.filter(m => serverTypeFor(m.serverId) === d.type) }))
+    .map(d => ({ ...d, members: props.group.members.filter(m => serverTypeFor(m.serverId) === d.type), options: optionsFor(d.type) }))
     .filter(d =>
       d.members.length > 0 ||
       (d.type === 'plex' && plexConfigured.value) ||
@@ -537,12 +541,6 @@ function unlinkMember(m: LibraryGroupMember) {
   else removeMember(m)
 }
 
-const availablePlexLibraries = computed(() =>
-  props.plexLibraries
-    .filter(p => p.type === (props.mediaType === 'movie' ? 'movie' : 'show'))
-    .filter(p => !props.usedPlexLibraryIds.has(p.key))
-)
-
 // A group not saved yet starts with the Radarr/Sonarr that fits it (4K with 4K).
 const withArr = (g: LibraryGroup): LibraryGroup => props.initialGroup || g.arrInstanceId ? g
   : { ...g, arrInstanceId: fittingArrId(g, settingsStore.arrInstances.value) || null }
@@ -558,49 +556,35 @@ function linkPlex(key: string) {
   emit('link-plex', opt.key, opt.title)
 }
 
-const availableToAdd = computed(() => {
-  const linkedKeys = new Set(props.group.members.map(m => `${m.serverId}:${m.libraryId}`))
-  const usedElsewhere = new Set<string>()
-  for (const g of groups.value) {
-    if (g.id === props.group.id) continue
-    for (const m of g.members) usedElsewhere.add(`${m.serverId}:${m.libraryId}`)
-  }
-  return props.discovered
-    .filter(d => d.mediaType === props.mediaType && d.serverId !== 'plex-1')
-    .filter(d => {
-      const key = `${d.serverId}:${d.libraryId}`
-      return !linkedKeys.has(key) && !usedElsewhere.has(key)
-    })
-})
+// Each server's libraries of this kind that aren't in this group. One that is in
+// another group is shown greyed out with that group's name. A group holds at
+// most one library from the main Plex server.
+type PickerOption = { key: string; text: string; usedIn: string }
+function optionsFor(type: string): PickerOption[] {
+  const owner = new Map<string, string>()
+  for (const g of groups.value) for (const m of g.members) owner.set(`${m.serverId}:${m.libraryId}`, g.id === props.group.id ? '' : g.name || 'New group')
+  const all = [
+    ...(plexConfigured.value && !plexMember.value
+      ? props.plexLibraries.filter(p => p.type === (props.mediaType === 'movie' ? 'movie' : 'show'))
+        .map(p => ({ serverId: 'plex-1', libraryId: p.key, libraryName: p.title })) : []),
+    ...props.discovered.filter(d => d.mediaType === props.mediaType && d.serverId !== 'plex-1'),
+  ].filter(o => serverTypeFor(o.serverId) === type)
+  const several = new Set(all.map(o => o.serverId)).size > 1
+  return all.map(o => {
+    const key = `${o.serverId}:${o.libraryId}`
+    const usedIn = owner.get(key) || (o.serverId === 'plex-1' && props.usedPlexLibraryIds.has(o.libraryId) ? 'another group' : '')
+    return { key, own: owner.get(key) === '', usedIn, text: `${several ? `${serverDisplayLabel(o.serverId)}: ` : ''}${o.libraryName}${usedIn ? ` (in ${usedIn})` : ''}` }
+  }).filter(o => !o.own).sort((a, b) => Number(!!a.usedIn) - Number(!!b.usedIn))
+}
 
-// The shared picker: every server's unlinked libraries, grouped by server. A
-// group holds at most one library from the main Plex server.
-type PickerOption = { serverId: string; libraryId: string; libraryName: string }
-const pickerGroups = computed(() => {
-  const options: PickerOption[] = []
-  if (plexConfigured.value && !plexMember.value) {
-    for (const p of availablePlexLibraries.value) options.push({ serverId: 'plex-1', libraryId: p.key, libraryName: p.title })
-  }
-  for (const d of availableToAdd.value) options.push({ serverId: d.serverId, libraryId: d.libraryId, libraryName: d.libraryName })
-  const byServer: { serverId: string; label: string; options: PickerOption[] }[] = []
-  for (const o of options) {
-    let g = byServer.find(b => b.serverId === o.serverId)
-    if (!g) {
-      g = { serverId: o.serverId, label: serverDisplayLabel(o.serverId), options: [] }
-      byServer.push(g)
-    }
-    g.options.push(o)
-  }
-  return byServer
-})
-
-const pickedKey = ref('')
-function addPicked() {
-  if (!pickedKey.value) return
-  const sep = pickedKey.value.indexOf(':')
-  const serverId = pickedKey.value.slice(0, sep)
-  const libraryId = pickedKey.value.slice(sep + 1)
-  pickedKey.value = ''
+function addPicked(e: Event) {
+  const select = e.target as HTMLSelectElement
+  const key = select.value
+  select.value = ''
+  if (!key) return
+  const sep = key.indexOf(':')
+  const serverId = key.slice(0, sep)
+  const libraryId = key.slice(sep + 1)
   if (serverId === 'plex-1') {
     linkPlex(libraryId)
     return
@@ -698,10 +682,29 @@ const arrives = computed(() => {
   if (plan.value.scan) return `Sent by itself when a library scan finds a new title. ${arrLinked.value ? `${app} has no webhook for this group${arrUnsaved.value ? ' until you save' : ''}` : `No ${arrLabel.value} is assigned`}, so not before.`
   return 'New titles get nothing by themselves yet: set up a webhook or turn on library scans in step 2.'
 })
+// The steps of a new group: what must be there, and what is.
+const missing = computed(() => groupMissing(props.group, props.allPresets))
+const steps = computed(() => {
+  const g = props.group
+  const poster = posterCell(g, { posters: props.allPresets, cards: [], thumbs: [], backdrops: [] })
+  const rules = ruleCount.value
+  return [
+    { name: 'Libraries', required: true, state: g.members.length ? 'done' : 'todo',
+      text: g.members.map(m => `${serverDisplayLabel(m.serverId)}: ${memberLibraryName(m)}`).join(', ') || 'Add at least one' },
+    { name: arrLabel.value, required: false, state: arrLinked.value ? 'done' : '',
+      text: arrLinked.value?.name || (arrLinked.value ? arrLabel.value : 'None') },
+    { name: 'Artwork', required: true, state: poster.missing ? 'todo' : 'done', text: poster.text },
+    { name: 'Tag rules', required: false, state: rules ? 'done' : '', text: rules ? `${rules} rule${rules === 1 ? '' : 's'}` : 'None' },
+  ]
+})
+const stepsRef = ref<HTMLElement | null>(null)
+function goStep(i: number) {
+  stepsRef.value?.querySelectorAll('.sc')[i]?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
 // Opens that Radarr/Sonarr's card, with its webhooks (changes here stay staged for Save).
 const router = useRouter()
 function editArr() {
-  const id = arrLinked.value?.id || arrChoices.value[0]?.id || ''
+  const id = arrLinked.value?.id || arrChoices.value[0]?.id || `new-${arrType.value}`
   void router.push({ query: { ...router.currentRoute.value.query, tab: 'media-servers', arr: id } })
 }
 // Poster mode rules are staged like the other group fields; the page-wide Save sends them.
@@ -862,11 +865,23 @@ async function removeGroup() {
 /* The four steps, with the outcome beside them where there is room. */
 .gc-flow { container-type: inline-size; }
 .gc-steps { min-width: 0; }
-.gc-first { margin: 0; font-size: var(--fs-small); color: var(--text-secondary); }
+.gc-todo { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); margin: 0 0 var(--space-4); padding: 0; list-style: none; }
+.gc-todo button { display: flex; align-items: flex-start; gap: 10px; width: 100%; height: 100%; padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: none; color: var(--text-primary); font: inherit; font-size: var(--fs-body); text-align: left; cursor: pointer; }
+.gc-todo button:hover { background: color-mix(in srgb, var(--text-primary) 4%, transparent); }
+.gc-todo .todo button { border-color: color-mix(in srgb, var(--warning) 60%, transparent); }
+.gc-todo b { font-weight: 600; }
+.gc-todo em { margin-left: 8px; font-style: normal; font-size: var(--fs-caption); color: var(--text-tertiary); }
+.gc-todo small { display: block; margin-top: 2px; font-size: var(--fs-small); color: var(--text-secondary); overflow-wrap: anywhere; }
+.gc-todo .todo small { color: var(--warning); }
+.gc-mark { flex: 0 0 22px; height: 22px; border-radius: 50%; border: 1px solid var(--border); display: grid; place-items: center; font-size: var(--fs-caption); color: var(--text-secondary); }
+.gc-todo .done .gc-mark { border-color: transparent; background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent); }
+@media (max-width: 900px) { .gc-todo { grid-template-columns: minmax(0, 1fr); } }
 .other-art { margin-top: var(--space-4); }
 .gc-flow > .gc-result { min-width: 0; margin-top: var(--space-4); }
 @media (min-width: 1500px) {
   .gc-flow { container-type: normal; display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 30%); gap: var(--space-4); align-items: start; }
+  /* No library yet, so no outcome to show: the steps use the full width. */
+  .gc-flow:not(:has(> .gc-result)) { grid-template-columns: minmax(0, 1fr); }
   .gc-flow > .gc-result { position: sticky; top: 12px; margin-top: 0; max-height: calc(100vh - 110px); overflow-y: auto; }
 }
 .gc-result :deep(.lm-grid) { grid-template-columns: minmax(0, 1fr); }
@@ -1001,15 +1016,9 @@ async function removeGroup() {
 .server-type-badge.emby { background: rgba(82, 181, 75, 0.15); color: #52b54b; }
 .server-type-badge.silo { background: rgba(79, 143, 214, 0.15); color: #4f8fd6; }
 
-.add-linked-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 12px;
-  border-top: 1px solid rgba(255, 255, 255, 0.05);
-}
 .linked-add-select {
-  flex: 1;
+  width: 100%;
+  max-width: 340px;
   padding: 6px 8px;
   border: 1px solid var(--border);
   border-radius: 6px;
