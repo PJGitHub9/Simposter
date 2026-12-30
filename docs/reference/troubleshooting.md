@@ -61,7 +61,7 @@ Answer a question or two and the doctor points you at the likely cause and the f
 ## Speed
 
 ??? question "Batch runs are slow"
-    Raise **Posters rendered at once** in **Settings → General and security → Performance** (up to 10) and keep the **overlay cache** on. Going from 2 to about 8 workers has cut total batch time by more than half on real libraries. See [Settings → Performance](settings.md#performance).
+    Raise **Posters rendered at once** in **Settings → General and security → Performance** (up to 10) and keep the **overlay cache** on. Going from 2 to about 8 workers has cut total batch time by more than half on real libraries. See [Settings → Performance](settings.md#general).
 
 ## Still stuck?
 
