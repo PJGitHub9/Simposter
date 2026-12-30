@@ -342,6 +342,18 @@ const canNext = computed(() => {
   return true
 })
 
+// Why Next can't be pressed, beside it: the box to fill in can be further up or down.
+const nextNeeds = computed(() => {
+  if (step.value >= 3 || busy.value || canNext.value) return null
+  if (step.value === 0) return { text: 'Fill in a server first', target: '.ob-main input.ob-input, .ob-main input[type="text"], .ob-main input[type="url"]' }
+  return { text: 'Add your TMDb key first', target: '#key-tmdb' }
+})
+const showNeed = () => {
+  const el = nextNeeds.value && rootRef.value?.querySelector<HTMLElement>(nextNeeds.value.target)
+  el?.scrollIntoView({ block: 'center' })
+  el?.focus({ preventScroll: true })
+}
+
 const next = async () => {
   busy.value = true
   error.value = ''
@@ -442,6 +454,7 @@ onBeforeUnmount(() => {
           <UiButton v-if="waiting" @click="waiting = false">Don't wait, send nothing</UiButton>
           <UiButton v-if="step > 0 && !committed" :disabled="busy" @click="back">Back</UiButton>
           <span class="ob-grow"></span>
+          <button v-if="nextNeeds" type="button" class="ob-need" @click="showNeed">{{ nextNeeds.text }}</button>
           <UiButton v-if="step < 3" variant="primary" :busy="busy" :disabled="!canNext" @click="next">{{ step === 2 && !noServer ? 'Next: try it' : 'Next' }}</UiButton>
           <UiButton v-else-if="noServer" variant="primary" :busy="busy" @click="finishServerless">Finish</UiButton>
           <template v-else>
@@ -477,6 +490,7 @@ onBeforeUnmount(() => {
 .ob-fail { margin: 0; color: var(--danger); font-size: var(--fs-small); }
 .ob-foot { position: sticky; bottom: 0; background: var(--bg); border-top: 1px solid var(--border); padding-top: var(--space-3); padding-bottom: var(--space-4); }
 .ob-note { margin: 0 0 var(--space-2); font-size: var(--fs-small); color: var(--text-secondary); }
+.ob-need { align-self: center; padding: 6px 4px; border: 0; background: none; color: var(--warning, #e0b040); font: inherit; font-size: var(--fs-small); text-decoration: underline; cursor: pointer; }
 .ob-buttons { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 .ob-grow { flex: 1; }
 @media (max-width: 720px) {

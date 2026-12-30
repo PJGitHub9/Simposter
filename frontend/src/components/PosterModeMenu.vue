@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { getPosterPresets, type PosterPreset } from '@/services/titleWindow'
+import { getPosterPresets, overlayChoiceText, type PosterPreset } from '@/services/titleWindow'
 import { MODE_HELP, MODE_LABELS, setPosterModes, type ModeItem, type PosterMode } from '@/services/posterModes'
 import { confirmDialog } from '@/composables/useConfirm'
 
@@ -89,7 +89,7 @@ async function apply() {
     </select>
     <select v-if="withOverlays" v-model="overlay" aria-label="Overlays for these titles" class="mode-select" :disabled="disabled || busy">
       <option value="">Overlays: each title's own (rule or library)</option>
-      <option v-for="p in designs" :key="`${p.template_id}:${p.preset_id}`" :value="`${p.template_id || 'uniformlogo'}:${p.preset_id}`">Overlays: {{ p.preset_name }}</option>
+      <option v-for="p in designs" :key="`${p.template_id}:${p.preset_id}`" :value="`${p.template_id || 'uniformlogo'}:${p.preset_id}`">Overlays: {{ overlayChoiceText(p) }}</option>
     </select>
     <template v-if="choice">
       <button type="button" class="btn-small mode-go" :disabled="disabled || busy || !items.length" @click="apply">{{ starts ? 'Set plan and send' : 'Set plan' }} ({{ items.length }})</button>

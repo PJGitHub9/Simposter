@@ -51,11 +51,23 @@ export interface PosterPreset {
   preset_id: string
   preset_name: string
   has_overlays: boolean
+  /** The names of the overlays in it. */
+  overlays?: string[]
+}
+
+/** "simposter-main: Quality corner, Ratings", so a design's name says what it draws. */
+export function overlayChoiceText(p: { preset_name: string; overlays?: string[] }): string {
+  const o = p.overlays || []
+  if (!o.length) return p.preset_name
+  return `${p.preset_name}: ${o.slice(0, 2).join(', ')}${o.length > 2 ? ` +${o.length - 2}` : ''}`
 }
 
 let posterPresetsCache: Promise<PosterPreset[]> | null = null
+let posterPresetsAt = 0
 export function getPosterPresets(force = false): Promise<PosterPreset[]> {
-  if (!posterPresetsCache || force) {
+  // Kept for a moment only: overlays added in Designs show up without a page reload.
+  if (!posterPresetsCache || force || Date.now() - posterPresetsAt > 20000) {
+    posterPresetsAt = Date.now()
     posterPresetsCache = getJson<{ presets: PosterPreset[] }>(`${getApiBase()}/api/mediux-follow/overlay-presets`)
       .then(r => r.presets || [])
       .catch(() => { posterPresetsCache = null; return [] })

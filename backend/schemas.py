@@ -200,8 +200,8 @@ class SeerrSettings(BaseModel):
 
 
 class MediuxSettings(BaseModel):
-    # MediUX's public API needs no key (v1.8.110); enabled switches the source on.
-    enabled: bool = False
+    # MediUX's public API needs no key (v1.8.110); on unless switched off (v2.3.0-beta.10).
+    enabled: bool = True
     apiKey: str = ""  # no longer used; kept so older settings round-trip
     # Stage 2 (Quirk #250): up to 5 creator usernames, best first; titles retry until
     # they get the best-ranked creator available.

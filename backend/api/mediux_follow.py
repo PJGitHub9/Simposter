@@ -51,11 +51,14 @@ def poster_presets() -> List[dict]:
                 continue
             try:
                 ids, _below = overlay_only._overlay_lists(tid, pid, None, None)
-                has = bool(ids) or bool(overlay_only._legacy_overlay(tid, pid))
+                ids = ids or [c for c in [overlay_only._legacy_overlay(tid, pid)] if c]
+                has = bool(ids)
+                names = [n for n in ((db.get_overlay_config(str(c)) or {}).get("name") for c in ids) if n]
             except Exception:
-                has = False
+                has, names = False, []
             out.append({"template_id": tid, "preset_id": pid, "preset_name": p.get("name") or pid,
-                        "has_overlays": has})
+                        # What the Overlays pickers show beside the design's name (v2.3.0-beta.10).
+                        "has_overlays": has, "overlays": names})
     out.sort(key=lambda x: (not x["has_overlays"], x["preset_name"].lower()))
     return out
 

@@ -9,11 +9,19 @@ Changing a poster plan lets you pick everything first, then sends once. Saved se
 - **Set plan on several titles** has the same boxes at the top of its window, with an updated list of what will change below. One title's **Plan** button in List view opens it too, instead of saving at once.
 - **Batch Edit** shows an Overlays choice and a **Set plan** button after you pick a plan, which says when it also sends.
 - The plan card in the designer works the same way.
+- **MediUX is on by default** on a new install. An install you already use keeps its own setting.
+- **Overlays says what each design draws**, for example "Main: Quality corner, Ratings", with an **Edit overlays** link that opens that design at its overlays.
+- **Radarr and Sonarr cards say whether their webhooks are there**, with a button that goes straight to adding them. The Simposter address now comes before the Add button.
+- **First run says why Next can't be pressed**, and the message takes you to the box to fill in.
 
 ### Fixed
 - Changing the plan and its overlays together could send the poster twice, the first time with the old overlays.
 - Changing If missing did nothing for a title that already had its If missing poster.
 - A title switched to Simposter design on the title page wasn't sent when its group's Auto-send was off.
+- The title page follows a send until each server has the poster, then says where it went. Before, it kept "Queued to send", "Not sent" and an old "Will be replaced" until the page was reloaded. When nothing had to be sent, it says why, for example that MediUX is off.
+- If missing showed "Keep the server's" while changing a plan to MediUX, and the real design only after saving.
+- A title that got its If missing design was listed as sent from MediUX.
+- A title following a MediUX set imported without overlays showed "Don't touch" as its plan.
 
 ## v2.3.0-beta.9 (2026-12-30)
 

@@ -6,7 +6,8 @@
 //   Overlays  beside MediUX or the server's poster (a design brings its own)
 //   If missing (MediUX only): Simposter design with a preset, or keep the server's
 // Values are plain strings; presets are "template:preset" ids.
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { getPosterPresets, overlayChoiceText, type PosterPreset } from '@/services/titleWindow'
 
 export type PlanFrom = '' | 'mediux' | 'design' | 'server' | 'leave'
 export type PlanValue = {
@@ -59,6 +60,15 @@ const emit = defineEmits<{ (e: 'change', value: PlanValue): void }>()
 const v = computed(() => props.value)
 const name = (id: string) => props.presets.find(p => p.id === id)?.name || id.split(':').pop() || id
 const followsSet = computed(() => (v.value.from as string) === 'set')
+// What each design draws, so its name in Overlays means something.
+const drawn = ref<Record<string, PosterPreset>>({})
+onMounted(async () => {
+  const list = await getPosterPresets()
+  drawn.value = Object.fromEntries(list.map(p => [`${p.template_id || 'uniformlogo'}:${p.preset_id}`, p]))
+})
+const overlayText = (p: { id: string; name?: string }) => overlayChoiceText({ preset_name: p.name || p.id, overlays: drawn.value[p.id]?.overlays })
+const drawsId = computed(() => (v.value.overlay === 'inherit' ? props.inheritOverlayId || '' : v.value.overlay))
+const draws = computed(() => (showOverlays.value && drawn.value[drawsId.value]?.overlays) || [])
 const showOverlays = computed(() => v.value.from === 'mediux' || v.value.from === 'server' || (followsSet.value && !!v.value.overlay))
 const missingList = computed(() => props.missingPresets || props.presets)
 const showMissing = computed(() => v.value.from === 'mediux')
@@ -89,7 +99,7 @@ function onFrom(e: Event) {
 const sel = (e: Event) => (e.target as HTMLSelectElement).value
 // v2.1.22: the full choice on hover, in case a long preset name still doesn't fit.
 const overlayTitle = computed(() => v.value.overlay === 'inherit' ? props.inheritOverlayLabel || ''
-  : v.value.overlay ? name(v.value.overlay) : 'None')
+  : v.value.overlay ? `${name(v.value.overlay)}${draws.value.length ? `: ${draws.value.join(', ')}` : ''}` : 'None')
 const missingTitle = computed(() => v.value.missing === 'keep' ? props.keepMissingLabel || '' : !v.value.missing ? props.inheritMissingLabel || ''
   : v.value.missing === 'server' ? "Keep the server's"
   : v.value.missing === 'design' ? `Simposter design: ${props.inheritDesignLabel || ''}`
@@ -118,8 +128,9 @@ const missingTitle = computed(() => v.value.missing === 'keep' ? props.keepMissi
           :title="overlayTitle" @change="pick({ overlay: sel($event) })">
           <option v-if="value.from === 'mediux'" value="">None</option>
           <option v-if="inheritOverlayLabel" value="inherit">{{ inheritOverlayLabel }}</option>
-          <option v-for="p in overlayList" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
+          <option v-for="p in overlayList" :key="p.id" :value="p.id">{{ overlayText(p) }}</option>
         </select>
+        <span v-if="rows && draws.length" class="pb-note">{{ v.overlay === 'inherit' || draws.length > 2 ? `Draws ${draws.join(', ')}. ` : '' }}<router-link class="pb-link" :to="{ path: '/designs/designs', query: { open: drawsId } }">Edit overlays</router-link></span>
         <span v-if="hints?.overlays" class="pb-note">{{ hints.overlays }}</span>
       </label>
       <label v-else-if="value.from === 'design'" class="pb-pair pb-grow">
@@ -187,4 +198,5 @@ const missingTitle = computed(() => v.value.missing === 'keep' ? props.keepMissi
   .pb-rows .pb-note { grid-column: 1; }
   .pb-rows .pb-select { max-width: none; min-height: 44px; }
 }
+.pb-link { color: var(--accent); text-decoration: underline; }
 </style>

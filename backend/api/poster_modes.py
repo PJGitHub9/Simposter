@@ -162,12 +162,23 @@ def api_poster_plan(server_id: str = "plex-1", rating_key: str = "", library_id:
     if d and d.get("preset_id"):
         d = {"template_id": d.get("template_id") or "uniformlogo", "preset_id": d["preset_id"],
              "preset_name": overlay_only.preset_name(d.get("template_id") or "uniformlogo", d["preset_id"])}
+    if "if_missing_inherited" not in plan and plan.get("item_key"):
+        # What "If missing" is once MediUX is picked: the same answer before and after saving.
+        from .. import overlay_check, piece_plan
+        rule = piece_plan.title_rule(server_id, rating_key, library_id, mt == "tv", tmdb_id)
+        f = design_preset.mediux_fallback(server_id, library_id, mt, rule)
+        plan["if_missing_title"] = overlay_check.if_missing(plan.get("group_id") or None, mt, plan["item_key"])
+        plan["if_missing_inherited"] = (overlay_only.preset_name(f.get("template_id") or "uniformlogo", f["preset_id"])
+                                        if f and f.get("preset_id") else None)
     plan["design_start"] = plan["design_preset"] if plan.get("mode") == "full" and plan.get("design_preset") else d or None
     if not plan.get("overlay_preset") and plan.get("group_id") and plan.get("item_key"):
         # What the Overlays box starts on when another source is picked.
         from .. import mediux_first
         plan["overlay_start"] = mediux_first.overlay_preset(
             plan["group_id"], plan["media_type"], plan["item_key"], server_id, library_id, rating_key, tmdb_id)
+    if plan.get("group_id") and tmdb_id:
+        from .. import mediux_first
+        plan["mediux_checked"] = mediux_first.last_run(plan["group_id"], plan["media_type"], tmdb_id)
     return plan
 
 

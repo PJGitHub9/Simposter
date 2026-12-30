@@ -1,5 +1,7 @@
 """v2.3.0-beta.10: a plan, its overlay design and If missing are picked first
 and sent once, on one title and on several."""
+import os
+import sys
 import time
 from pathlib import Path
 from unittest import mock
@@ -143,6 +145,67 @@ def test_pages_pick_first():
     assert "<PlanBox" in src("components/library/SendPreviewDialog.vue")
     assert '@change="apply"' not in src("components/PosterModeMenu.vue")
     assert "b.ask('set-plan', [it], mode)" in src("components/common/LibraryList.vue")
+
+
+def test_mediux_is_on_unless_switched_off():
+    from backend import mediux_client, schemas
+    assert schemas.MediuxSettings().enabled is True
+    for saved, want in (({}, True), ({"mediux": None}, True), ({"mediux": {"enabled": False}}, False)):
+        with mock.patch.object(mediux_client.db, "get_ui_settings", lambda s=saved: s):
+            assert mediux_client.is_enabled() is want, saved
+
+
+def test_mediux_default_leaves_installs_in_use_alone():
+    import subprocess, tempfile
+    look = ("import json\nfrom backend import database as db\nwith db.get_db() as c:\n"
+            " print(json.dumps([r[0] for r in c.execute(\"SELECT value FROM settings WHERE key='mediux.enabled'\")]))")
+    old = ("from backend import database as db\nwith db.get_db() as c:\n"
+           " c.execute(\"UPDATE settings SET value='false' WHERE key='mediux.enabled'\")\n"
+           " c.execute(\"UPDATE settings SET value='true' WHERE key='onboarding_completed'\")\n"
+           " c.execute(\"DELETE FROM applied_migrations WHERE name='mediux_on_by_default_v1'\")\n c.commit()")
+    with tempfile.TemporaryDirectory() as d:
+        def run(code):
+            r = subprocess.run([sys.executable, "-c", code], cwd=ROOT, env={**os.environ, "CONFIG_DIR": d}, capture_output=True, text=True)
+            assert r.returncode == 0, r.stderr[-800:]
+            return (r.stdout.strip().splitlines() or [""])[-1]
+        assert run(look) == '["true"]'   # a new install
+        run(old)                         # one in use, with MediUX off, before this version
+        assert run(look) == '["false"]'  # stays off
+
+
+def test_if_missing_is_known_before_mediux_is_saved():
+    setup()
+    put("leave_alone")
+    before = api.api_poster_plan("plex-1", "1", "1", "movie", 101)
+    assert "if_missing_inherited" in before and "if_missing_title" in before
+    put("mediux", if_missing="server")
+    put("leave_alone")
+    assert api.api_poster_plan("plex-1", "1", "1", "movie", 101)["if_missing_title"] == "server"
+
+
+def test_a_send_that_changes_nothing_says_why():
+    setup()
+    put("mediux")
+    from backend import mediux_client
+    n = (mediux_first.last_run(G, "movie", 101) or {"n": 0})["n"]
+    with mock.patch.object(mediux_client, "is_enabled", lambda: False):
+        mediux_first.refresh(G, "movie", 101, applied=True)
+    got = mediux_first.last_run(G, "movie", 101)
+    assert got["n"] == n + 1 and got["text"].startswith("MediUX is off"), got
+    assert api.api_poster_plan("plex-1", "1", "1", "movie", 101)["mediux_checked"] == got
+
+
+def test_new_user_fixes_in_the_pages():
+    def src(p):
+        return (ROOT / "frontend/src" / p).read_text(encoding="utf-8")
+    assert "overlayText(p)" in src("components/common/PlanBox.vue") and "Edit overlays" in src("components/common/PlanBox.vue")
+    assert '"overlays": names' in (ROOT / "backend/api/mediux_follow.py").read_text(encoding="utf-8")
+    assert "followSend(before)" in src("components/title/usePosterPlan.ts") and "Queued to send" not in src("components/title/usePosterPlan.ts")
+    assert "MediUX has none yet" in src("components/title/TitlePoster.vue")
+    for page in ("components/title/usePosterPlan.ts", "components/editor/PosterModeLine.vue"):
+        assert src(page).index("return 'set'") < src(page).index("return 'leave'"), page
+    assert "Not finished:" in src("components/settings/ArrInstancesSection.vue")
+    assert "Add your TMDb key first" in src("components/OnboardingModal.vue")
 
 
 if __name__ == "__main__":

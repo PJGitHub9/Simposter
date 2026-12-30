@@ -22,6 +22,7 @@ type Hook = { id: number; name: string; on_import: boolean; template_id: string;
 // still match the last save.
 const props = defineProps<{ inst: ArrInstance; type: 'radarr' | 'sonarr'; unsaved: boolean; saved: boolean }>()
 
+const emit = defineEmits<{ changed: [] }>()
 const settings = useSettingsStore()
 const apiBase = getApiBase()
 const label = computed(() => (props.type === 'radarr' ? 'Radarr' : 'Sonarr'))
@@ -80,6 +81,7 @@ async function load(keepMessage = false) {
     else if (!keepMessage) message.value = null
     const st = await checkArrWebhook(props.inst.id)
     missing.value = (st?.libraries || []).filter(l => !l.has_hook).map(l => l.name)
+    if (keepMessage) emit('changed')
   } catch (e) {
     message.value = { ok: false, text: e instanceof Error ? e.message : 'Could not read the webhooks' }
   } finally {
@@ -94,6 +96,7 @@ async function loadPresets() {
   } catch { /* names fall back to the preset id */ }
 }
 
+const localAddress = computed(() => /^https?:\/\/(localhost|127\.|\[::1\])/i.test(address.value.trim()))
 const addressOk = computed(() => /^https?:\/\//i.test(address.value.trim()))
 const canAdd = computed(() => props.saved && !props.unsaved && !busy.value && addressOk.value && missing.value.length > 0)
 
@@ -194,6 +197,11 @@ watch(() => [props.unsaved, props.saved], ([u, s]) => { if (!u && s) load() })
       </ul>
       <p v-else class="scan-hint">No Simposter webhook in {{ app }} yet.</p>
 
+      <label class="arr-hook-address">
+        <span class="scan-hint">Simposter address, as {{ app }} sees it (in Docker usually the container name, for example http://simposter:8003)</span>
+        <input v-model="address" placeholder="http://simposter:8003" @input="onAddressInput" />
+        <span v-if="localAddress" class="scan-hint arr-hook-local">{{ app }} can only reach {{ address.trim() }} if it runs on this same machine, not in its own Docker container. {{ app }} tests the address before it saves.</span>
+      </label>
       <p v-if="unsaved" class="scan-hint arr-hook-note">{{ hooks.length ? 'Save Changes first. Then each library you ticked gets its webhook here, and one you unticked loses it.' : 'Save Changes first, then add webhooks for the libraries you ticked.' }}</p>
       <div v-else-if="missing.length" class="arr-hook-add">
         <span class="arr-hook-missing">{{ listNames(missing) }} {{ missing.length === 1 ? 'has' : 'have' }} no webhook yet.</span>
@@ -208,12 +216,8 @@ watch(() => [props.unsaved, props.saved], ([u, s]) => { if (!u && s) load() })
           <button type="button" class="remove-btn-text keep" :disabled="busy" @click="older = []">Keep</button>
         </div>
       </div>
-      <p v-if="adding" class="scan-hint">Waiting for {{ app }}: it tests the Simposter address below before saving. This can take up to two minutes.</p>
+      <p v-if="adding" class="scan-hint">Waiting for {{ app }}: it tests the Simposter address above before saving. This can take up to two minutes.</p>
       <p class="scan-hint">A library's webhook draws its titles with the library's design (Settings → Library groups), or a rule's design when its tag matches. Once {{ app }} has webhooks, saving after you tick or untick a library adds or removes its webhook.</p>
-      <label class="arr-hook-address">
-        <span class="scan-hint">Simposter address, as {{ app }} sees it (in Docker usually the container name, for example http://simposter:8003)</span>
-        <input v-model="address" placeholder="http://simposter:8003" @input="onAddressInput" />
-      </label>
       <!-- v1.9.155: say why Add webhook is greyed out instead of leaving it to guesswork. -->
       <p v-if="!addressOk && missing.length" class="test-result-inline arr-hook-msg">Type the Simposter address, starting with http:// or https://, to add a webhook.</p>
     </template>

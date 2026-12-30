@@ -65,7 +65,7 @@ _session = requests.Session()
 def is_enabled() -> bool:
     try:
         s = db.get_ui_settings() or {}
-        return bool((s.get("mediux") or {}).get("enabled"))
+        return bool((s.get("mediux") or {}).get("enabled", True))
     except Exception:
         return False
 

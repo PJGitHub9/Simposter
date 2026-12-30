@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { templateLabel } from '@/services/templateNames'
-import { onBeforeUnmount, onMounted, ref, computed, watch } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, computed, watch } from 'vue'
 import { getApiBase } from '@/services/apiBase'
 import { useNotification } from '@/composables/useNotification'
 import { useSettingsStore } from '@/stores/settings'
@@ -995,9 +995,23 @@ const previewPreset = async (templateId: string, preset: Preset) => {
   }
 }
 
+// "Edit overlays" beside a poster plan: /designs/designs?open=uniformlogo:<design>
+// opens that design at its Overlays tab.
+const linkedKey = ref('')
+const openFromLink = async () => {
+  const [tpl, ...rest] = String(route.query.open || '').split(':')
+  const id = rest.join(':')
+  const preset = tpl && presets.value?.[tpl]?.presets?.find((p: Preset) => p.id === id)
+  if (!tpl || !preset || !inShow(tpl)) return
+  linkedKey.value = `${tpl}::${id}`
+  if (!expandedPresets.value.has(linkedKey.value)) expandedPresets.value = new Set(expandedPresets.value).add(linkedKey.value)
+  await nextTick()
+  document.querySelector('.preset-card.expanded')?.scrollIntoView({ block: 'start' })
+}
 onMounted(async () => {
   fetchUsage()
   await fetchPresets()
+  await openFromLink()
   await fetchFallback()
   await fetchMovies()
   await fetchShows()
@@ -1247,6 +1261,7 @@ function autoPreview() {
                       :template-id="String(templateId)"
                       :preset="preset as any"
                       :all-presets="presets"
+                      :start-group="linkedKey === `${templateId}::${preset.id}` ? 'overlays' : undefined"
                       @saved="(lists: { before: PresetOverlayLists; after: PresetOverlayLists }) => onPresetSaved(String(templateId), preset, lists)"
                       @dirty-change="(d: boolean) => setDirty(`${templateId}::${preset.id}`, d)"
                     />

@@ -2123,6 +2123,18 @@ def init_database():
         except Exception as mdx_err:
             logger.warning(f"[DB] mediux_rest_api_v1 migration failed: {mdx_err}")
 
+        # MediUX is on by default (v2.3.0-beta.10): a new install, or one whose
+        # setup was never finished. An install in use keeps its own choice.
+        try:
+            if not cursor.execute("SELECT 1 FROM applied_migrations WHERE name = 'mediux_on_by_default_v1'").fetchone():
+                done = cursor.execute("SELECT value FROM settings WHERE key = 'onboarding_completed'").fetchone()
+                if done and str(done[0]) == "false":
+                    cursor.execute("UPDATE settings SET value = 'true' WHERE key = 'mediux.enabled'")
+                cursor.execute("INSERT INTO applied_migrations (name) VALUES ('mediux_on_by_default_v1')")
+                conn.commit()
+        except Exception as mdx_err:
+            logger.warning(f"[DB] mediux_on_by_default_v1 migration failed: {mdx_err}")
+
         # Plex "webhook ignore labels" become Leave alone poster-mode rules on
         # the library's group (created here for an ungrouped Plex library).
         try:

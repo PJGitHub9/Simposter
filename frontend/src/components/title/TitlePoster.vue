@@ -145,7 +145,12 @@ function sentText(f: CopyFacts): string {
   if (!s) return 'Nothing recorded'
   if (s.action === 'overlay_removed') return 'Overlays removed'
   const ov = f.overlays ? `, with overlays (${f.overlays})` : ''
+  if (s.action === 'overlay_only_sent' && s.source === 'mediux_follow') return `MediUX${ov}`
   if (s.action === 'overlay_only_sent' || s.action === 'overlay_refresh') return f.overlays ? `Overlays: ${f.overlays}` : 'Overlays redrawn'
+  // Which of the two it was is known once the send has ended.
+  if (s.source === 'mediux_first' && props.p.waiting.length) return 'Sent'
+  // MediUX had no poster, so its If missing design went out.
+  if (s.source === 'mediux_first' && props.p.row?.poster.source === 'fallback') return `Simposter design${f.overlays || s.preset ? ` (${s.preset || f.overlays})` : ''}, MediUX has none yet`
   if (s.source === 'mediux_first' || s.source === 'mediux_follow') return f.overlays ? `MediUX${ov}` : 'MediUX, no overlays'
   if (s.source === 'manual' || s.source === 'batch') return `By hand${s.preset ? ` (${s.preset})` : ''}${ov}`
   return `Simposter design${s.preset ? ` (${s.preset})` : ''}${ov}`
@@ -155,7 +160,8 @@ function when(at?: string | null): string {
   const d = new Date(at.replace(' ', 'T') + (at.endsWith('Z') ? '' : 'Z'))
   return isNaN(d.getTime()) ? at : d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 }
-function state(f: CopyFacts): { text: string; tone: 'success' | 'warning' | 'danger' | 'neutral'; tip: string } {
+function state(f: CopyFacts): { text: string; tone: 'success' | 'warning' | 'danger' | 'neutral' | 'info'; tip: string } {
+  if (props.p.waiting.includes(`${f.server_id}:${f.rating_key}`)) return { text: 'Sending', tone: 'info', tip: 'On its way. This changes when the server has it.' }
   if (f.failed) return { text: 'Failed', tone: 'danger', tip: f.failed.error || 'The last send failed.' }
   if (f.changed_at) return { text: 'Changed on the server', tone: 'warning', tip: `Noticed ${when(f.changed_at)}. See Activity, Changed on server.` }
   if (!f.sent) return { text: 'Not sent', tone: 'neutral', tip: 'No send from Simposter is recorded.' }
@@ -172,7 +178,7 @@ function state(f: CopyFacts): { text: string; tone: 'success' | 'warning' | 'dan
       <UiButton variant="primary" size="sm" :disabled="p.saving" @click="p.checkAction('fix-overlays')">Fix: add overlays</UiButton>
       <UiButton size="sm" :disabled="p.saving" title="Stop flagging it until its plan changes" @click="p.checkAction('overlays-fine')">This is fine</UiButton>
     </div>
-    <div v-if="p.applicable && p.row?.conflict" class="tpo-banner">
+    <div v-if="p.applicable && p.row?.conflict && !p.waiting.length && !p.draft" class="tpo-banner">
       <StatusBadge tone="warning">{{ p.row.conflict.label }}</StatusBadge>
       <span class="tpo-banner-text">{{ p.row.conflict.why }}</span>
       <UiButton size="sm" :disabled="p.saving" title="Keep the poster you sent by hand. Sends nothing" @click="p.keepMine()">Keep mine</UiButton>

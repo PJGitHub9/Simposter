@@ -695,7 +695,31 @@ def refresh(group_id: str, media_type: str, tmdb_id: int, tvdb_id=None, ask_medi
         out["errors"].append(str(e))
     finally:
         current_title = ""
+        _remember_run(group_id, media_type, int(tmdb_id), out)
     return out
+
+
+# How the last look at a title ended, so its page can say so (v2.3.0-beta.10).
+_runs: Dict[Tuple[str, str, int], Dict[str, Any]] = {}
+
+
+def _remember_run(group_id: str, media_type: str, tmdb_id: int, out: Dict[str, Any]) -> None:
+    k = (group_id, media_type, tmdb_id)
+    if out["skipped"] == MEDIUX_OFF:
+        text = "MediUX is off in Settings, Artwork sources"
+    elif out["errors"] or out["skipped"]:
+        text = out["errors"][0] if out["errors"] else out["skipped"]
+    else:
+        text = "" if out["sent"] or out["template"] else "The server already has what this plan gives"
+    n = (_runs.pop(k, None) or {"n": 0})["n"] + 1
+    _runs[k] = {"n": n, "text": text}
+    while len(_runs) > 500:
+        _runs.pop(next(iter(_runs)))
+
+
+def last_run(group_id: str, media_type: str, tmdb_id) -> Optional[Dict[str, Any]]:
+    """{n: how many looks since the app started, text: why nothing was sent, or ""}."""
+    return _runs.get((group_id, media_type, int(tmdb_id))) if tmdb_id else None
 
 
 def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bool = False,

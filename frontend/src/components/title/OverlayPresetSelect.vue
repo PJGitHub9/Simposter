@@ -4,7 +4,7 @@
 // art, so they're left out); ones without overlays are shown but can't be
 // picked. Starts on the library's design preset when that's usable.
 import { computed, onMounted, ref, watch } from 'vue'
-import { defaultPosterPreset, getPosterPresets, type OverlayPreset, type PosterPreset } from '@/services/titleWindow'
+import { defaultPosterPreset, getPosterPresets, overlayChoiceText, type OverlayPreset, type PosterPreset } from '@/services/titleWindow'
 
 // noDefault (the Poster plan card, v1.9.44): show what the title uses now,
 // even a preset outside this list, and never fill one in by itself.
@@ -60,7 +60,7 @@ const selected = computed({
     <option v-if="on !== undefined && loaded && list.some(p => p.has_overlays)" value="">None</option>
     <option v-if="extra" :value="keyOf(extra)">{{ extra.preset_name }}</option>
     <option v-for="p in list" :key="keyOf(p)" :value="keyOf(p)" :disabled="!p.has_overlays">
-      {{ p.preset_name }}{{ keyOf(p) === autoKey ? ' (library default)' : '' }}{{ p.has_overlays ? '' : ' (no overlays)' }}
+      {{ overlayChoiceText(p) }}{{ keyOf(p) === autoKey ? ' (library default)' : '' }}{{ p.has_overlays ? '' : ' (no overlays)' }}
     </option>
   </select>
 </template>

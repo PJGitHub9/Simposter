@@ -4,14 +4,14 @@
 // v1.9.70) adds its own tags to the titles it manages. Bound
 // straight to the settings store like the media server list; the page-wide
 // Save sends it.
-import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useSettingsStore, type ArrInstance } from '@/stores/settings'
 import { getApiBase } from '@/services/apiBase'
 import { mediaServerId } from '@/services/mediaServerId'
 import { keyNeedsReentry } from '@/services/serverOrigin'
 import ArrWebhooks from './ArrWebhooks.vue'
-import { arrLibraryRows, arrLinkAfterTick, libraryArrId } from '@/services/arrWebhook'
+import { arrLibraryRows, arrLinkAfterTick, checkArrWebhook, libraryArrId, wrongAppWebhookText, type ArrWebhookStatus } from '@/services/arrWebhook'
 import { confirmDialog } from '@/composables/useConfirm'
 
 const props = defineProps<{
@@ -39,7 +39,7 @@ watch(() => props.adding, v => { if (v) addOpen.value = true })
 const cardOpen = reactive<Record<string, boolean>>({})
 const isSaved = (id: string) => `arr:${id}` in settings.savedServerUrls.value
 const cardIsOpen = (id: string) => cardOpen[id] ?? !isSaved(id)
-const toggleCard = (id: string) => { cardOpen[id] = !cardIsOpen(id) }
+const toggleCard = (id: string) => { cardOpen[id] = !cardIsOpen(id); if (!cardOpen[id]) hooksOpen[id] = false }
 function hostOf(url: string | undefined): string {
   try { return url ? new URL(url).host : '' } catch { return url || '' }
 }
@@ -182,6 +182,42 @@ async function openFromRoute() {
 onMounted(openFromRoute)
 watch(() => route.query.arr, openFromRoute)
 
+// Each saved card says whether its webhooks are there (read only): without
+// them it looks finished, but new downloads wait for the next library scan.
+const hookStatus = reactive<Record<string, ArrWebhookStatus | null>>({})
+const hooksOpen = reactive<Record<string, boolean>>({})
+async function loadHooks() {
+  await Promise.all(instances.value.filter(i => isSaved(i.id) && i.enabled !== false).map(async i => {
+    hookStatus[i.id] = await checkArrWebhook(i.id)
+  }))
+}
+onMounted(() => { void loadHooks(); window.addEventListener('simposter-arr-webhooks-synced', loadHooks) })
+onBeforeUnmount(() => window.removeEventListener('simposter-arr-webhooks-synced', loadHooks))
+watch(() => instances.value.map(i => `${i.id}${isSaved(i.id)}${i.enabled}`).join() + props.changed, () => { if (!props.changed) void loadHooks() })
+function hookLine(inst: ArrInstance): { ok: boolean; text: string; button?: string } | null {
+  if (!isSaved(inst.id)) return { ok: false, text: 'Save, then add its webhooks so new downloads get a poster right away.' }
+  const s = hookStatus[inst.id]
+  if (!s || inst.enabled === false) return null
+  const app = inst.name || label.value
+  if (s.status === 'error') return { ok: false, text: `Couldn't read its webhooks${s.error ? `: ${s.error}` : ''}` }
+  if (s.status === 'wrong_app') return { ok: false, text: wrongAppWebhookText(s, label.value), button: 'See webhooks' }
+  const libs = s.libraries || []
+  const none = libs.filter(l => !l.has_hook)
+  if (!libs.length) return null
+  if (none.length) {
+    return { ok: false, button: `Add ${none.length === 1 ? 'webhook' : `${none.length} webhooks`}`,
+      text: `Not finished: ${none.length === libs.length ? 'no webhooks yet' : `no webhook for ${none.map(l => l.name).join(', ')}`}. New downloads wait for the next library scan.` }
+  }
+  return s.on_import ? { ok: true, text: 'Webhooks ready: new downloads get a poster right away.' }
+    : { ok: false, text: `"On Import" is off for its webhook in ${app}, so new downloads don't reach Simposter.`, button: 'See webhooks' }
+}
+async function openHooks(id: string) {
+  cardOpen[id] = true
+  hooksOpen[id] = true
+  await nextTick()
+  document.querySelector(`#arr-card-${CSS.escape(id)} .arr-hook-fold`)?.scrollIntoView({ block: 'center' })
+}
+
 function linkedGroups(id: string): string {
   return settings.libraryGroups.value.filter(g => g.members.length && libraryArrId(g, settings.arrInstances.value) === id).map(g => g.name).join(', ')
 }
@@ -199,6 +235,10 @@ function linkedGroups(id: string): string {
           <span class="server-summary-host">{{ hostOf(inst.url) }}{{ linkedGroups(inst.id) ? ` · for ${linkedGroups(inst.id)}` : '' }}</span>
           <span v-if="inst.enabled === false" class="server-off-chip">Off</span>
           <button type="button" class="card-edit-toggle" @click="toggleCard(inst.id)">{{ cardIsOpen(inst.id) ? 'Done' : 'Edit' }}</button>
+        </div>
+        <div v-if="hookLine(inst) && !hooksOpen[inst.id]" class="arr-hook-state" :class="{ ok: hookLine(inst)!.ok }">
+          <span>{{ hookLine(inst)!.text }}</span>
+          <button v-if="hookLine(inst)!.button" type="button" class="card-edit-toggle" @click="openHooks(inst.id)">{{ hookLine(inst)!.button }}</button>
         </div>
         <template v-if="cardIsOpen(inst.id)">
         <div class="server-card-row">
@@ -264,10 +304,10 @@ function linkedGroups(id: string): string {
           </button>
           <span v-if="tagResults[inst.id]" class="test-result-inline" :class="{ ok: tagResults[inst.id]?.ok }">{{ tagResults[inst.id]?.message }}</span>
         </div>
-        <details class="fold arr-hook-fold">
+        <details class="fold arr-hook-fold" :open="!!hooksOpen[inst.id]" @toggle="hooksOpen[inst.id] = ($event.target as HTMLDetailsElement).open">
           <summary><span class="fold-name">Webhooks</span><span class="fold-what">One for each library group. Also set up on the group's page.</span></summary>
           <div class="fold-body">
-        <ArrWebhooks :inst="inst" :type="type" :unsaved="!!changed" :saved="`arr:${inst.id}` in settings.savedServerUrls.value" />
+        <ArrWebhooks :inst="inst" :type="type" :unsaved="!!changed" :saved="`arr:${inst.id}` in settings.savedServerUrls.value" @changed="loadHooks" />
           </div>
         </details>
         <div class="server-card-footer">
@@ -317,6 +357,9 @@ function linkedGroups(id: string): string {
 .server-card-summary + * { margin-top: 12px; }
 .server-summary-name { font-weight: 600; font-size: var(--fs-small); color: var(--text-primary); white-space: nowrap; }
 .server-summary-host { flex: 1; min-width: 0; font-size: var(--fs-meta); color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.arr-hook-state { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: var(--fs-small); color: var(--warning, #e0b040); }
+.arr-hook-state.ok { color: var(--text-secondary); }
+.arr-hook-state span { flex: 1 1 220px; }
 .server-off-chip { font-size: var(--fs-caption); font-weight: 600; padding: 2px 7px; border-radius: 6px; background: rgba(255, 255, 255, 0.06); color: var(--text-secondary); }
 .card-edit-toggle { margin-left: auto; padding: 4px 12px; border: 1px solid var(--border); border-radius: 6px; background: rgba(255, 255, 255, 0.04); color: var(--text-primary); font-size: var(--fs-meta); cursor: pointer; }
 .card-edit-toggle:hover { border-color: var(--accent); }

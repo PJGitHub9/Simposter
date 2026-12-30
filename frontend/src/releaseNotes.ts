@@ -18,6 +18,10 @@ export const releaseNotes: ReleaseNote[] = [
         items: [
           'Poster plan: pick From, Overlays and If missing first, then press Change and send once.',
           'Set plan on several titles, and in Batch Edit, lets you pick the overlays first too.',
+          'Overlays lists what each design draws, with a link to edit it.',
+          'The title page follows a send and says when each server has the poster.',
+          'Radarr and Sonarr cards say when webhooks are missing, with a button to add them.',
+          'MediUX is on by default on new installs. Yours keeps its setting.',
         ],
       },
       {

@@ -6,7 +6,7 @@ import { useSettingsStore } from '@/stores/settings'
 import { thumbSlot } from '@/services/thumbTargets'
 import type { MovieInput } from '@/services/types'
 import { stopFollowing } from '@/services/mediuxFollow'
-import { getPosterPresets, type PosterPreset } from '@/services/titleWindow'
+import { getPosterPresets, overlayChoiceText, type PosterPreset } from '@/services/titleWindow'
 import { confirmDialog } from '@/composables/useConfirm'
 import { modeOf, picksOf, usePlanDraft } from '@/composables/usePlanDraft'
 import type { PlanValue } from '@/components/common/PlanBox.vue'
@@ -149,6 +149,8 @@ async function loadPlan() {
 // The picker's value: MediUX's followed set is its own entry (it is changed from the follow line).
 const posterChoice = computed(() => {
   const p = plan.value
+  // A followed set keeps its own word: an import without overlays stores leave_alone underneath.
+  if (p?.poster === 'mediux' && p.mediux?.pick === 'set') return 'set'
   if (mode.value === 'leave_alone') return 'leave'
   if (!p) return mode.value === 'overlay_only' ? 'server' : mode.value.startsWith('mediux') ? 'mediux' : 'design'
   if (p.poster === 'server' && !p.overlays) return 'leave'
@@ -495,7 +497,7 @@ watch(() => props.movie.key, () => {
           <option v-if="shown.from === 'mediux'" value="">None</option>
           <option v-if="shown.overlay === 'plan' || (shown.from === 'server' && !shown.overlay)" :value="shown.overlay" disabled>No design with overlays yet</option>
           <option v-if="overlayExtra" :value="keyOfPreset(overlayExtra)">{{ overlayExtra.preset_name }}</option>
-          <option v-for="p in ovList" :key="keyOfPreset(p)" :value="keyOfPreset(p)">{{ p.preset_name }}{{ ovAuto && keyOfPreset(ovAuto) === keyOfPreset(p) ? ' (library default)' : '' }}</option>
+          <option v-for="p in ovList" :key="keyOfPreset(p)" :value="keyOfPreset(p)">{{ overlayChoiceText(p) }}{{ ovAuto && keyOfPreset(ovAuto) === keyOfPreset(p) ? ' (library default)' : '' }}</option>
         </select>
       </label>
       <p v-else-if="shown.from === 'design'" class="pp-line">Design: the one picked in the editor, overlays included</p>

@@ -574,6 +574,7 @@ async function doImport() {
       if (r.sent.length) {
         changedSomething.value = true
         await reload()
+        await posterPlan.reload()
       } else if (r.waiting?.length) {
         await loadInfo()
       }
@@ -695,6 +696,8 @@ const posterPlan = usePosterPlan(() => props.movie, {
   servers: () => serverNames.value,
   say: (text, isError) => say(text, isError),
   changed: () => { changedSomething.value = true; void loadFacts(); void loadInfo(); void loadImages() },
+  facts: async () => { await loadFacts(); return facts.value },
+  serverName: id => mediaServerLabel(id, settings.mediaServers.value),
 })
 
 const allCopies = computed(() => copies.value.length

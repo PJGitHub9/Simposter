@@ -12,10 +12,12 @@ import { stopFollowing } from '@/services/mediuxFollow'
 import { getPosterPresets, type PosterPreset } from '@/services/titleWindow'
 import { confirmDialog } from '@/composables/useConfirm'
 import type { MovieInput } from '@/services/types'
+import type { CopyFacts } from './titleFacts'
 import { modeOf, picksOf, usePlanDraft } from '@/composables/usePlanDraft'
 import type { PlanValue } from '@/components/common/PlanBox.vue'
 
 export type Plan = {
+  mediux_checked?: { n: number; text: string } | null
   poster: 'design' | 'mediux' | 'server'
   overlays: boolean | null
   mediux: { pick: 'ranked' | 'set'; creator?: string; set_id?: string } | null
@@ -55,7 +57,8 @@ export const keyOfPreset = (p: { template_id?: string; preset_id: string }) => `
 
 export function usePosterPlan(
   movie: () => MovieInput,
-  hooks: { servers: () => string; say: (text: string, isError?: boolean) => void; changed: () => void },
+  hooks: { servers: () => string; say: (text: string, isError?: boolean) => void; changed: () => void
+    facts: () => Promise<CopyFacts[]>; serverName: (id: string) => string },
 ) {
   const apiBase = getApiBase()
   const mediaType = computed<'movie' | 'tv'>(() => (movie().mediaType === 'tv-show' ? 'tv' : 'movie'))
@@ -154,6 +157,8 @@ export function usePosterPlan(
   const following = computed(() => (plan.value?.mediux?.pick === 'set' ? (plan.value.mediux.creator || 'a creator') : ''))
   const posterChoice = computed(() => {
     const p = plan.value
+    // A followed set keeps its own word: an import without overlays stores leave_alone underneath.
+    if (p?.poster === 'mediux' && p.mediux?.pick === 'set') return 'set'
     if (mode.value === 'leave_alone') return 'leave'
     if (!p) return mode.value === 'overlay_only' ? 'server' : mode.value.startsWith('mediux') ? 'mediux' : 'design'
     if (p.poster === 'server' && !p.overlays) return 'leave'
@@ -225,6 +230,56 @@ export function usePosterPlan(
     const to = (d.sent || []).join(', ')
     return d.status === 'partial' ? `Sent to ${to}. Not sent to ${d.reason}` : to ? `Sent to ${to}.` : 'Sent.'
   }
+  // A send that runs in the background: the page follows it and says how it
+  // ended, instead of showing how things were when the button was pressed.
+  const waiting = ref<string[]>([])
+  const copyId = (f: CopyFacts) => `${f.server_id}:${f.rating_key}`
+  const markOf = (f: CopyFacts) => `${f.sent?.at || ''}|${f.sent?.source || ''}|${f.failed?.at || ''}`
+  // How many times MediUX was looked at for this title: one more means the send has ended.
+  const looks = () => plan.value?.mediux_checked?.n ?? 0
+  let looksBefore = 0
+  const marks = async () => {
+    const [list] = await Promise.all([hooks.facts(), loadPlan()])
+    looksBefore = looks()
+    return new Map(list.map(f => [copyId(f), markOf(f)]))
+  }
+  let followNo = 0
+  let gone = false
+  onBeforeUnmount(() => { gone = true })
+  async function followSend(before: Map<string, string>) {
+    const mine = ++followNo
+    const key = movie().key
+    const left = () => gone || mine !== followNo || movie().key !== key
+    waiting.value = [...before.keys()]
+    let done: CopyFacts[] = []
+    let quiet = 0
+    let ended = false
+    const start = looksBefore
+    for (const until = Date.now() + 60000; Date.now() < until;) {
+      await new Promise(r => window.setTimeout(r, 2000))
+      if (left()) return
+      await loadPlan()
+      ended = looks() > start
+      const now = (await hooks.facts()).filter(f => before.has(copyId(f)) && markOf(f) !== before.get(copyId(f)))
+      if (left()) return
+      quiet = now.length === done.length ? quiet + 1 : 0
+      done = now
+      waiting.value = [...before.keys()].filter(k => !done.some(f => copyId(f) === k))
+      // Every server answered, or the rest stayed quiet for a while after the first did.
+      if (ended || done.length && (!waiting.value.length || quiet >= 5)) break
+    }
+    const names = (l: CopyFacts[]) => [...new Set(l.map(f => hooks.serverName(f.server_id)))].join(', ')
+    const bad = done.filter(f => f.failed)
+    const ok = done.filter(f => !f.failed)
+    hooks.say([ok.length ? `Sent to ${names(ok)}.` : '',
+      bad.length ? `Not sent to ${names(bad)}: ${bad[0]!.failed!.error || 'the last send failed'}` : '',
+      done.length ? '' : ended && plan.value?.mediux_checked?.text ? `Nothing was sent. ${plan.value.mediux_checked.text}.` : 'Nothing was sent yet. Logs says why.',
+    ].filter(Boolean).join(' '), !!bad.length)
+    await reload()
+    if (left()) return
+    waiting.value = []
+    hooks.changed()
+  }
   async function applyDraft() {
     const v = draft.value
     const next = v && modeOf(v)
@@ -235,6 +290,8 @@ export function usePosterPlan(
     const sends = draftSends.value
     let saved = false
     saving.value = true
+    // Read before anything is queued, so a quick send isn't missed.
+    const before = sends && next !== 'full' ? await marks() : null
     try {
       if (stop) await stopFollowing(stop, 'poster', null)
       await setPosterModes(group, title.media_type, list, next, false, false, { ...picksOf(v), resend: sends })
@@ -245,10 +302,10 @@ export function usePosterPlan(
       if (movie().key === key) hooks.say(saved ? `Plan saved, but nothing was sent: ${(e as Error).message}` : "Couldn't save the plan.", true)
     } finally {
       if (movie().key === key) {
-        if (saved) pick.clear()
         await reload()
+        if (saved) pick.clear()
         hooks.changed()
-        later(reload, 6000)
+        if (saved && before) void followSend(before)
       }
       saving.value = false
     }
@@ -410,15 +467,16 @@ export function usePosterPlan(
     if (!ok || movie().key !== key) return
     saving.value = true
     try {
+      const before = await marks()
       const d = await post('/api/poster-plan/apply', { ...ids(), poster_only: true })
       const to = (d.sent || []).join(', ')
       hooks.say(d.status === 'skipped' || d.status === 'failed' ? `Nothing sent${d.reason ? `. ${d.reason}` : ''}`
-        : d.status === 'queued' ? 'Queued to send.'
+        : d.status === 'queued' ? `Sending to ${where()}.`
         : d.status === 'partial' ? `Sent to ${to}. Not sent to ${d.reason}` : to ? `Sent to ${to}.` : 'Sent.',
       d.status === 'failed' || d.status === 'partial')
       if (d.status !== 'skipped') hooks.changed()
       await reload()
-      later(reload)
+      if (d.status === 'queued') void followSend(before)
     } catch (e) {
       hooks.say(`Couldn't send: ${(e as Error).message}`, true)
     } finally {
@@ -444,6 +502,8 @@ export function usePosterPlan(
 
   watch(() => movie().key, () => {
     seq++
+    followNo++
+    waiting.value = []
     pick.clear()
     mode.value = movie().poster_mode || 'full'
     reason.value = movie().poster_mode_reason || ''
@@ -457,7 +517,7 @@ export function usePosterPlan(
   }, { immediate: true })
 
   return reactive({
-    applicable, loaded, plan, row, saving, mode, warning, groupId, posterChoice, overlaysOn, overlayPreset,
+    applicable, loaded, plan, row, saving, waiting, mode, warning, groupId, posterChoice, overlaysOn, overlayPreset,
     following, planValue, overlayPresets, missingPresets, missingInherited, sourceText, isManual, onChange, pausedText,
     missingOverlays, canApply, ooText,
     shown: pick.value, draft, draftText, draftSends, draftReady: pick.ready, editPlan: pick.edit, clearDraft: pick.clear, applyDraft, backToDefault, pickOnChange, setOnChange, pauseAction, checkAction, keepMine, dismissWarning, apply, reload,

@@ -20,7 +20,7 @@ More on these switches, including **Switch followed sets to a higher-ranked crea
 
 A creator's set can stay up to date by itself.
 
-1. Switch MediUX on in Settings → Artwork sources.
+1. Check that MediUX is on in Settings → Artwork sources (it is by default on a new install since v2.3.0-beta.10).
 2. In the movie editor, pick a MediUX poster and press **Use this set and follow it** under the current poster.
 3. Simposter sends the set's poster, logo and backdrop to every server the movie is on, then follows them: when the creator changes one, the new version is sent for you.
 

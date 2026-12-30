@@ -20,6 +20,8 @@ const props = defineProps<{
   templateId: string
   preset: PresetLike
   allPresets?: Record<string, { presets: { id: string; name?: string }[] }>
+  /** The tab it opens on. */
+  startGroup?: 'overlays'
 }>()
 // `saved` carries the overlay lists before and after, so the page can offer a refresh.
 const emit = defineEmits<{ saved: [lists: { before: PresetOverlayLists; after: PresetOverlayLists }]; 'dirty-change': [dirty: boolean] }>()
@@ -39,7 +41,7 @@ const isCard = computed(() => props.templateId === 'titlecard')
 const isThumb = computed(() => props.templateId === 'thumbart' || props.templateId === 'backdrop')
 const overlayShape = computed(() => (isCard.value ? 'card' : isThumb.value ? 'thumb' : 'poster'))
 const view = ref<'series' | 'season'>('series')
-const group = ref<(typeof FIELD_GROUPS)[number]['id'] | 'overlays'>('image')
+const group = ref<(typeof FIELD_GROUPS)[number]['id'] | 'overlays'>(props.startGroup || 'image')
 const saving = ref(false)
 
 const seriesValues = ref<Record<string, unknown>>({})

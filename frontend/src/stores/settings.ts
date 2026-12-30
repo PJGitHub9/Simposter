@@ -457,7 +457,7 @@ const simkl = ref<SimklSettings>({ clientId: '' })
 const floppy = ref<FloppySettings>({ url: '', token: '' })
 const maintainerr = ref<MaintainerrSettings>({ url: '', apiKey: '' })
 const seerr = ref<SeerrSettings>({ url: '', apiKey: '' })
-const mediux = ref<MediuxSettings>({ enabled: false, apiKey: '', creatorRanking: [], retryUnranked: false, retryUnrankedDays: 90, switchToRanked: false, switchHandPicked: false })
+const mediux = ref<MediuxSettings>({ enabled: true, apiKey: '', creatorRanking: [], retryUnranked: false, retryUnrankedDays: 90, switchToRanked: false, switchHandPicked: false })
 const imageQuality = ref<ImageQualitySettings>({ outputFormat: 'jpg', jpgQuality: 95, pngCompression: 6, webpQuality: 90, serverUploadFormat: 'png', titleCardUploadFormat: 'jpeg', titleCardJpgQuality: 85 })
 // trustedProxies default mirrors backend/database.py's init_database() seed (every
 // private/local IP range) -- the real persisted default for every install comes from
@@ -617,7 +617,7 @@ async function doLoadSettings() {
     maintainerr.value = { url: data.maintainerr?.url ?? '', apiKey: data.maintainerr?.apiKey ?? '' }
     seerr.value = { url: data.seerr?.url ?? '', apiKey: data.seerr?.apiKey ?? '' }
     mediux.value = {
-      enabled: !!data.mediux?.enabled,
+      enabled: data.mediux?.enabled ?? true,
       apiKey: data.mediux?.apiKey ?? '',
       creatorRanking: Array.isArray(data.mediux?.creatorRanking) ? data.mediux!.creatorRanking!.map(String) : [],
       retryUnranked: !!data.mediux?.retryUnranked,
