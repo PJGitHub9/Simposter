@@ -505,7 +505,7 @@ const processBatch = async () => {
 
 .btn-small:hover {
   background: var(--accent, #3dd6b7);
-  color: #000;
+  color: var(--accent-contrast);
   border-color: var(--accent, #3dd6b7);
 }
 
@@ -694,7 +694,7 @@ const processBatch = async () => {
   flex: 1;
   padding: 0.75rem 1.5rem;
   background: var(--accent, #3dd6b7);
-  color: #000;
+  color: var(--accent-contrast);
   border: none;
   border-radius: 4px;
   font-size: var(--fs-lead);

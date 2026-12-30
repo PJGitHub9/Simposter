@@ -5,6 +5,7 @@ and nothing is sent. The cache folder's size is walked in the background and
 kept for a while, so a request never waits for it.
 """
 import os
+import sqlite3
 import re
 import threading
 import time
@@ -48,10 +49,15 @@ def _rows(sql: str, args: tuple = ()) -> List[Any]:
     """[] when the table isn't there yet."""
     try:
         with db.get_db() as conn:
-            return conn.execute(sql, args).fetchall()
+            try:
+                return conn.execute(sql, args).fetchall()
+            except sqlite3.OperationalError as e:
+                # Caught in here: get_db logs what leaves its block as an error.
+                if "no such table" not in str(e):
+                    raise
+                return []
     except Exception as e:
-        if "no such table" not in str(e):
-            logger.warning("[HOME] Read failed: %s", e)
+        logger.warning("[HOME] Read failed: %s", e)
         return []
 
 

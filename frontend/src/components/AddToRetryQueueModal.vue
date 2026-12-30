@@ -288,7 +288,7 @@ onMounted(loadPresets)
   gap: 6px;
   background: var(--accent, #3dd6b7);
   border: none;
-  color: #0a0b12;
+  color: var(--accent-contrast);
   font-weight: 600;
   border-radius: 8px;
   padding: 7px 18px;

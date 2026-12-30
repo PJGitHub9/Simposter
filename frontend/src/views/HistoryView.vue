@@ -1748,7 +1748,7 @@ const tabCount = (tab: Tab) => tab === 'retry-queue' ? retryCount.value : tab ==
   height: 20px;
   padding: 0 6px;
   border-radius: 10px;
-  background: rgba(239, 68, 68, 0.8);
+  background: #dc2626;
   color: #fff;
   font-size: var(--fs-caption);
   font-weight: 600;
@@ -2275,4 +2275,17 @@ const tabCount = (tab: Tab) => tab === 'retry-queue' ? retryCount.value : tab ==
 :root[data-theme='light'] .reason-poster { color: color-mix(in srgb, #a855f7 55%, black); }
 :root[data-theme='light'] .reason-both { color: color-mix(in srgb, #ef4444 55%, black); }
 :root[data-theme='light'] .reason-unknown { color: var(--text-secondary); }
+/* Phones: thumbnail on the left, everything else in one column beside it. */
+@media (max-width: 600px) {
+  .history-main-table.history-table tbody tr { display: grid; grid-template-columns: 40px auto auto 1fr; gap: 4px 12px; align-items: center; padding: 12px; }
+  .history-main-table.history-table tbody td { padding: 0; margin: 0; width: auto; order: 0; }
+  .history-main-table.history-table tbody .preview-cell { grid-column: 1; grid-row: 1 / span 4; align-self: start; }
+  .history-main-table.history-table tbody :is(.title-cell, .action-cell, .date-cell) { grid-column: 2 / -1; text-align: left; }
+  .history-main-table.history-table tbody .date-cell { grid-row: 4; }
+  .history-main-table.history-table tbody .title-cell .cell-sub { padding: 0; }
+  .history-main-table.history-table tbody .source-cell { grid-row: 3; grid-column: 2; }
+  .history-main-table.history-table tbody .library-cell { grid-row: 3; grid-column: 3; }
+  .history-main-table.history-table tbody .preset-cell { grid-row: 3; grid-column: 4; overflow: hidden; text-overflow: ellipsis; }
+  .history-main-table.history-table tbody .preset-cell .cell-sub { display: none; }
+}
 </style>

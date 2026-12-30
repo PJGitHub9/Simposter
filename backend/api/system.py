@@ -129,7 +129,7 @@ def api_system_health():
             return
         queued = f" {n['queued']:,} of them will be tried again." if n["queued"] else ""
         item("failed-sends", "warning", f"{_plural(n['failed'], 'title')} failed in the last day",
-             "Open History to see why." + queued,
+             "Open Activity to see why." + queued,
              "/activity?tab=retry-queue" if n["queued"] == n["failed"] else "/activity?tab=history")
 
     def jobs():

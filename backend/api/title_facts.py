@@ -3,6 +3,7 @@
 GET /api/title-facts?copy=<server_id>:<rating_key>&copy=...  Read only; no
 media server is contacted. Only what was recorded is returned: a copy with no
 history, fingerprint, overlay record or retry entry comes back empty."""
+import sqlite3
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Query
@@ -29,7 +30,10 @@ def _is_poster_row(row: Dict[str, Any]) -> bool:
 def _rows(sql: str, args: tuple) -> List[Dict[str, Any]]:
     try:
         with db.get_db() as conn:
-            return [dict(r) for r in conn.execute(sql, args).fetchall()]
+            try:
+                return [dict(r) for r in conn.execute(sql, args).fetchall()]
+            except sqlite3.OperationalError:  # a table not made yet: not an error for the log
+                return []
     except Exception:
         return []
 

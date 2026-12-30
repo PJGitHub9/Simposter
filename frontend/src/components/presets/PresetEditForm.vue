@@ -449,7 +449,7 @@ defineExpose({ dirty })
 .pef-dirty { margin-right: auto; font-size: var(--fs-meta); color: #ffa502; }
 .pef-btn { padding: 6px 14px; font-size: var(--fs-small); border-radius: 7px; border: 1px solid var(--border, #2a2f3e); background: rgba(255, 255, 255, 0.04); color: var(--text-primary, #fff); cursor: pointer; }
 .pef-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.pef-btn.primary { background: var(--accent, #3dd6b7); border-color: var(--accent, #3dd6b7); color: #04130f; font-weight: 600; }
+.pef-btn.primary { background: var(--accent, #3dd6b7); border-color: var(--accent, #3dd6b7); color: var(--accent-contrast); font-weight: 600; }
 </style>
 
 <style scoped>

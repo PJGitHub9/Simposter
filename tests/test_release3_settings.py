@@ -1,6 +1,5 @@
 """v2.2.0 release 3: older options fold under Advanced (still there, still
-working), the first-run wizard drops its Performance step and shows one poster
-plan box per library, and the rule order is said in one sentence."""
+working), the first-run wizard asks one poster plan, and the rule order is said in one sentence."""
 import os
 
 import _harness
@@ -14,13 +13,13 @@ def src(rel):
 
 def test_advanced_folds():
     folds = {
-        "views/settings/AutomationTab.vue": "Advanced: make a webhook URL by hand",
-        "components/settings/LibraryGroupCard.vue": "Advanced: the library map",
+        "views/settings/AutomationTab.vue": 'label="Make a webhook URL by hand" group wide advanced',
+        "components/settings/LibraryGroupCard.vue": 'data-setting="Library advanced settings"',
         "components/settings/PosterModeRules.vue": "Advanced: other pieces and Try a title",
-        "views/settings/GeneralTab.vue": "Advanced: retrying and switching sets",
-        "views/settings/PerformanceTab.vue": "Advanced: rendering and rate limits",
-        "views/settings/OutputTab.vue": "Advanced: custom file names",
-        "views/settings/LibrariesTab.vue": "Advanced: poster setup guide for every library",
+        "views/settings/GeneralTab.vue": 'label="Switch followed sets to a higher-ranked creator" advanced',
+        "views/settings/PerformanceTab.vue": 'label="Posters rendered at once" advanced',
+        "views/settings/OutputTab.vue": 'label="Custom file names" group wide advanced',
+        "views/settings/LibrariesTab.vue": 'label="Poster setup guide for every library" group advanced',
         "components/settings/ArtPlanEditor.vue": "Advanced: shows that follow a MediUX set",
     }
     for f, text in folds.items():
@@ -40,15 +39,11 @@ def test_rule_that_sets_a_piece_keeps_showing_it():
 
 
 def test_wizard_trim():
+    # v2.3.0: four steps; the rest is on Home's "Finish setup".
     s = src("components/OnboardingModal.vue")
-    steps = s[s.index("const STEPS = ["):]
-    steps = steps[:steps.index("]")]
-    assert "'performance'" not in steps and "'automation'" in steps
-    assert "if (step.value === 'automation') await saveSettings()" in s
-    assert "step === 'performance'" not in s
-    assert "through Apprise" in s
-    g = src("components/onboarding/GroupRulesStep.vue")
-    assert "poster-only" in g and "<PosterModeRules" not in g
+    assert "['Connect servers', 'Pick libraries', 'Choose a poster plan', 'Try it']" in s
+    f = src("components/home/FinishSetup.vue")
+    assert "Connect Radarr and Sonarr" in f and "through Apprise" in f
 
 
 def test_rule_order_sentence():

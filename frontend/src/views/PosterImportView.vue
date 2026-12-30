@@ -638,7 +638,7 @@ button.primary, button.secondary, button.secondary-small {
   padding: 8px 14px;
   border: 1px solid rgba(255, 255, 255, 0.12);
 }
-button.primary { background: var(--accent, #3dd6b7); color: #0b1020; border-color: transparent; font-weight: 600; }
+button.primary { background: var(--accent, #3dd6b7); color: var(--accent-contrast); border-color: transparent; font-weight: 600; }
 button.secondary, button.secondary-small { background: rgba(255, 255, 255, 0.06); color: #eef2ff; }
 button.secondary-small { padding: 5px 10px; font-size: var(--fs-meta); }
 button:disabled { opacity: 0.5; cursor: not-allowed; }

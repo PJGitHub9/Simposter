@@ -245,7 +245,7 @@ onMounted(load)
 .help { font-size: var(--fs-caption); color: var(--text-secondary, #888); }
 .actions { display: flex; align-items: center; gap: 0.75rem; }
 .btn-primary {
-  padding: 0.45rem 1rem; background: var(--accent, #3dd6b7); color: #0b0f17; border: none;
+  padding: 0.45rem 1rem; background: var(--accent, #3dd6b7); color: var(--accent-contrast); border: none;
   border-radius: 6px; font-weight: 600; cursor: pointer;
 }
 .btn-primary:disabled { opacity: 0.5; cursor: default; }

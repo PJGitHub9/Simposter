@@ -63,7 +63,8 @@ def test_saved_choice_is_kept():
 
 def test_wizard_default_is_saved_copy():
     vue = (Path(__file__).resolve().parents[1] / "frontend/src/components/OnboardingModal.vue").read_text(encoding="utf-8")
-    assert "const existingContentMode = ref<'regenerate' | 'resend'>('resend')" in vue
+    defaults = vue[vue.index("const applyNewInstallDefaults"):vue.index("const installStarters")]
+    assert "if (isRerun) return" in defaults and "existingContentMode: 'resend'" in defaults
 
 
 def test_no_posters_while_setup_is_open():

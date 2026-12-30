@@ -1091,7 +1091,7 @@ button.primary {
   border-radius: 7px;
   border: none;
   background: var(--accent, #3dd6b7);
-  color: #0b1220;
+  color: var(--accent-contrast);
   cursor: pointer;
   transition: opacity 0.15s;
 }

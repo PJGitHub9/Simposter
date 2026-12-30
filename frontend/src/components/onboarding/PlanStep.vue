@@ -123,7 +123,7 @@ watch(usesMediux, async on => {
 
       <template v-if="!designOnly">
       <p v-if="planTouchesExisting(st.plan)" class="ob-info-box">
-        This plan also applies to the titles you already have. They get it after setup, at the next library scan.
+        This plan also changes the posters of titles you already have, after setup, on every server.
         You're asked to confirm before that's saved.
       </p>
       <p v-else-if="st.plan === 'design'" class="ob-hint-text">New titles get a poster by themselves. The posters you have now are left alone.</p>

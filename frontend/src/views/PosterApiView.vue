@@ -741,7 +741,7 @@ button.secondary-small.danger:hover:not(:disabled) { border-color: rgba(255, 120
 .meta .sub { font-size: var(--fs-meta); color: #a8b3cf; }
 .actions { display: flex; flex-wrap: wrap; gap: 6px; }
 /* Same button styles as Media Mirror / Settings (primary, secondary, secondary-small). */
-button.primary { padding: 7px 16px; font-size: var(--fs-small); font-weight: 600; border-radius: 7px; border: none; background: var(--accent, #3dd6b7); color: #0b1220; cursor: pointer; transition: opacity 0.15s; }
+button.primary { padding: 7px 16px; font-size: var(--fs-small); font-weight: 600; border-radius: 7px; border: none; background: var(--accent, #3dd6b7); color: var(--accent-contrast); cursor: pointer; transition: opacity 0.15s; }
 button.primary:hover:not(:disabled) { opacity: 0.9; }
 button.primary:disabled { opacity: 0.5; cursor: default; }
 button.secondary { padding: 7px 16px; font-size: var(--fs-small); border-radius: 7px; border: 1px solid rgba(255, 255, 255, 0.15); background: rgba(255, 255, 255, 0.05); color: #c9d1e0; cursor: pointer; transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s; }

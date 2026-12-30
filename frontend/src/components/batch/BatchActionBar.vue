@@ -85,7 +85,7 @@ useBottomBar(bar)
 .bb-ghost:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
 .bb-ghost:disabled { opacity: 0.45; cursor: not-allowed; }
 .bb-choices { min-width: 0; flex: 1 1 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bb-primary { margin-left: auto; padding: 9px 18px; border-radius: 8px; border: 0; background: var(--accent); color: #0b0f17; font-size: var(--fs-small); font-weight: 700; cursor: pointer; }
+.bb-primary { margin-left: auto; padding: 9px 18px; border-radius: 8px; border: 0; background: var(--accent); color: var(--accent-contrast); font-size: var(--fs-small); font-weight: 700; cursor: pointer; }
 .bb-primary:disabled { opacity: 0.45; cursor: not-allowed; }
 /* v1.9.134: while it runs, the button shows the progress line, so keep it to one line. */
 .bb-primary.busy { position: relative; overflow: hidden; max-width: min(460px, 100%); white-space: nowrap; text-overflow: ellipsis; }

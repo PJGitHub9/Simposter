@@ -212,7 +212,7 @@ export async function renderPreview(s: SetupState, st: PlanState, t: SetupTitle)
     if (d.status !== 'ok') return none(d.reason || "Couldn't draw overlays on this poster.")
     return { image: d.image_data, note: "Your server's poster with overlays", how: 'overlay' }
   }
-  if (!t.tmdbId) return design('No TMDb match, so MediUX has nothing: your design', plan === 'mediux_overlay')
+  if (!t.tmdbId) return design('No TMDb match yet, so this uses your design', plan === 'mediux_overlay')
   const d = await post('mediux-first/preview', {
     server_id: t.serverId, rating_key: t.key, library_id: t.libraryId, media_type: t.isTv ? 'tv' : 'movie',
     tmdb_id: t.tmdbId, tvdb_id: t.tvdbId, mode: plan,

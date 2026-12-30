@@ -1299,7 +1299,7 @@ const handleSearchSelect = (item: SearchResultItem) => {
   height: 18px;
   border-radius: 50%;
   background: var(--accent, #3dd6b7);
-  color: #0b0d14;
+  color: var(--accent-contrast);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1396,7 +1396,7 @@ const handleSearchSelect = (item: SearchResultItem) => {
   height: 18px;
   border-radius: 50%;
   background: var(--accent, #3dd6b7);
-  color: #0b0d14;
+  color: var(--accent-contrast);
   display: flex;
   align-items: center;
   justify-content: center;

@@ -120,7 +120,6 @@
             :library-defaults="libraryDefaults"
             @update:rules="onRulesChange"
           />
-          <p v-if="!(plexMember || arrLinkedId) && !(group.posterModeRules || []).length" class="help-text">Link a Plex library, or add a {{ arrLabel }} in Settings → Media Servers, to add rules.</p>
           <p v-if="!(plexMember || arrLinkedId) && !(group.posterModeRules || []).length" class="help-text">Link a Plex library, or add a {{ arrLabel }} in Settings → Media servers, to add rules.</p>
         </div>
       </SettingsCard>

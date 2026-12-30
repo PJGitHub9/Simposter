@@ -174,6 +174,6 @@ async function download() {
 .epm-foot { display: flex; justify-content: flex-end; gap: 0.5rem; padding-top: 0.2rem; }
 .btn { padding: 0.5rem 0.95rem; border-radius: 8px; border: 1px solid var(--border, #2a2f3e); background: var(--surface-soft, rgba(255, 255, 255, 0.04)); color: var(--text-primary); cursor: pointer; font-size: var(--fs-body); }
 .btn.small { padding: 0.3rem 0.7rem; font-size: var(--fs-small); }
-.btn.primary { background: var(--accent); border-color: var(--accent); color: #0b0f17; font-weight: 600; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); font-weight: 600; }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 </style>

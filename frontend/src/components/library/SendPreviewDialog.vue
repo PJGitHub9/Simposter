@@ -42,7 +42,7 @@ const title = computed(() => ({
   'set-plan': `Set plan: ${planName.value}`,
 }[action.value]))
 const intro = computed(() => ({
-  send: 'Carries out each title\'s current poster plan now. Show posters only: season posters and title cards are not sent from here.',
+  send: 'Carries out each title\'s current poster plan now. For shows, only the main poster goes: season posters and title cards are not sent from here.',
   'fix-overlays': 'Gives the titles that are missing overlays the ones their plan wants.',
   recheck: 'Draws the overlays again and sends a poster only if it would now look different. An overlay check covers the posters Simposter has on record.',
   'set-plan': 'Saves the plan by hand. MediUX plans and "Server\'s poster + overlays" start on their own; the others send nothing until the next automatic send.',

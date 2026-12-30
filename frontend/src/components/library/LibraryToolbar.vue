@@ -114,7 +114,12 @@ onBeforeUnmount(() => { document.removeEventListener('click', onDoc); document.r
   width: 100%; min-height: 32px; padding: 0 8px; border-radius: var(--radius-sm); border: 1px solid var(--border);
   background: var(--surface); color: var(--text-primary); font-size: var(--fs-small);
 }
+/* Same height across the row, big enough for a finger. */
+@media (pointer: coarse) {
+  .chip, .sort, .views button, .tools :deep(.more-btn), .tools :deep(.ui-btn) { height: 40px; min-height: 40px; }
+}
 @media (max-width: 640px) {
+  .sort { flex: 1 1 130px; min-width: 130px; }
   .chips { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; padding: 2px; }
   .chip { flex: none; }
   .tools { margin-left: 0; width: 100%; }

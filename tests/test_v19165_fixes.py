@@ -56,20 +56,26 @@ def test_many_threads_at_once():
     assert not errors, errors
 
 
-def test_wizard_saves_again_when_something_changed():
+def test_wizard_saves_its_defaults_once_and_never_on_a_rerun():
+    # v2.3.0: everything is written by one commit() at the end; a re-run keeps what is set.
     src = (SRC / "components/OnboardingModal.vue").read_text()
-    save = src[src.index("const saveSettings = async"):src.index("// ── Default preset import")]
-    assert "if (state === savedState) return" in save and "settingsSaved" not in src
-    state = src[src.index("const wizardState = "):src.index("// ── Look step")]
-    for f in ("concurrentRenders", "outputFormat", "existingContentMode", "scanCronExpression", "timezone",
-              "labelName", "defaultPresetId", "orState()"):
-        assert f in state, f
+    commit = src[src.index("const commit = async"):src.index("/** The artwork backup.")]
+    assert "if (committed.value) return" in commit and commit.index("applyNewInstallDefaults()") < commit.index("await saveStore()")
+    defaults = src[src.index("const applyNewInstallDefaults"):src.index("const installStarters")]
+    assert defaults.index("if (isRerun) return") < defaults.index("settings.")
+    for f in ("concurrentRenders: 2", "outputFormat: 'jpg'", "cronExpression: '0 1 * * *'", "timezone", "labelToAdd: 'Simposter'"):
+        assert f in defaults, f
 
 
 def test_wizard_run_needs_the_backup_it_asked_for():
     src = (SRC / "components/OnboardingModal.vue").read_text()
-    assert "await startFirstRun(await startArtworkBackup())" in src
-    assert "backup_required: true, backup_copy_id: backup.copyId" in src
+    # v2.3.0: the backup is waited for, and a failed one stops, before the plan is saved or anything is sent.
+    send = src[src.index("const send = async"):src.index("// ── Finishing")]
+    assert send.index("if (!ok) return") < send.index("await runBackup(true)") < send.index("await commit()") < send.index("await sendTitle(")
+    finish = src[src.index("const finish = async"):src.index("const finishServerless")]
+    assert finish.index("await runBackup(!!later)") < finish.index("await commit()")
+    backup = src[src.index("const runBackup = async"):src.index("const send = async")]
+    assert "if (state.state === 'error') throw" in backup and "if (!res.ok || !d.copy_id) throw" in backup
 
 
 def test_discard_puts_back_an_empty_label_list():

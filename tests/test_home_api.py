@@ -38,6 +38,21 @@ def test_empty_install():
                               "missing_season_posters": 0}
 
 
+def test_missing_table_is_not_an_error_in_the_log(caplog=None):
+    # get_db logs what leaves its block as an ERROR, which System then lists.
+    import logging
+    seen = []
+    h = logging.Handler(level=logging.WARNING)
+    h.emit = lambda r: seen.append(r.getMessage())
+    from backend.config import logger
+    logger.addHandler(h)
+    try:
+        assert home._rows("SELECT * FROM a_table_nobody_made") == []
+    finally:
+        logger.removeHandler(h)
+    assert not seen, seen
+
+
 def test_one_row_per_group_and_ungrouped_library():
     db.save_ui_settings(UI)
     movies(3)

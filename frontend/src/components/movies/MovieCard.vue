@@ -601,7 +601,7 @@ async function doResend(includeSeasons: boolean, targetServerIds: string[]) {
 :root[data-theme='light'] .mode-badge.mode-overlay { color: color-mix(in srgb, #3dd6b7 55%, black); }
 :root[data-theme='light'] .mode-badge.mode-mediux { color: var(--text-secondary); }
 :root[data-theme='light'] .mode-badge.mode-lock { color: color-mix(in srgb, #fbbf24 55%, black); }
-:root[data-theme='light'] .changed-badge:hover { background: var(--surface-soft); }
+:root[data-theme='light'] .changed-badge, :root[data-theme='light'] .changed-badge:hover { background: rgba(0, 0, 0, 0.75); color: #fbbf24; }
 :root[data-theme='light'] .resend-btn:hover { color: var(--text-secondary); }
 :root[data-theme='light'] .resend-feedback.done { color: color-mix(in srgb, #3dd6b7 55%, black); }
 :root[data-theme='light'] .resend-feedback.error { color: color-mix(in srgb, #ff6b6b 55%, black); }
@@ -611,7 +611,7 @@ async function doResend(includeSeasons: boolean, targetServerIds: string[]) {
 <style scoped>
 .card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .card.selecting { user-select: none; }
-.card.selected { outline: 2px solid var(--accent); outline-offset: -1px; }
+.card.selected { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: var(--radius-md); }
 .card.selecting .refresh-btn, .card.selecting .resend-btn, .card.selecting .changed-badge { display: none; }
 .tick {
   position: absolute; top: 8px; left: 8px; z-index: 5; width: 24px; height: 24px; border-radius: var(--radius-sm);

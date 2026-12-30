@@ -1,5 +1,30 @@
 # Changelog
 
+## v2.3.0-beta.2 (2026-12-30)
+
+The v2.3 redesign: every page is rebuilt around a shorter menu. The backend only gains read-only endpoints; nothing that decides what is sent has changed, and `tests/test_update_sends_nothing.py` checks that the first overlay check after updating from v2.2.0-beta.33 re-sends nothing.
+
+### Added
+- **Home** (`backend/api/home.py`): recently sent posters (one tile per send, naming the servers), library numbers, what needs you and what runs next.
+- **System**: Status, Tasks, Storage, Logs, Backups and Updates (`backend/api/system.py`). Tasks has one row per job and library, so an overlay check for TV Shows 4K has its own schedule.
+- **Title page** for movies and shows: Poster (plan, why this poster, on your servers), Backdrop, Logo, Thumb art, Square art, Title cards and MediUX import (`backend/api/title_facts.py`). Search, Home and Activity open it too, through `?title=`.
+- **Select** on Movies and TV Shows, with a preview of what will change, stay the same or be skipped, and on which servers, before anything is sent (`backend/api/send_preview.py`).
+- **Before you save** on an overlay or preset already in use: how many titles would change, worked out from the database without calling a server (`backend/api/design_impact.py`). Saving without sending is always a choice.
+- **"Where did it go?"** once after updating, and search in Settings.
+
+### Changed
+- **Menu**: Home, Movies, TV Shows, Designs, Activity, System, Settings. Libraries are picked at the top of Movies and TV Shows; Media Mirror, Poster Import, Local Assets, Backup, Overlay check and Batch Edit are under Library tools. Old addresses redirect.
+- **Status pills** for the media servers, running tasks and warnings are in the top bar.
+- **Designs**: overlays for posters, overlays for title cards, poster, title card and other art designs, and starters each have a tab.
+- **Settings** has 8 sections, one save bar and a Show advanced switch. Less used options fold under Advanced; none were removed.
+- **First run** is four steps. The last one sends only to titles you pick. A MediUX or "Keep my posters, add overlays" plan also reaches the titles you already have after setup; setup says so and asks first. The rest is a "Finish setup" list on Home.
+- Boxsets is now "Import from MediUX". "Import, no overlays" is one click there.
+
+### Fixed
+- History on a phone: the picture sits on the left with the details beside it, and the saved database copies fit the screen.
+- Light theme: button text and the "Changed" badge are readable.
+- Counts on a library page no longer show 0 while the titles load.
+
 ## v2.3.0-beta.1 (2026-12-30)
 
 First step of the v2.3 redesign, built on v2.2.0-beta.33. Frontend only: no backend file changed, so posters, overlays, schedules and saved settings work as before and updating sends nothing.

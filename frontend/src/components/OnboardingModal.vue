@@ -111,7 +111,7 @@ const laterText = () => {
     : titles.value.filter(t => t.labels.some(l => l.toLowerCase() === st.auraLabel.toLowerCase())).length
   const count = reading.value || (!isRerun && steady < 3) ? `at least ${n}` : String(n)
   return planTouchesExisting(st.plan)
-    ? `The plan is saved for your libraries. The titles you already have (${count} read so far) get it on ${serverNames().join(', ')} at the next library scan, including one running now.`
+    ? `This plan is for your whole library. After setup, Simposter also sends new posters to the titles you already have (${count} so far) on ${serverNames().join(', ')}, starting with the scan running now.`
     : `The label rule is saved. The ${count} titles labelled ${st.auraLabel} get your overlays at the next library scan, including one running now.`
 }
 
@@ -261,7 +261,7 @@ const finish = async () => {
   const later = committed.value ? '' : laterText()
   if (later) {
     const ok = await confirmDialog({
-      title: 'Save this plan?', message: later, confirmLabel: 'Save plan',
+      title: planTouchesExisting(st.plan) ? 'Change the posters you already have?' : 'Save this plan?', message: later, confirmLabel: 'Save plan',
       impact: { servers: serverNames() },
     })
     if (!ok) return
@@ -418,14 +418,14 @@ onBeforeUnmount(() => {
       </div>
 
       <footer class="ob-foot" :class="{ wide: step >= 2 }">
-        <p class="ob-note" role="status">{{ busyText || sentNote }}<template v-if="step === 3 && !noServer"> Everything else waits on a checklist on Home.</template></p>
+        <p class="ob-note" role="status">{{ busyText || sentNote }}<template v-if="step === 3 && !noServer && !busyText"> Everything else waits on a checklist on Home.</template></p>
         <div class="ob-buttons">
           <UiButton v-if="step > 0 && !committed" :disabled="busy" @click="back">Back</UiButton>
           <span class="ob-grow"></span>
           <UiButton v-if="step < 3" variant="primary" :busy="busy" :disabled="!canNext" @click="next">{{ step === 2 && !noServer ? 'Next: try it' : 'Next' }}</UiButton>
           <UiButton v-else-if="noServer" variant="primary" :busy="busy" @click="finishServerless">Finish</UiButton>
           <template v-else>
-            <UiButton :variant="sendable.length ? 'secondary' : 'primary'" :disabled="busy" @click="finish">{{ committed ? 'Finish' : 'Finish without sending' }}</UiButton>
+            <UiButton :variant="sendable.length ? 'secondary' : 'primary'" :disabled="busy" @click="finish">{{ committed ? 'Finish' : (laterText() ? 'Skip the test' : 'Finish without sending') }}</UiButton>
             <UiButton v-if="sendable.length" variant="primary" :busy="busy" @click="send">
               {{ committed ? `Try again (${sendable.length})` : `Send ${sendable.length} ${sendable.length === 1 ? 'poster' : 'posters'}` }}
             </UiButton>

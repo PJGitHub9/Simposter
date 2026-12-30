@@ -1656,6 +1656,7 @@ onMounted(async () => {
             <div class="checkbox-overlay">
               <input
                 type="checkbox"
+                :aria-label="`Select ${movie.title}`"
                 :checked="selectedShows.has(movie.key)"
                 @click.stop="toggleMovie(movie.key)"
                 class="movie-checkbox"
@@ -1951,7 +1952,7 @@ onMounted(async () => {
 
 .btn-small:hover {
   background: var(--accent, #3dd6b7);
-  color: #000;
+  color: var(--accent-contrast);
   border-color: var(--accent, #3dd6b7);
 }
 
@@ -2110,7 +2111,7 @@ onMounted(async () => {
 .page-btn {
   padding: 0.6rem 1.2rem;
   background: var(--accent, #3dd6b7);
-  color: #000;
+  color: var(--accent-contrast);
   border: none;
   border-radius: 6px;
   font-size: var(--fs-body);
@@ -2592,7 +2593,7 @@ onMounted(async () => {
 
 .movie-list-item.active .list-item-number {
   background: var(--accent, #3dd6b7);
-  color: #000;
+  color: var(--accent-contrast);
 }
 
 .list-item-title {
@@ -2924,5 +2925,6 @@ onMounted(async () => {
 :root[data-theme='light'] .pill-unsaved { color: var(--text-primary); }
 :root[data-theme='light'] .nav-btn { color: color-mix(in srgb, var(--accent) 75%, black); }
 :root[data-theme='light'] .movie-list-item.active { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .page-btn { color: var(--accent-contrast); }
 </style>
 

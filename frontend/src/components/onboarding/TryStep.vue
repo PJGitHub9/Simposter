@@ -42,7 +42,7 @@ defineExpose({ previews })
         <label class="ob-label" for="ob-find">Pick up to 3 titles ({{ picked.length }} picked)</label>
         <input id="ob-find" v-model="query" class="ob-input" type="search" placeholder="Search your titles" />
       </div>
-      <p v-else class="ob-hint-text" role="status">{{ reading ? 'Reading your libraries. Titles show here as they come in. You can also skip this step.' : 'No titles were found. Finish without sending.' }}</p>
+      <p v-else class="ob-hint-text" role="status">{{ reading ? 'Reading your libraries. Titles show here as they come in. You can also skip this step.' : 'No titles were found. You can finish now.' }}</p>
       <div class="ts-grid">
         <label v-for="t in shown" :key="id(t)" class="ts-card" :class="{ selected: isPicked(t), off: !isPicked(t) && picked.length >= 3 }">
           <input type="checkbox" :checked="isPicked(t)" :disabled="!isPicked(t) && picked.length >= 3" @change="toggle(t)" />

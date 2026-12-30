@@ -133,7 +133,9 @@ button, input, select, textarea, optgroup {
   --surface: #ffffff;
   --surface-soft: #f5f7fb;
   --surface-strong: #eef1f7;
-  --accent: #4c8dff;
+  /* Dark enough to read as link text on white. */
+  --accent: #2563eb;
+  --accent-contrast: #ffffff;
   --accent-2: #8e9dfd;
   --muted: #5c6475;
   --border: #dbe2ef;
@@ -260,6 +262,11 @@ select optgroup {
 
 :root[data-theme='light'] button {
   color: #1e293b;
+}
+
+/* Buttons filled with the accent keep its own text colour. */
+:root[data-theme='light'] button:is(.ui-btn-primary, .bx-btn-primary, .primary, .btn-primary, .btn-primary-sm, .fb-btn-primary, .bb-primary) {
+  color: var(--accent-contrast);
 }
 
 :root[data-theme='light'] label {

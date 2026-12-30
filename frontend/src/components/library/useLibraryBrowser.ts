@@ -236,13 +236,15 @@ export function useLibraryBrowser(opts: {
 
   const chips = computed(() => {
     const count = (key: ChipKey) => opts.all.value.reduce((n, it) => n + (inChip(it, key) ? 1 : 0), 0)
+    // Nothing read yet: no number, not a 0.
+    const known = (n: number) => (opts.all.value.length || loaded.value ? n : null)
     const byRows = (key: ChipKey) => (loaded.value ? count(key) : null)
     const out: { key: ChipKey; label: string; count: number | null; title: string }[] = [
-      { key: 'all', label: 'All', count: opts.all.value.length, title: 'Every title in this library' },
+      { key: 'all', label: 'All', count: known(opts.all.value.length), title: 'Every title in this library' },
       { key: 'look', label: 'Needs a look', count: byRows('look'), title: 'Missing overlays, or a poster you sent by hand that the plan replaces' },
-      { key: 'drift', label: 'Changed on server', count: count('drift'), title: 'Posters changed outside Simposter' },
+      { key: 'drift', label: 'Changed on server', count: known(count('drift')), title: 'Posters changed outside Simposter' },
     ]
-    if (failedKeys.value) out.push({ key: 'failed', label: 'Failed', count: count('failed'), title: 'The last send failed (from the newest 2,000 History entries)' })
+    if (failedKeys.value) out.push({ key: 'failed', label: 'Failed', count: known(count('failed')), title: 'The last send failed (from the newest 2,000 History entries)' })
     out.push(
       { key: 'waiting', label: 'Waiting', count: byRows('waiting'), title: 'In the retry queue, or waiting for MediUX' },
       { key: 'leave', label: "Don't touch", count: byRows('leave'), title: "Simposter doesn't send to these on its own" },

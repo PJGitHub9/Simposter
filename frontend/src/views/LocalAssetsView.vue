@@ -867,7 +867,7 @@ onMounted(() => {
   gap: 0.5rem;
   padding: 0.75rem 1.25rem;
   background: var(--accent, #3dd6b7);
-  color: #000;
+  color: var(--accent-contrast);
   border: none;
   border-radius: 4px;
   font-size: var(--fs-body);
@@ -928,7 +928,7 @@ onMounted(() => {
 .btn-retry {
   padding: 0.75rem 1.5rem;
   background: var(--accent, #3dd6b7);
-  color: #000;
+  color: var(--accent-contrast);
   border: none;
   border-radius: 4px;
   font-size: var(--fs-body);
@@ -962,7 +962,7 @@ onMounted(() => {
 .btn-modal-action {
   padding: 0.6rem 1.1rem;
   background: var(--accent, #3dd6b7);
-  color: #0b0f14;
+  color: var(--accent-contrast);
   border: none;
   border-radius: 6px;
   font-weight: 600;
@@ -1335,4 +1335,6 @@ onMounted(() => {
 :root[data-theme='light'] .modal-overlay { background: var(--surface-soft); }
 :root[data-theme='light'] .modal-close { color: var(--text-primary); }
 :root[data-theme='light'] .btn-delete-modal { color: color-mix(in srgb, #ff6b6b 55%, black); }
+:root[data-theme='light'] .btn-refresh { color: var(--accent-contrast); }
+:root[data-theme='light'] .btn-modal-action { color: var(--accent-contrast); }
 </style>

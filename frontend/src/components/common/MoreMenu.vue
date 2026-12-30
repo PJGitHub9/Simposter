@@ -33,7 +33,7 @@ onBeforeUnmount(() => { document.removeEventListener('click', onDoc); document.r
 .more { position: relative; }
 .more-btn {
   display: inline-flex; align-items: center; gap: 6px;
-  height: 32px; padding: 0 12px; border-radius: 6px;
+  height: 30px; padding: 0 12px; border-radius: 6px;
   border: 1px solid var(--border); background: transparent;
   color: var(--text-secondary); font: inherit; font-size: var(--fs-small); cursor: pointer;
 }

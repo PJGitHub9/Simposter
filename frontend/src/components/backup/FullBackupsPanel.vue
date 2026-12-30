@@ -340,7 +340,7 @@ onMounted(async () => {
   border-radius: 8px; padding: 0.45rem 0.9rem; font: inherit; font-size: var(--fs-small, 0.85rem); cursor: pointer;
   border: 1px solid var(--border, rgba(255, 255, 255, 0.15)); background: transparent; color: inherit;
 }
-.fb-btn-primary { background: var(--accent, #3dd6b7); border-color: var(--accent, #3dd6b7); color: #0b0f14; font-weight: 600; }
+.fb-btn-primary { background: var(--accent, #3dd6b7); border-color: var(--accent, #3dd6b7); color: var(--accent-contrast); font-weight: 600; }
 .fb-btn-danger { color: #f87171; border-color: rgba(248, 113, 113, 0.4); }
 .fb-btn:disabled, .fb-btn-primary:disabled, .fb-btn-danger:disabled { opacity: 0.5; cursor: default; }
 </style>

@@ -986,7 +986,7 @@ button:disabled {
 
 .btn-primary {
   background: var(--accent, #3dd6b7);
-  color: #0b1020;
+  color: var(--accent-contrast);
   font-weight: 600;
 }
 

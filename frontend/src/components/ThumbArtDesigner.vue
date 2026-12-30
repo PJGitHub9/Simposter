@@ -913,7 +913,7 @@ defineExpose({ dirty })
 .tad-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--border, #2a2f3e); }
 .tad-btn { padding: 6px 14px; font-size: var(--fs-small); border-radius: 7px; border: 1px solid var(--border, #2a2f3e); background: rgba(255, 255, 255, 0.04); color: var(--text-primary, #fff); cursor: pointer; }
 .tad-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.tad-btn.primary { background: var(--accent, #3dd6b7); border-color: var(--accent, #3dd6b7); color: #04130f; font-weight: 600; }
+.tad-btn.primary { background: var(--accent, #3dd6b7); border-color: var(--accent, #3dd6b7); color: var(--accent-contrast); font-weight: 600; }
 @media (max-width: 900px) {
   .tad-body { grid-template-columns: minmax(0, 1fr); overflow-y: auto; }
   .tad-left { border-right: none; overflow: visible; }

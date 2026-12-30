@@ -733,7 +733,7 @@ function isGroupDirty(group: LibraryGroup): boolean {
             {{ card.group.name || 'New group' }}<span v-if="isGroupDirty(card.group)" class="lib-dot" title="Not saved yet"> ●</span>
           </button>
           <span v-if="!kind.cards.length" class="note">None yet.</span>
-          <UiButton size="sm" variant="ghost" @click="addAndSelect(kind.type)">New group</UiButton>
+          <UiButton size="sm" variant="ghost" @click="addAndSelect(kind.type)">+ New group</UiButton>
         </div>
       </div>
     </SettingsCard>

@@ -174,6 +174,11 @@ button.fdb-small { padding: 6px 14px; font-size: var(--fs-small); }
 .fdb-link { background: none; border: none; color: var(--accent); cursor: pointer; font-size: var(--fs-small); text-decoration: none; padding: 0; }
 .fdb-more { align-self: flex-start; }
 .fdb-small { padding: 4px 10px; }
+@media (max-width: 600px) {
+  .fdb-btn { justify-content: center; }
+  .fdb-row { grid-template-columns: 1fr auto auto; gap: 4px 14px; }
+  .fdb-name { grid-column: 1 / -1; }
+}
 .fdb-msg { margin-top: 10px; }
 .fdb-ok { color: var(--success, #3ecf8e); }
 .fdb-err { color: var(--danger, #ef4444); }

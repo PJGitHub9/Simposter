@@ -19,7 +19,7 @@ import {
   type HomeData, type HomeEvent, type HomeLibrary,
 } from '@/components/home/homeData'
 
-type Task = { task: string; library?: string | null; next_run?: string | null; last_run?: string | null; result?: string | null }
+type Task = { task: string; library?: { name: string } | null; next_run?: string | null; last_run?: string | null; result?: string | null }
 type Need = { key: string; tone: 'warning' | 'danger' | 'info' | 'neutral'; title: string; text: string; action: string; to: RouteLocationRaw }
 
 const apiBase = getApiBase()
@@ -125,7 +125,7 @@ const needs = computed<Need[]>(() => {
 
 const eventTitle = (e: HomeEvent) => e.title || (e.titles > 1 ? plural(e.titles, 'title') : 'Unknown title')
 const eventNames = (e: HomeEvent) => (e.titles > 1 ? (e.names || []).filter(Boolean).join(', ') : '')
-const taskName = (t: Task) => (t.library ? `${t.task}, ${t.library}` : t.task)
+const taskName = (t: Task) => (t.library ? `${t.task}, ${t.library.name}` : t.task)
 
 // Thumbnails whose file can't be loaded fall back to the title.
 const broken = ref(new Set<number>())
@@ -320,7 +320,7 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-
 .steps p { margin: 2px 0 0; font-size: var(--fs-small); color: var(--text-secondary); }
 
 .head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); font-size: var(--fs-small); }
-.strip { display: flex; gap: var(--space-3); overflow-x: auto; padding: 3px 3px var(--space-3); margin: -3px; scroll-snap-type: x proximity; }
+.strip { display: flex; gap: var(--space-3); overflow-x: auto; padding: 3px 3px var(--space-3); margin: -3px; scroll-padding: 0 3px; scroll-snap-type: x proximity; }
 .strip li { flex: 0 0 132px; scroll-snap-align: start; min-width: 0; }
 .tile { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-meta); color: var(--text-secondary); }
 .home a.tile { color: var(--text-secondary); }

@@ -776,8 +776,9 @@ onUnmounted(() => {
 }
 
 .search-input:focus {
-  outline: none;
-  border-color: rgba(61, 214, 183, 0.5);
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+  border-color: var(--accent);
   background: rgba(255, 255, 255, 0.06);
 }
 

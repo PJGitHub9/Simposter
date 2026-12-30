@@ -21,6 +21,7 @@ const NAMES: Record<string, [string, string]> = {
   'backups': ['Artwork backups', "Copies of your libraries' artwork that you made."],
   'logs': ['Logs', ''],
   'fonts_cache': ['Font cache', ''],
+  'url_badge_cache': ['Overlay badge images', 'Badges fetched from web addresses.'],
   'cache/starter_overlays': ['Starter overlay images', ''],
   'overlays': ['Overlay images', 'Badges and images your overlays use.'],
   'assets': ['Assets', ''],

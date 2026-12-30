@@ -10,6 +10,37 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.3.0-beta.2',
+    date: '2026-12-30',
+    sections: [
+      {
+        title: 'New',
+        items: [
+          'Home: recently sent posters, your numbers, what needs you and what runs next.',
+          'A page for each title, with its poster plan, why it has this poster and what each server shows. Backdrop, logo, thumb art, square art, title cards and MediUX import are tabs there.',
+          'Select on Movies and TV Shows: pick titles, see what will change and on which servers, then send.',
+          'System, Tasks: one row per job and library, each with its own schedule.',
+          'Saving an overlay or preset that titles already use first shows how many would change. You can save without sending.',
+        ],
+      },
+      {
+        title: 'Changed',
+        items: [
+          'The menu is Home, Movies, TV Shows, Designs, Activity, System and Settings. Pick a library at the top of Movies or TV Shows; its other pages are under Library tools. Old addresses still work.',
+          'Server status, running tasks and warnings are in the top bar.',
+          'Settings has 8 sections, a search and a Show advanced switch. No option was removed.',
+          'The first-run setup is four steps.',
+        ],
+      },
+      {
+        title: 'Good to know',
+        items: [
+          'Your settings, designs and posters are as you left them, and updating sends nothing.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.3.0-beta.1',
     date: '2026-12-30',
     sections: [

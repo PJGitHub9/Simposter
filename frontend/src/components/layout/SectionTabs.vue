@@ -61,7 +61,7 @@ watch(() => [props.tabs, props.subTabs, props.libraries].map(l => l?.find(t => t
 .bar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-left: auto; }
 .libs { display: flex; gap: var(--space-2); max-width: 100%; overflow-x: auto; }
 .lib, .bar-btn { padding: 6px 12px; border: 1px solid var(--border); border-radius: 999px; font-size: var(--fs-small); color: var(--text-secondary); text-decoration: none; white-space: nowrap; }
-.bar-btn { border-radius: var(--radius-sm); }
+.bar-btn { display: inline-flex; align-items: center; height: 30px; padding: 0 12px; box-sizing: border-box; border-radius: var(--radius-sm); }
 .lib:hover, .bar-btn:hover, .tab:hover { color: var(--text-primary); }
 .lib.active, .bar-btn.active { color: var(--text-primary); font-weight: 600; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .tabs { display: flex; gap: var(--space-4); overflow-x: auto; border-bottom: 1px solid var(--border); }
@@ -70,13 +70,13 @@ watch(() => [props.tabs, props.subTabs, props.libraries].map(l => l?.find(t => t
 .lib:focus-visible, .tab:focus-visible, .bar-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .more-item { text-decoration: none; }
 .more-item.on { font-weight: 600; }
-.phone-only { display: none; }
+.more-item.phone-only.phone-only { display: none; }
 @media (max-width: 640px) {
   .bar-top { flex-wrap: nowrap; }
   .bar-top .libs { flex: 1 1 auto; min-width: 0; }
   .bar-actions { flex: none; }
   /* The MediUX import is the first entry of Library tools here. */
   .bar-actions:has(.phone-only) .bar-btn, .bar-actions > .bar-btn:not(:only-child) { display: none; }
-  .more-item.phone-only { display: block; }
+  .more-item.phone-only.phone-only { display: block; }
 }
 </style>

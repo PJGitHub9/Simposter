@@ -927,7 +927,7 @@ onMounted(() => {
   gap: 0.4rem;
   padding: 0.6rem 1.1rem;
   background: var(--accent, #3dd6b7);
-  color: #000;
+  color: var(--accent-contrast);
   border: none;
   border-radius: 7px;
   cursor: pointer;
@@ -1366,7 +1366,7 @@ onMounted(() => {
   gap: 0.4rem;
   padding: 0.55rem 1.1rem;
   background: var(--accent, #3dd6b7);
-  color: #000;
+  color: var(--accent-contrast);
   border: none;
   border-radius: 6px;
   cursor: pointer;

@@ -183,9 +183,9 @@ def test_editors_name_the_server_library_and_batch_logo():
 
 def test_wizard_scans_once_the_tmdb_key_is_saved():
     src = (SRC / "components/OnboardingModal.vue").read_text()
-    i = src.index("if (step.value === 'apikeys') {")
-    step = src[i:i + 900]
-    assert step.index("settings.tmdb.value =") < step.index("await settings.save()") < step.index("startInitialScans()")
+    i = src.index("// A re-run writes nothing until the end.\n      if (!isRerun)")
+    step = src[i:i + 700]
+    assert step.index("s.applyKeys()") < step.index("await saveStore()") < step.index("startInitialScans()")
     skip = src[src.index("const skip = async"):]
     assert "startInitialScans()" in skip[:500], "Skip setup after picking libraries still scans them"
 
