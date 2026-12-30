@@ -2,10 +2,11 @@
 // A library's artwork plan (v1.9.93, backend/art_plan.py): what Simposter
 // sends on its own for each piece, where it comes from and what it's drawn
 // with. Edits a copy and emits the whole plan.
-import { computed, ref } from 'vue'
+import { computed, ref, useId } from 'vue'
 import type { ArtPiece, ArtPlan } from '@/stores/settings'
-import { withCardSource, withPosterSource } from '@/services/artPlanEdit'
+import { groupDesign, withCardSource, withPosterSource } from '@/services/artPlanEdit'
 import { useServerKinds } from '@/composables/useServerKinds'
+import { showAdvanced } from './rows'
 import PlanBox, { type PlanValue } from '@/components/common/PlanBox.vue'
 
 const { hasPlex, hasSilo } = useServerKinds()
@@ -65,6 +66,14 @@ const overlayValue = computed(() => joined(poster.value.overlayTemplateId, poste
 const waitingValue = computed(() => poster.value.waiting === 'design'
   ? joined(poster.value.waitingTemplateId || poster.value.templateId, poster.value.waitingPresetId || poster.value.presetId)
   : 'server')
+
+// The design a title gets when you switch it to Simposter design, with none of its own set here.
+const uid = useId()
+const standIn = computed(() => groupDesign({ ...poster.value, presetId: null }))
+const sameAs = computed(() => standIn.value.id
+  ? `Same as ${standIn.value.from === 'missing' ? 'If missing' : 'Overlays'} (${props.posterPresets.find(p => p.id === standIn.value.id)?.name || standIn.value.id.split(':').pop()})` : '')
+const showOwnDesign = computed(() => poster.value.source !== 'design' && !props.posterOnly
+  && (showAdvanced.value || !standIn.value.id || (!!posterValue.value && posterValue.value !== standIn.value.id)))
 
 function onPosterPreset(v: string) {
   const [t, p] = split(v)
@@ -187,18 +196,16 @@ function onCardWaiting(v: string) {
           :inherit-overlay-label="`the design (${posterName || 'none set'})`" @change="onPlanBox" />
         <span v-if="followGapsDiffer" class="ap-help">Shows that follow one creator's MediUX set still {{ plan.fillFollowedGaps ? 'get your design for missing pieces' : 'keep the server\'s for missing pieces' }}, as set before. Changing If missing sets both.</span>
         <span v-if="mediuxPoster" class="ap-help" title="Each piece comes from your best-ranked creator who has it. If missing is what a title gets until then, and for the pieces a followed set doesn't have. To keep one creator's set for a title, import it on the title's page or with Batch Edit.">Your best-ranked creator who has the piece, replaced when a better one posts it.</span>
-        <!-- v2.1.18: the library's design preset, apart from From, since this
-             plan's posters don't use it. It's for titles that leave the plan. -->
-        <details v-if="poster.source !== 'design'" class="ap-adv">
-          <summary>Titles set to Simposter design by hand use {{ posterName || 'no design' }}</summary>
-          <div class="ap-fields" title="Also for titles a label or tag rule sends there without a design of its own, and for choices elsewhere that say &quot;the design&quot;.">
-            <span class="ap-label">Design</span>
-            <select :value="posterValue" aria-label="Design for titles set to Simposter design" @change="onPosterPreset(val($event))">
-              <option value="">None</option>
-              <option v-for="p in posterPresets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
-            </select>
-          </div>
-        </details>
+        <!-- Titles you or a rule switch to Simposter design: normally the design
+             named above, so it's only asked when there is none, or it differs. -->
+        <div v-if="showOwnDesign" class="ap-own" data-setting="Design for titles switched to Simposter design">
+          <label :for="`${uid}-own`">Titles you switch to Simposter design use</label>
+          <select :id="`${uid}-own`" :value="posterValue" @change="onPosterPreset(val($event))">
+            <option value="">{{ sameAs || 'Pick a design' }}</option>
+            <option v-for="p in posterPresets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
+          </select>
+          <span class="ap-help">One title at a time, on its page or with a tag rule. Everything else follows From.</span>
+        </div>
       </section>
 
       <!-- Season posters (TV) -->
@@ -382,6 +389,8 @@ function onCardWaiting(v: string) {
 .ap-adv > summary { cursor: pointer; font-size: var(--fs-small); color: var(--text-secondary); padding: 2px 0; }
 .ap-adv > summary:hover { color: var(--text-primary); }
 .ap-adv[open] > summary { margin-bottom: 6px; }
+.ap-own { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; max-width: 420px; }
+.ap-own label { font-size: var(--fs-small); color: var(--text-secondary); }
 .art-plan { display: flex; flex-direction: column; gap: 12px; }
 .ap-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 10px; }
 .ap-piece { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 8px; background: rgba(255, 255, 255, 0.015); }

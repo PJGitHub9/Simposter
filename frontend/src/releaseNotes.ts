@@ -10,6 +10,26 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.3.0-beta.9',
+    date: '2026-12-30',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Overlay data: every service has its own open card with its key, status and a Test button.',
+          'Titles you switch to Simposter design use the group\'s If missing or Overlays design, so there is no extra design to set.',
+        ],
+      },
+      {
+        title: 'Fixed',
+        items: [
+          'On a wide screen, Settings sections no longer pile up below each other.',
+          'A title switched to Simposter design gets its poster automatically when the group names no design of its own.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.3.0-beta.8',
     date: '2026-12-30',
     sections: [

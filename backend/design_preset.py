@@ -9,7 +9,8 @@ One answer for webhooks, auto-generate and the overlay paths:
    (v1.9.139: a webhook made for one preset keeps drawing with it).
 3. The library's design preset (Settings -> Library groups, the "Library default"
    block; stored as the group's auto-generate template/preset, read whether or
-   not "make posters for new titles a scan finds" is on).
+   not "make posters for new titles a scan finds" is on). With none, in a
+   MediUX or Server's poster group: its If missing, else its Overlays design.
 
 Never raises: on an error the caller's fallback is returned.
 """
@@ -52,6 +53,30 @@ def library_preset(server_id: str, library_id: Optional[str], media_type: str) -
     return None
 
 
+def stand_in(server_id: str, library_id: Optional[str], media_type: str) -> Optional[Dict[str, str]]:
+    """v2.3.0-beta.9: the design for a title that you or a rule set to Simposter
+    design in a group whose posters come from elsewhere and that names no design
+    for it: the group's If missing design, else its Overlays design. None for a
+    Simposter design group (it needs its own) and Don't touch."""
+    if not library_id:
+        return None
+    try:
+        from .config import get_library_group_for
+        g = get_library_group_for(server_id or "plex-1", str(library_id), media_type) or {}
+        mode = g.get("posterModeDefault")
+        picks = []
+        if mode in ("mediux", "mediux_overlay") and g.get("mediuxFallbackPresetId") != "none":
+            picks.append((g.get("mediuxFallbackTemplateId"), g.get("mediuxFallbackPresetId")))
+        if mode in ("mediux_overlay", "overlay_only"):
+            picks.append((g.get("mediuxOverlayTemplateId"), g.get("mediuxOverlayPresetId")))
+        for t, p in picks:
+            if p and _exists(t or "uniformlogo", p):
+                return {"template_id": t or "uniformlogo", "preset_id": p}
+    except Exception as e:
+        logger.debug("[DESIGN_PRESET] Stand-in design lookup failed: %s", e)
+    return None
+
+
 def _reason_matches(rule: Dict[str, Any], reason: str) -> bool:
     value = str(rule.get("value") or "")
     if rule.get("source") == "arr_tag":
@@ -79,6 +104,7 @@ def for_title(server_id: Optional[str], rating_key: str, library_id: Optional[st
     from . import poster_mode
     server_id = server_id or "plex-1"
     media_type = "tv" if is_tv else "movie"
+    mode = None
     try:
         lib = library_id or db.get_library_id_for_rating_key(str(rating_key))
     except Exception:
@@ -93,7 +119,7 @@ def for_title(server_id: Optional[str], rating_key: str, library_id: Optional[st
                 return dict(found, source="rule")
     except Exception as e:
         logger.debug("[DESIGN_PRESET] Rule design lookup failed for %s: %s", rating_key, e)
-    found = library_preset(server_id, lib, media_type)
+    found = library_preset(server_id, lib, media_type) or (stand_in(server_id, lib, media_type) if mode == "full" else None)
     return dict(found, source="library") if found else None
 
 
@@ -155,7 +181,7 @@ def mediux_fallback(server_id: str, library_id: Optional[str], media_type: str,
             return {"template_id": t, "preset_id": p}
         if p:
             logger.warning("[DESIGN_PRESET] The rule's MediUX fallback design %s no longer exists", p)
-        return library_preset(server_id, library_id, media_type)
+        return library_preset(server_id, library_id, media_type) or stand_in(server_id, library_id, media_type)
     try:
         from .config import get_library_group_for
         g = get_library_group_for(server_id or "plex-1", str(library_id), media_type) or {}

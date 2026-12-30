@@ -93,8 +93,12 @@ More in [Library groups](../servers/index.md#library-groups).
 
 | Card | What's in it |
 |---|---|
-| **Overlay ratings** | Where audience and critic ratings come from: your media server, TMDb or MDBList (see [Ratings and lists](../overlays/ratings-and-lists.md#ratings)) |
-| **Lists and other services** | The MDBList and OMDb keys (OMDb: awards when MDBList isn't used; see [Ratings & info pills](../overlays/ratings-and-lists.md#keys)), WeTrakr, SIMKL and Floppy lists, Maintainerr and Seerr |
+| **Overlay ratings** | Where the audience and critic ratings come from: your media server, TMDb or MDBList (see [Ratings and lists](../overlays/ratings-and-lists.md#ratings)) |
+| **MDBList**, **OMDb** | Keys for more ratings and for awards (OMDb: awards when MDBList isn't used; see [Ratings & info pills](../overlays/ratings-and-lists.md#keys)) |
+| **WeTrakr**, **SIMKL**, **Floppy** | Lists for "On a list" rules |
+| **Maintainerr**, **Seerr** | Leaving dates, and who requested a title |
+
+Each card says whether it is set up and has its own **Test** button.
 
 ## Files and Kometa {#output}
 

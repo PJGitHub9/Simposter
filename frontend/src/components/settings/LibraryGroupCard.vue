@@ -278,7 +278,7 @@ import GroupWebhook from './GroupWebhook.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import LibraryArtGuide from './LibraryArtGuide.vue'
 import LibraryMap from './LibraryMap.vue'
-import { defaultArtPlan } from '@/services/artPlanEdit'
+import { defaultArtPlan, groupDesign } from '@/services/artPlanEdit'
 import { groupMissing, posterCell } from '@/services/groupSetup'
 import { buildMap } from '@/services/libraryMap'
 import { loadThumbPresets, loadCardPresets, loadBackdropPresets } from '@/services/thumbPresets'
@@ -768,16 +768,14 @@ const showArtGuide = ref(false)  // pr-116 edits: the Artwork walkthrough
 
 // v1.9.107: the Library default's design preset (the Poster box's Preset), by name.
 const designPresetName = computed(() => {
-  const po = props.group.artPlan?.poster
-  if (!po?.presetId) return ''
-  const id = `${po.templateId || 'uniformlogo'}:${po.presetId}`
-  return props.allPresets.find(p => p.id === id)?.name || po.presetId
+  const id = groupDesign(plan.value.poster).id
+  return id ? props.allPresets.find(p => p.id === id)?.name || id.split(':').pop()! : ''
 })
 // What "Group default" stands for in a rule's lists, so it isn't offered twice.
 const posterIds = computed(() => {
   const po = plan.value.poster
   const id = (t?: string | null, p?: string | null) => (p ? `${t || 'uniformlogo'}:${p}` : '')
-  const design = id(po.templateId, po.presetId)
+  const design = groupDesign(po).id
   const waiting = id(po.waitingTemplateId || po.templateId, po.waitingPresetId || po.presetId)
   return { design, overlay: id(po.overlayTemplateId, po.overlayPresetId) || design,
     missing: po.waiting !== 'design' ? 'server' : waiting === design ? 'design' : waiting }

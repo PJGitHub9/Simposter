@@ -6,6 +6,16 @@ import type { ArtPlan, ArtPiece } from '@/stores/settings'
 export function joinPreset(t?: string | null, p?: string | null): string {
   return p ? `${t || 'uniformlogo'}:${p}` : ''
 }
+/** The design for titles set to Simposter design in this group, and where it
+ *  comes from (the same answer as backend/design_preset.py). */
+export function groupDesign(po: ArtPiece): { id: string; from: 'own' | 'missing' | 'overlays' | '' } {
+  const own = joinPreset(po.templateId, po.presetId)
+  if (own) return { id: own, from: 'own' }
+  const missing = po.source === 'mediux' && po.waiting === 'design' ? joinPreset(po.waitingTemplateId, po.waitingPresetId) : ''
+  if (missing) return { id: missing, from: 'missing' }
+  const overlays = po.source !== 'design' && po.overlays ? joinPreset(po.overlayTemplateId, po.overlayPresetId) : ''
+  return overlays ? { id: overlays, from: 'overlays' } : { id: '', from: '' }
+}
 export function splitPreset(v: string): [string | null, string | null] {
   if (!v) return [null, null]
   const i = v.indexOf(':')

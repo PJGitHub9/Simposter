@@ -116,7 +116,7 @@ A library's **Artwork** section has one box per piece. The Poster box is the pla
 
 | Box | Choices |
 |-----|---------|
-| **Poster** | The plan box. When From isn't Simposter design, a smaller **Design** box sets the design for titles a rule or you set to Simposter design. |
+| **Poster** | The plan box. When From isn't Simposter design, a title that a rule or you set to Simposter design uses the **If missing** design, else the **Overlays** one. **Titles you switch to Simposter design use** picks another; it shows when there is no such design, or with **Show advanced** on. |
 | **Season posters** (TV) | **Same as the poster** (the default); **Simposter design** with a design (its season settings), even when the show poster is from MediUX or the server; or **Keep the server's**. A design with no season overlays makes no season posters for Server's poster + overlays shows. |
 | **Backdrop** | The first textless backdrop from TMDb; MediUX (your ranked creators, followed and upgraded), with **If missing** sending the TMDb backdrop or keeping the server's; or keep the server's. |
 | **Thumb art** | Simposter design (a thumb art design, or the poster design fitted to 16:9) or keep the server's. Jellyfin and Emby only. |

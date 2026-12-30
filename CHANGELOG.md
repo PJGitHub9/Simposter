@@ -1,5 +1,17 @@
 # Changelog
 
+## v2.3.0-beta.9 (2026-12-30)
+
+Settings sections switch properly on wide screens, Overlay data is easier to read, and a confusing design choice on a library group is gone. Saved settings don't change, and nothing is sent by updating.
+
+### Changed
+- **Overlay data shows every service on its own open card**, grouped by what it is for: ratings and awards, lists, and dates and requests. Each card says whether it is set up, and has its key, a link to get one and a Test button. The two rating choices are beside the keys they can use (`tests/test_beta9.py`).
+- **"Titles set to Simposter design by hand use no design" is gone** from a library group when If missing or Overlays names a design: titles you or a tag rule switch to Simposter design now use that one. A different design can still be set with Show advanced on. Without any design to use, the group asks for one in plain words.
+
+### Fixed
+- **On a wide screen, opening another Settings section added it below the last one** instead of replacing it.
+- A title switched to Simposter design got no poster from webhooks and scans when its MediUX or Server's poster group had no design of its own.
+
 ## v2.3.0-beta.8 (2026-12-30)
 
 Home, Library groups, Artwork sources and the title page's artwork tabs are redesigned. Saved settings don't change, and nothing is sent by updating.

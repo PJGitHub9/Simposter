@@ -33,6 +33,7 @@ import SettingsSearch from '@/components/settings/SettingsSearch.vue'
 import SaveBar from '@/components/settings/SaveBar.vue'
 import SettingsCard from '@/components/settings/SettingsCard.vue'
 import SettingsSection from '@/components/settings/SettingsSection.vue'
+import OverlayServices from '@/components/settings/OverlayServices.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import { SECTIONS_KEY, showAdvanced } from '@/components/settings/rows'
 
@@ -1954,7 +1955,7 @@ onMounted(() => {
       />
         </SettingsSection>
         <SettingsSection id="overlay-data" :key="`overlay-data-${formKey}`">
-      <GeneralTab part="overlay-data" v-bind="generalTab" />
+      <OverlayServices :unsaved-changes="hasUnsavedChanges" :changed="sectionsWithChanges.ratings" />
         </SettingsSection>
         <SettingsSection id="output" :key="`output-${formKey}`">
       <OutputTab
@@ -2070,7 +2071,7 @@ onMounted(() => {
 .set-error { margin: 0 0 var(--space-4); padding: var(--space-3) var(--space-4); border: 1px solid color-mix(in srgb, var(--danger) 50%, transparent); border-radius: var(--radius-md); font-size: var(--fs-body); color: var(--text-primary); }
 .settings-page .set-back { display: block; margin: 0 0 var(--space-3); }
 /* One column stays readable; two columns (v-columns) use the whole width. */
-.settings-content > :not(.two-columns, [data-section='media-servers'], [data-section='libraries']) { max-width: 1240px; }
+.settings-content > :not(.two-columns, [data-section='media-servers'], [data-section='libraries'], [data-section='overlay-data']) { max-width: 1240px; }
 .adv-switch { display: flex; align-items: center; gap: var(--space-2); font-size: var(--fs-small); color: var(--text-secondary); cursor: pointer; }
 @media (max-width: 900px) {
   .settings-body { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
