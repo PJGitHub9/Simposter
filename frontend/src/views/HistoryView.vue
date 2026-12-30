@@ -9,6 +9,7 @@ import { libraryInfo, libraryLabel, loadServerLibraryNames } from '@/services/li
 import { useHistoryDrift } from '@/composables/useHistoryDrift'
 import { useRetryQueue, type RetryQueueItem } from '@/composables/useRetryQueue'
 import DriftCopyCard from '@/components/history/DriftCopyCard.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
 
 interface HistoryRecord {
   id: number
@@ -744,10 +745,7 @@ onMounted(async () => {
 
 <template>
   <div class="history-view">
-    <div class="header">
-      <h1 class="page-title">History</h1>
-      <p class="subtitle">Every poster Simposter made or sent, by hand or automatically.</p>
-    </div>
+    <PageHeader title="History" subtitle="Every poster Simposter made or sent, by hand or automatically." />
 
     <!-- Tab bar -->
     <div class="tab-bar">
@@ -1233,23 +1231,6 @@ onMounted(async () => {
   padding: 24px;
   max-width: 1600px;
   margin: 0 auto;
-}
-
-.header {
-  margin-bottom: 24px;
-}
-
-.header h1 {
-  margin: 0 0 8px 0;
-  font-size: 28px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.subtitle {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: var(--fs-body);
 }
 
 .filters {
@@ -1928,10 +1909,6 @@ onMounted(async () => {
     padding: 16px;
   }
 
-  .header h1 {
-    font-size: var(--fs-heading);
-  }
-
   .filter-group {
     gap: 12px;
   }
@@ -1959,18 +1936,6 @@ onMounted(async () => {
 @media (max-width: 768px) {
   .history-view {
     padding: 12px;
-  }
-
-  .header {
-    margin-bottom: 16px;
-  }
-
-  .header h1 {
-    font-size: var(--fs-heading);
-  }
-
-  .subtitle {
-    font-size: var(--fs-small);
   }
 
   .filters {
@@ -2033,10 +1998,6 @@ onMounted(async () => {
 @media (max-width: 480px) {
   .history-view {
     padding: 8px;
-  }
-
-  .header h1 {
-    font-size: var(--fs-title);
   }
 
   .filters {

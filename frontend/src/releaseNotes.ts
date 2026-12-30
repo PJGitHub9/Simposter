@@ -10,6 +10,28 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.3.0-beta.1',
+    date: '2026-12-30',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'First step of the v2.3 redesign: shared colours, spacing and components for every page. The menu and the pages themselves are still where they were.',
+          'Questions such as "Delete this backup?" open in a Simposter window instead of a browser pop-up. Where Simposter knows it, the window says how many titles and which servers are affected, and whether it can be undone. Escape cancels, and Cancel is selected first when something would be deleted or replaced.',
+          'Errors and results that used to be browser pop-ups are now notifications in the corner.',
+          'Every page starts with the same kind of title. Movies and TV Shows now have one too.',
+          'The Inter font is part of Simposter, so the text looks the same on every device.',
+        ],
+      },
+      {
+        title: 'Good to know',
+        items: [
+          'Only the look changed in this version: posters, overlays, schedules and saved settings work as in v2.2.0-beta.33, and updating sends nothing.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.2.0-beta.33',
     date: '2026-12-30',
     sections: [

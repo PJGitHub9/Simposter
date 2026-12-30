@@ -33,6 +33,7 @@ import {
   getMediuxSets, getTitleCollection, getTitleInfo, PIECE_LABELS, pieceTag,
   type MediuxSetSummary, type PosterPreset, type TitleCollection, type TitleCopy, type TitleInfo,
 } from '@/services/titleWindow'
+import { confirmDialog } from '@/composables/useConfirm'
 
 type WindowMovie = MovieInput & {
   logo_url?: string | null
@@ -130,11 +131,18 @@ async function followAgain(piece: FollowPiece, r: FollowRow) {
   if (!title.value || busy.value) return
   const what = r.season_index >= 0 ? seasonLabel(r.season_index) : PIECE_LABELS[piece].toLowerCase()
   const who = r.creator || 'the creator'
-  if (!window.confirm(`Follow ${who}'s ${what}${r.season_index >= 0 ? ' poster' : ''} again? It's sent from the set now and replaces the one on your servers.`)) return
+  const shown = title.value
+  const ok = await confirmDialog({
+    title: `Follow ${who}'s ${what}${r.season_index >= 0 ? ' poster' : ''} again?`,
+    message: "It's sent from the set now and replaces the one on your servers.",
+    confirmLabel: 'Follow again',
+    danger: true,
+  })
+  if (!ok || busy.value) return
   busy.value = true
   say('')
   try {
-    await refollow(title.value, piece, r.season_index)
+    await refollow(shown, piece, r.season_index)
     say(`Following ${who} again for ${r.season_index >= 0 ? what.toLowerCase() : `the ${what}`}.`)
     await reload()
   } catch (e) {

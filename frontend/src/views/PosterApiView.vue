@@ -6,6 +6,8 @@ import { usePagedItems } from '@/composables/usePagedItems'
 import { useNotification } from '@/composables/useNotification'
 import { openApiEditor } from '@/composables/useApiEditorLauncher'
 import { useSettingsStore } from '@/stores/settings'
+import { confirmDialog } from '@/composables/useConfirm'
+import PageHeader from '@/components/ui/PageHeader.vue'
 
 type Cfg = {
   enabled: boolean
@@ -153,7 +155,12 @@ async function copyNewKey() {
 
 async function clearKey() {
   if (loadFailed.value || !saved.value) return
-  if (!window.confirm('Remove the API key? Once saved, anyone who can reach Simposter will be able to use this API without one.')) return
+  if (!(await confirmDialog({
+    title: 'Remove the API key?',
+    message: 'Once saved, anyone who can reach Simposter will be able to use this API without one.',
+    confirmLabel: 'Remove',
+    danger: true,
+  }))) return
   newKey.value = ''
   cfg.value = { ...cfg.value, key: '' }
 }
@@ -258,7 +265,11 @@ async function loadRequests() {
 }
 
 async function clearRequests() {
-  if (!window.confirm('Clear the whole request history?')) return
+  if (!(await confirmDialog({
+    title: 'Clear the whole request history?',
+    confirmLabel: 'Clear',
+    danger: true,
+  }))) return
   try {
     const res = await fetch(`${apiBase}/api/poster-api/requests`, { method: 'DELETE' })
     if (!res.ok) throw new Error(String(res.status))
@@ -320,7 +331,12 @@ async function regenerate(it: Item) {
 }
 
 async function clearItem(it: Item) {
-  if (!window.confirm(`Clear "${it.title || it.tmdb_id}"? The next request will fetch and render it again.`)) return
+  if (!(await confirmDialog({
+    title: `Clear "${it.title || it.tmdb_id}"?`,
+    message: 'The next request will fetch and render it again.',
+    confirmLabel: 'Clear',
+    danger: true,
+  }))) return
   try {
     const res = await fetch(`${apiBase}/api/poster-api/clear`, {
       // only this tile's source -- clearing a Rendered tile must not delete a pinned poster
@@ -372,9 +388,12 @@ watch(items, (list) => {
 async function runBulk(action: 'regenerate' | 'clear') {
   const list = action === 'regenerate' ? selectedRendered.value : selectedItems.value
   if (!list.length) return
-  if (action === 'clear' && !window.confirm(
-    `Clear ${list.length} poster${list.length === 1 ? '' : 's'}? Pinned posters can't be regenerated; rendered ones are made again on the next request.`
-  )) return
+  if (action === 'clear' && !(await confirmDialog({
+    title: `Clear ${list.length} poster${list.length === 1 ? '' : 's'}?`,
+    message: "Pinned posters can't be regenerated; rendered ones are made again on the next request.",
+    confirmLabel: 'Clear',
+    danger: true,
+  }))) return
   bulkBusy.value = true
   try {
     const res = await fetch(`${apiBase}/api/poster-api/bulk`, {
@@ -434,8 +453,7 @@ onMounted(async () => {
 <template>
   <div class="poster-api-view">
     <div class="view glass">
-      <h2 class="page-title">Poster API</h2>
-      <p class="muted">Serve posters rendered with your presets to any app by TMDb id.</p>
+      <PageHeader title="Poster API" subtitle="Serve posters rendered with your presets to any app by TMDb id." />
 
       <div v-if="loadFailed" class="warn">Could not load settings. Is the backend running?</div>
 
@@ -672,7 +690,8 @@ onMounted(async () => {
 <style scoped>
 .poster-api-view { display: flex; flex-direction: column; gap: 16px; }
 .view { padding: 24px; display: flex; flex-direction: column; gap: 14px; }
-h2, h3 { margin: 0; }
+h3 { margin: 0; }
+.view > .ui-page-header { margin-bottom: 0; }
 .muted, .hint { color: #a8b3cf; font-size: var(--fs-small); }
 .warn { background: rgba(255, 180, 100, 0.12); border: 1px solid rgba(255, 180, 100, 0.4); color: #ffcf99; padding: 8px 12px; border-radius: 8px; font-size: var(--fs-small); }
 .field { display: flex; flex-direction: column; gap: 6px; }

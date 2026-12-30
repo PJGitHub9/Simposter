@@ -5,6 +5,7 @@ import OtherPagesSettings from '@/components/settings/OtherPagesSettings.vue'
 import FullDbBackup from '@/components/settings/FullDbBackup.vue'
 import SubjectCutoutSettings from '@/components/settings/SubjectCutoutSettings.vue'
 import { useSettingsStore } from '@/stores/settings'
+import { confirmDialog } from '@/composables/useConfirm'
 
 interface APISource {
   id: string
@@ -25,10 +26,15 @@ const props = defineProps<{
 
 // The wizard and the tour save settings themselves and this page then reloads
 // them, so unsaved edits on this page would be lost without a word.
-const confirmLeaveUnsaved = () =>
-  !props.unsavedChanges || window.confirm('You have unsaved changes on this page. They will be lost. Continue?')
-const openWizard = () => { if (confirmLeaveUnsaved()) launchOnboarding() }
-const openV2Tour = () => { if (confirmLeaveUnsaved()) launchV2Tour() }
+const confirmLeaveUnsaved = async () =>
+  !props.unsavedChanges || await confirmDialog({
+    title: 'Discard unsaved changes?',
+    message: 'You have unsaved changes on this page. They will be lost.',
+    confirmLabel: 'Continue',
+    danger: true,
+  })
+const openWizard = async () => { if (await confirmLeaveUnsaved()) launchOnboarding() }
+const openV2Tour = async () => { if (await confirmLeaveUnsaved()) launchV2Tour() }
 
 const emit = defineEmits<{
   'update:showDbImportModal': [value: boolean]

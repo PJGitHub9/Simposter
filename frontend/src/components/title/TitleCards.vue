@@ -13,6 +13,7 @@ import {
   getServerTitleCards, getSetTitleCards, refreshTitleCard, startTitleCardDesign, startTitleCardImport, titleCardJob, titleCardThumbUrl,
   type MediuxSetSummary, type ServerEpisode, type ServerTitleCards, type SetTitleCards,
 } from '@/services/titleWindow'
+import { confirmDialog } from '@/composables/useConfirm'
 
 const props = defineProps<{
   title: FollowTitle
@@ -207,9 +208,15 @@ async function doImport(): Promise<number | null> {
 
 async function stopAll() {
   if (running.value) return
-  if (!window.confirm('Stop following title cards for this show? The cards stay as they are.')) return
+  const title = props.title
+  const ok = await confirmDialog({
+    title: 'Stop following title cards for this show?',
+    message: 'The cards stay as they are.',
+    confirmLabel: 'Stop following',
+  })
+  if (!ok) return
   try {
-    const n = await stopFollowing(props.title, 'title_card', null)
+    const n = await stopFollowing(title, 'title_card', null)
     say(`Stopped following ${n} title card${n === 1 ? '' : 's'}.`)
     await loadServer()
   } catch (e) {
@@ -256,14 +263,25 @@ async function doDesign() {
   const name = cardPresets.value.find(p => p.id === cardPreset.value)?.name || cardPreset.value
   const where = cardScope.value === 'all' ? 'every episode on your servers' : `${label(season.value ?? 1).toLowerCase()} (${scopeCount.value} episodes)`
   const extra = followCount.value ? ' MediUX title cards followed for these episodes stop being followed.' : ''
-  if (!window.confirm(`Make title cards with "${name}" for ${where} and send them to every server that has ${props.showTitle}?${extra}`)) return
+  // As shown when asked: the season or preset can change while the dialog is open.
+  const title = props.title
+  const preset = cardPreset.value
+  const pairs = scopePairs.value
+  const count = scopeCount.value
+  const ok = await confirmDialog({
+    title: 'Make and send title cards?',
+    message: `Make title cards with "${name}" for ${where} and send them to every server that has ${props.showTitle}.${extra}`,
+    confirmLabel: 'Make and send',
+    danger: true,
+  })
+  if (!ok || running.value) return
   say('')
   try {
-    const queued = await startTitleCardDesign(props.title, cardPreset.value, scopePairs.value)
+    const queued = await startTitleCardDesign(title, preset, pairs)
     running.value = true
     ahead.value = queued
     done.value = 0
-    total.value = scopeCount.value
+    total.value = count
     timer = window.setInterval(poll, 1500)
   } catch (e) {
     say(`Couldn't start: ${(e as Error).message}`, true)

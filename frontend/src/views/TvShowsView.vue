@@ -14,6 +14,7 @@ import { useLibraryGroupPreference } from '../composables/useLibraryGroupPrefere
 import { getApiBase } from '@/services/apiBase'
 import { compareTitles } from '@/services/sortTitle'
 import { MODE_FILTER_OPTIONS, matchesModeFilter } from '@/services/posterModes'
+import PageHeader from '@/components/ui/PageHeader.vue'
 
 type TvShow = {
   key: string
@@ -632,6 +633,8 @@ onMounted(async () => {
 
 <template>
   <div class="view">
+    <PageHeader flush title="TV Shows" />
+
     <div class="toolbar">
       <button type="button" class="mobile-filters-toggle" :aria-expanded="mobileFiltersOpen" @click="mobileFiltersOpen = !mobileFiltersOpen">
         <span>Sort &amp; filter</span>
@@ -725,7 +728,7 @@ onMounted(async () => {
       <div class="callout">Loading TV shows…</div>
       <LoadingTiles />
     </div>
-    <MovieGrid v-else-if="viewMode === 'grid'" heading="TV Shows" :items="paged" :total="sorted.length" :cachedKeys="cachedKeys" :isTV="true" @select="handleSelect" @refresh="handleRefreshPoster" @resend-done="handleRefreshPoster" />
+    <MovieGrid v-else-if="viewMode === 'grid'" :items="paged" :total="sorted.length" :cachedKeys="cachedKeys" :isTV="true" @select="handleSelect" @refresh="handleRefreshPoster" @resend-done="handleRefreshPoster" />
     <LibraryList v-else ref="libraryList" :items="listItems" :show="listShow" :isTv="true" :serverId="currentServer" :libraryId="currentLibrary" @select="handleSelect" @plans-changed="onPlansChanged" />
     <TitleWindow v-if="windowShow" :movie="windowShow as any" @close="windowShow = null" @changed="onWindowChanged" @edit-poster="openShowEditor" />
     <div v-if="viewMode === 'grid'" class="toolbar pagination">

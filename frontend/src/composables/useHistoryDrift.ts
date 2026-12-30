@@ -8,6 +8,7 @@ import type { useSettingsStore } from '@/stores/settings'
 import { mediaServerLabel } from '@/services/mediaServerLabel'
 import { libraryLabel } from '@/services/libraryLabel'
 import { buildDriftRows, runLimited, type DriftRow } from '@/services/driftRows'
+import { confirmDialog } from '@/composables/useConfirm'
 
 // Posters changed outside Simposter (backend/poster_drift.py)
 export interface DriftItem {
@@ -197,9 +198,17 @@ export function useHistoryDrift({ activeTab, apiBase, settings }: {
     const rows = selectedDriftRows.value
     const copies = rows.flatMap(r => r.copies)
     if (!copies.length || driftLocked.value) return
-    const titles = `${rows.length} title${rows.length !== 1 ? 's' : ''}`
     const servers = `${copies.length} server cop${copies.length !== 1 ? 'ies' : 'y'}`
-    if (what === 'resend' && !confirm(`Put Simposter's version back on ${servers} of ${titles}? This uploads to your servers.`)) return
+    if (what === 'resend') {
+      const ok = await confirmDialog({
+        title: "Put Simposter's version back?",
+        message: `It goes back on ${servers}. This uploads to your servers.`,
+        confirmLabel: 'Put back',
+        danger: true,
+        impact: { titles: rows.length, servers: [...new Set(copies.map(driftServerName))] },
+      })
+      if (!ok || driftLocked.value) return
+    }
     driftMessage.value = ''
     driftBulk.value = { what, done: 0, total: copies.length }
     const results = await runLimited(copies, 3, item => driftPost(item, what), done => {

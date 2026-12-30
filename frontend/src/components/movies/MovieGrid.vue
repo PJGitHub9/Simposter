@@ -21,7 +21,8 @@ type Entry = {
 }
 
 const props = defineProps<{
-  heading: string
+  // Left out where the page's own title already says it.
+  heading?: string
   items: Entry[]
   cachedKeys?: Set<string>
   isTV?: boolean
@@ -71,7 +72,7 @@ const emit = defineEmits<{
 <template>
   <section class="grid-block">
     <div class="heading-row">
-      <h2>{{ heading }}</h2>
+      <h2 v-if="heading">{{ heading }}</h2>
       <p class="count">{{ total ?? items.length }} items</p>
     </div>
     <div class="grid">

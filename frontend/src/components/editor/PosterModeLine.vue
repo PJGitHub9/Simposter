@@ -7,6 +7,7 @@ import { thumbSlot } from '@/services/thumbTargets'
 import type { MovieInput } from '@/services/types'
 import { stopFollowing } from '@/services/mediuxFollow'
 import { getPosterPresets, type PosterPreset } from '@/services/titleWindow'
+import { confirmDialog } from '@/composables/useConfirm'
 
 const props = defineProps<{ movie: MovieInput }>()
 
@@ -166,14 +167,22 @@ async function choose(poster: string, overlays: boolean, ev?: Event) {
   // this poster (v1.9.42). Before, the pick did nothing while the set was followed.
   if (posterChoice.value === 'set') {
     const who = followingCreator.value
-    if (!confirm(`Stop following ${who}'s MediUX set for this poster? The poster on your servers stays as it is until the new plan sends one.`)) {
-      if (ev?.target) (ev.target as HTMLSelectElement).value = 'set'
+    const select = ev?.target as HTMLSelectElement | undefined
+    const key = props.movie.key
+    const title = { server_id: serverId.value, library_id: libraryId.value, media_type: mediaType.value,
+      tmdb_id: props.movie.tmdb_id ? Number(props.movie.tmdb_id) : null, tvdb_id: props.movie.tvdb_id ? Number(props.movie.tvdb_id) : null }
+    const ok = await confirmDialog({
+      title: `Stop following ${who}'s MediUX set for this poster?`,
+      message: 'The poster on your servers stays as it is until the new plan sends one.',
+      confirmLabel: 'Stop following',
+    })
+    if (!ok || props.movie.key !== key) {
+      if (select) select.value = 'set'
       return
     }
     saving.value = true
     try {
-      await stopFollowing({ server_id: serverId.value, library_id: libraryId.value, media_type: mediaType.value,
-        tmdb_id: props.movie.tmdb_id ? Number(props.movie.tmdb_id) : null, tvdb_id: props.movie.tvdb_id ? Number(props.movie.tvdb_id) : null }, 'poster', null)
+      await stopFollowing(title, 'poster', null)
     } catch {
       saving.value = false
       saveMsg.value = 'Could not stop following'
@@ -205,7 +214,13 @@ async function setMode(next: PosterMode | null) {
   }
 }
 async function backToRules() {
-  if (!confirm('Go back to the tag rules or the library default for this title? Its poster is sent again by that plan.')) return
+  const key = props.movie.key
+  const ok = await confirmDialog({
+    title: 'Go back to the tag rules or the library default for this title?',
+    message: 'Its poster is sent again by that plan.',
+    confirmLabel: 'Go back',
+  })
+  if (!ok || props.movie.key !== key) return
   await setMode(null)
 }
 
@@ -394,7 +409,15 @@ async function loadCheck() {
   } catch { check.value = null }
 }
 async function checkAction(action: 'fix-overlays' | 'overlays-fine') {
-  if (action === 'fix-overlays' && !confirm('Send this poster again with the overlays its plan wants?')) return
+  if (action === 'fix-overlays') {
+    const key = props.movie.key
+    const ok = await confirmDialog({
+      title: 'Send this poster again?',
+      message: 'It gets the overlays its plan wants.',
+      confirmLabel: 'Send',
+    })
+    if (!ok || props.movie.key !== key) return
+  }
   saving.value = true
   try {
     const res = await fetch(`${apiBase}/api/library-list/${action}`, {

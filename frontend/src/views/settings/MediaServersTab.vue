@@ -250,6 +250,7 @@ import { getApiBase } from '@/services/apiBase'
 import { mediaServerId } from '@/services/mediaServerId'
 import { keyNeedsReentry } from '@/services/serverOrigin'
 import ArrInstancesSection from '@/components/settings/ArrInstancesSection.vue'
+import { confirmDialog } from '@/composables/useConfirm'
 
 // Plex is deliberately threaded through as props/emits (mirroring exactly how
 // LibrariesTab.vue received them, since the Plex Connection card moved here
@@ -667,24 +668,33 @@ function stripServerFromGroups(id: string) {
   })
 }
 
-function removeServer(id: string) {
+function confirmRemoveServer(name: string) {
+  return confirmDialog({
+    title: `Remove ${name}?`,
+    message: REMOVE_WARNING,
+    confirmLabel: 'Remove',
+    danger: true,
+  })
+}
+
+async function removeServer(id: string) {
   const server = servers.value.find(s => s.id === id)
   const name = server?.name || typeLabel(server?.type || '')
-  if (server?.url && !window.confirm(`Remove ${name}?\n\n${REMOVE_WARNING}`)) return
+  if (server?.url && !(await confirmRemoveServer(name))) return
   servers.value = servers.value.filter(s => s.id !== id)
   delete testResults[id]
   stripServerFromGroups(id)
   emit('server-removed', id)
 }
 
-function removePrimaryPlex() {
+async function removePrimaryPlex() {
   // A still-blank, never-configured form: just collapse it, nothing to purge.
   if (!primaryPlexConfigured.value) {
     cancelPrimaryPlex()
     return
   }
   const name = primaryPlexEntry.value?.name || 'Plex'
-  if (!window.confirm(`Remove ${name}?\n\n${REMOVE_WARNING}`)) return
+  if (!(await confirmRemoveServer(name))) return
   cancelPrimaryPlex()
   stripServerFromGroups('plex-1')
   emit('primary-plex-removed')

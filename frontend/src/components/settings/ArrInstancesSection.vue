@@ -12,6 +12,7 @@ import { mediaServerId } from '@/services/mediaServerId'
 import { keyNeedsReentry } from '@/services/serverOrigin'
 import ArrWebhooks from './ArrWebhooks.vue'
 import { arrLibraryRows, arrLinkAfterTick, libraryArrId } from '@/services/arrWebhook'
+import { confirmDialog } from '@/composables/useConfirm'
 
 const props = defineProps<{
   type: 'radarr' | 'sonarr'
@@ -63,7 +64,12 @@ function tagSummary(res: { added?: Record<string, number>; removed?: Record<stri
 }
 
 async function syncTags(inst: ArrInstance, remove = false) {
-  if (remove && !confirm(`Take Simposter's tags (${OUR_TAGS[props.type].join(', ')}) off every title in ${inst.name || label.value}? Other tags stay.`)) return
+  if (remove && !(await confirmDialog({
+    title: `Take Simposter's tags off every title in ${inst.name || label.value}?`,
+    message: `Tags removed: ${OUR_TAGS[props.type].join(', ')}. Other tags stay.`,
+    confirmLabel: 'Remove tags',
+    danger: true,
+  }))) return
   tagBusy[inst.id] = true
   delete tagResults[inst.id]
   try {

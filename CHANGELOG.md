@@ -1,5 +1,19 @@
 # Changelog
 
+## v2.3.0-beta.1 (2026-12-30)
+
+First step of the v2.3 redesign, built on v2.2.0-beta.33. Frontend only: no backend file changed, so posters, overlays, schedules and saved settings work as before and updating sends nothing.
+
+### Added
+- **Design tokens** (`frontend/src/assets/main.css`): spacing in 4 px steps, three radii (6, 8 and 12 px), and success, warning, danger and info colours with their own values for the light theme.
+- **Shared components** (`frontend/src/components/ui/`): `UiButton`, `PageHeader`, `SectionCard`, `SettingRow`, `StatusBadge`, `EmptyState` and `ConfirmDialog`. The new screens in later betas use them.
+- `confirmDialog()` and `promptDialog()` (`frontend/src/composables/useConfirm.ts`). A question can list the titles and servers it affects and whether it can be undone. Escape or a click outside cancels, focus stays inside, and Cancel has the focus when something would be deleted or replaced.
+
+### Changed
+- **No more browser pop-ups**: every `confirm()`, `alert()` and `prompt()` in the app now uses the shared dialog or a notification. An action applies to what was on screen when it was clicked, even if the page changes while the question is open.
+- **One page title style**: every page uses `PageHeader` and has exactly one main heading. Movies and TV Shows had none.
+- The Inter font is bundled (`@fontsource-variable/inter`) instead of using each device's own font. Nothing is loaded from the internet.
+
 ## v2.2.0-beta.33 (2026-12-30)
 
 Speed and database size, from pj's Dec 29 log and database. Nothing that decides whether a poster or title card changed was touched, so the first Overlay Refresh after updating sends nothing new.

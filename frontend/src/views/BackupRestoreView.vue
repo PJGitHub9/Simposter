@@ -5,8 +5,11 @@ import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute } from 'vue-router'
 import { getApiBase } from '@/services/apiBase'
 import FullBackupsPanel from '@/components/backup/FullBackupsPanel.vue'
+import { useNotification } from '@/composables/useNotification'
+import PageHeader from '@/components/ui/PageHeader.vue'
 
 const route = useRoute()
+const { error: showError } = useNotification()
 const apiBase = getApiBase()
 
 type AssetType = 'poster' | 'logo' | 'backdrop' | 'square_art' | 'thumb_art'
@@ -175,7 +178,7 @@ const startBackup = async () => {
     })
     if (!res.ok) {
       const err = await res.json().catch(() => ({ detail: 'Unknown error' }))
-      alert(err.detail || 'Failed to start backup')
+      showError(err.detail || 'Failed to start backup')
       actionInProgress.value = false
       return
     }
@@ -184,7 +187,7 @@ const startBackup = async () => {
     }
     pollUntilDone()
   } catch {
-    alert('Failed to start backup')
+    showError('Failed to start backup')
     actionInProgress.value = false
   }
 }
@@ -203,7 +206,7 @@ const loadRestorePreview = async () => {
     })
     if (!res.ok) {
       const err = await res.json().catch(() => ({ detail: 'Unknown error' }))
-      alert(err.detail || 'Failed to load restore preview')
+      showError(err.detail || 'Failed to load restore preview')
       showRestorePreview.value = false
       return
     }
@@ -214,7 +217,7 @@ const loadRestorePreview = async () => {
       selected: item.rating_key ? true : false,
     }))
   } catch {
-    alert('Failed to load restore preview')
+    showError('Failed to load restore preview')
     showRestorePreview.value = false
   } finally {
     previewLoading.value = false
@@ -240,7 +243,7 @@ const executeRestore = async () => {
     })
     if (!res.ok) {
       const err = await res.json().catch(() => ({ detail: 'Unknown error' }))
-      alert(err.detail || 'Failed to start restore')
+      showError(err.detail || 'Failed to start restore')
       actionInProgress.value = false
       return
     }
@@ -249,7 +252,7 @@ const executeRestore = async () => {
     }
     pollUntilDone()
   } catch {
-    alert('Failed to start restore')
+    showError('Failed to start restore')
     actionInProgress.value = false
   }
 }
@@ -265,11 +268,11 @@ const deleteBackup = async () => {
   try {
     const res = await fetch(`${apiBase}/api/backup/delete/${libraryId.value}?media_type=${mediaType.value}&asset_type=${deleteTarget.value}`, { method: 'DELETE' })
     if (!res.ok) {
-      alert('Failed to delete backup')
+      showError('Failed to delete backup')
     }
     await fetchStatus()
   } catch {
-    alert('Failed to delete backup')
+    showError('Failed to delete backup')
   } finally {
     actionInProgress.value = false
   }
@@ -309,19 +312,17 @@ onMounted(() => {
 
 <template>
   <div class="backup-view">
-    <div class="page-header">
-      <div>
-        <h1 class="page-title">Backup / Restore</h1>
-        <p class="page-subtitle">Back up this library's current artwork on your media server, and restore it later</p>
-      </div>
-      <button class="btn-refresh" @click="fetchStatus" :disabled="loading || actionInProgress">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <polyline points="1 4 1 10 7 10"/>
-          <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>
-        </svg>
-        Refresh
-      </button>
-    </div>
+    <PageHeader title="Backup / Restore" subtitle="Back up this library's current artwork on your media server, and restore it later">
+      <template #actions>
+          <button class="btn-refresh" @click="fetchStatus" :disabled="loading || actionInProgress">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="1 4 1 10 7 10"/>
+              <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>
+            </svg>
+            Refresh
+          </button>
+      </template>
+    </PageHeader>
 
     <!-- v1.9.160: copies of every library's artwork (setup wizard / here) -->
     <FullBackupsPanel />
@@ -622,32 +623,6 @@ onMounted(() => {
 .backup-view {
   padding: 1.5rem;
   max-width: 960px;
-}
-
-/* ── Page header ── */
-.page-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  margin-bottom: 1.5rem;
-}
-
-.page-header h1 {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin: 0 0 0.4rem 0;
-  color: var(--text-primary, #fff);
-  font-size: 2rem;
-  font-weight: 700;
-}
-
-.page-header h1 svg { color: var(--accent, #3dd6b7); }
-
-.page-subtitle {
-  margin: 0;
-  color: var(--text-secondary, #aaa);
-  font-size: var(--fs-body);
 }
 
 .btn-refresh {
@@ -1409,9 +1384,6 @@ onMounted(() => {
 @media (max-width: 768px) {
   .backup-view { padding: 1rem; }
 
-  .page-header { flex-direction: column; gap: 0.75rem; }
-  .page-header h1 { font-size: var(--fs-page); }
-
   .sections-grid {
     grid-template-columns: 1fr;
   }
@@ -1427,7 +1399,6 @@ onMounted(() => {
 
 <style scoped>
 /* light theme: generated overrides (simposter-v2 UI polish) */
-:root[data-theme='light'] .page-header h1 svg { color: color-mix(in srgb, var(--accent) 75%, black); }
 :root[data-theme='light'] .section-header svg { color: color-mix(in srgb, var(--accent) 75%, black); }
 :root[data-theme='light'] .status-count { color: color-mix(in srgb, var(--accent) 75%, black); }
 :root[data-theme='light'] .btn-icon-danger:hover:not(:disabled) { color: color-mix(in srgb, #f87171 55%, black); }

@@ -469,17 +469,6 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, input[type
   }
 }
 
-/* One page-title style everywhere (simposter-v2 UI cleanup). */
-.main-pane h1.page-title,
-.main-pane h2.page-title {
-  font-size: var(--fs-page) !important;
-  font-weight: 600 !important;
-  line-height: 1.2 !important;
-  letter-spacing: -0.01em !important;
-  margin: 0 0 4px !important;
-  color: var(--text-primary) !important;
-}
-
 /* UI animations (v1.9.111): only with Settings > Performance > UI animations on,
    and never for reduced-motion systems. Short, and no fill after the end, so
    nothing stays transformed (a transform breaks position:fixed children). */

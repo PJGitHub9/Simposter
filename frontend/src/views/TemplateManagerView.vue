@@ -14,6 +14,8 @@ import { usePresetRefreshPrompt } from '@/composables/usePresetRefreshPrompt'
 import type { PresetOverlayLists } from '@/services/presetOverlayLists'
 import { onBeforeRouteLeave } from 'vue-router'
 import { flash, motionOn } from '@/directives/flash'
+import PageHeader from '@/components/ui/PageHeader.vue'
+import { confirmDialog } from '@/composables/useConfirm'
 
 type Preset = {
   id: string
@@ -332,17 +334,26 @@ const onPresetSaved = async (templateId: string, preset: Preset, lists: { before
   await offerRefresh(templateId, preset.id, preset.name || preset.id, lists.before, lists.after)
   await fetchPresets(true)
 }
-const confirmDiscard = (key: string) =>
-  !dirtyPresets.value.has(key) || window.confirm(`Discard unsaved changes to "${key.split('::')[1]}"?`)
+const confirmDiscard = async (key: string) =>
+  !dirtyPresets.value.has(key) || await confirmDialog({
+    title: `Discard unsaved changes to "${key.split('::')[1]}"?`,
+    confirmLabel: 'Discard',
+    danger: true,
+  })
 
-onBeforeRouteLeave(() => {
+onBeforeRouteLeave(async () => {
   if (!dirtyPresets.value.size) return true
-  return window.confirm('You have unsaved preset changes. Leave anyway?')
+  return await confirmDialog({
+    title: 'Leave without saving?',
+    message: 'You have unsaved preset changes.',
+    confirmLabel: 'Leave',
+    danger: true,
+  })
 })
 
-const toggleExpand = (key: string) => {
+const toggleExpand = async (key: string) => {
+  if (expandedPresets.value.has(key) && !await confirmDiscard(key)) return
   const s = new Set(expandedPresets.value)
-  if (s.has(key) && !confirmDiscard(key)) return
   if (s.has(key)) {
     s.delete(key)
     setDirty(key, false)
@@ -399,10 +410,10 @@ const fallbackChips = (templateId: string, opts: Record<string, unknown> = {}) =
 }
 
 // Edit opens the card; a poster or collection preset also shows in the preview.
-const toggleEdit = (templateId: string, preset: Preset) => {
+const toggleEdit = async (templateId: string, preset: Preset) => {
   const key = `${templateId}::${preset.id}`
   const opening = !expandedPresets.value.has(key)
-  toggleExpand(key)
+  await toggleExpand(key)
   if (opening && expandedPresets.value.has(key) && templateId !== 'titlecard') void previewPreset(templateId, preset)
 }
 
@@ -571,7 +582,7 @@ const duplicatePreset = async (templateId: string, preset: Preset) => {
 }
 
 const deletePreset = async (templateId: string, presetId: string) => {
-  if (!window.confirm(`Delete preset "${presetId}"?`)) return
+  if (!await confirmDialog({ title: `Delete preset "${presetId}"?`, confirmLabel: 'Delete', danger: true })) return
   deleting.value = `${templateId}::${presetId}`
   try {
     const res = await fetch(`${apiBase}/api/presets/delete`, {
@@ -985,19 +996,14 @@ function autoPreview() {
 
 <template>
   <div class="template-manager">
-    <div class="header">
-      <div>
-        <h2 class="page-title">Presets</h2>
-        <p class="subtitle">A template is a kind of image: poster, backdrop, thumb art, title card or collection. A preset is a look you save for one of them.</p>
-      </div>
-      <!-- v1.9.124: Import and Export sit together here (Import was a box at the bottom of the page). -->
-      <div class="header-actions">
+    <PageHeader flush title="Presets" subtitle="A template is a kind of image: poster, backdrop, thumb art, title card or collection. A preset is a look you save for one of them.">
+      <template #actions>
         <button class="secondary" @click="showImportExport = true" title="Open an exported .json or .zip, paste preset JSON, or add Simposter's starter presets">Import</button>
         <button class="secondary" @click="showExport = true" title="Download presets as one file: poster, thumb art, title card and collection presets">
           {{ selectedPresets.size > 0 ? `Export ${selectedPresets.size} selected` : 'Export' }}
         </button>
-      </div>
-    </div>
+      </template>
+    </PageHeader>
 
     <!-- Jump bar (v1.9.124): every template with its count; a click scrolls to it. -->
     <nav v-if="!loading" class="jump-bar" aria-label="Preset groups">
@@ -1415,21 +1421,6 @@ function autoPreview() {
   max-width: 1400px;
   margin: 0 auto;
 }
-.header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.header h2 {
-  color: #3dd6b7;
-  margin: 0;
-  font-size: 1.75rem;
-}
-.subtitle {
-  color: var(--text-secondary, #9aa4b5);
-  margin: 6px 0 0;
-  font-size: var(--fs-body);
-}
 .pill {
   padding: 8px 14px;
   border-radius: 999px;
@@ -1589,8 +1580,6 @@ select:focus, textarea:focus, input:focus {
 .in-preview { font-size: var(--fs-meta); font-weight: 600; color: var(--accent, #3dd6b7); padding: 2px 8px; border-radius: 999px; background: rgba(61, 214, 183, 0.12); white-space: nowrap; }
 
 /* v1.9.124: Import and Export in the page header, and a jump bar to each template. */
-.header { gap: 16px; flex-wrap: wrap; }
-.header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .jump-bar {
   position: sticky; top: 0; z-index: 20;
   display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
@@ -1830,8 +1819,6 @@ select:focus, textarea:focus, input:focus {
   .preset-card-header { flex-wrap: wrap; }
   .preset-card-title { flex: 1 1 calc(100% - 40px); min-width: 0; }
   .preset-actions { flex-wrap: wrap; }
-  .header { align-items: flex-start; gap: 10px; }
-  .header h2 { font-size: var(--fs-heading); }
   .pill { white-space: nowrap; padding: 6px 10px; font-size: var(--fs-small); }
   .section { padding: 14px; }
 }
@@ -1856,7 +1843,6 @@ select:focus, textarea:focus, input:focus {
 
 <style scoped>
 /* light theme: generated overrides (simposter-v2 UI polish) */
-:root[data-theme='light'] .header h2 { color: color-mix(in srgb, #3dd6b7 55%, black); }
 :root[data-theme='light'] .pill { color: color-mix(in srgb, var(--accent) 75%, black); }
 :root[data-theme='light'] .help.overlay-info { color: color-mix(in srgb, #3dd6b7 55%, black); }
 :root[data-theme='light'] .template-header h4 { color: color-mix(in srgb, var(--accent) 75%, black); }

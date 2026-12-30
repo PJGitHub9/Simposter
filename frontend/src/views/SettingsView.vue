@@ -28,6 +28,8 @@ import NotificationsTab from './settings/NotificationsTab.vue'
 import CleanupTab from './settings/CleanupTab.vue'
 import MediaServersTab from './settings/MediaServersTab.vue'
 import SecurityTab from './settings/SecurityTab.vue'
+import { confirmDialog } from '@/composables/useConfirm'
+import PageHeader from '@/components/ui/PageHeader.vue'
 
 interface LibraryMapping {
   id: string
@@ -147,7 +149,7 @@ const localLibraries = ref<LibraryMapping[]>([])
 const savedLibraryIds = ref<Set<string>>(new Set())
 const localTvShowLibraries = ref<LibraryMapping[]>([])
 const savedTvShowLibraryIds = ref<Set<string>>(new Set())
-// Library IDs confirmed-removed via LibrariesTab's Remove button (see its own confirm()
+// Library IDs confirmed-removed via LibrariesTab's Remove button (see its own confirmation
 // dialog) -- cache cleanup for these is deferred until the settings save actually
 // succeeds, rather than firing immediately on Remove, so a removal isn't "final" until
 // you save, consistent with every other change on this page.
@@ -785,12 +787,17 @@ async function offerWebhookSecretUpdate(removed: boolean) {
     const where = (data.instances || []).filter((i: any) => i.stale)
       .map((i: any) => `${i.name}: ${i.stale}`).join(', ')
     const n = data.stale
-    if (!window.confirm(`The webhook secret changed. ${n} Simposter webhook${n === 1 ? '' : 's'} in Radarr/Sonarr still use${n === 1 ? 's' : ''} the old one (${where})${removed ? '' : ' and will be refused until updated'}.\n\nUpdate ${n === 1 ? 'it' : 'them'} now?`)) return
+    const ok = await confirmDialog({
+      title: `Update ${n === 1 ? 'the webhook' : 'the webhooks'} now?`,
+      message: `The webhook secret changed. ${n} Simposter webhook${n === 1 ? '' : 's'} in Radarr/Sonarr still use${n === 1 ? 's' : ''} the old one (${where})${removed ? '' : ' and will be refused until updated'}.`,
+      confirmLabel: 'Update',
+    })
+    if (!ok) return
     const up = await fetch(`${apiBase}/api/arr-webhooks/update-secret`, { method: 'POST' })
     const r = up.ok ? await up.json() : null
-    if (!r) window.alert('Updating the webhooks failed.')
-    else if (r.failed) window.alert(`Updated ${r.updated}, ${r.failed} failed: ${(r.instances || []).map((i: any) => i.error).filter(Boolean).join('; ')}`)
-    else window.alert(`Updated ${r.updated} webhook${r.updated === 1 ? '' : 's'} in Radarr/Sonarr.`)
+    if (!r) notify.error('Updating the webhooks failed.')
+    else if (r.failed) notify.error(`Updated ${r.updated}, ${r.failed} failed: ${(r.instances || []).map((i: any) => i.error).filter(Boolean).join('; ')}`, 15000)
+    else notify.success(`Updated ${r.updated} webhook${r.updated === 1 ? '' : 's'} in Radarr/Sonarr.`)
   } catch (e) {
     console.error('[SETTINGS] Webhook secret update check failed', e)
   }
@@ -1184,13 +1191,18 @@ const testSingleApiKey = async (keyType: string, apiKey: string) => {
   }
 }
 
-const clearCache = () => {
+const clearCache = async () => {
   if (scan.running.value) {
     saved.value = 'Scan in progress - cannot clear session cache'
     setTimeout(() => (saved.value = ''), 2000)
     return
   }
-  if (!window.confirm('This will clear cached movies/posters/labels from this browser session. Continue?')) {
+  if (!(await confirmDialog({
+    title: 'Clear the session cache?',
+    message: 'This will clear cached movies/posters/labels from this browser session.',
+    confirmLabel: 'Clear',
+    danger: true,
+  }))) {
     return
   }
   try {
@@ -1393,7 +1405,12 @@ const clearBackendCache = async () => {
     setTimeout(() => (saved.value = ''), 2000)
     return
   }
-  if (!window.confirm('⚠️ This will delete backend cache (posters + DB cache). Continue?')) {
+  if (!(await confirmDialog({
+    title: 'Delete the backend cache?',
+    message: 'This will delete backend cache (posters + DB cache).',
+    confirmLabel: 'Delete',
+    danger: true,
+  }))) {
     return
   }
   try {
@@ -1442,7 +1459,14 @@ const handleDbImport = async () => {
     setTimeout(() => (saved.value = ''), 2000)
     return
   }
-  if (!window.confirm('⚠️ This replaces your current settings, presets and overlays. Continue?')) {
+  // Read before the dialog: this is the backup the user is agreeing to.
+  const backup = dbImportText.value
+  if (!(await confirmDialog({
+    title: 'Import this backup?',
+    message: 'This replaces your current settings, presets and overlays.',
+    confirmLabel: 'Replace',
+    danger: true,
+  }))) {
     return
   }
   dbImporting.value = true
@@ -1451,7 +1475,7 @@ const handleDbImport = async () => {
     const res = await fetch(`${apiBase}/api/database/import`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: dbImportText.value
+      body: backup
     })
     const data = await res.json().catch(() => ({}))
     if (!res.ok) throw new Error(data?.detail || `API error ${res.status}`)
@@ -1759,21 +1783,18 @@ watch([serverless, activeTab], ([isServerless, tab]) => {
 // reverted at the user's own request: they preferred the edit staying
 // visible with a clear "still unsaved" marker over it silently vanishing
 // the moment you navigate away, even with a confirm dialog in between.
-onBeforeRouteLeave((_to, _from, next) => {
+onBeforeRouteLeave(async () => {
   // Deliberately no longer stops scan polling here -- that's owned by
   // App.vue now (see its own comment), specifically so a scan started from
   // this page keeps its globally-visible overlay updated even after
   // navigating away from Settings.
-  if (hasUnsavedChanges.value) {
-    const answer = window.confirm('You have unsaved changes. Are you sure you want to leave?')
-    if (answer) {
-      next()
-    } else {
-      next(false)
-    }
-  } else {
-    next()
-  }
+  if (!hasUnsavedChanges.value) return true
+  return await confirmDialog({
+    title: 'Leave this page?',
+    message: 'You have unsaved changes.',
+    confirmLabel: 'Leave',
+    danger: true,
+  })
 })
 
 onMounted(() => {
@@ -1794,17 +1815,16 @@ onMounted(() => {
 <template>
   <div class="view">
     <div class="settings-header">
-      <div class="settings-title-row">
-        <div>
-          <h2 class="page-title">Settings</h2>
-        </div>
-        <div class="header-status">
-          <span v-if="hasUnsavedChanges" class="unsaved-badge">Unsaved Changes</span>
-          <span v-if="saved" :class="['save-status', saved.startsWith('Error') || saved.startsWith('Not saved') ? 'error' : 'success']">
-            {{ saved }}
-          </span>
-        </div>
-      </div>
+      <PageHeader title="Settings">
+        <template #actions>
+          <div class="header-status">
+            <span v-if="hasUnsavedChanges" class="unsaved-badge">Unsaved Changes</span>
+            <span v-if="saved" :class="['save-status', saved.startsWith('Error') || saved.startsWith('Not saved') ? 'error' : 'success']">
+              {{ saved }}
+            </span>
+          </div>
+        </template>
+      </PageHeader>
     </div>
 
     <!-- Section list (left on desktop, a scrolling row on phones) -->
@@ -2215,23 +2235,9 @@ onMounted(() => {
   background: var(--bg-secondary);
 }
 
-.settings-title-row {
-  display: flex;
-  justify-content: space-between;
+.settings-header > .ui-page-header {
   align-items: center;
-}
-
-.settings-title-row h2 {
   margin: 0;
-  color: var(--text-primary);
-  font-size: 28px;
-  font-weight: 600;
-}
-
-.header-subtitle {
-  margin: 4px 0 0 0;
-  color: var(--text-muted);
-  font-size: var(--fs-body);
 }
 
 .header-status {
@@ -2371,16 +2377,6 @@ onMounted(() => {
     padding: 16px;
   }
 
-  .settings-title-row {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 12px;
-  }
-
-  .settings-title-row h2 {
-    font-size: var(--fs-page);
-  }
-
   .header-status {
     flex-wrap: wrap;
     gap: 8px;
@@ -2404,14 +2400,6 @@ onMounted(() => {
 @media (max-width: 600px) {
   .settings-header {
     padding: 12px;
-  }
-
-  .settings-title-row h2 {
-    font-size: var(--fs-heading);
-  }
-
-  .header-subtitle {
-    font-size: var(--fs-small);
   }
 
   .header-status {

@@ -20,6 +20,7 @@ import PresetOverlayList from '@/components/presets/PresetOverlayList.vue'
 import PresetRefreshPrompt from '@/components/presets/PresetRefreshPrompt.vue'
 import { usePresetRefreshPrompt } from '@/composables/usePresetRefreshPrompt'
 import { presetOverlayLists, type OverlayLists } from '@/services/presetOverlayLists'
+import { confirmDialog, promptDialog } from '@/composables/useConfirm'
 
 type DesignItem = { key: string; title: string; year?: number | string | null; mediaType?: 'movie' | 'tv-show'; tmdb_id?: number | null }
 type PresetRecord = { id: string; name?: string; options?: Record<string, unknown> }
@@ -122,7 +123,11 @@ async function loadPresets(selectId?: string) {
 
 async function choosePreset(id: string, select?: HTMLSelectElement) {
   if (id === currentId.value) return
-  if (dirty.value && !window.confirm('Discard the unsaved changes to this preset?')) {
+  if (dirty.value && !(await confirmDialog({
+    title: 'Discard the unsaved changes to this preset?',
+    confirmLabel: 'Discard',
+    danger: true,
+  }))) {
     if (select) select.value = currentId.value
     return
   }
@@ -393,21 +398,31 @@ async function sendOne() {
   const t = props.sendTo
   if (!t || cardSeason.value === null || cardEpisode.value === null || !backdropUrl.value) return
   const code = episodeVars.value.episode_code
-  if (!window.confirm(`Send this title card to ${code} on every server that has the show? A MediUX title card followed for ${code} stops being followed.`)) return
+  // The card as previewed when Send was pressed.
+  const season = cardSeason.value
+  const episode = cardEpisode.value
+  const body = JSON.stringify({
+    ...t, season, episode,
+    options: editedOptions.value, background_url: backdropUrl.value, logo_url: logoUrl.value,
+    preset_id: isPoster.value ? '' : currentId.value, episode_title: currentEpisode.value?.name || '',
+  })
+  const ok = await confirmDialog({
+    title: `Send this title card to ${code}?`,
+    message: `It goes to every server that has the show. A MediUX title card followed for ${code} stops being followed.`,
+    confirmLabel: 'Send',
+    danger: true,
+  })
+  if (!ok) return
   sending.value = true
   try {
     const res = await fetch(`${apiBase}/api/title-cards/send-one`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        ...t, season: cardSeason.value, episode: cardEpisode.value,
-        options: editedOptions.value, background_url: backdropUrl.value, logo_url: logoUrl.value,
-        preset_id: isPoster.value ? '' : currentId.value, episode_title: currentEpisode.value?.name || '',
-      }),
+      body,
     })
     const d = await res.json().catch(() => ({}))
     if (!res.ok) throw new Error(typeof d?.detail === 'string' ? d.detail : `error ${res.status}`)
     success(`Sent the ${code} title card${d.errors?.length ? ` (problems: ${d.errors.join('; ')})` : ''}.`)
-    emit('sent', cardSeason.value, cardEpisode.value)
+    emit('sent', season, episode)
   } catch (e) {
     notifyError(`Couldn't send: ${e instanceof Error ? e.message : e}`)
   } finally {
@@ -512,7 +527,12 @@ const slugify = (s: string) => s.trim().replace(/\s+/g, '-').replace(/[^a-zA-Z0-
 async function saveAsNew() {
   if (saving.value) return
   const base = current.value?.name || current.value?.id || KIND_TITLE
-  const name = window.prompt(`Name for the new ${KIND_NAME} preset`, isPoster.value ? `${base} thumb` : `${base} copy`)?.trim()
+  const name = await promptDialog({
+    title: `Save as a new ${KIND_NAME} preset`,
+    label: `Name for the new ${KIND_NAME} preset`,
+    value: isPoster.value ? `${base} thumb` : `${base} copy`,
+    confirmLabel: 'Save',
+  })
   if (!name) return
   const taken = new Set(presets.value.map(p => p.id))
   const root = slugify(name)
@@ -533,8 +553,12 @@ async function saveAsNew() {
 
 function resetEdits() { loadValues() }
 
-function close() {
-  if (dirty.value && !window.confirm('Close without saving your changes?')) return
+async function close() {
+  if (dirty.value && !(await confirmDialog({
+    title: 'Close without saving your changes?',
+    confirmLabel: 'Close',
+    danger: true,
+  }))) return
   emit('close')
 }
 const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close() }

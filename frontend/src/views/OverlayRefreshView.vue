@@ -5,6 +5,8 @@ import { getApiBase } from '@/services/apiBase'
 import { cronRunsDaily } from '@/services/cronDaily'
 import { useSettingsStore } from '@/stores/settings'
 import { mediaServerLabel } from '@/services/mediaServerLabel'
+import PageHeader from '@/components/ui/PageHeader.vue'
+import { confirmDialog } from '@/composables/useConfirm'
 
 // Overlay Refresh (Quirk #166): per library group, re-check the posters
 // Simposter sent with overlays and re-render the ones whose overlay would now
@@ -258,20 +260,34 @@ const sortedTracked = computed(() => {
 })
 
 /** Re-render and re-send the given tracked posters now, even if nothing changed. */
-const resendItems = (items: TrackedRow[], what: string) => {
+const resendItems = async (items: TrackedRow[], what: string) => {
   if (!items.length) return
+  const groupId = group.value?.id
   const keys = items.flatMap(i => i.keys)
-  if (!confirm(`Re-render and re-send ${what}? This uploads ${keys.length === 1 ? 'the poster' : `${keys.length} posters`} to the media server${keys.length === 1 ? '' : 's'} now.`)) return
+  if (!await confirmDialog({
+    title: `Re-render and re-send ${what}?`,
+    message: `This uploads ${keys.length === 1 ? 'the poster' : `${keys.length} posters`} to the media server${keys.length === 1 ? '' : 's'} now.`,
+    confirmLabel: 'Re-send',
+    danger: true,
+  })) return
+  // The library or a run may have changed while the dialog was open.
+  if (group.value?.id !== groupId || running.value) return
   startRun(true, keys, true, true)
 }
 
 /** Re-send the given tracked posters with no overlays and stop tracking them. */
-const removeOverlays = (items: TrackedRow[], what: string) => {
+const removeOverlays = async (items: TrackedRow[], what: string) => {
   if (!items.length) return
+  const groupId = group.value?.id
   const keys = items.flatMap(i => i.keys)
-  if (!confirm(`Remove the overlays from ${what}?
-
-${keys.length === 1 ? 'The poster is' : `${keys.length} posters are`} re-rendered from the original art without any overlays and sent to the media server now. They are no longer tracked here, so a refresh won't add the overlays back; sending them again with a preset that has overlays will.`)) return
+  if (!await confirmDialog({
+    title: `Remove the overlays from ${what}?`,
+    message: `${keys.length === 1 ? 'The poster is' : `${keys.length} posters are`} re-rendered from the original art without any overlays and sent to the media server now. They are no longer tracked here, so a refresh won't add the overlays back; sending them again with a preset that has overlays will.`,
+    confirmLabel: 'Remove',
+    danger: true,
+  })) return
+  // The library or a run may have changed while the dialog was open.
+  if (group.value?.id !== groupId || running.value) return
   startRun(true, keys, false, true, true)
 }
 
@@ -360,7 +376,15 @@ const startRun = async (apply: boolean, keys?: string[], force = false, confirme
     const parts = [posters, ...(showCards.value ? [cards] : []), ...(showThumbs.value ? [thumbs] : [])]
     const what = scope === 'cards' ? cards : scope === 'thumbs' ? thumbs : scope === 'posters' ? posters
       : parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : posters
-    if (!confirm(`Draw and re-send ${what}, even the ones that haven't changed?`)) return
+    const groupId = group.value.id
+    if (!await confirmDialog({
+      title: 'Re-send even unchanged ones?',
+      message: `Draw and re-send ${what}, even the ones that haven't changed.`,
+      confirmLabel: 'Re-send',
+      danger: true,
+    })) return
+    // The library or a run may have changed while the dialog was open.
+    if (group.value?.id !== groupId || running.value) return
   }
   runScope.value = keys ? 'all' : scope
   starting.value = true
@@ -451,13 +475,11 @@ onUnmounted(() => {
 
 <template>
   <div class="overlay-refresh-view">
-    <div class="page-header">
-      <h2 class="page-title">Overlay Refresh</h2>
-    </div>
-
-    <div class="section-note">
-      Finds posters<template v-if="showCards && showThumbs">, title cards and thumb art</template><template v-else-if="showCards"> and title cards</template><template v-else-if="showThumbs"> and thumb art</template> whose overlays are out of date (new resolution, ratings and so on) and makes them again from the same art.
-    </div>
+    <PageHeader flush title="Overlay Refresh">
+      <template #subtitle>
+        Finds posters<template v-if="showCards && showThumbs">, title cards and thumb art</template><template v-else-if="showCards"> and title cards</template><template v-else-if="showThumbs"> and thumb art</template> whose overlays are out of date (new resolution, ratings and so on) and makes them again from the same art.
+      </template>
+    </PageHeader>
 
     <div v-if="loading && !group" class="state-msg">Loading...</div>
 
@@ -764,20 +786,6 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   gap: 12px;
-}
-
-.page-header h2 {
-  margin: 0;
-  font-size: var(--fs-heading);
-  font-weight: 700;
-  color: var(--text-primary, #eef2ff);
-}
-
-.section-note {
-  font-size: var(--fs-meta);
-  color: var(--muted, #6b7a99);
-  line-height: 1.5;
-  max-width: 900px;
 }
 
 .state-msg {

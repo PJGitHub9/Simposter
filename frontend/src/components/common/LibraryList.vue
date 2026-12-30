@@ -11,6 +11,7 @@ import { compareTitles } from '@/services/sortTitle'
 import { posterThumbUrl } from '@/services/posterThumb'
 import { MODE_HELP, MODE_LABELS, setPosterModes, type PosterMode } from '@/services/posterModes'
 import type { Item } from './libraryListTypes'
+import { confirmDialog } from '@/composables/useConfirm'
 
 
 type Pieces = { names: string[]; count: number } | null
@@ -376,8 +377,14 @@ async function applyPlan(items: T[], mode: PosterMode | null) {
 async function overlayAction(items: T[], action: 'fix-overlays' | 'overlays-fine') {
   const list = items.filter(it => rows.value[it.key]?.overlays?.missing)
   if (!list.length) return
-  if (action === 'fix-overlays' && !window.confirm(
-    `Send ${list.length === 1 ? 'this poster' : `${list.length} posters`} again with overlays now?`)) return
+  // The library shown when asked, not whatever is shown once answered.
+  const base = requestBase()
+  if (action === 'fix-overlays' && !(await confirmDialog({
+    title: list.length === 1 ? 'Send this poster again?' : 'Send these posters again?',
+    message: 'With overlays, now.',
+    confirmLabel: 'Send',
+    impact: { titles: list.length },
+  }))) return
   busy.value = true
   try {
     const d: { fixed: number, dismissed: number, errors: string[] } = { fixed: 0, dismissed: 0, errors: [] }
@@ -385,7 +392,7 @@ async function overlayAction(items: T[], action: 'fix-overlays' | 'overlays-fine
       const res = await fetch(`${apiBase}/api/library-list/${action}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...requestBase(), items: list.slice(i, i + MAX_SET).map(it => ({ key: it.key, tmdb_id: it.tmdb_id ?? null, tvdb_id: it.tvdb_id ?? null })) }),
+        body: JSON.stringify({ ...base, items: list.slice(i, i + MAX_SET).map(it => ({ key: it.key, tmdb_id: it.tmdb_id ?? null, tvdb_id: it.tvdb_id ?? null })) }),
       })
       if (!res.ok) throw new Error(`API error ${res.status}`)
       const part = await res.json()

@@ -8,6 +8,8 @@ import { getApiBase } from '@/services/apiBase'
 import { useSettingsStore } from '@/stores/settings'
 import { mediaServerLabel } from '@/services/mediaServerLabel'
 import ServerFilePicker from '@/components/overlay/ServerFilePicker.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
+import { confirmDialog } from '@/composables/useConfirm'
 
 type Mode = 'template' | 'overlay' | 'as_is'
 type Copy = { server_id: string; rating_key: string; library_id: string }
@@ -294,7 +296,12 @@ const syncFile = async (f: LiveFile, force = false, approve = false) => {
   startPoll()
 }
 const removeFile = async (f: LiveFile) => {
-  if (!window.confirm(`Stop watching ${f.name || f.path}? Posters it already imported stay as they are.`)) return
+  if (!await confirmDialog({
+    title: `Stop watching ${f.name || f.path}?`,
+    message: 'Posters it already imported stay as they are.',
+    confirmLabel: 'Stop watching',
+    danger: true,
+  })) return
   await fetch(`${apiBase}/api/poster-import/files/${f.id}`, { method: 'DELETE' })
   if (form.value.id === f.id) resetForm()
   loadFiles()
@@ -321,10 +328,16 @@ const shownStored = computed(() => {
 })
 const removeStored = async (s: Stored) => {
   const what = s.season_index === null ? (s.title || 'this title') : `${s.title} season ${s.season_index}`
-  if (!window.confirm(`Stop using the imported poster for ${what}? The next render uses TMDb's posters again; the poster on your server doesn't change until then.`)) return
+  const type = mediaType.value
+  if (!await confirmDialog({
+    title: `Stop using the imported poster for ${what}?`,
+    message: "The next render uses TMDb's posters again; the poster on your server doesn't change until then.",
+    confirmLabel: 'Remove',
+    danger: true,
+  })) return
   await fetch(`${apiBase}/api/poster-import/posters/remove`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ media_type: mediaType.value, item_key: s.item_key, season_index: s.season_index }),
+    body: JSON.stringify({ media_type: type, item_key: s.item_key, season_index: s.season_index }),
   })
   loadStored()
 }
@@ -352,13 +365,11 @@ onUnmounted(stopPoll)
 
 <template>
   <div class="poster-import-view">
-    <div class="page-header">
-      <h2 class="page-title">Poster Import</h2>
-    </div>
-
-    <div class="section-note">
-      Paste or load a Kometa metadata file or TPDbCollectionMaker output with <code>url_poster</code> links. Each image is downloaded once and kept as that title's poster.
-    </div>
+    <PageHeader flush title="Poster Import">
+      <template #subtitle>
+        Paste or load a Kometa metadata file or TPDbCollectionMaker output with <code>url_poster</code> links. Each image is downloaded once and kept as that title's poster.
+      </template>
+    </PageHeader>
 
     <div class="tabs">
       <button type="button" :class="{ active: tab === 'once' }" @click="tab = 'once'">Import once</button>
@@ -582,9 +593,7 @@ onUnmounted(stopPoll)
 
 <style scoped>
 .poster-import-view { display: flex; flex-direction: column; gap: 12px; }
-.page-header h2 { margin: 0; font-size: var(--fs-heading); font-weight: 700; color: #eef2ff; }
-.section-note, .hint { font-size: var(--fs-meta); color: #6b7a99; line-height: 1.5; margin: 0; }
-.section-note code { font-size: var(--fs-caption); }
+.hint { font-size: var(--fs-meta); color: #6b7a99; line-height: 1.5; margin: 0; }
 .section {
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -684,8 +693,6 @@ details summary { cursor: pointer; font-size: var(--fs-meta); color: #a8b3cf; }
 
 <style scoped>
 /* light theme: generated overrides (simposter-v2 UI polish) */
-:root[data-theme='light'] .page-header h2 { color: var(--text-primary); }
-:root[data-theme='light'] .section-note,
 :root[data-theme='light'] .hint { color: var(--text-secondary); }
 :root[data-theme='light'] .section h3 { color: var(--text-primary); }
 :root[data-theme='light'] .tabs button { color: var(--text-secondary); }

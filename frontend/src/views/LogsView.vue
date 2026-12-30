@@ -2,6 +2,8 @@
 import { computed, onMounted, ref, onUnmounted } from 'vue'
 import { getApiBase } from '@/services/apiBase'
 import { splitCategory } from '@/services/logCategories'
+import { confirmDialog } from '@/composables/useConfirm'
+import PageHeader from '@/components/ui/PageHeader.vue'
 
 type LogLevel = 'all' | 'problems' | 'debug' | 'info' | 'warning' | 'error'
 
@@ -311,7 +313,12 @@ const closeDownloadMenu = () => {
 }
 
 const clearLogs = async () => {
-  if (!window.confirm('⚠️ Clear all backend log files?')) return
+  if (!(await confirmDialog({
+    title: 'Clear all log files?',
+    message: 'All backend log files are cleared.',
+    confirmLabel: 'Clear',
+    danger: true,
+  }))) return
   try {
     const res = await fetch(`${apiBase}/api/logs/clear`, { method: 'POST' })
     if (!res.ok) throw new Error(`API error ${res.status}`)
@@ -326,6 +333,8 @@ const clearLogs = async () => {
 
 <template>
   <div class="view">
+    <PageHeader title="Logs" />
+
     <!-- v1.9.110: the log file settings fold away below the logs. -->
     <details class="config-panel glass">
       <summary><h3>Log file settings</h3><span class="config-subtitle">Level, size and how many old files to keep. Doesn't change what's shown above.</span></summary>
@@ -355,10 +364,6 @@ const clearLogs = async () => {
 
     <div class="logs-panel glass">
       <div class="header">
-        <div>
-          <p class="label">Activity</p>
-          <h2 class="page-title">Logs</h2>
-        </div>
         <div class="header-controls">
           <div class="filter-group">
             <div class="log-tabs">
@@ -548,18 +553,6 @@ const clearLogs = async () => {
   justify-content: space-between;
   margin-bottom: 16px;
   gap: 16px;
-}
-
-.label {
-  font-size: var(--fs-caption);
-  color: var(--muted);
-  margin-bottom: 4px;
-}
-
-.header h2 {
-  font-size: var(--fs-heading);
-  font-weight: 700;
-  color: #eef2ff;
 }
 
 .header-controls {
@@ -1165,8 +1158,7 @@ const clearLogs = async () => {
     padding: 10px;
   }
 
-  .config-panel h3,
-  .header h2 {
+  .config-panel h3 {
     font-size: var(--fs-lead);
   }
 
@@ -1281,7 +1273,6 @@ const clearLogs = async () => {
 <style scoped>
 /* light theme: generated overrides (simposter-v2 UI polish) */
 :root[data-theme='light'] .config-panel h3 { color: var(--text-primary); }
-:root[data-theme='light'] .header h2 { color: var(--text-primary); }
 :root[data-theme='light'] .log-search { color: var(--text-primary); }
 :root[data-theme='light'] .log-filter { color: var(--text-primary); }
 :root[data-theme='light'] .auto-refresh-btn { color: var(--text-primary); }

@@ -414,6 +414,7 @@ interface GroupStatus {
 }
 import { getApiBase } from '@/services/apiBase'
 import { useScanStore } from '@/stores/scan'
+import { confirmDialog } from '@/composables/useConfirm'
 
 interface DiscoveredLibrary {
   serverId: string
@@ -1063,13 +1064,20 @@ async function scanNonPlex() {
   }
 }
 
-function removeGroup() {
+async function removeGroup() {
   if (plexMember.value) {
     emit('remove-group')
     return
   }
-  if (!window.confirm('Remove this group from Simposter? Its cache/settings are dropped, but nothing is deleted from the media server itself.')) return
-  groups.value = groups.value.filter(g => g.id !== props.group.id)
+  const id = props.group.id
+  const ok = await confirmDialog({
+    title: 'Remove this group from Simposter?',
+    message: 'Its cache/settings are dropped, but nothing is deleted from the media server itself.',
+    confirmLabel: 'Remove',
+    danger: true,
+  })
+  if (!ok) return
+  groups.value = groups.value.filter(g => g.id !== id)
 }
 </script>
 

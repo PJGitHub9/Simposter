@@ -17,6 +17,7 @@ import { useSettingsStore } from '@/stores/settings'
 import SendToServerModal from '@/components/editor/SendToServerModal.vue'
 import ThumbArtDesigner from '@/components/ThumbArtDesigner.vue'
 import type { MovieInput, PresetOptions } from '@/services/types'
+import { promptDialog } from '@/composables/useConfirm'
 
 type LinkedServer = { server_id: string; rating_key: string }
 
@@ -190,7 +191,14 @@ async function onDesignerSaved(id: string) {
 const savingPreset = ref(false)
 const presetMessage = ref<string | null>(null)
 async function saveAsThumbPreset() {
-  const name = window.prompt('Name for the new thumb art preset', '')?.trim()
+  // The look on screen when Save was pressed.
+  const look = {
+    from_template_id: selectedTemplate.value,
+    from_preset_id: selectedPreset.value,
+    logo_scale: logoScale.value / 100,
+    poster_shift_y: posterShiftY.value / 100,
+  }
+  const name = await promptDialog({ title: 'Save as a thumb art preset', label: 'Name for the new thumb art preset', confirmLabel: 'Save' })
   if (!name) return
   savingPreset.value = true
   presetMessage.value = null
@@ -200,10 +208,7 @@ async function saveAsThumbPreset() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         name,
-        from_template_id: selectedTemplate.value,
-        from_preset_id: selectedPreset.value,
-        logo_scale: logoScale.value / 100,
-        poster_shift_y: posterShiftY.value / 100,
+        ...look,
       }),
     })
     const data = await res.json().catch(() => ({}))

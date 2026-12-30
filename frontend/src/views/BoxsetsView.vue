@@ -10,6 +10,7 @@ import {
   appliedBoxsets, availableBoxsets, findBoxsets, scanStatus, setAutoScan, startScan,
   type AppliedBoxset, type AvailableBoxsets, type BoxsetScan, type CollectionFind, type LibraryRef,
 } from '@/services/boxsets'
+import PageHeader from '@/components/ui/PageHeader.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -190,10 +191,11 @@ onBeforeUnmount(() => { unmounted = true; if (poll) clearTimeout(poll) })
 
 <template>
   <div class="view boxsets">
-    <header class="bx-header">
-      <h2 class="page-title">Boxsets</h2>
-      <p class="bx-lead">A boxset is one MediUX creator's artwork for a whole series of titles, such as every Marvel film. Apply one and each title in this library gets its artwork and keeps it up to date.</p>
-    </header>
+    <PageHeader flush title="Boxsets">
+      <template #subtitle>
+        A boxset is one MediUX creator's artwork for a whole series of titles, such as every Marvel film. Apply one and each title in this library gets its artwork and keeps it up to date.
+      </template>
+    </PageHeader>
 
     <section class="bx-section" aria-label="Boxsets for your library">
       <div class="bx-head">
@@ -295,7 +297,6 @@ onBeforeUnmount(() => { unmounted = true; if (poll) clearTimeout(poll) })
 
 <style scoped>
 .boxsets { display: flex; flex-direction: column; gap: 28px; max-width: 1240px; }
-.bx-lead { margin: 4px 0 0; color: var(--text-secondary); font-size: var(--fs-body); line-height: 1.5; max-width: 65ch; }
 .bx-find { display: flex; flex-direction: column; gap: 8px; max-width: 880px; }
 .bx-label { font-size: var(--fs-lead); color: var(--text-primary); font-weight: 600; }
 .bx-find-row { display: flex; gap: 8px; }

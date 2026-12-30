@@ -5,6 +5,7 @@
 import { onMounted, ref } from 'vue'
 import { getApiBase } from '@/services/apiBase'
 import ServerFilePicker from './ServerFilePicker.vue'
+import { confirmDialog } from '@/composables/useConfirm'
 
 interface LiveFile {
   id: string
@@ -125,7 +126,12 @@ const setEnabled = async (f: LiveFile, enabled: boolean) => {
 }
 
 const remove = async (f: LiveFile) => {
-  if (!confirm(`Stop watching ${f.name || f.path}? The overlay it created stays; delete it from the list above if you don't need it.`)) return
+  const ok = await confirmDialog({
+    title: `Stop watching ${f.name || f.path}?`,
+    message: "The overlay it created stays; delete it from the list above if you don't need it.",
+    confirmLabel: 'Stop watching',
+  })
+  if (!ok) return
   await fetch(`${apiBase}/api/live-kometa-files/${f.id}`, { method: 'DELETE' })
   await load()
 }

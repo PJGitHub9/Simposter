@@ -6,6 +6,7 @@ import { useArtLibraryCache } from '@/composables/useArtLibraryCache'
 import { usePagedItems } from '@/composables/usePagedItems'
 import { useLibraryGroupPreference } from '@/composables/useLibraryGroupPreference'
 import { compareTitles } from '@/services/sortTitle'
+import PageHeader from '@/components/ui/PageHeader.vue'
 
 type SquareArtItem = {
   key: string
@@ -157,9 +158,9 @@ onMounted(() => {
 
 <template>
   <div class="square-art-view">
-    <div class="page-header">
-      <h2 class="page-title">Square Art<img v-if="showPlexIcon" src="/icons/plex.svg" class="header-server-icon" alt="Plex" title="Square Art is Plex-only" /></h2>
-      <div class="header-actions">
+    <PageHeader flush title="Square Art">
+      <template #title>Square Art<img v-if="showPlexIcon" src="/icons/plex.svg" class="header-server-icon" alt="Plex" title="Square Art is Plex-only" /></template>
+      <template #actions>
         <div class="stats">
           <span class="stat-cached">{{ withSquareArt.length }} in Plex</span>
           <span class="stat-sep">/</span>
@@ -210,8 +211,8 @@ onMounted(() => {
           <svg v-else width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
           {{ loading ? 'Loading...' : 'Refresh' }}
         </button>
-      </div>
-    </div>
+      </template>
+    </PageHeader>
 
     <div v-if="nonPlexSelected" class="state-msg plex-only-note">
       Square art only available in Plex.
@@ -287,28 +288,6 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: 12px;
-}
-
-.page-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.page-header h2 {
-  margin: 0;
-  font-size: var(--fs-heading);
-  font-weight: 700;
-  color: #eef2ff;
-}
-
-.header-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
 }
 
 .stats {
@@ -560,10 +539,6 @@ onMounted(() => {
 }
 
 @media (max-width: 700px) {
-  .header-actions {
-    gap: 8px;
-  }
-
   .search-input {
     width: 120px;
   }
@@ -577,7 +552,6 @@ onMounted(() => {
 
 <style scoped>
 /* light theme: generated overrides (simposter-v2 UI polish) */
-:root[data-theme='light'] .page-header h2 { color: var(--text-primary); }
 :root[data-theme='light'] .stat-cached { color: color-mix(in srgb, var(--accent) 75%, black); }
 :root[data-theme='light'] .stat-sep { color: var(--text-tertiary); }
 :root[data-theme='light'] .stat-total { color: var(--text-secondary); }

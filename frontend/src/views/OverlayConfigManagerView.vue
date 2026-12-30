@@ -32,8 +32,12 @@ import {
   REGIONAL_FIELDS, conditionRegion, regionalKey,
   usesCountdown as usesCountdownText, countdownWarning, localToday,
 } from '@/services/overlayEngine'
+import PageHeader from '@/components/ui/PageHeader.vue'
+import { confirmDialog } from '@/composables/useConfirm'
+import { useNotification } from '@/composables/useNotification'
 
 const route = useRoute()
+const { success: notifySuccess, error: notifyError, info: notifyInfo } = useNotification()
 const apiBase = getApiBase()
 
 // --- Types ---
@@ -691,8 +695,13 @@ const markSaved = (c: OverlayConfig | null) => {
   savedRenderSnapshot = renderSnapshotOf(c)
 }
 const hasUnsavedChanges = () => !!selectedConfig.value && snapshotOf(selectedConfig.value) !== savedSnapshot
-const closeEditor = () => {
-  if (hasUnsavedChanges() && !confirm('You have unsaved changes to this overlay. Close without saving?')) return
+const closeEditor = async () => {
+  if (hasUnsavedChanges() && !await confirmDialog({
+    title: 'Close without saving?',
+    message: 'You have unsaved changes to this overlay.',
+    confirmLabel: 'Close without saving',
+    danger: true,
+  })) return
   showEditor.value = false
 }
 const onEditorKeydown = (e: KeyboardEvent) => {
@@ -784,39 +793,39 @@ const saveConfig = async () => {
       selectedConfig.value = null
       if (changed && savedId) offerRefresh(savedId, savedName)
     } else {
-      alert('Failed to save overlay')
+      notifyError('Failed to save overlay')
     }
   } catch (e) {
     console.error('Failed to save overlay config:', e)
-    alert('Failed to save overlay')
+    notifyError('Failed to save overlay')
   }
 }
 
 const deleteConfig = async (configId: string) => {
-  let message = 'Delete this overlay?'
+  let message: string | undefined
   try {
     const usageRes = await fetch(`${apiBase}/api/overlay-configs/${configId}/usage`)
     if (usageRes.ok) {
       const usage = await usageRes.json()
       if (usage.count > 0) {
         const names = usage.presets.map((p: { name: string }) => p.name).join(', ')
-        message = `This overlay is tied to these presets: ${names}. Still want to delete? It will be removed from those presets.`
+        message = `This overlay is tied to these presets: ${names}. It will be removed from those presets.`
       }
     }
   } catch {
     // Usage check failed — fall back to the generic message rather than blocking delete
   }
-  if (!confirm(message)) return
+  if (!await confirmDialog({ title: 'Delete this overlay?', message, confirmLabel: 'Delete', danger: true })) return
   try {
     const res = await fetch(`${apiBase}/api/overlay-configs/${configId}`, { method: 'DELETE' })
     if (res.ok) {
       await loadConfigs()
     } else {
-      alert('Failed to delete overlay')
+      notifyError('Failed to delete overlay')
     }
   } catch (e) {
     console.error('Failed to delete overlay config:', e)
-    alert('Failed to delete overlay')
+    notifyError('Failed to delete overlay')
   }
 }
 
@@ -838,7 +847,7 @@ const uploadImageFiles = async (files: File[], singleName?: string): Promise<num
   const images = files.filter(f => /^image\/(png|jpe?g|webp)$/i.test(f.type) || /\.(png|jpe?g|webp)$/i.test(f.name))
   const skipped = files.length - images.length
   if (!images.length) {
-    alert('Only PNG, JPG and WebP images can be uploaded.')
+    notifyError('Only PNG, JPG and WebP images can be uploaded.')
     return files.length
   }
   uploading.value = true
@@ -875,14 +884,14 @@ const uploadImageFiles = async (files: File[], singleName?: string): Promise<num
   if (errors.length || skipped) {
     const lines = [...errors]
     if (skipped) lines.push(`${skipped} file${skipped === 1 ? ' was' : 's were'} skipped: only PNG, JPG and WebP images can be uploaded.`)
-    alert(lines.join('\n'))
+    notifyError(lines.join('; '), 15000)
   }
   return errors.length + skipped
 }
 
 const uploadAsset = async () => {
   if (!uploadFiles.value.length) {
-    alert('Pick one or more image files first')
+    notifyInfo('Pick one or more image files first')
     return
   }
   const failed = await uploadImageFiles(uploadFiles.value, uploadFileName.value)
@@ -922,16 +931,16 @@ const rescanAssets = async () => {
       const data = await res.json()
       await loadAssets()
       if (data.added > 0) {
-        alert(`Found ${data.added} new image${data.added > 1 ? 's' : ''}: ${data.names.join(', ')}`)
+        notifySuccess(`Found ${data.added} new image${data.added > 1 ? 's' : ''}: ${data.names.join(', ')}`)
       } else {
-        alert('No new images found: every file in config/assets/ is already in Your images.')
+        notifyInfo('No new images found: every file in config/assets/ is already in Your images.')
       }
     } else {
-      alert('Failed to rescan assets folder')
+      notifyError('Failed to rescan assets folder')
     }
   } catch (e) {
     console.error('Failed to rescan assets:', e)
-    alert('Failed to rescan assets folder')
+    notifyError('Failed to rescan assets folder')
   }
 }
 
@@ -940,19 +949,19 @@ const deleteAsset = async (assetId: string) => {
   const users = assetUsage.value.get(assetId) || []
   const what = asset ? `"${asset.name}"` : 'this image'
   const msg = users.length
-    ? `Delete ${what}? It's used in ${users.length === 1 ? 'the overlay' : `${users.length} overlays`}: ${users.join(', ')}. Those layers will have no image until you pick another.`
-    : `Delete ${what}? No overlay uses it.`
-  if (!confirm(msg)) return
+    ? `It's used in ${users.length === 1 ? 'the overlay' : `${users.length} overlays`}: ${users.join(', ')}. Those layers will have no image until you pick another.`
+    : 'No overlay uses it.'
+  if (!await confirmDialog({ title: `Delete ${what}?`, message: msg, confirmLabel: 'Delete', danger: true })) return
   try {
     const res = await fetch(`${apiBase}/api/overlay-assets/${assetId}`, { method: 'DELETE' })
     if (res.ok) {
       await loadAssets()
     } else {
-      alert('Failed to delete the image')
+      notifyError('Failed to delete the image')
     }
   } catch (e) {
     console.error('Failed to delete asset:', e)
-    alert('Failed to delete the image')
+    notifyError('Failed to delete the image')
   }
 }
 
@@ -3203,12 +3212,7 @@ onMounted(() => {
 
 <template>
   <div class="overlay-manager">
-    <div class="page-header">
-      <div>
-        <h1 class="page-title">Overlays</h1>
-        <p class="page-subtitle">Badges, images and text drawn on top of a poster, kept up to date when ratings, lists or labels change.</p>
-      </div>
-    </div>
+    <PageHeader title="Overlays" subtitle="Badges, images and text drawn on top of a poster, kept up to date when ratings, lists or labels change." />
 
     <OverlayWorkflowGuide @open-scheduler="openSection('scheduler')" @open-advanced="openSection('advanced')" />
 
@@ -4869,11 +4873,6 @@ onMounted(() => {
 
 <style scoped>
 .overlay-manager { padding: 1.5rem 2rem; max-width: 2400px; }
-.page-header { margin-bottom: 1.5rem; }
-.page-header h1 { display: flex; align-items: center; gap: 0.75rem; margin: 0 0 0.4rem 0; color: var(--text-primary, #fff); font-size: 2rem; font-weight: 700; }
-.page-header h1 svg { color: var(--accent, #3dd6b7); }
-.page-subtitle { margin: 0; color: var(--text-secondary, #aaa); font-size: var(--fs-body); }
-
 .section-card + .section-card { margin-top: 1.25rem; }
 .header-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; justify-content: flex-end; }
 .section-card { background: var(--surface, #1a1f2e); border: 1px solid var(--border, #2a2f3e); border-radius: 12px; padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem; }
@@ -5411,7 +5410,6 @@ onMounted(() => {
 :root[data-theme='light'] .asset-thumb-wrap { background-color: #eef0f4; background-image: linear-gradient(45deg, #dde1e8 25%, transparent 25%, transparent 75%, #dde1e8 75%), linear-gradient(45deg, #dde1e8 25%, transparent 25%, transparent 75%, #dde1e8 75%); }
 :root[data-theme='light'] .asset-item.unused .asset-use { color: #b45309; }
 :root[data-theme='light'] .drop-menu > button:hover { background: rgba(0, 0, 0, 0.05); }
-:root[data-theme='light'] .page-header h1 svg { color: color-mix(in srgb, var(--accent) 75%, black); }
 :root[data-theme='light'] .btn-secondary-sm:hover { color: color-mix(in srgb, var(--accent) 75%, black); }
 :root[data-theme='light'] .live-badge { color: color-mix(in srgb, #3dd6b7 55%, black); }
 :root[data-theme='light'] .config-used:not(.unused) { color: color-mix(in srgb, var(--accent) 75%, black); }

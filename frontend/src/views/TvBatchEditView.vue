@@ -20,6 +20,7 @@ import PosterModeMenu from '@/components/PosterModeMenu.vue'
 import { MODE_FILTER_OPTIONS, groupIdFor, type PosterMode } from '@/services/posterModes'
 import { posterThumbUrl } from '@/services/posterThumb'
 import { labelsToRemoveFor } from '@/services/labelsToRemove'
+import PageHeader from '@/components/ui/PageHeader.vue'
 
 // Batch Edit does one of three things: render posters with a preset, import
 // MediUX sets (v1.9.20: its own mode, not a link under the Process button),
@@ -1413,7 +1414,7 @@ onMounted(async () => {
   <div class="batch-edit-view">
     <!-- Top Controls -->
     <div ref="controlsPanelRef" class="controls-panel">
-      <h2 class="page-title">Batch Edit</h2>
+      <PageHeader title="Batch Edit" />
       <div class="batch-mode" role="tablist" aria-label="What to do">
         <button type="button" role="tab" :aria-selected="batchMode === 'create'" :class="{ on: batchMode === 'create' }" @click="setBatchMode('create')">
           Create posters
@@ -1867,11 +1868,6 @@ onMounted(async () => {
 .batch-mode button:hover { border-color: var(--text-secondary); }
 .batch-mode button.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
 @media (max-width: 720px) { .batch-mode { grid-template-columns: 1fr; } }
-.controls-panel h2 {
-  margin: 0 0 1rem 0;
-  color: var(--text-primary, #fff);
-}
-
 .selection-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -2750,11 +2746,6 @@ onMounted(async () => {
 
   .controls-panel {
     padding: 0.75rem;
-  }
-
-  .controls-panel h2 {
-    font-size: var(--fs-heading);
-    margin-bottom: 0.75rem;
   }
 
   .movie-controls {

@@ -7,6 +7,7 @@ import { getApiBase } from '@/services/apiBase'
 import { useSettingsStore } from '@/stores/settings'
 import { mediaServerLabel } from '@/services/mediaServerLabel'
 import { compareTitles } from '@/services/sortTitle'
+import PageHeader from '@/components/ui/PageHeader.vue'
 
 type Collection = {
   key: string
@@ -124,14 +125,14 @@ const currentServer = computed(() => (route.query.server as string) || 'plex-1')
 
 const libraryLabel = computed(() => {
   const lib = movieLibraries.value.find((l) => (l.id || '').toString() === currentLibrary.value)
-  if (lib) return lib.displayName || lib.title || 'Collections'
+  if (lib) return lib.displayName || lib.title || ''
   // Not a Plex library mapping -- check libraryGroups for a Jellyfin/Emby-only
   // group's own display name instead (mirrors notifications.py's identical
   // fallback, backend/api/notifications.py's _get_library_name()).
   const group = (settings.libraryGroups.value || []).find((g) =>
     (g.members || []).some((m) => m.libraryId === currentLibrary.value)
   )
-  return group?.name || 'Collections'
+  return group?.name || ''
 })
 
 // "Show posters from" (Quirk #85/#121's own dropdown, now wired up for
@@ -307,12 +308,8 @@ watch(defaultLibraryId, (val, oldVal) => {
 
 <template>
   <div class="view glass">
-    <div class="header">
-      <div>
-        <p class="label">&#x1F4DA; Collections</p>
-        <h2 class="page-title">{{ libraryLabel }}</h2>
-      </div>
-      <div class="header-actions">
+    <PageHeader flush title="Collections" :subtitle="libraryLabel">
+      <template #actions>
         <input aria-label="Search"
           v-model="search"
           class="search-input"
@@ -356,8 +353,8 @@ watch(defaultLibraryId, (val, oldVal) => {
         <button @click="refreshCollections" class="refresh-btn" :disabled="loading">
           {{ loading ? 'Refreshing...' : 'Refresh Cache' }}
         </button>
-      </div>
-    </div>
+      </template>
+    </PageHeader>
 
     <div v-if="loading" class="state muted">Loading collections...</div>
     <div v-else-if="error" class="state error">{{ error }}</div>
@@ -415,19 +412,6 @@ watch(defaultLibraryId, (val, oldVal) => {
   display: flex;
   flex-direction: column;
   gap: 16px;
-}
-
-.header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.header-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
 }
 
 .prefer-group {
@@ -605,8 +589,7 @@ watch(defaultLibraryId, (val, oldVal) => {
 /* Phones: title on its own line, controls below it */
 @media (max-width: 600px) {
   .view { padding: 4px; }
-  .header { flex-direction: column; align-items: stretch; gap: 10px; }
-  .header-actions .search-input { flex: 1 1 100%; }
+  .search-input { flex: 1 1 100%; }
 }
 </style>
 

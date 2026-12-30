@@ -8,6 +8,7 @@ import { useSettingsStore } from '@/stores/settings'
 import PosterSetupGuide from '@/components/settings/PosterSetupGuide.vue'
 import QuickStartGuide from '@/components/QuickStartGuide.vue'
 import ChangelogModal from '@/components/ChangelogModal.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
 
 const REPO = 'https://github.com/PJGitHub9/Simposter'
 const settings = useSettingsStore()
@@ -106,10 +107,7 @@ const MORE_TIPS: Tip[] = [
 
 <template>
   <div class="help-page">
-    <header class="help-head">
-      <h1>Help</h1>
-      <p>Tips for setting up your posters, the guides, and where to ask for help.</p>
-    </header>
+    <PageHeader flush title="Help" subtitle="Tips for setting up your posters, the guides, and where to ask for help." />
 
     <section class="help-card">
       <h2>Guides</h2>
@@ -188,8 +186,6 @@ const MORE_TIPS: Tip[] = [
 
 <style scoped>
 .help-page { max-width: 1000px; margin: 0 auto; padding: 24px 20px 48px; display: flex; flex-direction: column; gap: 16px; }
-.help-head h1 { margin: 0 0 4px; font-size: 1.5rem; }
-.help-head p { margin: 0; color: var(--text-secondary, #9aa4b2); }
 .help-card { background: var(--surface, rgba(255,255,255,0.03)); border: 1px solid var(--border, rgba(255,255,255,0.08)); border-radius: 12px; padding: 16px 18px; }
 .help-card h2 { margin: 0 0 8px; font-size: 1.05rem; }
 .help-card > p { margin: 0 0 10px; color: var(--text-secondary, #9aa4b2); }

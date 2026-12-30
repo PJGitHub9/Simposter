@@ -5,6 +5,8 @@
 // never overwritten. Restore one title, one library or the whole copy.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { getApiBase } from '@/services/apiBase'
+import { confirmDialog } from '@/composables/useConfirm'
+import { useNotification } from '@/composables/useNotification'
 
 const apiBase = getApiBase()
 
@@ -50,6 +52,8 @@ const when = (iso: string) => {
   const d = new Date(iso)
   return isNaN(d.getTime()) ? iso : d.toLocaleString()
 }
+const { error: notifyError, info } = useNotification()
+
 const copyName = (c: Copy) => c.kind === 'setup' ? 'Before Simposter' : 'Full backup'
 const fileUrl = (rel: string) =>
   `${apiBase}/api/backup/full-copies/${encodeURIComponent(openId.value)}/file?library=${encodeURIComponent(libKey.value)}&path=${encodeURIComponent(rel)}`
@@ -102,14 +106,14 @@ const startCopy = async () => {
       body: JSON.stringify({ title_cards: withTitleCards.value }),
     })
     if (!res.ok) {
-      alert((await res.json().catch(() => ({}))).detail || "Couldn't start the backup.")
+      notifyError((await res.json().catch(() => ({}))).detail || "Couldn't start the backup.")
       busy.value = false
       return
     }
     await load()
     watchProgress()
   } catch {
-    alert("Couldn't start the backup.")
+    notifyError("Couldn't start the backup.")
     busy.value = false
   }
 }
@@ -151,6 +155,9 @@ const restore = async (scope: 'titles' | 'library' | 'all') => {
   const body: Record<string, unknown> = { art_types: Array.from(arts.value) }
   if (scope !== 'all') body.library_keys = [libKey.value]
   if (scope === 'titles') body.title_keys = Array.from(picked.value)
+  // Worded from the same selection as the request.
+  const what = scope === 'titles' ? `${picked.value.size} title${picked.value.size === 1 ? '' : 's'}`
+    : scope === 'library' ? `the whole ${lib.value?.name || 'library'} library` : 'every library in this backup'
   let files = 0
   try {
     const res = await fetch(`${apiBase}/api/backup/full-copies/${encodeURIComponent(c.id)}/count`, {
@@ -159,37 +166,46 @@ const restore = async (scope: 'titles' | 'library' | 'all') => {
     if (res.ok) files = (await res.json()).files || 0
   } catch { /* asked below anyway */ }
   if (!files) {
-    alert('Nothing in this backup matches what you picked.')
+    info('Nothing in this backup matches what you picked.')
     return
   }
-  const what = scope === 'titles' ? `${picked.value.size} title${picked.value.size === 1 ? '' : 's'}`
-    : scope === 'library' ? `the whole ${lib.value?.name || 'library'} library` : 'every library in this backup'
-  if (!confirm(`Put back ${files} file${files === 1 ? '' : 's'} from ${copyName(c)} (${when(c.created_at)}) for ${what}?
-
-They replace what the media server shows now. Restored posters stop being tracked by Overlay Refresh. Your library settings still apply, so a title that gets Simposter posters can get one again on its next send.`)) return
+  const ok = await confirmDialog({
+    title: `Put back ${files} file${files === 1 ? '' : 's'}?`,
+    message: `From ${copyName(c)} (${when(c.created_at)}) for ${what}.\n\nThey replace what the media server shows now. Restored posters stop being tracked by Overlay Refresh. Your library settings still apply, so a title that gets Simposter posters can get one again on its next send.`,
+    confirmLabel: 'Put back',
+    danger: true,
+  })
+  if (!ok) return
   busy.value = true
   try {
     const res = await fetch(`${apiBase}/api/backup/full-copies/${encodeURIComponent(c.id)}/restore`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
     })
     if (!res.ok) {
-      alert((await res.json().catch(() => ({}))).detail || "Couldn't start the restore.")
+      notifyError((await res.json().catch(() => ({}))).detail || "Couldn't start the restore.")
       busy.value = false
       return
     }
     watchProgress()
   } catch {
-    alert("Couldn't start the restore.")
+    notifyError("Couldn't start the restore.")
     busy.value = false
   }
 }
 
 const remove = async (c: Copy) => {
-  if (!confirm(`Delete ${copyName(c)} from ${when(c.created_at)} (${size(c.bytes)})? This can't be undone.`)) return
+  const ok = await confirmDialog({
+    title: 'Delete this backup?',
+    message: `${copyName(c)} from ${when(c.created_at)} (${size(c.bytes)}).`,
+    confirmLabel: 'Delete',
+    danger: true,
+    impact: { undoable: false },
+  })
+  if (!ok) return
   try {
     const res = await fetch(`${apiBase}/api/backup/full-copies/${encodeURIComponent(c.id)}`, { method: 'DELETE' })
-    if (!res.ok) alert((await res.json().catch(() => ({}))).detail || "Couldn't delete the backup.")
-  } catch { alert("Couldn't delete the backup.") }
+    if (!res.ok) notifyError((await res.json().catch(() => ({}))).detail || "Couldn't delete the backup.")
+  } catch { notifyError("Couldn't delete the backup.") }
   if (openId.value === c.id) openId.value = ''
   await load()
 }

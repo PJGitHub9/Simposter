@@ -40,7 +40,7 @@ defineProps<{ title: string; tabs: SectionTab[] }>()
   align-items: center;
   gap: 16px;
   flex-wrap: wrap;
-  padding: 16px 24px 4px;
+  padding: 16px 24px 12px;
 }
 .section-title {
   font-weight: 600;

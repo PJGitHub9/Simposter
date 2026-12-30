@@ -5,6 +5,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { getApiBase } from '@/services/apiBase'
 import { checkCutout } from '@/services/subjectCutout'
+import { confirmDialog } from '@/composables/useConfirm'
 
 interface Progress { state: 'idle' | 'installing' | 'error'; step: string; percent: number; message: string; error: string }
 interface Status {
@@ -60,8 +61,14 @@ async function post(path: string, body?: unknown) {
 }
 
 const install = () => post('install', { model: model.value })
-function remove() {
-  if (!confirm('Remove the subject cut-out add-on? Presets with "behind the subject" on render as usual until you install it again.')) return
+async function remove() {
+  const ok = await confirmDialog({
+    title: 'Remove the subject cut-out add-on?',
+    message: 'Presets with "behind the subject" on render as usual until you install it again.',
+    confirmLabel: 'Remove',
+    danger: true,
+  })
+  if (!ok) return
   post('remove')
 }
 

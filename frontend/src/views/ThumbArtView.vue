@@ -18,6 +18,7 @@ import { useSettingsStore } from '@/stores/settings'
 import { compareTitles } from '@/services/sortTitle'
 import { thumbSlot } from '@/services/thumbTargets'
 import { useServerKinds } from '@/composables/useServerKinds'
+import PageHeader from '@/components/ui/PageHeader.vue'
 
 const { hasPlex } = useServerKinds()
 type LinkedServer = { server_id: string; rating_key: string }
@@ -198,9 +199,12 @@ onMounted(() => refresh())
 
 <template>
   <div class="square-art-view">
-    <div class="page-header">
-      <h2 class="page-title">Thumb Art<img v-for="t in headerServerTypes" :key="t" :src="`/icons/${t}.svg`" class="header-server-icon" :alt="t" :title="t === 'silo' ? 'Silo gets thumb art as its backdrop' : `Thumb Art is for ${t === 'emby' ? 'Emby' : 'Jellyfin'}`" /></h2>
-      <div class="header-actions">
+    <PageHeader flush title="Thumb Art">
+      <template #title>Thumb Art<img v-for="t in headerServerTypes" :key="t" :src="`/icons/${t}.svg`" class="header-server-icon" :alt="t" :title="t === 'silo' ? 'Silo gets thumb art as its backdrop' : `Thumb Art is for ${t === 'emby' ? 'Emby' : 'Jellyfin'}`" /></template>
+      <template #subtitle>
+        Thumb art is the 16:9 image Jellyfin and Emby show in thumbnail views{{ hasPlex ? ' (Plex has none)' : '' }}. Click a title to make one, then send it or save it to disk.
+      </template>
+      <template #actions>
         <div class="stats">
           <span class="stat-total">{{ eligibleItems.length }} on {{ headerServerTypes.includes('silo') ? 'Jellyfin/Emby/Silo' : 'Jellyfin/Emby' }}</span>
           <span v-if="missingCount > 0" class="stat-missing">({{ missingCount }} missing)</span>
@@ -228,12 +232,8 @@ onMounted(() => refresh())
           <svg v-else width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
           {{ loading ? 'Loading...' : 'Refresh' }}
         </button>
-      </div>
-    </div>
-
-    <div class="section-note">
-      Thumb art is the 16:9 image Jellyfin and Emby show in thumbnail views{{ hasPlex ? ' (Plex has none)' : '' }}. Click a title to make one, then send it or save it to disk.
-    </div>
+      </template>
+    </PageHeader>
 
     <div v-if="loading" class="state-msg">Loading...</div>
 
@@ -300,28 +300,6 @@ onMounted(() => refresh())
   display: flex;
   flex-direction: column;
   gap: 12px;
-}
-
-.page-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.page-header h2 {
-  margin: 0;
-  font-size: var(--fs-heading);
-  font-weight: 700;
-  color: #eef2ff;
-}
-
-.header-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
 }
 
 .stats {
@@ -433,12 +411,6 @@ onMounted(() => refresh())
 
 @keyframes spin {
   to { transform: rotate(360deg); }
-}
-
-.section-note {
-  font-size: var(--fs-meta);
-  color: #6b7a99;
-  line-height: 1.5;
 }
 
 .state-msg {
@@ -573,10 +545,6 @@ onMounted(() => refresh())
 }
 
 @media (max-width: 700px) {
-  .header-actions {
-    gap: 8px;
-  }
-
   .search-input {
     width: 120px;
   }
@@ -590,7 +558,6 @@ onMounted(() => refresh())
 
 <style scoped>
 /* light theme: generated overrides (simposter-v2 UI polish) */
-:root[data-theme='light'] .page-header h2 { color: var(--text-primary); }
 :root[data-theme='light'] .stat-cached { color: color-mix(in srgb, var(--accent) 75%, black); }
 :root[data-theme='light'] .stat-sep { color: var(--text-tertiary); }
 :root[data-theme='light'] .stat-total { color: var(--text-secondary); }
@@ -602,7 +569,6 @@ onMounted(() => refresh())
 :root[data-theme='light'] .toolbar-label { color: var(--text-secondary); }
 :root[data-theme='light'] .btn-refresh { color: var(--text-primary); }
 :root[data-theme='light'] .btn-refresh:hover:not(:disabled) { color: var(--text-primary); }
-:root[data-theme='light'] .section-note { color: var(--text-secondary); }
 :root[data-theme='light'] .state-msg { color: var(--text-secondary); }
 :root[data-theme='light'] .plex-only-note { color: var(--text-secondary); }
 :root[data-theme='light'] .page-btn { color: var(--text-primary); }

@@ -3,6 +3,8 @@ import { ref, computed, reactive, watch, onBeforeUnmount } from 'vue'
 import { getApiBase } from '@/services/apiBase'
 import { useSettingsStore } from '@/stores/settings'
 import { mediaServerLabel } from '@/services/mediaServerLabel'
+import { confirmDialog } from '@/composables/useConfirm'
+import { useNotification } from '@/composables/useNotification'
 
 type ScanCategory = {
   id: string
@@ -102,6 +104,7 @@ function formatNextRun(iso: string): string {
 }
 
 const apiBase = getApiBase()
+const { error: showError } = useNotification()
 
 function humanBytes(n: number): string {
   if (n < 1024) return `${n} B`
@@ -166,7 +169,15 @@ async function runScan() {
 
 async function runClean() {
   if (selectedCategories.value.size === 0) return
-  if (!confirm(`Move ${selectedCategories.value.size} selected categories to the cleanup trash? Nothing is permanently deleted -- you can restore from the Trash section below.`)) return
+  // Read before the dialog: clean exactly what the user agreed to.
+  const categories = Array.from(selectedCategories.value)
+  const days = historyDays.value
+  if (!(await confirmDialog({
+    title: 'Move to the cleanup trash?',
+    message: `${categories.length} selected categories will be moved to the cleanup trash. Nothing is permanently deleted -- you can restore from the Trash section below.`,
+    confirmLabel: 'Move to trash',
+    danger: true,
+  }))) return
   cleaning.value = true
   cleanError.value = null
   cleanMessage.value = null
@@ -174,7 +185,7 @@ async function runClean() {
     const res = await fetch(`${apiBase}/api/cleanup/clean`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ categories: Array.from(selectedCategories.value), history_days: historyDays.value }),
+      body: JSON.stringify({ categories, history_days: days }),
     })
     if (!res.ok) throw new Error(await res.text())
     const data = await res.json()
@@ -231,7 +242,13 @@ async function restoreBatch(batchId: string) {
 
 async function emptyBatch(batchId: string) {
   if (trashActionBusy.value.has(batchId)) return
-  if (!confirm('Permanently delete this trash batch? This cannot be undone.')) return
+  if (!(await confirmDialog({
+    title: 'Delete this trash batch?',
+    message: 'The batch is permanently deleted.',
+    confirmLabel: 'Delete',
+    danger: true,
+    impact: { undoable: false },
+  }))) return
   trashActionBusy.value = new Set(trashActionBusy.value).add(batchId)
   try {
     const res = await fetch(`${apiBase}/api/cleanup/trash/empty`, {
@@ -250,7 +267,13 @@ async function emptyBatch(batchId: string) {
 }
 
 async function emptyAllTrash() {
-  if (!confirm('Permanently delete everything in the cleanup trash? This cannot be undone.')) return
+  if (!(await confirmDialog({
+    title: 'Empty the cleanup trash?',
+    message: 'Everything in the cleanup trash is permanently deleted.',
+    confirmLabel: 'Delete all',
+    danger: true,
+    impact: { undoable: false },
+  }))) return
   try {
     const res = await fetch(`${apiBase}/api/cleanup/trash/empty-all`, { method: 'POST' })
     if (res.ok) await loadTrash()
@@ -315,11 +338,11 @@ const maintenanceServers = computed((): MaintServer[] => {
 // passed from the template, which Vue would hand over already unwrapped).
 const plexActionState = reactive<Record<string, PlexActionState>>({})
 const PLEX_ACTIONS = [
-  { key: 'empty-trash', label: 'Empty Trash', doneLabel: 'Done', confirm: 'Empty trash for every library section on {name}?',
+  { key: 'empty-trash', label: 'Empty Trash', doneLabel: 'Done', confirm: 'Empties trash for every library section.', danger: true,
     title: 'Empty Trash', text: "Titles you removed from Plex, in every library." },
-  { key: 'clean-bundles', label: 'Clean Bundles', doneLabel: 'Started', confirm: "Start Clean Bundles on {name}?",
+  { key: 'clean-bundles', label: 'Clean Bundles', doneLabel: 'Started', confirm: 'Starts Clean Bundles.', danger: true,
     title: 'Clean Bundles', text: 'Metadata Plex kept for titles no longer in any library.' },
-  { key: 'optimize-db', label: 'Optimize Database', doneLabel: 'Started', confirm: "Start Optimize Database on {name}?",
+  { key: 'optimize-db', label: 'Optimize Database', doneLabel: 'Started', confirm: 'Starts Optimize Database.', danger: false,
     title: 'Optimize Database', text: "Tidies Plex's own database." },
 ]
 
@@ -328,7 +351,13 @@ function plexState(serverId: string, action: string): PlexActionState {
 }
 
 async function runPlexAction(server: MaintServer, action: (typeof PLEX_ACTIONS)[number]) {
-  if (!confirm(action.confirm.replace('{name}', server.label))) return
+  if (!(await confirmDialog({
+    title: `${action.label}?`,
+    message: action.confirm,
+    confirmLabel: action.label,
+    danger: action.danger,
+    impact: { servers: [server.label] },
+  }))) return
   const key = `${server.id}:${action.key}`
   plexActionState[key] = 'running'
   try {
@@ -385,17 +414,21 @@ function scheduleTaskPoll() {
 }
 
 async function runServerTask(server: MaintServer, task: MaintTask) {
-  if (!confirm(`Run "${task.name}" on ${server.label} now?`)) return
+  if (!(await confirmDialog({
+    title: `Run "${task.name}" now?`,
+    confirmLabel: 'Run',
+    impact: { servers: [server.label] },
+  }))) return
   const key = `${server.id}:${task.key}`
   taskStarting[key] = true
   try {
     const res = await fetch(`${apiBase}/api/cleanup/media-server/${encodeURIComponent(server.id)}/tasks/${encodeURIComponent(task.key)}/run`, { method: 'POST' })
     if (!res.ok) {
       const body = await res.json().catch(() => ({}))
-      alert(body?.detail || `Couldn't start "${task.name}"`)
+      showError(body?.detail || `Couldn't start "${task.name}"`)
     }
   } catch {
-    alert(`Couldn't start "${task.name}"`)
+    showError(`Couldn't start "${task.name}"`)
   } finally {
     taskStarting[key] = false
   }
@@ -458,7 +491,11 @@ loadDbStats()
 async function runDbVacuum() {
   if (!dbStats.value) return
   const reclaimable = formatBytes(dbStats.value.reclaimable_bytes)
-  if (!confirm(`Compact Simposter's database? This reclaims roughly ${reclaimable} of unused space by rewriting the file -- safe and reversible only in the sense that no data is lost, just the file is rewritten.`)) return
+  if (!(await confirmDialog({
+    title: "Compact Simposter's database?",
+    message: `This reclaims roughly ${reclaimable} of unused space by rewriting the file -- safe and reversible only in the sense that no data is lost, just the file is rewritten.`,
+    confirmLabel: 'Compact',
+  }))) return
   dbVacuumState.value = 'running'
   dbVacuumResult.value = null
   try {

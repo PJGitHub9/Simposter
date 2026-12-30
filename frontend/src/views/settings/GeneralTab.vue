@@ -3,6 +3,7 @@ import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useSettingsStore } from '@/stores/settings'
 import { useServerless } from '@/composables/useServerless'
 import { getApiBase } from '@/services/apiBase'
+import { confirmDialog } from '@/composables/useConfirm'
 
 const props = defineProps<{
   theme: string
@@ -384,7 +385,12 @@ function cancelConnect(provider: ListProvider) {
 }
 
 async function disconnectSource(provider: ListProvider) {
-  if (!window.confirm('Disconnect this account? Lists that need the sign-in stop updating until you connect again.')) return
+  if (!(await confirmDialog({
+    title: 'Disconnect this account?',
+    message: 'Lists that need the sign-in stop updating until you connect again.',
+    confirmLabel: 'Disconnect',
+    danger: true,
+  }))) return
   await fetch(`${getApiBase()}/api/list-sources/${provider}/connect`, { method: 'DELETE' }).catch(() => null)
   await loadSourceStatus()
 }

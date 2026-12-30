@@ -3,10 +3,12 @@ import { templateLabel } from '@/services/templateNames'
 import { ref } from 'vue'
 import { usePresetService } from '../../services/presets'
 import type { PresetOptions } from '../../services/types'
+import { useNotification } from '@/composables/useNotification'
 
 const { templates, presets, loading, error, selectedTemplate, selectedPreset, load, savePreset } = usePresetService()
 
 const optionsJson = ref('')
+const { error: notifyError } = useNotification()
 
 const handleSave = async () => {
   let parsed: PresetOptions | undefined
@@ -14,7 +16,7 @@ const handleSave = async () => {
     try {
       parsed = JSON.parse(optionsJson.value)
     } catch {
-      alert('Invalid JSON')
+      notifyError('Invalid JSON')
       return
     }
   }

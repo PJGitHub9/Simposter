@@ -4,6 +4,7 @@ import { getApiBase } from '@/services/apiBase'
 import { useSettingsStore, type LibraryGroup } from '@/stores/settings'
 import LibraryGroupCard from '@/components/settings/LibraryGroupCard.vue'
 import PosterSetupGuide from '@/components/settings/PosterSetupGuide.vue'
+import { confirmDialog } from '@/composables/useConfirm'
 
 interface DiscoveredLibrary {
   serverId: string
@@ -502,7 +503,7 @@ function onLinkPlex(mediaType: 'movie' | 'tv', group: LibraryGroup, key: string,
   target.value = [...target.value, newMappingEntry(key, title, group)]
 }
 
-function onUnlinkPlex(mediaType: 'movie' | 'tv', group: LibraryGroup) {
+async function onUnlinkPlex(mediaType: 'movie' | 'tv', group: LibraryGroup) {
   // Every plex-1 member, not just the first -- self-healing for a group
   // already corrupted by the pre-fix onLinkPlex() double-click race (a
   // group is only ever meant to have one Plex member; the guard in
@@ -524,7 +525,13 @@ function onUnlinkPlex(mediaType: 'movie' | 'tv', group: LibraryGroup) {
       const label = toRemove.length > 1
         ? `these ${toRemove.length} libraries`
         : `"${toRemove[0]!.displayName || toRemove[0]!.title || toRemove[0]!.id}"`
-      if (!window.confirm(`Remove ${label}? This also deletes cached posters/labels and pending retry-queue entries once you save (History is kept). This can't be undone.`)) {
+      if (!(await confirmDialog({
+        title: `Remove ${label}?`,
+        message: 'This also deletes cached posters/labels and pending retry-queue entries once you save (History is kept).',
+        confirmLabel: 'Remove',
+        danger: true,
+        impact: { undoable: false },
+      }))) {
         return
       }
     }
@@ -541,7 +548,7 @@ function onUnlinkPlex(mediaType: 'movie' | 'tv', group: LibraryGroup) {
   }
 }
 
-function onRemoveGroup(mediaType: 'movie' | 'tv', group: LibraryGroup) {
+async function onRemoveGroup(mediaType: 'movie' | 'tv', group: LibraryGroup) {
   const plexMember = group.members.find(m => m.serverId === 'plex-1')
   if (plexMember) {
     const target = mediaType === 'movie' ? localLibraries : localTvShowLibraries
@@ -552,7 +559,13 @@ function onRemoveGroup(mediaType: 'movie' | 'tv', group: LibraryGroup) {
     const wasSaved = lib?.id && savedIds.has(String(lib.id))
     const label = lib!.displayName || lib!.title || lib!.id
     const extra = group.members.length > 1 ? ' and its linked libraries' : ''
-    if (!window.confirm(`Remove "${label}"${extra}? This also deletes its cached posters/labels and pending retry-queue entries once you save (History is kept). This can't be undone.`)) {
+    if (!(await confirmDialog({
+      title: `Remove "${label}"${extra}?`,
+      message: 'This also deletes its cached posters/labels and pending retry-queue entries once you save (History is kept).',
+      confirmLabel: 'Remove',
+      danger: true,
+      impact: { undoable: false },
+    }))) {
       return
     }
     target.value = target.value.filter((_, i) => i !== idx)

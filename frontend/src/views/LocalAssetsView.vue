@@ -6,6 +6,9 @@ import { useSettingsStore } from '@/stores/settings'
 import { libraryInfo } from '@/services/libraryLabel'
 import { mediaServerLabel } from '@/services/mediaServerLabel'
 import SendToServerModal from '@/components/editor/SendToServerModal.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
+import { confirmDialog } from '@/composables/useConfirm'
+import { useNotification } from '@/composables/useNotification'
 
 type LocalAsset = {
   filename: string
@@ -75,6 +78,7 @@ const onThumbSizeChange = () => {
 }
 
 const route = useRoute()
+const { error: notifyError } = useNotification()
 const apiBase = getApiBase()
 const settings = useSettingsStore()
 
@@ -254,7 +258,7 @@ const resendOptions = computed(() => {
 
 // Opens the server picker when there's a choice to make; with a single
 // possible server it sends straight away (after a confirm).
-const startResend = (paths: string[]) => {
+const startResend = async (paths: string[]) => {
   if (paths.length === 0) return
   resendPaths.value = paths
   const options = resendOptions.value
@@ -263,7 +267,7 @@ const startResend = (paths: string[]) => {
     return
   }
   const label = options[0]?.label || 'its media server'
-  if (!window.confirm(`Resend ${paths.length} poster(s) to ${label}?`)) return
+  if (!await confirmDialog({ title: `Resend ${paths.length} poster(s) to ${label}?`, confirmLabel: 'Resend', danger: true })) return
   runResend(paths, options.length ? options.map(o => o.server_id) : null)
 }
 
@@ -306,9 +310,14 @@ const bulkResend = () => startResend(Array.from(selectedPaths.value))
 
 const bulkDelete = async () => {
   if (selectedPaths.value.size === 0) return
-  if (!window.confirm(`Delete ${selectedPaths.value.size} poster(s)? This cannot be undone.`)) return
-
   const paths = Array.from(selectedPaths.value)
+  if (!await confirmDialog({
+    title: `Delete ${paths.length} poster(s)?`,
+    confirmLabel: 'Delete',
+    danger: true,
+    impact: { undoable: false },
+  })) return
+
   bulkDeleting.value = true
   bulkDeleteSummary.value = null
   try {
@@ -413,9 +422,12 @@ const saveRename = async () => {
 
 // Delete asset
 const deleteAsset = async (asset: LocalAsset) => {
-  if (!window.confirm(`Are you sure you want to delete "${asset.filename}"? This cannot be undone.`)) {
-    return
-  }
+  if (!await confirmDialog({
+    title: `Delete "${asset.filename}"?`,
+    confirmLabel: 'Delete',
+    danger: true,
+    impact: { undoable: false },
+  })) return
 
   deletingAsset.value = true
   try {
@@ -432,7 +444,7 @@ const deleteAsset = async (asset: LocalAsset) => {
       closeModal()
     }
   } catch (err: unknown) {
-    alert(`Failed to delete file: ${err instanceof Error ? err.message : 'Unknown error'}`)
+    notifyError(`Failed to delete file: ${err instanceof Error ? err.message : 'Unknown error'}`)
   } finally {
     deletingAsset.value = false
   }
@@ -445,19 +457,17 @@ onMounted(() => {
 
 <template>
   <div class="local-assets-view">
-    <div class="header">
-      <div>
-        <h1 class="page-title">Local Assets</h1>
-        <p class="subtitle">Browse and manage saved posters from the output folder</p>
-      </div>
-      <button class="btn-refresh" @click="fetchLocalAssets" :disabled="localAssetsLoading">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <polyline points="1 4 1 10 7 10"/>
-          <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>
-        </svg>
-        Refresh
-      </button>
-    </div>
+    <PageHeader title="Local Assets" subtitle="Browse and manage saved posters from the output folder">
+      <template #actions>
+        <button class="btn-refresh" @click="fetchLocalAssets" :disabled="localAssetsLoading">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="1 4 1 10 7 10"/>
+            <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>
+          </svg>
+          Refresh
+        </button>
+      </template>
+    </PageHeader>
 
     <!-- Filters -->
     <div class="assets-filters">
@@ -656,33 +666,6 @@ onMounted(() => {
 .local-assets-view {
   padding: 1.5rem;
   max-width: 100%;
-}
-
-.header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  margin-bottom: 2rem;
-}
-
-.header h1 {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin: 0 0 0.5rem 0;
-  color: var(--text-primary, #fff);
-  font-size: 2rem;
-  font-weight: 700;
-}
-
-.header h1 svg {
-  color: var(--accent, #3dd6b7);
-}
-
-.subtitle {
-  margin: 0;
-  color: var(--text-secondary, #aaa);
-  font-size: var(--fs-body);
 }
 
 .assets-filters {
@@ -1332,8 +1315,6 @@ onMounted(() => {
 /* Phones: wrap the filter row instead of running off the screen */
 @media (max-width: 600px) {
   .local-assets-view { padding: 0.25rem; }
-  .header { margin-bottom: 1rem; gap: 10px; }
-  .header h1 { font-size: var(--fs-page); }
   .assets-filters { flex-wrap: wrap; gap: 0.6rem; padding: 0.75rem; }
   .assets-filters .filter-input { flex: 1 1 100%; }
   .assets-filters .filter-select { flex: 1 1 auto; min-width: 0; max-width: 100%; }
@@ -1342,7 +1323,6 @@ onMounted(() => {
 
 <style scoped>
 /* light theme: generated overrides (simposter-v2 UI polish) */
-:root[data-theme='light'] .header h1 svg { color: color-mix(in srgb, var(--accent) 75%, black); }
 :root[data-theme='light'] .selection-bar { color: var(--text-primary); }
 :root[data-theme='light'] .btn-resend-bulk { color: var(--text-secondary); }
 :root[data-theme='light'] .btn-delete-bulk { color: color-mix(in srgb, #ff8a8a 55%, black); }

@@ -16,6 +16,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { getApiBase } from '@/services/apiBase'
 import TitlePicker, { type PickedTitle } from './TitlePicker.vue'
+import { confirmDialog } from '@/composables/useConfirm'
 
 interface Starter {
   id: string
@@ -128,8 +129,18 @@ const load = async (refresh = false) => {
 }
 
 const add = async (s: Starter) => {
-  if (s.update_available && !confirm(`Update "${s.name}" to its new version? Any changes you made to your copy (layers, rules, notes) are replaced. Presets that use it stay linked.`)) return
-  if (s.installed && !s.update_available && !confirm(`Replace "${s.name}" with the latest shipped version? Any changes you made to it (layers, rules, notes) are lost. Presets that use it stay linked.`)) return
+  if (s.update_available && !(await confirmDialog({
+    title: `Update "${s.name}" to its new version?`,
+    message: 'Any changes you made to your copy (layers, rules, notes) are replaced. Presets that use it stay linked.',
+    confirmLabel: 'Update',
+    danger: true,
+  }))) return
+  if (s.installed && !s.update_available && !(await confirmDialog({
+    title: `Replace "${s.name}" with the latest shipped version?`,
+    message: 'Any changes you made to it (layers, rules, notes) are lost. Presets that use it stay linked.',
+    confirmLabel: 'Replace',
+    danger: true,
+  }))) return
   busy.value = s.id
   message.value = null
   try {

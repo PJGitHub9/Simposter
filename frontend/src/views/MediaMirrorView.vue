@@ -5,6 +5,7 @@ import { getApiBase } from '@/services/apiBase'
 import { useSettingsStore } from '@/stores/settings'
 import { mediaServerLabel } from '@/services/mediaServerLabel'
 import { compareTitles } from '@/services/sortTitle'
+import PageHeader from '@/components/ui/PageHeader.vue'
 
 type MirrorMappingEntry = {
   tmdb_id: number | string | null
@@ -588,16 +589,14 @@ onUnmounted(() => {
 
 <template>
   <div class="media-mirror-view">
-    <div class="page-header">
-      <h2 class="page-title">Media Mirror</h2>
-      <div class="header-actions">
+    <PageHeader flush title="Media Mirror">
+      <template #subtitle>
+        Copies posters, logos, backdrops and square art from one server's library to the others in this group. Only art that changed since the last run is copied.
+      </template>
+      <template #actions>
         <span v-if="saveMessage" class="save-msg">{{ saveMessage }}</span>
-      </div>
-    </div>
-
-    <div class="section-note">
-      Copies posters, logos, backdrops and square art from one server's library to the others in this group. Only art that changed since the last run is copied.
-    </div>
+      </template>
+    </PageHeader>
 
     <div v-if="loading" class="state-msg">Loading...</div>
 
@@ -884,36 +883,9 @@ onUnmounted(() => {
   gap: 12px;
 }
 
-.page-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.page-header h2 {
-  margin: 0;
-  font-size: var(--fs-heading);
-  font-weight: 700;
-  color: #eef2ff;
-}
-
-.header-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
 .save-msg {
   font-size: var(--fs-small);
   color: var(--accent, #3dd6b7);
-}
-
-.section-note {
-  font-size: var(--fs-meta);
-  color: #6b7a99;
-  line-height: 1.5;
 }
 
 .state-msg {
@@ -1356,9 +1328,7 @@ button.secondary-small:disabled {
 
 <style scoped>
 /* light theme: generated overrides (simposter-v2 UI polish) */
-:root[data-theme='light'] .page-header h2 { color: var(--text-primary); }
 :root[data-theme='light'] .save-msg { color: color-mix(in srgb, var(--accent) 75%, black); }
-:root[data-theme='light'] .section-note { color: var(--text-secondary); }
 :root[data-theme='light'] .state-msg { color: var(--text-secondary); }
 :root[data-theme='light'] .state-msg.error-msg { color: color-mix(in srgb, #ff8a8a 55%, black); }
 :root[data-theme='light'] .section h3 { color: var(--text-primary); }

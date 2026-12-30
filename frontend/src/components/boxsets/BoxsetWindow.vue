@@ -10,6 +10,7 @@ import {
   getCollectionChoices, linkCollection,
   type BoxsetDetail, type CollectionPosterResult, type BoxsetItem, type LibraryRef, type CollectionChoice, type BoxsetCollection,
 } from '@/services/boxsets'
+import { confirmDialog } from '@/composables/useConfirm'
 
 const props = defineProps<{ boxsetId: string; library: LibraryRef }>()
 const emit = defineEmits<{ (e: 'close'): void; (e: 'changed'): void }>()
@@ -232,9 +233,15 @@ async function apply() {
 
 async function stop() {
   if (running.value) return
-  if (!window.confirm('Stop following this boxset? The artwork stays as it is; it just stops updating when the creator changes it.')) return
+  const { boxsetId, library } = props
+  const ok = await confirmDialog({
+    title: 'Stop following this boxset?',
+    message: 'The artwork stays as it is; it just stops updating when the creator changes it.',
+    confirmLabel: 'Stop following',
+  })
+  if (!ok) return
   try {
-    const r = await stopBoxset(props.boxsetId, props.library)
+    const r = await stopBoxset(boxsetId, library)
     say(`Stopped following (${r.dropped} piece${r.dropped === 1 ? '' : 's'}).`)
     emit('changed')
     await load()

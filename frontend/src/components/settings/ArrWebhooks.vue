@@ -13,6 +13,7 @@ import { getApiBase } from '@/services/apiBase'
 import { addResultText, arrLibraryRows, checkArrWebhook, presetsCopiedText, removeArrWebhooks, type ArrWebhookAdd } from '@/services/arrWebhook'
 import { listNames } from '@/services/arrSync'
 import { applyCopiedPresets, type CopiedPreset } from '@/services/libraryPresets'
+import { confirmDialog } from '@/composables/useConfirm'
 
 type Hook = { id: number; name: string; on_import: boolean; template_id: string; preset_id: string; group_id: string; group: string; library_id: string; address: string }
 
@@ -131,7 +132,13 @@ function withPresets(text: string, copied: CopiedPreset[] = []) {
   return more ? `${text}. ${more}` : text
 }
 async function remove(h: Hook) {
-  if (!confirm(`Remove "${h.name}" from ${app.value}? New titles in ${groupName(h)} won't get posters from this webhook any more.`)) return
+  const ok = await confirmDialog({
+    title: `Remove "${h.name}" from ${app.value}?`,
+    message: `New titles in ${groupName(h)} won't get posters from this webhook any more.`,
+    confirmLabel: 'Remove',
+    danger: true,
+  })
+  if (!ok) return
   busy.value = true
   message.value = null
   try {

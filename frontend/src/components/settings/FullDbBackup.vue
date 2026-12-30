@@ -3,6 +3,7 @@
 // with caches, History, follows and poster plans. GET/POST /api/database/*.
 import { onMounted, ref } from 'vue'
 import { getApiBase } from '@/services/apiBase'
+import { confirmDialog } from '@/composables/useConfirm'
 
 interface Saved { name: string; size: number; modified: string }
 
@@ -36,8 +37,13 @@ async function load() {
 }
 onMounted(load)
 
-const CONFIRM = 'This replaces your whole Simposter database: settings, presets, History, follows and poster plans go back to the backup.\n\n'
-  + 'Your current database is saved first, so you can undo this from the list here.\n\nRestore?'
+const confirmRestore = () => confirmDialog({
+  title: 'Replace your whole Simposter database?',
+  message: 'Settings, presets, History, follows and poster plans go back to the backup.\n\n'
+    + 'Your current database is saved first, so you can undo this from the list here.',
+  confirmLabel: 'Restore',
+  danger: true,
+})
 
 async function finish(res: Response) {
   const data = await res.json().catch(() => ({}))
@@ -52,7 +58,7 @@ async function finish(res: Response) {
 }
 
 async function restoreSaved(s: Saved) {
-  if (!window.confirm(CONFIRM)) return
+  if (!(await confirmRestore())) return
   busy.value = s.name
   message.value = ''
   try {
@@ -73,7 +79,7 @@ async function restoreFile(e: Event) {
   const input = e.target as HTMLInputElement
   const file = input.files?.[0]
   input.value = ''
-  if (!file || !window.confirm(CONFIRM)) return
+  if (!file || !(await confirmRestore())) return
   busy.value = 'upload'
   message.value = ''
   try {
