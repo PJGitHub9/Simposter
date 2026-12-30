@@ -89,7 +89,7 @@ Show when fields (group Seerr):
 - **Requested in 4K** (yes / no).
 - **Number of requested seasons**, and **This season requested** (yes / no, season posters only).
 
-**Series or season poster**: the **Poster** field (group Item) is *Series poster*, *Season poster* or *Movie poster*. Add `Poster is Season poster` to a layer to keep it off the series poster, or `Poster is Series poster` for the other way round. (A preset can also give its season posters different overlays altogether.)
+**Series or season poster**: the **Poster** field (group Item) is *Series poster*, *Season poster* or *Movie poster*. Add `Poster is Season poster` to a layer to keep it off the series poster, or `Poster is Series poster` for the other way round. (A design can also give its season posters different overlays altogether.)
 
 On a **season poster**, the Seerr values use only the requests that asked for that season:
 
@@ -215,7 +215,7 @@ In the editor's preview, **Rotten Tomatoes critics %** and **RT audience %** tes
 
 Shows a title's nominations in the weeks before an awards ceremony, then how many it won and didn't win. Added in v2.1.1.
 
-Add **Awards season - Oscars**, **Awards season - Golden Globes** or **Awards season - Emmys** from **Overlays → Starter overlays**, one for each award you follow, then tick it in a preset.
+Add **Awards season - Oscars**, **Awards season - Golden Globes** or **Awards season - Emmys** from **Overlays → Starter overlays**, one for each award you follow, then tick it in a design.
 
 | When | Shows (bottom left) |
 | --- | --- |

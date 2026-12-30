@@ -621,7 +621,7 @@ const fetchPresets = async () => {
       availablePresets.value = await res.json()
     }
   } catch (e) {
-    console.error('Failed to fetch presets:', e)
+    console.error('Failed to fetch designs:', e)
   } finally {
     presetsLoading.value = false
   }

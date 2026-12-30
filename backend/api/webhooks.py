@@ -26,7 +26,7 @@ import threading
 from ..config import logger, settings, plex_headers, plex_session, load_presets, load_render_cache, plex_remove_label, plex_add_label, get_label_to_add
 from ..schemas import MovieBatchRequest, TVShowBatchRequest, Movie
 from .. import database as db
-from .. import retry_queue
+from .. import retry_queue, send_outcome
 from .. import cache
 from ..media_server import get_client
 from .notifications import send_discord_notification, send_apprise_notification
@@ -587,7 +587,7 @@ def _poster_then_extras(rating_key, template_id, preset_id, auto_send, auto_labe
         template_id, preset_id = design_preset.resolve(server_id, rating_key, library_id, is_tv,
                                                        template_id, preset_id, log_tag=f"[{str(source).upper()}]")
     if not preset_id:
-        logger.warning("[WEBHOOK] %s: no poster made, its library has no design preset. Pick one in "
+        logger.warning("[WEBHOOK] %s: no poster made, its library has no design. Pick one in "
                        "Settings, Libraries", db.get_title_for_rating_key(rating_key)[0] or rating_key)
         return
     new_title = not affected_seasons
@@ -751,6 +751,7 @@ def _process_webhook_poster_generation(
                             )
                         except Exception as sync_err:
                             logger.debug("[WEBHOOK] Resend to linked servers failed for %s [%s]: %s", rating_key, title_hint, sync_err)
+                        send_outcome.add("plex-1", True)
                         _where = ["Plex"] + _report.get("sent", [])
                         _note = f"; not yet imported on {', '.join(_report['pending'])} (sends after its next scan)" if _report.get("pending") else ""
                         logger.info("[WEBHOOK] Resent cached poster for %s [%s] to %s (existingContentMode=resend) in %.1fs%s",
@@ -813,7 +814,7 @@ def _process_webhook_poster_generation(
         preset = next((p for p in template_presets if p.get("id") == preset_id), None)
 
         if not preset:
-            logger.error(f"[WEBHOOK] Preset '{preset_id}' not found for template '{template_id}'")
+            logger.error(f"[WEBHOOK] Design '{preset_id}' not found for template '{template_id}'")
             return
 
         # Merge global auto_labels with per-library default labels to remove
@@ -923,6 +924,7 @@ def _process_webhook_poster_generation(
 
             # Check result status - batch functions return "ok" on success
             result_status = result.get("status")
+            send_outcome.add_result(server_id, result)
             if result_status == "ok":
                 show_title = result.get("show_title") or title_hint
                 logger.info("[WEBHOOK] Successfully processed TV show %s [%s] in %.1fs", rating_key, show_title, time.time() - _wh_start)
@@ -993,7 +995,7 @@ def _process_webhook_poster_generation(
                                 template_id=template_id, preset_id=preset_id,
                                 year=_sync_info.get("year") if _sync_info else None,
                                 season_title=_r.get("season") if _r.get("season_index") is not None else None,
-                                source_rating_key=_r.get("rating_key"),
+                                source_rating_key=_r.get("rating_key"), source=source,
                             )
                             for _sid in _synced:
                                 if _sid not in _tv_synced_server_ids:
@@ -1084,6 +1086,7 @@ def _process_webhook_poster_generation(
 
             # Check result status - batch functions return "ok" on success
             result_status = result.get("status")
+            send_outcome.add_result(server_id, result)
             if result_status == "ok":
                 movie_title = result.get("title") or title_hint
                 logger.info("[WEBHOOK] Successfully processed movie %s [%s] in %.1fs", rating_key, movie_title, time.time() - _wh_start)
@@ -1123,7 +1126,7 @@ def _process_webhook_poster_generation(
                     try:
                         _sync_cached = db.get_cached_movies()
                         _sync_info = next((m for m in _sync_cached if m.get("key") == rating_key or m.get("rating_key") == rating_key), None)
-                        _movie_synced_server_ids = _sync_poster_to_other_servers(_sync_info.get("tmdb_id") if _sync_info else None, "movie", movie_title, library_id=library_id, template_id=template_id, preset_id=preset_id, year=_sync_info.get("year") if _sync_info else None, source_rating_key=str(rating_key))
+                        _movie_synced_server_ids = _sync_poster_to_other_servers(_sync_info.get("tmdb_id") if _sync_info else None, "movie", movie_title, library_id=library_id, template_id=template_id, preset_id=preset_id, year=_sync_info.get("year") if _sync_info else None, source_rating_key=str(rating_key), source=source)
                     except Exception as sync_err:
                         logger.debug("[WEBHOOK] Cross-server poster sync failed for %s [%s]: %s", rating_key, movie_title, sync_err)
                 # Send Discord notification (include poster image)
@@ -1167,6 +1170,7 @@ def _process_webhook_poster_generation(
                 logger.warning("[WEBHOOK] Unexpected result status for movie %s [%s]: status=%s, error=%s", rating_key, title_hint, result_status, error_msg)
 
     except Exception as e:
+        send_outcome.add(server_id, False, e)
         logger.error("[WEBHOOK] Error in background poster generation for %s [%s]: %s", rating_key, title_hint, e, exc_info=True)
 
 
@@ -1295,7 +1299,7 @@ def radarr_webhook(
             logger.info(f"[RADARR_WEBHOOK_TEST] Movie: {title} ({year})")
             logger.info(f"[RADARR_WEBHOOK_TEST] TMDb ID: {tmdb_id}")
             logger.info(f"[RADARR_WEBHOOK_TEST] Template: {template_id}")
-            logger.info(f"[RADARR_WEBHOOK_TEST] Preset: {preset_id}")
+            logger.info(f"[RADARR_WEBHOOK_TEST] Design: {preset_id}")
             logger.info(f"[RADARR_WEBHOOK_TEST] Auto-send to Plex: {auto_send}")
             logger.info(f"[RADARR_WEBHOOK_TEST] Labels to apply: {auto_labels}")
 
@@ -1589,7 +1593,7 @@ def sonarr_webhook(
             logger.info(f"[SONARR_WEBHOOK_TEST] TV Show: {title} ({year})")
             logger.info(f"[SONARR_WEBHOOK_TEST] TVDb ID: {tvdb_id}")
             logger.info(f"[SONARR_WEBHOOK_TEST] Template: {template_id}")
-            logger.info(f"[SONARR_WEBHOOK_TEST] Preset: {preset_id}")
+            logger.info(f"[SONARR_WEBHOOK_TEST] Design: {preset_id}")
             logger.info(f"[SONARR_WEBHOOK_TEST] Include all seasons: {include_seasons}")
             logger.info(f"[SONARR_WEBHOOK_TEST] Affected seasons from payload: {sorted(affected_seasons) if affected_seasons else 'None'}")
             logger.info(f"[SONARR_WEBHOOK_TEST] Auto-send to Plex: {auto_send}")
@@ -1774,8 +1778,8 @@ def sonarr_webhook(
 @router.post("/webhook/tautulli", dependencies=[Depends(verify_webhook_secret)])
 def tautulli_webhook(
     background_tasks: BackgroundTasks,
-    template_id: str = Query("", description="Optional (v1.9.89): the preset for a library with no design preset"),
-    preset_id: str = Query("", description="Optional (v1.9.89): the library's design preset is used first"),
+    template_id: str = Query("", description="Optional (v1.9.89): the design for a library with no design"),
+    preset_id: str = Query("", description="Optional (v1.9.89): the library's design is used first"),
     event_types: str = Query("watched,added", description="Comma-separated list of events to process: watched, added, updated"),
     include_seasons: bool = Query(True, description="For TV shows: generate posters for all seasons"),
     test: bool = Query(default=False),
@@ -1907,7 +1911,7 @@ def tautulli_webhook(
             logger.info(f"[TAUTULLI_WEBHOOK_TEST] Media type: {media_type}")
             logger.info(f"[TAUTULLI_WEBHOOK_TEST] Title: {title} ({year})")
             logger.info(f"[TAUTULLI_WEBHOOK_TEST] Template: {template_id}")
-            logger.info(f"[TAUTULLI_WEBHOOK_TEST] Preset: {preset_id}")
+            logger.info(f"[TAUTULLI_WEBHOOK_TEST] Design: {preset_id}")
             logger.info(f"[TAUTULLI_WEBHOOK_TEST] Processing events: {processing_events}")
             logger.info(f"[TAUTULLI_WEBHOOK_TEST] Include seasons (TV): {include_seasons}")
             logger.info(f"[TAUTULLI_WEBHOOK_TEST] Auto-send to Plex: {auto_send}")

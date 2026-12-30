@@ -602,20 +602,20 @@ def validate_preset_id(preset_id: str) -> str:
     if not preset_id:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Preset ID cannot be empty"
+            detail="Design ID cannot be empty"
         )
 
     # Allow alphanumeric, hyphens, underscores
     if not re.match(r'^[a-zA-Z0-9_-]+$', preset_id):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid preset ID format. Must be alphanumeric with hyphens/underscores."
+            detail="Invalid design ID format. Must be alphanumeric with hyphens/underscores."
         )
 
     if len(preset_id) > 100:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Preset ID too long (max 100 characters)"
+            detail="Design ID too long (max 100 characters)"
         )
 
     return preset_id

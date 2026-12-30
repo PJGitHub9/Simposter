@@ -10,6 +10,42 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.3.0-beta.3',
+    date: '2026-12-30',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          '"Preset" is now "design" everywhere, for posters, title cards, thumb art, backdrops and collections. Your saved designs, webhook addresses and Poster API links work as before.',
+          'Batch Edit asks before it sends. If a restart cuts a run off, the titles already done stay listed.',
+          'The designer opens with the design from the title\'s poster plan.',
+          'MediUX: you can follow one creator for the poster and another for the title cards. The tab shows who each piece follows.',
+          'Preview and send works on several titles at once.',
+        ],
+      },
+      {
+        title: 'New',
+        items: [
+          'Without a TMDb key, Home and the send dialogs say that designs go on top of the poster your server has now.',
+          'Overlays being drawn after a plan change show in the activity list, with Stop.',
+          'Silo shares one poster between its libraries: the title page and send preview say which others a send changes.',
+        ],
+      },
+      {
+        title: 'Fixed',
+        items: [
+          'Jellyfin and Emby: sending posters, logos and backdrops works again. Every send had failed since v2.2.0-beta.32.',
+          'Sending says which servers got the poster and which didn\'t, and why. It used to say "Sent" either way.',
+          'If Plex can\'t be reached, your other servers still get their poster.',
+          'Failed sends show in Activity with their reason.',
+          'Sorting a Jellyfin, Emby or Silo library no longer switches to Plex.',
+          'Setup: a reload keeps your choices, and you can skip waiting for the artwork backup.',
+          'Collections made with a Kometa design start with the collection\'s own name.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.3.0-beta.2',
     date: '2026-12-30',
     sections: [

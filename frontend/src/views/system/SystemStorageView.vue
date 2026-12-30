@@ -17,7 +17,7 @@ let timer: ReturnType<typeof setTimeout> | null = null
 let gone = false
 
 const NAMES: Record<string, [string, string]> = {
-  'settings': ['Database and saved copies', 'Settings, presets, History and follows. Saved copies are listed under Backups.'],
+  'settings': ['Database and saved copies', 'Settings, designs, History and follows. Saved copies are listed under Backups.'],
   'backups': ['Artwork backups', "Copies of your libraries' artwork that you made."],
   'logs': ['Logs', ''],
   'fonts_cache': ['Font cache', ''],

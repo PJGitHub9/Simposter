@@ -81,7 +81,7 @@ export function describeChoices(c: BatchChoices, x: DescribeContext): string[] {
 
   const ov: string[] = []
   if (has('poster')) ov.push(`posters ${x.posterOverlayName || 'none'}`)
-  if (cards) ov.push(`title cards ${c.cardOverlay === 'show' ? "each show's own" : c.cardOverlay ? (x.cardOverlayName || 'a preset') : 'none'}`)
+  if (cards) ov.push(`title cards ${c.cardOverlay === 'show' ? "each show's own" : c.cardOverlay ? (x.cardOverlayName || 'a design') : 'none'}`)
   if (ov.length) out.push(`Overlays: ${ov.join(', ')}.`)
   return out
 }

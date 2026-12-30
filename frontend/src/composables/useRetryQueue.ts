@@ -3,6 +3,7 @@
  * Dismiss. Split out of HistoryView.vue.
  */
 import { ref, type Ref } from 'vue'
+import { useNotification } from '@/composables/useNotification'
 
 export interface RetryQueueItem {
   id: number
@@ -27,6 +28,7 @@ export function useRetryQueue({ activeTab, apiBase }: {
   activeTab: Ref<'history' | 'retry-queue' | 'drift'>
   apiBase: string
 }) {
+  const { success, error: notifyError, info } = useNotification()
   // Retry queue state
   const retryItems = ref<RetryQueueItem[]>([])
   const retryLoading = ref(false)
@@ -39,8 +41,8 @@ export function useRetryQueue({ activeTab, apiBase }: {
   const getRetryReasonHelp = (reason: string | null): string => {
     switch (reason) {
       case 'no_logo': return 'Sent without a logo. Redone once TMDb/Fanart has one.'
-      case 'logo_fallback': return 'Sent with the fallback preset (no logo yet). Redone with this preset once a logo exists.'
-      case 'poster_fallback': return 'No poster matched the preset’s filter, so another was used. Redone once one matches.'
+      case 'logo_fallback': return 'Sent with the fallback design (no logo yet). Redone with this design once a logo exists.'
+      case 'poster_fallback': return 'No poster matched the design’s filter, so another was used. Redone once one matches.'
       case 'no_logo_and_poster_fallback': return 'Missing both a matching poster and a logo. Redone once both exist.'
       case 'manual_textless_pending': return 'Added by hand: redone once a textless poster exists.'
       case 'mediux_creator': return 'Redone if a higher-ranked MediUX creator posts a set.'
@@ -75,8 +77,12 @@ export function useRetryQueue({ activeTab, apiBase }: {
     try {
       const res = await fetch(`${apiBase}/api/retry-queue/${rating_key}/retry-now`, { method: 'POST' })
       if (!res.ok) throw new Error(`Retry failed: ${res.status}`)
+      const still = await res.json().catch(() => null)
       await fetchRetryQueue()
+      if (still?.resolved ?? !retryItems.value.some(i => i.rating_key === rating_key)) success(still?.status === 'skipped' ? 'No longer needed, so it left the list.' : 'Done. It has left the list.')
+      else info(still?.reason ? `Not sent: ${still.reason}` : 'Tried again. It is still waiting, so it stays in the list.')
     } catch (e: any) {
+      notifyError("Couldn't retry it now. The log has the details.")
       console.error('[RETRY_QUEUE] Retry failed:', e)
     } finally {
       retryActionInProgress.value = null

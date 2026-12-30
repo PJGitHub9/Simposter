@@ -97,7 +97,7 @@ def preset_ids(preset_id: Optional[str]) -> List[str]:
     try:
         opts = dict(load_preset_context(TEMPLATE, str(preset_id), {}, log_label=LOG).options)
     except Exception as e:
-        logger.debug("%s Overlays of thumb art preset %s: %s", LOG, preset_id, e)
+        logger.debug("%s Overlays of thumb art design %s: %s", LOG, preset_id, e)
         return []
     return thumb_overlay_lists(TEMPLATE, opts)
 

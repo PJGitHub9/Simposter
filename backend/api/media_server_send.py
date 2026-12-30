@@ -602,6 +602,8 @@ def api_send_poster(req: MediaServerSendRequest):
         raise
     except Exception as e:
         logger.error("[MEDIA_SERVER_SEND:%s] Poster upload failed rating_key=%s: %s", server_id, req.rating_key, e)
+        if req.render:
+            _record_editor_history(req, server_id, req.rating_key, req.rating_key, None, error=str(e))
         raise HTTPException(500, f"Failed to upload poster: {e}")
 
     new_poster_url = _cache_poster_after_upload(item_id, image_bytes, content_type,
@@ -622,7 +624,8 @@ def api_send_poster(req: MediaServerSendRequest):
 
 
 def _record_editor_history(req: "MediaServerSendRequest", server_id: str, item_id: str,
-                           current_key: Optional[str], image_bytes: bytes) -> None:
+                           current_key: Optional[str], image_bytes: Optional[bytes],
+                           error: Optional[str] = None) -> None:
     """History row for a poster the editor sent to Jellyfin/Emby (Plex sends
     write their own in plexsend.py). Only editor sends (they carry `render`):
     other callers of api_send_poster() record their own rows. Never raises."""
@@ -660,10 +663,12 @@ def _record_editor_history(req: "MediaServerSendRequest", server_id: str, item_i
             year=year,
             template_id=r.get("template_id"),
             preset_id=r.get("preset_id"),
-            action="sent_to_media_server",
+            action="failed" if error else "sent_to_media_server",
             source="manual",
             poster_data=image_bytes,
             server_id=server_id,
+            status="failed" if error else "success",
+            error_message=error,
         )
     except Exception as e:
         logger.debug("[HISTORY] Failed to record manual send to %s: %s", server_id, e)

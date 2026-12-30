@@ -42,7 +42,7 @@ export interface OverlayPreset {
 
 /** "the simposter-main preset (Poster template)" */
 export function overlayPresetText(p: OverlayPreset): string {
-  return `the ${p.preset_name} preset (${templateLabel(p.template_id)} template)`
+  return `the ${p.preset_name} design (${templateLabel(p.template_id)} template)`
 }
 
 /** A poster preset an import "with overlays" can draw (Kometa Creator presets left out). */
@@ -73,10 +73,10 @@ export function defaultPosterPreset(list: PosterPreset[], auto: OverlayPreset | 
 }
 
 export const NO_POSTER_PRESET =
-  'No poster preset has overlays yet. Add overlays to a poster preset in Presets.'
+  'No poster design has overlays yet. Add overlays to a poster design in Designs.'
 
 export const NO_OVERLAY_PRESET =
-  "This library has no design preset, so there are no overlays to add. Pick one in Settings → Libraries."
+  "This library has no design, so there are no overlays to add. Pick one in Settings → Libraries."
 
 /** The collection a movie belongs to (TMDb's, which MediUX shares), with its MediUX link. */
 export interface TitleCollection { tmdb_id: number; title: string; url: string }

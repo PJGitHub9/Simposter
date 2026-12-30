@@ -175,9 +175,9 @@ function fillName(v: string, piece: 'poster' | 'backdrop' | 'card' | 'thumb'): s
   if (v === 'server') return 'the server\'s'
   if (v === 'library') return 'rule or library choice'
   if (v === 'tmdb') return 'TMDb textless'
-  if (piece === 'thumb') return thumbPresets.value.find(p => `preset:${p.id}` === v)?.name || 'a thumb art preset'
-  if (piece === 'card') return cardPresets.value.find(p => `preset:${p.id}` === v)?.name || 'a title card preset'
-  return posterPresets.value.find(p => `preset:${p.template_id}:${p.preset_id}` === v)?.preset_name || 'a preset'
+  if (piece === 'thumb') return thumbPresets.value.find(p => `preset:${p.id}` === v)?.name || 'a thumb art design'
+  if (piece === 'card') return cardPresets.value.find(p => `preset:${p.id}` === v)?.name || 'a title card design'
+  return posterPresets.value.find(p => `preset:${p.template_id}:${p.preset_id}` === v)?.preset_name || 'a design'
 }
 const choiceLines = computed(() => describeChoices(guideStart.value, {
   isTv: props.mediaType === 'tv',
@@ -524,7 +524,7 @@ defineExpose({ run, openGuide, canRun, running, done, total, nowLine, shortLine,
         <strong>{{ r.title }}</strong>
         <span v-if="r.sent?.length">{{ r.creator }}: {{ pieceNames(r.sent) }}</span>
         <template v-if="hasLists(r)">
-          <span v-if="r.no_set">No set yet: filled with presets, waiting for a creator</span>
+          <span v-if="r.no_set">No set yet: filled with designs, waiting for a creator</span>
           <span v-if="r.replaced?.length">Replaced: {{ r.replaced.join('; ') }}</span>
           <span v-if="r.reset?.length">Started over: {{ r.reset.join('; ') }}</span>
           <span v-if="r.others?.length">From your other creators: {{ r.others.join('; ') }}</span>

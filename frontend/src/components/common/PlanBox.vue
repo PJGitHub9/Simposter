@@ -83,7 +83,7 @@ const missingTitle = computed(() => !v.value.missing ? props.inheritMissingLabel
           <option v-if="inheritFromLabel" value="">{{ inheritFromLabel }}</option>
           <option value="mediux" title="Your highest-ranked MediUX creator who has it, upgraded when a better one posts it">MediUX</option>
           <option v-if="setLabel" value="set">{{ setLabel }}</option>
-          <option value="design" title="Simposter makes it with a poster preset, overlays included">Simposter design</option>
+          <option value="design" title="Simposter makes it with a poster design, overlays included">Simposter design</option>
           <option value="server" title="Keep the poster that's on the server (another app's, or one you uploaded) and draw overlays on it">Server's poster</option>
           <option value="leave" title="Keep the server's poster. Simposter doesn't change it on its own">Don't touch</option>
         </select>
@@ -100,12 +100,12 @@ const missingTitle = computed(() => !v.value.missing ? props.inheritMissingLabel
         <span v-if="hints?.overlays" class="pb-note">{{ hints.overlays }}</span>
       </label>
       <label v-else-if="value.from === 'design'" class="pb-pair pb-grow">
-        <span class="pb-label">Preset</span>
+        <span class="pb-label">Design</span>
         <span v-if="designReadOnly" class="pb-text">{{ designReadOnly }}</span>
-        <select v-else class="pb-select" :value="value.design" :disabled="disabled" :aria-label="label('Design preset')"
+        <select v-else class="pb-select" :value="value.design" :disabled="disabled" :aria-label="label('Design')"
           :title="value.design ? name(value.design) : inheritDesignLabel" @change="pick({ design: sel($event) })">
           <option v-if="inheritDesignLabel" value="">{{ inheritDesignLabel }}</option>
-          <option v-else value="" disabled>Pick a preset</option>
+          <option v-else value="" disabled>Pick a design</option>
           <option v-for="p in presets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
         </select>
       </label>

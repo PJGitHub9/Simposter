@@ -1,6 +1,7 @@
 // The title page's poster plan: the same settings, checks and endpoints as the
 // editor's "Poster plan" card (components/editor/PosterModeLine.vue). Anything
 // that sends asks first, naming the servers.
+import { noTmdbKeyNote } from '@/composables/useHealth'
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { getApiBase } from '@/services/apiBase'
 import {
@@ -170,7 +171,7 @@ export function usePosterPlan(
     const list = presets.value.filter(p => p.has_overlays).map(p => ({ id: keyOfPreset(p), name: p.preset_name }))
     const c = overlayPreset.value
     if (c && !list.some(p => p.id === keyOfPreset(c))) list.unshift({ id: keyOfPreset(c), name: c.preset_name })
-    if (overlaysOn.value && !c) list.unshift({ id: 'plan', name: 'No preset with overlays yet' })
+    if (overlaysOn.value && !c) list.unshift({ id: 'plan', name: 'No design with overlays yet' })
     return list
   })
   const planValue = computed<PlanValue>(() => {
@@ -422,15 +423,20 @@ export function usePosterPlan(
     && (posterChoice.value !== 'design' || !!plan.value.design_preset))
   async function apply() {
     const key = movie().key
-    const what = posterChoice.value === 'design' ? 'Simposter makes the poster with its design preset and sends it'
+    const what = posterChoice.value === 'design' ? 'Simposter makes the poster with its design and sends it'
       : posterChoice.value === 'server' ? "The overlays are drawn on the server's poster and sent"
       : "MediUX is checked now and the plan's poster is sent"
-    const ok = await confirmDialog({ title: `Send to ${where()}?`, message: `${what} to ${where()}.`, confirmLabel: 'Send' })
+    const noKey = posterChoice.value === 'design' && noTmdbKeyNote()
+    const ok = await confirmDialog({ title: `Send to ${where()}?`, message: `${what} to ${where()}.${noKey ? `\n\n${noKey}` : ''}`, confirmLabel: 'Send' })
     if (!ok || movie().key !== key) return
     saving.value = true
     try {
       const d = await post('/api/poster-plan/apply', ids())
-      hooks.say(d.status === 'skipped' ? `Nothing sent${d.reason ? `: ${d.reason}` : ''}.` : d.status === 'queued' ? 'Queued to send.' : 'Sent.', false)
+      const to = (d.sent || []).join(', ')
+      hooks.say(d.status === 'skipped' || d.status === 'failed' ? `Nothing sent${d.reason ? `. ${d.reason}` : ''}`
+        : d.status === 'queued' ? 'Queued to send.'
+        : d.status === 'partial' ? `Sent to ${to}. Not sent to ${d.reason}` : to ? `Sent to ${to}.` : 'Sent.',
+      d.status === 'failed' || d.status === 'partial')
       if (d.status !== 'skipped') hooks.changed()
       await reload()
       later(reload)
@@ -453,7 +459,7 @@ export function usePosterPlan(
   const ooText = computed(() => {
     const p = ooPreset.value
     if (p === undefined) return ''
-    if (!p) return 'When another app changes the poster, no overlays are drawn yet: no preset is known. Send it once from the designer, or pick a design preset in Settings, Libraries.'
+    if (!p) return 'When another app changes the poster, no overlays are drawn yet: no design is known. Send it once from the designer, or pick a design in Settings, Libraries.'
     return `When another app changes the poster, Simposter draws the ${p.preset_name} overlays on it (${OVERLAY_ONLY_SOURCE[p.source]}).`
   })
 

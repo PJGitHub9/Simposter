@@ -77,8 +77,8 @@ def copy_to(group_ids: Iterable[str], hooks: Iterable[Dict[str, Any]]) -> List[D
         by_id = {str(g.get("id")): g for g in ui.get("libraryGroups") or []}
         for d in done:
             d["art_plan"] = art_plan.normalize(art_plan.from_legacy(by_id[d["group_id"]], ui))
-            logger.info("[ARR] %s: its design preset is now %s, from its older webhook", d["name"], d["preset_name"])
+            logger.info("[ARR] %s: its design is now %s, from its older webhook", d["name"], d["preset_name"])
         return done
     except Exception as e:
-        logger.warning("[ARR] Couldn't copy the older webhook's preset to the library: %s", e)
+        logger.warning("[ARR] Couldn't copy the older webhook's design to the library: %s", e)
         return []

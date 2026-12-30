@@ -39,7 +39,7 @@ onMounted(load)
 
 const confirmRestore = () => confirmDialog({
   title: 'Replace your whole Simposter database?',
-  message: 'Settings, presets, History, follows and poster plans go back to the backup.\n\n'
+  message: 'Settings, designs, History, follows and poster plans go back to the backup.\n\n'
     + 'Your current database is saved first, so you can undo this from the list here.',
   confirmLabel: 'Restore',
   danger: true,
@@ -101,7 +101,7 @@ async function restoreFile(e: Event) {
   <div class="section">
     <h3>Full database</h3>
     <p class="section-description">
-      The whole database ({{ size(currentSize) }}): settings, presets, History, follows and poster plans. Image files aren't in it, and a restore never deletes them.
+      The whole database ({{ size(currentSize) }}): settings, designs, History, follows and poster plans. Image files aren't in it, and a restore never deletes them.
     </p>
 
     <div class="preset-actions">

@@ -833,7 +833,7 @@ def test_a_mediux_card_with_overlays_is_kept_current_and_can_be_turned_off():
     db.save_ui_settings(ui)
     counts, items = run()
     assert [k for k, _ in UPLOADS] == ["e11"] and tco._rows("jellyfin-1")["e11"]["preset_id"] == "rulep", counts
-    assert "Rule S01E01" in " ".join(items[0]["overlay"]) and items[0]["reason"] == "another overlay preset"
+    assert "Rule S01E01" in " ".join(items[0]["overlay"]) and items[0]["reason"] == "another overlay design"
     assert tco._read_clean("jellyfin-1", "e11") == base
     # Overlays turned off: the creator's card goes back, still followed
     ui["libraryGroups"][0]["mediuxCardOverlayPresetId"] = None

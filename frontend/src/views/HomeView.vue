@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useHealth } from '@/composables/useHealth'
 // Home: what needs you, what was sent lately, what changed since the last
 // visit and what runs next. Everything comes from GET /api/home (local data).
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
@@ -84,16 +85,21 @@ function titleTo(r: { rating_key?: string | null; library_id?: string | null; me
   }
 }
 
+const health = useHealth()
 const needs = computed<Need[]>(() => {
   const n = data.value?.needs_you
   if (!n) return []
   const out: Need[] = []
+  const key = health.items.value.find(i => i.id === 'tmdb-key')
+  if (key) out.push({ key: key.id, tone: 'warning', title: key.title, text: key.text, action: 'Add a key', to: key.to! })
   for (const l of n.should_have_overlays) {
     out.push({
       key: `ov-${l.server_id}-${l.library_id}`, tone: 'warning',
       title: `${plural(l.count, 'title')} in ${l.name} should have overlays`,
-      text: 'Their poster plan adds overlays, but none are drawn yet.',
-      action: 'Review and fix', to: libraryTo(l, { view: 'list', overlays: 'missing' }),
+      text: l.drawing
+        ? `Simposter is drawing overlays now (${plural(l.drawing, 'title')} to go). Follow it in the activity list at the top.`
+        : 'Their poster plan adds overlays, but none are drawn yet.',
+      action: l.drawing ? 'See the list' : 'Review and fix', to: libraryTo(l, { view: 'list', overlays: 'missing' }),
     })
   }
   if (n.failed_sends) {
@@ -135,6 +141,7 @@ const markBroken = (id: number) => { broken.value = new Set(broken.value).add(id
 watch(onboardingJustSaved, () => { load(); loadTasks() })
 
 onMounted(async () => {
+  void health.refresh()
   if (!settings.loaded.value) await settings.load().catch(() => {})
   load()
   loadTasks()

@@ -123,7 +123,7 @@ watch(usesMediux, async on => {
 
       <template v-if="!designOnly">
       <p v-if="planTouchesExisting(st.plan)" class="ob-info-box">
-        This plan also changes the posters of titles you already have, after setup, on every server.
+        This plan also changes the posters of titles you already have, after setup{{ s.connected.value.length > 1 ? ', on every server' : '' }}.
         You're asked to confirm before that's saved.
       </p>
       <p v-else-if="st.plan === 'design'" class="ob-hint-text">New titles get a poster by themselves. The posters you have now are left alone.</p>
@@ -138,7 +138,7 @@ watch(usesMediux, async on => {
       </template>
 
       <div>
-        <label class="ob-label" for="ob-design">{{ designOnly ? 'Design' : 'Design (also fills MediUX gaps)' }}</label>
+        <label class="ob-label" for="ob-design">{{ !designOnly && (st.plan === 'mediux' || st.plan === 'mediux_overlay') ? 'Design (also fills MediUX gaps)' : 'Design' }}</label>
         <select id="ob-design" v-model="st.presetId" class="ob-input ps-select">
           <option v-for="p in presets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
           <option v-if="!presets.length" value="">No designs yet</option>

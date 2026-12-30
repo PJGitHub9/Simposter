@@ -361,7 +361,7 @@ const loadKometaPresets = async () => {
       presets.value = data.kometa?.presets || []
     }
   } catch (e) {
-    console.error('[KometaCreatorPane] Failed to load presets:', e)
+    console.error('[KometaCreatorPane] Failed to load designs:', e)
   } finally {
     presetService.loading.value = false
   }
@@ -410,6 +410,8 @@ const applyPresetOptions = (o: Record<string, any>) => {
 
   textOverlayEnabled.value = !!o.text_overlay_enabled
   customText.value = typeof o.custom_text === 'string' ? o.custom_text : ''
+  // The starter design's placeholder: never sent as is, the collection's own name goes there.
+  if (customText.value.trim().toLowerCase() === 'collection name' && props.movie.title) customText.value = props.movie.title
   fontFamily.value = typeof o.font_family === 'string' ? o.font_family : 'Arial'
   fontSize.value = Number(o.font_size) || 150
   textColor.value = typeof o.text_color === 'string' ? o.text_color : '#ffffff'
@@ -431,7 +433,7 @@ const slugify = (raw: string) => raw.trim().replace(/\s+/g, '-').replace(/[^a-zA
 const saveCurrentPreset = async () => {
   await presetService.savePreset(optionsPayload.value)
   if (!presetService.error.value) {
-    success('Preset saved!')
+    success('Design saved!')
   } else {
     notifyError(`Failed to save: ${presetService.error.value}`)
   }
@@ -442,11 +444,11 @@ const saveAsNewPreset = async () => {
   const slug = slugify(newPresetId.value)
   if (!slug) return
   if (slug !== newPresetId.value.trim()) {
-    notifyInfo(`Preset id sanitized to "${slug}"`)
+    notifyInfo(`Design id sanitized to "${slug}"`)
   }
   await presetService.savePresetAs(slug, optionsPayload.value)
   if (!presetService.error.value) {
-    success('Preset saved!')
+    success('Design saved!')
   } else {
     notifyError(`Failed to save: ${presetService.error.value}`)
   }
@@ -781,28 +783,28 @@ onMounted(async () => {
         <!-- Preset -->
         <div class="acc-section">
           <button class="acc-header" @click="toggleSection('preset')">
-            <span>Preset</span>
+            <span>Design</span>
             <svg class="acc-chevron" :class="{ open: sectionOpen.preset }" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9" /></svg>
           </button>
           <div v-show="sectionOpen.preset" class="acc-body">
             <div class="preset-row">
               <label class="field-label preset-select">
-                Preset
+                Design
                 <select v-model="selectedPreset">
                   <option v-if="presetLoading">Loading…</option>
-                  <option v-if="!presets.length" value="">No presets yet</option>
+                  <option v-if="!presets.length" value="">No designs yet</option>
                   <option v-for="p in presets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
                 </select>
               </label>
-              <button class="reload-preset-btn" title="Reload preset values" @click="reloadPreset">
+              <button class="reload-preset-btn" title="Reload design values" @click="reloadPreset">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10" /><polyline points="1 20 1 14 7 14" /><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" /></svg>
               </button>
-              <button class="save-preset-btn" title="Save current settings to preset" :disabled="!selectedPreset" @click="saveCurrentPreset">
+              <button class="save-preset-btn" title="Save current settings to design" :disabled="!selectedPreset" @click="saveCurrentPreset">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" /><polyline points="17 21 17 13 7 13 7 21" /><polyline points="7 3 7 8 15 8" /></svg>
               </button>
             </div>
             <div class="preset-row new-preset-row">
-              <input v-model="newPresetId" type="text" placeholder="New preset id" class="new-preset-input" />
+              <input v-model="newPresetId" type="text" placeholder="New design id" class="new-preset-input" />
               <button class="save-preset-btn wide" @click="saveAsNewPreset">Save As</button>
             </div>
           </div>

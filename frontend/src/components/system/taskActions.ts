@@ -59,20 +59,8 @@ export async function runTask(t: Task, o: RunOptions = {}): Promise<boolean> {
   const activity = useActivity()
   switch (t.kind) {
     case 'sync': {
-      // Each request answers when its library is scanned, so don't wait here.
-      const calls = d.calls as { server_id: string; library_id: string | null; media_type?: string; library_name?: string }[]
-      void (async () => {
-        for (const c of calls) {
-          const q = new URLSearchParams()
-          if (c.library_id) q.set('library_id', c.library_id)
-          if (c.server_id === 'plex-1') await call(`/api/scan-library?${q}`)
-          else {
-            q.set('media_type', c.media_type || 'movie')
-            q.set('library_name', c.library_name || c.library_id || '')
-            await call(`/api/media-server/${encodeURIComponent(c.server_id)}/scan?${q}`)
-          }
-        }
-      })().catch(e => activity.track('Library sync', Promise.reject(e)).catch(() => {}))
+      // The server goes through the libraries itself, whether or not the page stays open.
+      await call('/api/system/tasks/library-sync/run')
       break
     }
     case 'overlay':

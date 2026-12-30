@@ -160,7 +160,7 @@ def test_batch_preview_is_the_first_episodes_card_and_sends_nothing():
     assert _jpeg(base64.b64decode(d["image_base64"])).size == (2000, 1125)
     assert sent == []
     d = c.post("/api/title-cards/batch-preview", json={"server_id": "jf", "library_id": "L", "tmdb_id": 77, "preset_id": "nope"}).json()
-    assert d == {"error": "Title card preset not found"}
+    assert d == {"error": "Title card design not found"}
     title_cards._able_copies = lambda *a: ("g1", copies, [])
     assert "none of them has this show" in c.post("/api/title-cards/batch-preview", json={
         "server_id": "jf", "library_id": "L", "tmdb_id": 77, "preset_id": "tc"}).json()["error"]
@@ -194,7 +194,7 @@ def test_title_card_text_shows_with_its_shadow():
 
 
 def test_preview_ignores_season_options_for_title_cards():
-    """Every preset gets default season options at startup ({season} text, no
+    """Every design gets default season options at startup ({season} text, no
     logo). A title card preview with a season_text must not switch to them."""
     import json
     import backend.api.preview as pv

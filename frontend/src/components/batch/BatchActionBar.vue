@@ -38,10 +38,10 @@ useBottomBar(bar)
     <button type="button" class="bb-link muted" @click="emit('clear')">Clear</button>
     <span class="bb-sep" aria-hidden="true"></span>
     <template v-if="mode === 'create'">
-      <span class="bb-preset">Preset: <b>{{ presetName || 'none picked' }}</b></span>
+      <span class="bb-preset">Design: <b>{{ presetName || 'none picked' }}</b></span>
       <button type="button" class="bb-ghost" @click="emit('settings')">Change settings</button>
       <button type="button" class="bb-primary" :class="{ busy: processing }" :disabled="!canProcess" :title="processing ? progress : undefined" @click="emit('process')">
-        {{ processing ? (progress || 'Processing…') : `Process ${count} ${countNoun}` }}
+        {{ processing ? (progress || 'Processing…') : `Make posters for ${count} ${countNoun}` }}
       </button>
     </template>
     <template v-else-if="mode === 'cards'">

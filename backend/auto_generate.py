@@ -55,10 +55,10 @@ def _rule_preset(rating_key: str, library_id: str, is_tv: bool, template_id: str
         from . import design_preset
         found = design_preset.for_title("plex-1", rating_key, library_id, is_tv)
         if found and found.get("source") == "rule":
-            logger.info("[AUTO_GEN] %s: using the rule's preset %s", rating_key, found["preset_id"])
+            logger.info("[AUTO_GEN] %s: using the rule's design %s", rating_key, found["preset_id"])
             return found["template_id"], found["preset_id"]
     except Exception as e:
-        logger.debug("[AUTO_GEN] Rule preset lookup failed for %s: %s", rating_key, e)
+        logger.debug("[AUTO_GEN] Rule design lookup failed for %s: %s", rating_key, e)
     return template_id, preset_id
 
 
@@ -754,7 +754,7 @@ def _overlay_only_new_item(server_id: str, library_id: str, media_type: str, ite
                                               server_id, library_id, str(rating_key), last_resort=came_with)
     if not preset_info or not preset_info.get("preset_id"):
         results["skipped"] += 1
-        logger.info("[AUTO_GEN] %s on %s is overlay-only but no preset is known for it; nothing sent", title, server_id)
+        logger.info("[AUTO_GEN] %s on %s is overlay-only but no design is known for it; nothing sent", title, server_id)
         return
     res = overlay_only.apply_for_title(server_id, rating_key, library_id, media_type == "tv",
                                        preset_info.get("template_id") or "uniformlogo", preset_info["preset_id"],

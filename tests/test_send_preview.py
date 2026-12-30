@@ -52,8 +52,8 @@ def test_send_without_a_design_preset():
     r = preview("send")
     assert r["by"]["1"]["group"] == "skip" and "AURA" in r["by"]["1"]["reason"]
     assert r["by"]["2"]["group"] == "check"
-    assert r["by"]["3"]["group"] == "skip"  # no overlay preset known
-    assert r["by"]["4"]["group"] == "skip" and "design preset" in r["by"]["4"]["reason"]
+    assert r["by"]["3"]["group"] == "skip"  # no overlay design known
+    assert r["by"]["4"]["group"] == "skip" and "design" in r["by"]["4"]["reason"]
     assert [c["rating_key"] for c in r["calls"]] == ["2"]
     assert [s["id"] for s in r["servers"]] == ["plex-1"]
 

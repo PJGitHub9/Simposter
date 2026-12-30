@@ -31,7 +31,7 @@ flowchart TD
   F -- not found --> FG{Group has other servers?}
   FG -- yes --> F2[Try the group's Jellyfin/Emby/Silo libraries]
   FG -- no --> X[Logged as not found]
-  F -- found --> PR[Pick the preset:<br/>rule, URL, library]
+  F -- found --> PR[Pick the design:<br/>rule, URL, library]
   F2 -- found --> PR
   PR --> G[Poster plan gate]
 ```
@@ -40,7 +40,7 @@ flowchart TD
 - **Per-library webhooks** (`?group_id=`) look the title up in that group's libraries, Plex first. An [older webhook](../automation/webhooks.md#older-webhooks) with no library waits for the library webhooks and runs only if none of them holds the title.
 - **The webhook secret**, when set, is checked before anything else.
 - **Send webhook posters to your media servers** (Settings → Automation) off: webhooks make and save the poster but send nothing.
-- A **Server's poster + overlays** title gets its overlays from the preset chosen as in [The plan box](../guide/poster-plans.md#the-plan-box); the webhook's own preset is used only when no other is known.
+- A **Server's poster + overlays** title gets its overlays from the design chosen as in [The plan box](../guide/poster-plans.md#the-plan-box); the webhook's own design is used only when no other is known.
 
 ## Library scans
 
@@ -66,8 +66,8 @@ Batch Edit asks the same gate for each ticked title, with one difference:
 
 | Plan | Batch Edit does |
 |---|---|
-| Simposter design | Renders it with the preset you picked |
-| Server's poster + overlays | Draws that preset's overlays on the clean copy, to the servers you ticked |
+| Simposter design | Renders it with the design you picked |
+| Server's poster + overlays | Draws that design's overlays on the clean copy, to the servers you ticked |
 | Don't touch, MediUX, a followed MediUX set | Skipped, unless you tick **Include titles kept as the server's poster or from MediUX** |
 | Collections | Never touched |
 
@@ -87,13 +87,13 @@ When the gate says **Simposter design**, the title goes through these steps.
 
 ```mermaid
 flowchart TD
-  A[Simposter design] --> P1{A matching Simposter design<br/>rule names a preset?}
-  P1 -- yes --> OK[That preset]
-  P1 -- no --> P2{An older webhook's address<br/>names a preset that still exists?}
+  A[Simposter design] --> P1{A matching Simposter design<br/>rule names a design?}
+  P1 -- yes --> OK[That design]
+  P1 -- no --> P2{An older webhook's address<br/>names a design that still exists?}
   P2 -- yes --> OK
-  P2 -- no --> P3{The library has<br/>a design preset?}
+  P2 -- no --> P3{The library has<br/>a design?}
   P3 -- yes --> OK
-  P3 -- no --> X1[No poster;<br/>the log says to set a design preset]
+  P3 -- no --> X1[No poster;<br/>the log says to set a design]
   OK --> PO{Library sends posters?}
   PO -- no --> EX[Only backdrop / thumb art]
   PO -- yes --> RS{Already has a poster<br/>and the setting is Resend?}
@@ -104,19 +104,19 @@ flowchart TD
 
 ### Resend or render fresh?
 
-**Items that already have a poster: Resend** (the default for new installs) re-uploads the saved poster untouched, but only when that's still what the preset would make. Otherwise it renders fresh:
+**Items that already have a poster: Resend** (the default for new installs) re-uploads the saved poster untouched, but only when that's still what the design would make. Otherwise it renders fresh:
 
 | The saved poster is rendered fresh instead when... |
 |---|
-| the preset draws **overlays** (ratings, resolution and file details may have changed) |
-| it was made with **another preset**, or with a **fallback** preset |
-| the preset was **edited** after it was made |
+| the design draws **overlays** (ratings, resolution and file details may have changed) |
+| it was made with **another design**, or with a **fallback** design |
+| the design was **edited** after it was made |
 | it's an **overlay-only** copy of another app's poster |
 | there's **no record** of what it was rendered with |
 
 The resend shortcut is for Plex items; the same saved poster then goes to the group's other servers. A title found only on Jellyfin, Emby or Silo is rendered fresh.
 
-**Reuse a recent poster for (days)** is the same idea for a title the server re-added under a new id; it never applies to a preset with overlays.
+**Reuse a recent poster for (days)** is the same idea for a title the server re-added under a new id; it never applies to a design with overlays.
 
 ### Picking the art and the fallbacks
 
@@ -124,24 +124,24 @@ The resend shortcut is for Plex items; the same saved poster then goes to the gr
 flowchart TD
     A{"Imported poster for this title?<br/>(Poster Import)"} -- yes --> L
     A -- no --> B["Collect candidates<br/>sources in your order: TMDb, TVDB, Fanart.tv, MediUX<br/>MediUX sets sorted by your creator ranking"]
-    B --> C{"A poster matches the<br/>preset's filter?<br/>(Textless / Text / All)"}
+    B --> C{"A poster matches the<br/>design's filter?<br/>(Textless / Text / All)"}
     C -- yes --> L
     C -- no --> F{"Poster fallback"}
     F -- Skip --> X(["Nothing sent"])
-    F -- Continue --> F1["Same preset,<br/>first poster of any kind"] --> L
-    F -- Use another preset --> F2["Switch to the fallback preset,<br/>first poster of any kind"] --> L
-    L{"Logo found?<br/>(by the preset's logo style)"} -- yes --> S
-    L -- no --> W{"Preset wants a logo,<br/>and the poster step didn't<br/>switch presets?"}
+    F -- Continue --> F1["Same design,<br/>first poster of any kind"] --> L
+    F -- Use another design --> F2["Switch to the fallback design,<br/>first poster of any kind"] --> L
+    L{"Logo found?<br/>(by the design's logo style)"} -- yes --> S
+    L -- no --> W{"Design wants a logo,<br/>and the poster step didn't<br/>switch designs?"}
     W -- no --> S
     W -- yes --> G{"Logo fallback"}
     G -- Skip --> X
     G -- Continue --> S
-    G -- Use another preset --> G1["Switch to the fallback preset,<br/>pick the poster again with its filter"] --> S
+    G -- Use another design --> G1["Switch to the fallback design,<br/>pick the poster again with its filter"] --> S
     S(["Render and send"]) -.-> R["Into the retry queue if a fallback was used,<br/>a wanted logo was missing, or a better-ranked<br/>MediUX creator could still post a set"]
 ```
 
 - **MediUX posters always have text**, so a textless filter never picks one.
-- **A fallback preset** keeps the first preset's overlays unless that preset's *use current overlays on fallback poster* is off.
+- **A fallback design** keeps the first design's overlays unless that design's *use current overlays on fallback poster* is off.
 - **No TMDb key**: the designers can still use the server's own backdrop and logo.
 
 ### Sending and afterwards
@@ -164,11 +164,11 @@ flowchart LR
 
 ### The retry queue
 
-A poster that couldn't follow its preset goes into the retry queue instead of staying a compromise forever. It needs **Retry until the preset can be met** on (Settings → Automation).
+A poster that couldn't follow its design goes into the retry queue instead of staying a compromise forever. It needs **Retry until the design can be met** on (Settings → Automation).
 
 | Goes in when | Example |
 |---|---|
-| A poster fallback switched presets | No textless poster, so the fallback preset was used |
+| A poster fallback switched designs | No textless poster, so the fallback design was used |
 | A logo fallback was used, or a wanted logo was missing | No clearlogo yet |
 | A better-ranked MediUX creator could still post a set | The poster came from your #3 creator |
 | A poster you queued by hand is waiting for a textless poster | **Add to Retry Queue** in the editor |
@@ -182,7 +182,7 @@ flowchart TD
   G -- no --> X2[Removed:<br/>its plan changed]
   G -- yes --> W{Only waiting for a<br/>better MediUX creator?}
   W -- "yes, none yet" --> X3[Checked cheaply, no render,<br/>no attempt counted]
-  W -- "no, or one posted" --> R[Render again with the same preset]
+  W -- "no, or one posted" --> R[Render again with the same design]
   R --> I{Ideal result now?}
   I -- yes --> S[Sent, removed from the queue]
   I -- no --> K[Nothing sent, attempt counted,<br/>stays queued]
@@ -195,10 +195,10 @@ A retry only sends when the result is **ideal**: it never replaces a poster with
 
 | What happened | What Simposter does |
 |---|---|
-| **Radarr upgrades a movie** | The upgrade's webhook goes down the normal [trigger](triggers.md) path. With Resend, a preset with overlays renders fresh, since resolution, codecs and audio may have changed; a preset without overlays re-uploads the saved poster. |
+| **Radarr upgrades a movie** | The upgrade's webhook goes down the normal [trigger](triggers.md) path. With Resend, a design with overlays renders fresh, since resolution, codecs and audio may have changed; a design without overlays re-uploads the saved poster. |
 | **Sonarr upgrades an episode** | Only that season is redone. A followed MediUX title card is sent again (a couple of minutes after the import, and once more 15 minutes later), since the server can drop it. |
 | **Jellyfin/Emby gets a new item for the upgraded file** | Simposter looks for the new item for about 40 minutes and sends the poster when it shows up; that server's next scan also delivers it. |
-| **The server re-adds a title under a new id** | **Reuse a recent poster for (days)** sends the poster made for the old id, unless the preset draws overlays. |
+| **The server re-adds a title under a new id** | **Reuse a recent poster for (days)** sends the poster made for the old id, unless the design draws overlays. |
 | **Backdrop, thumb art** | Not sent again: each title gets its extras once. |
 
 ### Posters changed on the server

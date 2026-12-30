@@ -74,7 +74,7 @@ const lines = computed<Line[]>(() => {
       done: !!settings.scheduler.value.enabled, action: 'Tasks', to: '/system/tasks' },
     { id: 'refresh', title: 'Daily overlay refresh', text: 'Redraws overlays whose ratings or badges changed.',
       done: groups.some(g => g.overlayRefresh?.enabled), action: 'Tasks', to: '/system/tasks' },
-    { id: 'labels', title: 'Labels and logos on send', text: 'Label sent titles in Plex, and choose whether logos are sent too.',
+    { id: 'labels', title: 'Labels and logos on send', text: settings.plexActive.value ? 'Label sent titles in Plex, and choose whether logos are sent too.' : 'Choose whether logos are sent with posters.',
       done: !!(auto.labelToAdd || settings.plex.value.sendLogosToPlex), action: 'Automation', to: '/settings?tab=automation' },
     { id: 'timezone', title: 'Timezone', text: `Schedules and dates use ${settings.timezone.value || 'UTC'}.`,
       done: !!settings.timezone.value, action: 'General', to: '/settings?tab=general' },
@@ -83,7 +83,7 @@ const lines = computed<Line[]>(() => {
   ]
 })
 
-const shown = computed(() => lines.value.filter(l => l.done !== null && !flag.value?.hidden.includes(l.id)))
+const shown = computed(() => lines.value.filter(l => l.done !== null && (l.id !== 'kometa' || settings.plexActive.value) && !flag.value?.hidden.includes(l.id)))
 const open = computed(() => shown.value.filter(l => !l.done).length)
 const visible = computed(() => !!flag.value && !flag.value.off && settings.loaded.value && open.value > 0)
 

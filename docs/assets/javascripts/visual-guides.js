@@ -278,7 +278,7 @@
           el("strong", { text: "Overlays → Starter overlays" }),
           document.createTextNode(", find it and press "),
           el("strong", { text: "Add" }),
-          document.createTextNode(", then tick it in a preset.")
+          document.createTextNode(", then tick it in a design.")
         ])
       ])
     ]);

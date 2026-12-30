@@ -1,5 +1,5 @@
 # backend/api/mdblist.py
-"""MDBList key test (Settings → Ratings & Lists). Ratings and lists themselves are
+"""MDBList key test (Settings → Sources). Ratings and lists themselves are
 fetched by backend/mdblist_client.py when overlays need them."""
 from fastapi import APIRouter
 

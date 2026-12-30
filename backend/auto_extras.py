@@ -240,7 +240,7 @@ def _send_cards(server_id: str, rating_key: str, library_id: Optional[str], pres
     elif poster_mode.gate(server_id, rating_key, library_id, True) != "full":
         return {"skipped": "not Simposter design"}
     if not set_fallbacks.card_preset(server_id, library_id, preset_id):
-        return {"skipped": "no title card preset"}
+        return {"skipped": "no title card design"}
     ids = tc.tmdb_ids_for_show(rating_key=rating_key, server_id=server_id)
     if not ids:
         return {"skipped": "show not in the cache"}

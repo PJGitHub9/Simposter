@@ -643,7 +643,7 @@ def apply_entry(entry: Dict[str, Any], gid: str, media_type: str, mode: str,
                 sent.append(c["server_id"])
             except Exception as e:
                 errors.append(f"{c['server_id']}: {e}")
-        return _result(sent, errors, "uploaded as-is (collections can't use a preset)")
+        return _result(sent, errors, "uploaded as-is (collections can't use a design)")
 
     for idx in images:
         url = entry["url"] if idx is None else entry["seasons"][idx]
@@ -708,7 +708,7 @@ def apply_entry(entry: Dict[str, Any], gid: str, media_type: str, mode: str,
     status = result.get("status") if isinstance(result, dict) else "ok"
     if status in ("error", "failed"):
         return {"status": "error", "message": "; ".join(errors + [str(result.get("error") or "render failed")])}
-    return _result([c["server_id"] for c in copies], errors, f"rendered with preset {preset_id}")
+    return _result([c["server_id"] for c in copies], errors, f"rendered with design {preset_id}")
 
 
 def _result(sent: List[str], errors: List[str], what: str) -> Dict[str, Any]:

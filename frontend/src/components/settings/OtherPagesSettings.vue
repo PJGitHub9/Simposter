@@ -125,7 +125,7 @@ const rows = computed<Row[]>(() => {
   if (serverless.value || settings.posterApiEnabledSaved.value) {
     out.push({
       name: 'Poster API',
-      what: 'Default presets, wait time and pinned posters for other apps requesting posters.',
+      what: 'Default designs, wait time and pinned posters for other apps requesting posters.',
       value: 'On',
       to: { name: 'poster-api' },
       linkText: 'Poster API',

@@ -198,10 +198,10 @@ def _season(g: Dict[str, Any], rule: Optional[Dict[str, Any]], design: Optional[
         out.update(template_id=t or "uniformlogo", preset_id=p)
     elif design:
         if p:
-            logger.warning("[PIECES] Season preset %s no longer exists; using the design preset", p)
+            logger.warning("[PIECES] Season design %s no longer exists; using the design", p)
         out.update(template_id=design["template_id"], preset_id=design["preset_id"])
     else:
-        logger.info("[PIECES] Season posters are set to Simposter design but there's no preset; "
+        logger.info("[PIECES] Season posters are set to Simposter design but there's no design; "
                     "treating them like the show poster")
         out["source"] = "series"
     return out
@@ -542,7 +542,7 @@ def title_pieces(server_id: Optional[str], rating_key: str, library_id: Optional
                 preset = ov["card_preset_id"] or cfg["card_preset_id"]
                 server_poster = mode in ("leave_alone", "overlay_only")
                 if want and not preset:
-                    text, note = "Not sent", "No title card preset is set."
+                    text, note = "Not sent", "No title card design is set."
                 elif want and (mode == "full" or (server_poster and ov["cards"])):
                     from .title_cards import TITLECARD_TEMPLATE
                     text = f"Simposter design: {_pname(TITLECARD_TEMPLATE, preset)}"
@@ -550,7 +550,7 @@ def title_pieces(server_id: Optional[str], rating_key: str, library_id: Optional
                     text = "Not sent"
                     if want and server_poster:
                         note = ("The library's title cards go with a Simposter design poster. "
-                                "A rule can set Title cards to Make them with a preset.")
+                                "A rule can set Title cards to Make them with a design.")
             if ov["cards"] is None and text == "Not sent" and not mediux and mode != "leave_alone":
                 card_overlays = _group(sid, lib, "tv").get("titleCardOverlayPresetId") or None
             if card_overlays:

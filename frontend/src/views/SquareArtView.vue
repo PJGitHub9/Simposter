@@ -177,7 +177,7 @@ onMounted(() => {
         <option value="has_square_art">In Plex</option>
         <option value="missing">Missing</option>
       </select>
-      <select aria-label="Label" v-model="filterLabel" class="toolbar-select">
+      <select v-if="allLabels.length || filterLabel" aria-label="Label" v-model="filterLabel" class="toolbar-select">
         <option value="">All labels</option>
         <option v-for="label in allLabels" :key="label" :value="label">{{ label }}</option>
       </select>
@@ -214,7 +214,7 @@ onMounted(() => {
 
     <template v-else>
       <div class="section-note">
-        Square art for Plex. Click a title to make or replace it with its preset, then send it or save it to disk.
+        Square art for Plex. Click a title to make or replace it with its design, then send it or save it to disk.
       </div>
 
       <div v-if="loading" class="state-msg">Loading…</div>

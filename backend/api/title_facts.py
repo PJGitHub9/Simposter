@@ -87,6 +87,22 @@ def _options_json(server_id: str, rating_key: str) -> Optional[str]:
     return rows[0]["options_json"] if rows else None
 
 
+def with_shared(facts: Dict[str, Any], names) -> Dict[str, Any]:
+    """Silo keeps one set of art per title for all its libraries: name the
+    other libraries, and when the last send went through one of them, show that
+    send here too ("Not sent" would be wrong: the poster is on this copy)."""
+    shared = db.get_silo_shared_libraries(facts["server_id"], facts["rating_key"])
+    facts["shares_with"] = [s["name"] for s in shared]
+    facts["sent_via"] = None
+    for s in shared:
+        other = facts_for(facts["server_id"], s["rating_key"], names)
+        if other["sent"] and (not facts["sent"] or (other["sent"]["at"] or "") > (facts["sent"]["at"] or "")):
+            for k in ("sent", "tracked", "changed_at", "overlays"):
+                facts[k] = other[k]
+            facts["sent_via"] = s["name"]
+    return facts
+
+
 @router.get("/title-facts")
 def api_title_facts(copy: List[str] = Query(default=[])):
     names = library_list._Names()
@@ -94,5 +110,5 @@ def api_title_facts(copy: List[str] = Query(default=[])):
     for c in copy[:MAX_COPIES]:
         server_id, sep, rating_key = c.partition(":")
         if sep and server_id and rating_key:
-            out.append(facts_for(server_id, rating_key, names))
+            out.append(with_shared(facts_for(server_id, rating_key, names), names))
     return {"copies": out}

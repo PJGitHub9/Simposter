@@ -4,6 +4,7 @@ import PresetRefreshPrompt from '@/components/presets/PresetRefreshPrompt.vue'
 import { candidateThumb, mediuxDisplayUrl } from '@/services/mediuxImage'
 import { usePresetRefreshPrompt } from '@/composables/usePresetRefreshPrompt'
 import { presetOverlayLists, type PresetOverlayLists } from '@/services/presetOverlayLists'
+import { planDesign } from '@/services/planDesign'
 import { computed, onBeforeUnmount, onMounted, ref, watch, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
 import type { MovieInput } from '../../services/types'
@@ -1085,14 +1086,26 @@ const loadGlobalFallbackSettings = async () => {
   }
 }
 
+// Open with the design the title's plan uses, not the one used last.
+let planDesignSet = false
+async function usePlanDesign() {
+  const d = await planDesign(props.movie, true)
+  planDesignSet = !!d
+  if (!d) return
+  selectedTemplate.value = d.template_id
+  selectedPreset.value = d.preset_id
+}
+
 const loadEditorState = () => {
   try {
     const saved = localStorage.getItem(EDITOR_STATE_KEY)
     if (!saved) return
     const state = JSON.parse(saved)
-    if (state.options) Object.assign(options.value, state.options)
-    if (state.selectedTemplate) selectedTemplate.value = state.selectedTemplate
-    if (state.selectedPreset) selectedPreset.value = state.selectedPreset
+    if (!planDesignSet) {
+      if (state.options) Object.assign(options.value, state.options)
+      if (state.selectedTemplate) selectedTemplate.value = state.selectedTemplate
+      if (state.selectedPreset) selectedPreset.value = state.selectedPreset
+    }
     if (state.posterFilter) posterFilter.value = state.posterFilter
   // Only restore language filters if they're not set to default 'all' (prefer global settings)
   if (state.posterLanguageFilter && state.posterLanguageFilter !== 'all') posterLanguageFilter.value = state.posterLanguageFilter
@@ -1395,13 +1408,13 @@ const reloadPreset = async () => {
     applyPresetOptions(selectedPreset.value)
     applyPosterFilter()
     applyLogoPreference()
-    success('Preset reloaded!')
+    success('Design reloaded!')
   }
 }
 
 const saveCurrentPreset = async () => {
   if (!selectedTemplate.value || !selectedPreset.value) {
-    notifyError('Please select a template and preset')
+    notifyError('Please select a template and design')
     return
   }
 
@@ -1485,7 +1498,7 @@ const saveCurrentPreset = async () => {
           })
         })
         if (!res.ok) throw new Error(`API error ${res.status}`)
-        success('Season preset saved!')
+        success('Season design saved!')
         await presetService.load()
         await offerPresetRefresh(beforeOverlays)
       } catch (e) {
@@ -1496,7 +1509,7 @@ const saveCurrentPreset = async () => {
     // Save to regular options_json
     await presetService.savePreset(backendOptions)
     if (!presetService.error.value) {
-      success('Preset saved!')
+      success('Design saved!')
       await offerPresetRefresh(beforeOverlays)
     } else {
       notifyError(`Failed to save: ${presetService.error.value}`)
@@ -1506,7 +1519,7 @@ const saveCurrentPreset = async () => {
 
 const saveAsNewPreset = async () => {
   if (!newPresetId.value.trim()) {
-    notifyError('Enter a preset id to save as')
+    notifyError('Enter a design id to save as')
     return
   }
 
@@ -1515,11 +1528,11 @@ const saveAsNewPreset = async () => {
   // doesn't silently succeed on save but then fail every subsequent preview/render.
   const slugified = newPresetId.value.trim().replace(/\s+/g, '-').replace(/[^a-zA-Z0-9_-]/g, '')
   if (!slugified) {
-    notifyError('Preset id must contain letters, numbers, hyphens, or underscores')
+    notifyError('Design id must contain letters, numbers, hyphens, or underscores')
     return
   }
   if (slugified !== newPresetId.value.trim()) {
-    notifyInfo(`Preset id can't contain spaces or special characters — saving as "${slugified}"`)
+    notifyInfo(`Design id can't contain spaces or special characters — saving as "${slugified}"`)
   }
 
   const backendOptions = {
@@ -1597,8 +1610,8 @@ const saveAsNewPreset = async () => {
     selectedPreset.value = slugified
     success(
       selectedPosterType.value === 'season'
-        ? 'Preset saved as new! (series settings copied from the current preset, season settings from this season)'
-        : 'Preset saved as new!'
+        ? 'Design saved as new! (series settings copied from the current design, season settings from this season)'
+        : 'Design saved as new!'
     )
     newPresetId.value = ''
   } else {
@@ -2354,7 +2367,11 @@ const renderAllSelectedSeasons = async () => {
 
 
 const doSave = async () => {
-  if (isApiMode.value || !bgUrl.value) return
+  if (isApiMode.value) return
+  if (!bgUrl.value) {
+    notifyError('No image is picked. Pick one under Image, or enter an image address.')
+    return
+  }
 
   // Flush the currently-focused season/series' live UI state into settingsCache
   // before reading from it below -- without this, if you're saving the season
@@ -3034,7 +3051,11 @@ function refreshCurrentPoster() {
 
 const doSend = async () => {
   if (overlayOnly.value) return doOverlayOnlySend()
-  if (isApiMode.value || !bgUrl.value) return
+  if (isApiMode.value) return
+  if (!bgUrl.value) {
+    notifyError('No image is picked. Pick one under Image, or enter an image address.')
+    return
+  }
 
   // Every selected season/series on a non-Plex-sourced show needs the
   // multi-server send path, no matter how many are selected -- the
@@ -3696,7 +3717,7 @@ watch(
       fetchLabels(),
       fetchExistingPoster(),
       fetchExistingLogo(),
-      presetService.load(),
+      usePlanDesign().then(() => presetService.load()),
     ])
     if (props.movie.key !== key) return
     ensurePosterSelected() // Ensure series poster is selected after existing poster loads
@@ -4039,20 +4060,20 @@ watch(tmdbId, () => {
         <div class="preset-bar">
           <div class="preset-row">
             <label class="field-label preset-select">
-              Preset
+              Design
               <select v-model="selectedPreset">
                 <option v-if="presetLoading">Loading…</option>
                 <option v-for="p in presets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
               </select>
             </label>
-            <button class="reload-preset-btn" @click="reloadPreset" title="Reload preset values">
+            <button class="reload-preset-btn" @click="reloadPreset" title="Reload design values">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <polyline points="23 4 23 10 17 10" />
                 <polyline points="1 20 1 14 7 14" />
                 <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
               </svg>
             </button>
-            <button class="save-preset-btn" @click="saveCurrentPreset" title="Save current settings to preset">
+            <button class="save-preset-btn" @click="saveCurrentPreset" title="Save current settings to design">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
                 <polyline points="17 21 17 13 7 13 7 21"/>
@@ -4061,8 +4082,8 @@ watch(tmdbId, () => {
             </button>
           </div>
           <div v-if="!overlayOnly" class="preset-row new-preset-row">
-            <input v-model="newPresetId" type="text" placeholder="New preset id" class="new-preset-input" />
-            <button class="save-preset-btn wide" @click="saveAsNewPreset" title="Save as a new preset">Save As</button>
+            <input v-model="newPresetId" type="text" placeholder="New design id" class="new-preset-input" />
+            <button class="save-preset-btn wide" @click="saveAsNewPreset" title="Save as a new design">Save As</button>
           </div>
         </div>
 
@@ -4204,7 +4225,7 @@ watch(tmdbId, () => {
               </div>
             </div>
             <div class="bg-adjust-note">
-              Zoom and pan apply to this backdrop only and are not saved to presets.
+              Zoom and pan apply to this backdrop only and are not saved to designs.
               <button v-if="bgZoom !== 100 || bgShiftX !== 0" type="button" class="bg-adjust-reset" @click="resetBgAdjust">Reset</button>
             </div>
             </template>
@@ -4530,7 +4551,7 @@ watch(tmdbId, () => {
               <input v-model.number="options.subjectMaxHidden" type="range" min="0" max="100" step="5" />
               <div class="field-hint">When the subject would hide more of any line of the logo, the whole logo is drawn in front instead.</div>
             </div>
-              <div v-if="cutoutInstalled === false" class="field-hint">Needs the subject cut-out add-on: Settings &gt; Advanced &gt; Title behind the subject. Until then the poster renders as usual.</div>
+              <div v-if="cutoutInstalled === false" class="field-hint">Needs the subject cut-out add-on: Settings &gt; General &gt; Title behind the subject. Until then the poster renders as usual.</div>
               <div v-else class="field-hint">The main subject of the art (a person, a car) is drawn in front. Art with no clear subject renders as usual.</div>
           </EditorCard>
         </div>
@@ -4570,7 +4591,7 @@ watch(tmdbId, () => {
               <input v-model.number="options.subjectMaxHidden" type="range" min="0" max="100" step="5" />
               <div class="field-hint">When the subject would hide more of any line of the text, the whole text is drawn in front instead.</div>
             </div>
-                <div v-if="cutoutInstalled === false" class="field-hint">Needs the subject cut-out add-on: Settings &gt; Advanced &gt; Title behind the subject. Until then the poster renders as usual.</div>
+                <div v-if="cutoutInstalled === false" class="field-hint">Needs the subject cut-out add-on: Settings &gt; General &gt; Title behind the subject. Until then the poster renders as usual.</div>
                 <div v-else class="field-hint">The main subject of the art (a person, a car) is drawn in front. Art with no clear subject renders as usual.</div>
             </EditorCard>
             <EditorCard v-if="isUniformLogo" title="Text box" :default-open="true" :summary="`${textBox.maxW}×${textBox.maxH} at ${textBox.offsetX}%, ${textBox.offsetY}%`">
@@ -4836,7 +4857,7 @@ watch(tmdbId, () => {
           <div class="preview-header-row">
             <div class="preview-label">
               <div class="preview-title-row">
-                <span>Preview<span v-if="mxShowing" class="status-badge" title="The poster MediUX sends for this piece"> MediUX</span><span v-if="overlayOnly" class="status-badge" title="Server's poster + overlays: the selected preset's overlays drawn on the poster that's on the server now"> Server's poster + overlays</span></span>
+                <span>Preview<span v-if="mxShowing" class="status-badge" title="The poster MediUX sends for this piece"> MediUX</span><span v-if="overlayOnly" class="status-badge" title="Server's poster + overlays: the selected design's overlays drawn on the poster that's on the server now"> Server's poster + overlays</span></span>
                 <button type="button" class="mobile-preview-toggle" @click="toggleMobilePreview">{{ mobilePreviewSmall ? 'Larger' : 'Smaller' }}</button>
               </div>
               <div v-if="currentSeason" class="current-season-label">{{ currentSeason.title }}</div>
@@ -4855,7 +4876,7 @@ watch(tmdbId, () => {
                 <span class="btn-label">{{ logoSending ? 'Sending...' : 'Send Logo Only' }}</span>
               </button>
               <button v-if="!overlayOnly" title="Save to Disk" class="btn-save btn-inline" :disabled="loading" @click="doSave"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span class="btn-label">Save to Disk</span></button>
-              <button type="button" class="btn-save btn-inline" title="Queue this show to retry automatically with a preset of your choice once a textless poster is available (applies to the whole show)" @click="showRetryQueueModal = true"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 7v5l3 2"/></svg><span class="btn-label">Add to Retry Queue</span></button>
+              <button type="button" class="btn-save btn-inline" title="Queue this show to retry automatically with a design of your choice once a textless poster is available (applies to the whole show)" @click="showRetryQueueModal = true"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 7v5l3 2"/></svg><span class="btn-label">Add to Retry Queue</span></button>
               <button v-if="mxShowing" type="button" class="btn-plex btn-inline" title="Send this show's MediUX posters now (the same as its next automatic run)" :disabled="mxApplying" @click="mxApply">
                 <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
                 <span class="btn-label">{{ mxApplying ? 'Starting...' : 'Apply MediUX now' }}</span>
@@ -7184,8 +7205,8 @@ button:disabled {
 
   /* Two rows: [Send to media server | more] [Save to disk | Send logo only] */
   .preview-actions {
-    display: grid;
-    grid-template-columns: 1fr 1fr 40px;
+    display: flex;
+    flex-wrap: wrap;
     width: 100%;
     gap: 6px;
     margin-top: 0;
@@ -7196,28 +7217,29 @@ button:disabled {
     max-width: none;
     padding: 7px 6px;
     font-size: var(--fs-meta);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    white-space: normal;
+    line-height: 1.2;
     justify-content: center;
   }
 
   .preview-actions .btn-plex {
     order: 1;
-    grid-column: span 2;
+    flex: 1 1 calc(100% - 52px);
   }
 
   .preview-actions .more-menu {
     order: 2;
+    flex: 0 0 40px;
   }
 
   .preview-actions .btn-save {
     order: 3;
+    flex: 1 1 calc(50% - 6px);
   }
 
   .preview-actions .btn-send-logo {
     order: 4;
-    grid-column: span 2;
+    flex: 1 1 calc(50% - 6px);
   }
 
   .preview-actions .more-menu .btn-more {

@@ -186,17 +186,17 @@ function onCardWaiting(v: string) {
           </label>
         </header>
         <PlanBox :value="planValue" :presets="posterPresets" aria-prefix="Poster" :rows="part === 'poster'"
-          :inherit-overlay-label="`the design preset (${posterName || 'none set'})`" @change="onPlanBox" />
+          :inherit-overlay-label="`the design (${posterName || 'none set'})`" @change="onPlanBox" />
         <span v-if="followGapsDiffer" class="ap-help">Shows that follow one creator's MediUX set still {{ plan.fillFollowedGaps ? 'get your design for missing pieces' : 'keep the server\'s for missing pieces' }}, as set before. Changing If missing sets both.</span>
         <span v-if="mediuxPoster" class="ap-help">MediUX: each piece comes from your best-ranked creator who has it, and moves up when a better one posts it. If missing is what a title gets until then, and for the pieces a followed set doesn't have. To keep one creator's set for a title, import it in the title's window or with Batch Edit.</span>
         <!-- v2.1.18: the library's design preset, apart from From, since this
              plan's posters don't use it. It's for titles that leave the plan. -->
         <div v-if="poster.source !== 'design'" class="ap-group">
           <span class="ap-group-title">Titles set to Simposter design</span>
-          <span class="ap-help">Titles you switch to Simposter design by hand, or that a label or tag rule sends there without a preset of its own, are made with this. Choices elsewhere that say "the design preset" use it too.</span>
+          <span class="ap-help">Titles you switch to Simposter design by hand, or that a label or tag rule sends there without a design of its own, are made with this. Choices elsewhere that say "the design" use it too.</span>
           <div class="ap-fields">
-            <span class="ap-label">Design preset</span>
-            <select :value="posterValue" aria-label="Design preset for titles set to Simposter design" @change="onPosterPreset(val($event))">
+            <span class="ap-label">Design</span>
+            <select :value="posterValue" aria-label="Design for titles set to Simposter design" @change="onPosterPreset(val($event))">
               <option value="">None</option>
               <option v-for="p in posterPresets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
             </select>
@@ -218,15 +218,15 @@ function onCardWaiting(v: string) {
           </select>
           <div class="ap-sub">
             <template v-if="season.source === 'design'">
-              <span class="ap-label">Preset</span>
-              <select :value="seasonValue" aria-label="Season poster preset" @change="onSeasonPreset(val($event))">
-                <option value="">The design preset{{ posterName ? ` (${posterName})` : '' }}</option>
+              <span class="ap-label">Design</span>
+              <select :value="seasonValue" aria-label="Season poster design" @change="onSeasonPreset(val($event))">
+                <option value="">The design{{ posterName ? ` (${posterName})` : '' }}</option>
                 <option v-for="p in posterPresets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
               </select>
             </template>
           </div>
         </div>
-        <span v-if="season.source === 'design'" class="ap-help">Uses the preset's season settings, and new shows get them along with the poster.</span>
+        <span v-if="season.source === 'design'" class="ap-help">Uses the design's season settings, and new shows get them along with the poster.</span>
         <span v-else-if="season.source === 'server'" class="ap-help">Automatic sends leave season posters alone. Batch Edit still sends them when you ask.</span>
       </section>
 
@@ -249,8 +249,8 @@ function onCardWaiting(v: string) {
           </select>
           <div class="ap-sub">
             <template v-if="plan.backdrop.source === 'design'">
-              <span class="ap-label">Preset</span>
-              <select :value="plan.backdrop.presetId || ''" aria-label="Backdrop preset" @change="setPiece('backdrop', { presetId: val($event) || null })">
+              <span class="ap-label">Design</span>
+              <select :value="plan.backdrop.presetId || ''" aria-label="Backdrop design" @change="setPiece('backdrop', { presetId: val($event) || null })">
                 <option v-for="p in backdropPresets || []" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
               </select>
             </template>
@@ -265,13 +265,13 @@ function onCardWaiting(v: string) {
           </div>
         </div>
         <span v-if="plan.backdrop.source === 'mediux' && !plan.backdrop.auto" class="ap-help ap-warn">Turn on Auto-send to use it.</span>
-        <span v-else-if="plan.backdrop.source !== 'server' && !(backdropPresets || []).length" class="ap-help">Make a backdrop preset in Presets to use Simposter design.</span>
+        <span v-else-if="plan.backdrop.source !== 'server' && !(backdropPresets || []).length" class="ap-help">Make a backdrop design in Designs to use Simposter design.</span>
       </section>
 
       <!-- Thumb art -->
       <section v-if="hasThumb && !posterOnly && part !== 'poster'" class="ap-piece">
         <header class="ap-head">
-          <span class="ap-title" :title="'The wide tile Jellyfin and Emby show in rows.' + (hasPlex ? ' Plex has none.' : '') + (hasSilo ? ' Silo shows its backdrop, or this thumb art when it takes thumb art as its backdrop (Settings → Media Servers).' : '')">Thumb art <span class="ap-note">Jellyfin, Emby</span></span>
+          <span class="ap-title" :title="'The wide tile Jellyfin and Emby show in rows.' + (hasPlex ? ' Plex has none.' : '') + (hasSilo ? ' Silo shows its backdrop, or this thumb art when it takes thumb art as its backdrop (Settings → Media servers).' : '')">Thumb art <span class="ap-note">Jellyfin, Emby</span></span>
           <label class="ap-auto" title="Send it automatically when Radarr or Sonarr adds a new title" :class="{ off: plan.thumb.source === 'server' }">
             <input type="checkbox" :checked="!!plan.thumb.auto" :disabled="plan.thumb.source === 'server'" @change="setPiece('thumb', { auto: chk($event) })" /> Auto-send
           </label>
@@ -284,9 +284,9 @@ function onCardWaiting(v: string) {
           </select>
           <div class="ap-sub">
             <template v-if="plan.thumb.source === 'design'">
-              <span class="ap-label">Preset</span>
-              <select :value="plan.thumb.presetId || ''" aria-label="Thumb art preset" @change="setPiece('thumb', { presetId: val($event) || null })">
-                <option value="">Poster preset at 16:9</option>
+              <span class="ap-label">Design</span>
+              <select :value="plan.thumb.presetId || ''" aria-label="Thumb art design" @change="setPiece('thumb', { presetId: val($event) || null })">
+                <option value="">Poster design at 16:9</option>
                 <option v-for="p in thumbPresets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
               </select>
             </template>
@@ -299,7 +299,7 @@ function onCardWaiting(v: string) {
             </template>
           </div>
         </div>
-        <span v-if="plan.thumb.source === 'server' && plan.thumb.overlays" class="ap-help">This preset's overlays are drawn on each title's own thumb art, on Jellyfin and Emby. Pick them in Presets, under the thumb art preset (from your Thumb art overlays). Overlay Refresh keeps them up to date and adds them to new titles.</span>
+        <span v-if="plan.thumb.source === 'server' && plan.thumb.overlays" class="ap-help">This design's overlays are drawn on each title's own thumb art, on Jellyfin and Emby. Pick them in Designs, under the thumb art design (from your Thumb art overlays). Overlay Refresh keeps them up to date and adds them to new titles.</span>
       </section>
 
       <!-- Title cards -->
@@ -319,9 +319,9 @@ function onCardWaiting(v: string) {
           </select>
           <div class="ap-sub">
             <template v-if="card.source === 'design'">
-              <span class="ap-label">Preset</span>
-              <select :value="card.presetId || ''" aria-label="Title card preset" @change="setPiece('titlecard', { presetId: val($event) || null })">
-                <option value="">Pick a preset</option>
+              <span class="ap-label">Design</span>
+              <select :value="card.presetId || ''" aria-label="Title card design" @change="setPiece('titlecard', { presetId: val($event) || null })">
+                <option value="">Pick a design</option>
                 <option v-for="p in cardPresets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
               </select>
             </template>
@@ -346,11 +346,11 @@ function onCardWaiting(v: string) {
             </template>
           </div>
         </div>
-        <span v-if="card.source === 'design' && card.auto && !card.presetId" class="ap-help ap-warn">Pick a preset, or no cards are made.</span>
+        <span v-if="card.source === 'design' && card.auto && !card.presetId" class="ap-help ap-warn">Pick a design, or no cards are made.</span>
         <span v-if="card.source === 'mediux' && !mediuxPoster && !card.auto" class="ap-help ap-warn">Turn on Auto-send to use it.</span>
         <span v-if="card.source === 'mediux' && !mediuxPoster && card.auto" class="ap-help">Each episode gets the best-ranked creator's title card, checked daily, for shows whose poster plan is Simposter design.</span>
-        <span v-if="card.source === 'mediux' && card.mediuxOverlayPresetId" class="ap-help">This preset's overlays are drawn on each MediUX title card Simposter sends. Overlay Refresh keeps them up to date, like the overlays on MediUX posters.</span>
-        <span v-if="card.source === 'server' && card.overlays" class="ap-help">This preset's overlays are drawn on each episode's own image. Pick them in Presets, under the title card preset (from your Title card overlays). Overlay Refresh keeps them up to date, and new episodes get them a few minutes after Sonarr or Tautulli reports them.</span>
+        <span v-if="card.source === 'mediux' && card.mediuxOverlayPresetId" class="ap-help">This design's overlays are drawn on each MediUX title card Simposter sends. Overlay Refresh keeps them up to date, like the overlays on MediUX posters.</span>
+        <span v-if="card.source === 'server' && card.overlays" class="ap-help">This design's overlays are drawn on each episode's own image. Pick them in Designs, under the title card design (from your Title card overlays). Overlay Refresh keeps them up to date, and new episodes get them a few minutes after Sonarr or Tautulli reports them.</span>
       </section>
     </div>
 
@@ -372,7 +372,7 @@ function onCardWaiting(v: string) {
           <input type="checkbox" :checked="plan.fillFollowedGaps" @change="set({ fillFollowedGaps: chk($event) })" />
           <span>
             Make missing pieces with Simposter design
-            <span class="ap-help ap-block">A new season or episode the followed set doesn't have yet is made with the design preset and title card preset until the creator adds theirs. Shows you imported with Batch Edit and a "Fill with" choice use that choice instead. With MediUX as the poster's From, the If missing row sets this.</span>
+            <span class="ap-help ap-block">A new season or episode the followed set doesn't have yet is made with the design and title card design until the creator adds theirs. Shows you imported with Batch Edit and a "Fill with" choice use that choice instead. With MediUX as the poster's From, the If missing row sets this.</span>
           </span>
         </label>
       </details>

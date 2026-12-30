@@ -6,6 +6,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import UiButton from '@/components/ui/UiButton.vue'
+import { useOperationStatus } from '@/stores/operationStatus'
 import { confirmDialog } from '@/composables/useConfirm'
 import { markFinishSetup } from '@/components/onboarding/finishSetupFlag'
 import ConnectStep from './onboarding/ConnectStep.vue'
@@ -188,18 +189,26 @@ const runBackup = async (wait: boolean) => {
     body: JSON.stringify({ title_cards: backupTitleCards.value, kind: isRerun ? 'manual' : 'setup' }),
   })
   const d = await res.json().catch(() => ({}))
-  if (!res.ok || !d.copy_id) throw new Error(`The artwork backup didn't start: ${typeof d.detail === 'string' ? d.detail : `Simposter answered ${res.status}`}`)
+  if (res.status !== 409 && (!res.ok || !d.copy_id)) throw new Error(`The artwork backup didn't start: ${typeof d.detail === 'string' ? d.detail : `Simposter answered ${res.status}`}`)
   ;(window as any).startBackupPolling?.()
   while (wait) {
-    busyText.value = 'Backing up your artwork first. Keep this page open.'
+    const p = operation.progress.value
+    const step = operation.currentStep.value || (p.total ? `${p.processed} of ${p.total} titles` : '')
+    busyText.value = `Backing up your artwork first. ${step ? `${step.replace(/[….]+$/, '')}. ` : ''}Keep this page open.`
+    waiting.value = true
     await new Promise(r => setTimeout(r, 2000))
+    if (!waiting.value) throw new Error('You stopped waiting. The backup goes on by itself, and Activity shows when it is done')
     const state = await (await fetch(`${apiBase}/api/backup/full-copy/status`)).json()
     if (state.state === 'error') throw new Error(`The artwork backup stopped: ${state.error || 'see Logs'}`)
     if (state.state !== 'running') break
   }
+  waiting.value = false
   backupStarted = true
 }
 let backupStarted = false
+// True while a send waits for the backup; the button under the note turns it off.
+const waiting = ref(false)
+const operation = useOperationStatus()
 
 const send = async () => {
   // The copy read latest knows about copies on servers scanned since it was picked.
@@ -207,12 +216,15 @@ const send = async () => {
   if (!list.length) return
   const later = laterText()
   const targets = [...new Set(list.flatMap(t => [t.serverId, ...t.others.map(o => o.server_id)]))].map(s.serverName)
+  const linked = list.flatMap(t => s.settings.libraryGroups.value.find(g => g.id === t.groupId)?.members || []).map(m => s.serverName(m.serverId))
+  const notScanned = [...new Set(linked)].filter(n => !targets.includes(n))
   const seasonsToo = list.some(t => t.isTv && tryRef.value?.previews[rid(t)]?.how === 'mediux')
   const ok = await confirmDialog({
     title: `Send ${list.length} ${list.length === 1 ? 'poster' : 'posters'}?`,
     message: [
       list.map(t => t.title).join(', '),
       backup.value ? 'The artwork backup runs first.' : 'No artwork backup is made first.',
+      notScanned.length ? `${notScanned.join(' and ')} ${notScanned.length === 1 ? "isn't" : "aren't"} scanned yet, so ${notScanned.length === 1 ? 'it is' : 'they are'} left out of this test.` : '',
       seasonsToo ? "For shows, the set's season posters are sent too." : '',
       later,
     ].filter(Boolean).join('\n\n'),
@@ -241,6 +253,7 @@ const send = async () => {
   } catch (e) {
     error.value = `${e instanceof Error ? e.message : 'Something went wrong'}. Nothing was sent.`
   } finally {
+    waiting.value = false
     busy.value = false
     busyText.value = ''
   }
@@ -270,6 +283,7 @@ const finish = async () => {
   error.value = ''
   try {
     if (!committed.value) await runBackup(!!later)
+    busyText.value = 'Saving'
     await commit()
     await close()
     ;(window as any).startScanPolling?.()
@@ -301,6 +315,11 @@ const finishServerless = async () => {
 }
 
 const skip = async () => {
+  if (!settings.plexActive.value && !settings.mediaServers.value.length && !(await confirmDialog({
+    title: 'Skip without a media server?',
+    message: 'Simposter then only makes posters for other apps (the Poster API), so Home, Movies and TV shows stay hidden until you add a server in Settings, Media servers.',
+    confirmLabel: 'Skip setup',
+  }))) return
   busy.value = true
   error.value = ''
   try {
@@ -420,6 +439,7 @@ onBeforeUnmount(() => {
       <footer class="ob-foot" :class="{ wide: step >= 2 }">
         <p class="ob-note" role="status">{{ busyText || sentNote }}<template v-if="step === 3 && !noServer && !busyText"> Everything else waits on a checklist on Home.</template></p>
         <div class="ob-buttons">
+          <UiButton v-if="waiting" @click="waiting = false">Don't wait, send nothing</UiButton>
           <UiButton v-if="step > 0 && !committed" :disabled="busy" @click="back">Back</UiButton>
           <span class="ob-grow"></span>
           <UiButton v-if="step < 3" variant="primary" :busy="busy" :disabled="!canNext" @click="next">{{ step === 2 && !noServer ? 'Next: try it' : 'Next' }}</UiButton>
@@ -427,7 +447,7 @@ onBeforeUnmount(() => {
           <template v-else>
             <UiButton :variant="sendable.length ? 'secondary' : 'primary'" :disabled="busy" @click="finish">{{ committed ? 'Finish' : (laterText() ? 'Skip the test' : 'Finish without sending') }}</UiButton>
             <UiButton v-if="sendable.length" variant="primary" :busy="busy" @click="send">
-              {{ committed ? `Try again (${sendable.length})` : `Send ${sendable.length} ${sendable.length === 1 ? 'poster' : 'posters'}` }}
+              {{ committed && Object.keys(results).length ? `Try again (${sendable.length})` : `Send ${sendable.length} ${sendable.length === 1 ? 'poster' : 'posters'}` }}
             </UiButton>
           </template>
         </div>

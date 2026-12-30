@@ -2,7 +2,7 @@
 
 <div class="sp-tour">
 <img src="../images/editor-movie.png" alt="The poster editor, with numbered points to select">
-<span class="sp-pin" role="button" tabindex="0" aria-expanded="false" style="--x:35.5%;--y:20.6%">1<span class="sp-tip"><strong>Preset</strong>The saved look this poster starts from: reload it, save your changes into it, or Save As a new one. <a href="presets.html">Presets</a></span></span>
+<span class="sp-pin" role="button" tabindex="0" aria-expanded="false" style="--x:35.5%;--y:20.6%">1<span class="sp-tip"><strong>Design</strong>The saved look this poster starts from: reload it, save your changes into it, or Save As a new one. <a href="presets.html">Designs</a></span></span>
 <span class="sp-pin" role="button" tabindex="0" aria-expanded="false" style="--x:39.4%;--y:34.4%">2<span class="sp-tip"><strong>Image, Logo, Text, Extras</strong>Background art and effects, the logo box, your text, and the border and overlays.</span></span>
 <span class="sp-pin" role="button" tabindex="0" aria-expanded="false" style="--x:30.5%;--y:45.7%">3<span class="sp-tip"><strong>Art to pick from</strong>Tick the sources (TMDb, Fanart.tv, TVDB, MediUX) and pick a thumbnail. View all shows every poster; Upload takes a file or a link.</span></span>
 <span class="sp-pin sp-tip-right" role="button" tabindex="0" aria-expanded="false" style="--x:14.8%;--y:65.8%">4<span class="sp-tip"><strong>Position and effects</strong>Position and zoom, top and bottom fade, vignette and grain, each folded into its own card. <a href="poster-looks.html">Poster looks</a></span></span>
@@ -16,7 +16,7 @@
 <p class="sp-tour-hint">Select a numbered dot to see what that part does. The same notes are listed under the picture.</p>
 
 ??? note "The numbered points"
-    1. **Preset.** The saved look this poster starts from: reload it, save your changes into it, or Save As a new one. [Presets](presets.md)
+    1. **Design.** The saved look this poster starts from: reload it, save your changes into it, or Save As a new one. [Designs](presets.md)
     2. **Image, Logo, Text, Extras.** Background art and effects, the logo box, your text, and the border and overlays.
     3. **Art to pick from.** Tick the sources (TMDb, Fanart.tv, TVDB, MediUX) and pick a thumbnail. View all shows every poster; Upload takes a file or a link.
     4. **Position and effects.** Position and zoom, top and bottom fade, vignette and grain, each folded into its own card. [Poster looks](#poster-looks)
@@ -30,7 +30,7 @@
 
 The editor has three columns.
 
-**Left: settings.** At the top is the **preset** (a saved set of settings) with buttons to reload it, save your changes into it, or **Save As** a new preset. Below are four tabs:
+**Left: settings.** At the top is the **design** (a saved set of settings) with buttons to reload it, save your changes into it, or **Save As** a new design. Below are four tabs:
 
 | Tab | What's in it |
 |-----|--------------|
@@ -59,7 +59,7 @@ The **Poster plan** card sets what Simposter does with this title's poster (see 
 
 - **Simposter design** (the default)
 - **MediUX**
-- **Server's poster + overlays**: keep another app's poster and only add overlays; the card names the preset it draws them with
+- **Server's poster + overlays**: keep another app's poster and only add overlays; the card names the design it draws them with
 - **Don't touch**
 
 **Right: the preview.** The status shows *Rendering...*, *Not up to date* or *Up to date*. **Boxes** draws the logo box (yellow) and text box (blue) on the preview; drag a box to move it or its corner to resize it. **Guides** shows centre lines and a safe area.
@@ -70,7 +70,7 @@ Buttons above the preview:
 - **Send Logo Only**: uploads just the logo.
 - **⋯**: add the title to the retry queue (try again later, for example when a textless poster appears on TMDb).
 
-Changes you make here are only used for this poster until you save them into a preset.
+Changes you make here are only used for this poster until you save them into a design.
 
 ## TV shows and seasons
 
@@ -81,11 +81,11 @@ TV shows have one more column: **Seasons**. The series poster and each season po
 - Click a season (or the series) to edit it. ‹ › next to "Editing posters for" step through them.
 - Tick seasons to include them when you save or send. **All** selects every season, **Series only** just the series poster.
 - **Rendered Posters** under the preview shows every poster already rendered in this session.
-- A preset can store different settings for seasons (for example no logo, and the text `{season}` instead). Save Preset while a season is open saves the season settings.
+- A design can store different settings for seasons (for example no logo, and the text `{season}` instead). Save Design while a season is open saves the season settings.
 
 ## Poster looks
 
-A **Look** restyles the poster's background. It's saved in the preset, so every poster made with it gets it. Added in v2.1.0.
+A **Look** restyles the poster's background. It's saved in the design, so every poster made with it gets it. Added in v2.1.0.
 
 **Image tab → Look.** The look changes only the background image. Mattes, fades, the logo, text and overlays are drawn on top afterwards, so they stay clean.
 
@@ -103,9 +103,9 @@ A **Look** restyles the poster's background. It's saved in the preset, so every 
 - **Grain** (Vignette & grain card) still works on top of any look.
 - **[Title behind the subject](#title-behind-the-subject)** finds the subject on the raw art, so a look doesn't affect it.
 
-### Preset options
+### Design options
 
-For editing presets by hand or in Template Manager.
+For editing designs by hand or in Template Manager.
 
 | Option | Values |
 | --- | --- |
@@ -134,7 +134,7 @@ The main subject of the art (a person, a car, a creature) is drawn in front of t
 - **Progress** shows while it installs. If a step fails, the card says which one and why, and nothing half-installed is kept.
 - **Running from source** (no Docker): the add-on goes into the Python that runs Simposter. ONNX Runtime 1.24 and newer need Python 3.11 or newer, so Python 3.10 gets 1.23.2. Older Python has no build at all, and the card says so.
 - **New image with another Python or CPU:** the card says to install again (the runtime is built for one Python).
-- **Remove** deletes the runtime, the model and the cached masks. Presets with the toggle on then render as usual.
+- **Remove** deletes the runtime, the model and the cached masks. Designs with the toggle on then render as usual.
 
 ### Models
 
@@ -145,7 +145,7 @@ The main subject of the art (a person, a car, a creature) is drawn in front of t
 
 Both come from the rembg project's releases. Switching model downloads the new one and deletes the old one. With the runtime, about 260 MB (Best edges) or 85 MB (Fast) on disk.
 
-### Use it in a preset
+### Use it in a design
 
 | Where | Toggle |
 | --- | --- |
@@ -158,4 +158,4 @@ Both come from the rembg project's releases. Switching model downloads the new o
 - **Gaps in the subject are filled:** the model is sometimes unsure about part of the subject, like a face framed by a beard and hat, and the title would show through it. A gap that is fully inside the subject and smaller than 2% of the art is made solid. Background that reaches the edge of the art, and bigger openings, stay open.
 - **Found on the raw art:** the subject is found on the background image as it was downloaded, before the [look](#poster-looks), grain, mattes, fades, vignette and overlays, then lined up with the poster's zoom and position. So none of those change what counts as the subject, and the cut-out is reused even with grain.
 - **Masks are cached** in `config/cache/masks/` (the newest 400), so a re-render of the same art doesn't run the model again.
-- Saved in the preset, so Batch Edit, webhooks and automation use it too. Works on posters, title cards, backdrops and thumb art.
+- Saved in the design, so Batch Edit, webhooks and automation use it too. Works on posters, title cards, backdrops and thumb art.

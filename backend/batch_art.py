@@ -99,7 +99,7 @@ def pick_thumb_backdrop(backdrops: List[Dict[str, Any]], template_id: str,
             from .tmdb_render import load_preset_context
             fopts = dict(load_preset_context(template_id, pid, {}, log_label="[BATCH_THUMB]").options)
         except Exception as e:
-            logger.warning("[BATCH_THUMB] Fallback %s preset %s couldn't be loaded: %s", template_id, pid, e)
+            logger.warning("[BATCH_THUMB] Fallback %s design %s couldn't be loaded: %s", template_id, pid, e)
             fopts = None
         if fopts is not None:
             for k in ("movie_title", "movie_year"):
@@ -198,11 +198,11 @@ def send_extras(rating_key: str, req, is_tv: bool, base_options: Optional[Dict[s
             pick = pick_thumb_backdrop(images.get("backdrops") or [], tpl, opts)
             if pick["skip"]:
                 want = "with text" if pick["options"].get("backdrop_filter") == "text" else "textless"
-                logger.info("[BATCH] %s: no %s backdrop, so no thumb art (the preset's fallback is Skip)", title, want)
-                out["thumb_art"] = {"sent": [], "errors": [f"no {want} backdrop, skipped (thumb art preset's fallback)"]}
+                logger.info("[BATCH] %s: no %s backdrop, so no thumb art (the design's fallback is Skip)", title, want)
+                out["thumb_art"] = {"sent": [], "errors": [f"no {want} backdrop, skipped (thumb art design's fallback)"]}
             else:
                 if pick["fallback"] == "template":
-                    logger.info("[BATCH] %s: thumb art uses fallback preset %s", title, pick["preset_id"])
+                    logger.info("[BATCH] %s: thumb art uses fallback design %s", title, pick["preset_id"])
                 out["thumb_art"] = _send_thumb(copies, pick["url"], logo, tpl, pick["options"], is_tv, title)
     except Exception as e:
         logger.warning("[BATCH] Backdrop/thumb art for %s failed: %s", title or rating_key, e)
@@ -220,16 +220,16 @@ def send_designed_backdrop(copies: List[Dict[str, Any]], images: Dict[str, Any],
     try:
         opts = dict(load_preset_context(BACKDROP_TEMPLATE, preset_id, {}, log_label="[BATCH_BACKDROP]").options)
     except Exception as e:
-        logger.warning("[BATCH] %s: backdrop preset %s couldn't be loaded: %s", title, preset_id, e)
-        return {"sent": [], "errors": [f"backdrop preset couldn't be loaded: {e}"]}
+        logger.warning("[BATCH] %s: backdrop design %s couldn't be loaded: %s", title, preset_id, e)
+        return {"sent": [], "errors": [f"backdrop design couldn't be loaded: {e}"]}
     opts.update(movie_title=title, movie_year=str(year) if year else "")
     pick = pick_thumb_backdrop(images.get("backdrops") or [], BACKDROP_TEMPLATE, opts)
     if pick["skip"]:
         want = "with text" if pick["options"].get("backdrop_filter") == "text" else "textless"
-        logger.info("[BATCH] %s: no %s backdrop, so no backdrop (the preset's fallback is Skip)", title, want)
-        return {"sent": [], "errors": [f"no {want} backdrop, skipped (backdrop preset's fallback)"]}
+        logger.info("[BATCH] %s: no %s backdrop, so no backdrop (the design's fallback is Skip)", title, want)
+        return {"sent": [], "errors": [f"no {want} backdrop, skipped (backdrop design's fallback)"]}
     if pick["fallback"] == "template":
-        logger.info("[BATCH] %s: backdrop uses fallback preset %s", title, pick["preset_id"])
+        logger.info("[BATCH] %s: backdrop uses fallback design %s", title, pick["preset_id"])
     logo = pick_logo_url(images, pick["options"])
     per_copy = bool(thumb_overlay_lists(BACKDROP_TEMPLATE, pick["options"]))
     data_url = ""
@@ -256,7 +256,7 @@ def send_designed_backdrop(copies: List[Dict[str, Any]], images: Dict[str, Any],
         one = _send_backdrop([c], url, is_tv, title, quiet=True)
         res["sent"] += one["sent"]
         res["errors"] += one["errors"]
-    logger.info("[BATCH] %s: designed backdrop (preset %s) sent to %s%s", title, preset_id,
+    logger.info("[BATCH] %s: designed backdrop (design %s) sent to %s%s", title, preset_id,
                 " + ".join(_label(s) for s in res["sent"]) or "no server",
                 f" ({'; '.join(res['errors'])})" if res["errors"] else "")
     return res
@@ -484,7 +484,7 @@ def preview_thumb(rating_key: str, template_id: str, preset_id: Optional[str], i
     pick = pick_thumb_backdrop(images.get("backdrops") or [], tpl, base)
     if pick["skip"]:
         want = "with text" if base.get("backdrop_filter") == "text" else "textless"
-        return {"error": f"No {want} backdrop for this title, and the preset's fallback is Skip"}
+        return {"error": f"No {want} backdrop for this title, and the design's fallback is Skip"}
     meta = None
     if thumb_overlay_lists(tpl, pick["options"]):
         server_id = db.get_server_id_for_rating_key(rating_key) if rating_key else None

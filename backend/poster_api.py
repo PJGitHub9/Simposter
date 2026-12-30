@@ -158,7 +158,7 @@ def _render_job(key: CacheKey, template_id: str, preset_id: str, skip_if_fresh: 
         e = store.get_entry(key, "rendered")
         return Path(e["path"]) if e else None
     except Exception as exc:
-        logger.error("%s Render failed for '%s' (%s tmdb %s%s, preset %s): %s", _LOG, title or "?",
+        logger.error("%s Render failed for '%s' (%s tmdb %s%s, design %s): %s", _LOG, title or "?",
                      key.media_type, key.tmdb_id, "" if key.season is None else f" season {key.season}",
                      preset_id, exc, exc_info=True)
         return None
@@ -203,7 +203,7 @@ def regenerate(key: CacheKey) -> None:
     """Queue a fresh render for the key (its preset, or the default) without waiting."""
     preset_id = key.preset_key or _default_preset_id(key.media_type)
     if not preset_id or preset_id not in _uniformlogo_preset_ids():
-        logger.warning("%s Regenerate skipped for %s %s: no usable preset", _LOG, key.media_type, key.tmdb_id)
+        logger.warning("%s Regenerate skipped for %s %s: no usable design", _LOG, key.media_type, key.tmdb_id)
         return
     queue_render(key, TEMPLATE_ID, preset_id)
 

@@ -198,7 +198,7 @@ async function saveAsThumbPreset() {
     logo_scale: logoScale.value / 100,
     poster_shift_y: posterShiftY.value / 100,
   }
-  const name = await promptDialog({ title: 'Save as a thumb art preset', label: 'Name for the new thumb art preset', confirmLabel: 'Save' })
+  const name = await promptDialog({ title: 'Save as a thumb art design', label: 'Name for the new thumb art design', confirmLabel: 'Save' })
   if (!name) return
   savingPreset.value = true
   presetMessage.value = null
@@ -215,9 +215,9 @@ async function saveAsThumbPreset() {
     if (!res.ok) throw new Error(data?.detail || `HTTP ${res.status}`)
     await loadPresets()
     presetChoice.value = `thumbart::${data.preset_id}`
-    presetMessage.value = `Saved as "${name}". Edit it in Presets, under Thumb art.`
+    presetMessage.value = `Saved as "${name}". Edit it in Designs, under Thumb art.`
   } catch (e) {
-    presetMessage.value = e instanceof Error ? e.message : 'Could not save the preset'
+    presetMessage.value = e instanceof Error ? e.message : 'Could not save the design'
   } finally {
     savingPreset.value = false
   }
@@ -316,7 +316,7 @@ async function loadCandidates() {
       const own = await serverImages()
       if (!own.backdrop) {
         candidatesError.value = problem === 'no TMDb API key'
-          ? 'No TMDb API key is set and your media server has no backdrop for this title. Add a TMDb key in Settings → General, or pick another title.'
+          ? 'No TMDb API key is set and your media server has no backdrop for this title. Add a TMDb key in Settings → Sources, or pick another title.'
           : problem
             ? `Couldn't load images (${problem}), and your media server has no backdrop for this title.`
             : 'No backdrops on TMDb/Fanart or your media server for this title.'
@@ -572,23 +572,23 @@ onMounted(async () => {
           <div v-if="candidatesNote" class="feedback">{{ candidatesNote }}</div>
           <div class="controls-row">
             <div class="control">
-              <label>Preset</label>
-              <select aria-label="Preset" v-model="presetChoice" :disabled="loadingPresets">
-                <optgroup v-if="thumbPresets.length" label="Thumb art presets">
+              <label>Design</label>
+              <select aria-label="Design" v-model="presetChoice" :disabled="loadingPresets">
+                <optgroup v-if="thumbPresets.length" label="Thumb art designs">
                   <option v-for="p in thumbPresets" :key="`t-${p.id}`" :value="`thumbart::${p.id}`">{{ p.name || p.id }}</option>
                 </optgroup>
-                <optgroup v-for="t in posterTemplateKeys" :key="t" :label="thumbPresets.length ? 'Poster presets, fitted to 16:9' : 'Poster presets'">
+                <optgroup v-for="t in posterTemplateKeys" :key="t" :label="thumbPresets.length ? 'Poster designs, fitted to 16:9' : 'Poster designs'">
                   <option v-for="p in (templatesData[t]?.presets || [])" :key="`${t}-${p.id}`" :value="`${t}::${p.id}`">{{ p.name || p.id }}</option>
                 </optgroup>
               </select>
             </div>
             <div class="control control-save">
               <button class="secondary" :disabled="savingPreset || !selectedPreset" @click="saveAsThumbPreset"
-                title="Save this look (preset, logo size and backdrop position) as a thumb art preset">
-                {{ savingPreset ? 'Saving…' : 'Save as thumb art preset' }}
+                title="Save this look (design, logo size and backdrop position) as a thumb art design">
+                {{ savingPreset ? 'Saving…' : 'Save as thumb art design' }}
               </button>
               <button class="secondary" :disabled="!selectedPreset" @click="designerOpen = true"
-                :title="isThumbPreset ? 'Edit this thumb art preset with a live preview' : 'Open this poster preset, fitted to 16:9, in the designer. Keep changes with Save as new.'">
+                :title="isThumbPreset ? 'Edit this thumb art design with a live preview' : 'Open this poster design, fitted to 16:9, in the designer. Keep changes with Save as new.'">
                 Open designer
               </button>
             </div>

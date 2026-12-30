@@ -86,7 +86,7 @@ export const LIBRARY_ROUTE_NAMES = new Set([
   'thumb-art', 'media-mirror', 'overlay-refresh', 'poster-import', 'boxsets',
   'tv-shows', 'tv-batch-edit', 'tv-collections', 'tv-local-assets', 'tv-logos', 'tv-backdrops', 'tv-square-art',
   'tv-thumb-art', 'tv-media-mirror', 'tv-overlay-refresh', 'tv-poster-import', 'tv-boxsets',
-  'home', 'system-tasks', 'history', 'backup'  // backup = per-library server artwork, nothing to do without a server
+  'home', 'history', 'backup'  // backup = per-library server artwork, nothing to do without a server
 ])
 
 router.beforeEach(async (to) => {

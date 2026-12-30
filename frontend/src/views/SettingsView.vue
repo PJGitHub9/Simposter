@@ -1491,7 +1491,7 @@ const fetchPresets = async () => {
       presets.value = data || {}
     }
   } catch (error) {
-    console.error('Failed to fetch presets:', error)
+    console.error('Failed to fetch designs:', error)
     presets.value = {}
   }
 }

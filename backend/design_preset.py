@@ -48,7 +48,7 @@ def library_preset(server_id: str, library_id: Optional[str], media_type: str) -
         if p and _exists(t, p):
             return {"template_id": t, "preset_id": p}
     except Exception as e:
-        logger.debug("[DESIGN_PRESET] Library preset lookup failed: %s", e)
+        logger.debug("[DESIGN_PRESET] Library design lookup failed: %s", e)
     return None
 
 
@@ -68,7 +68,7 @@ def rule_preset(group_id: str, mode: str, reason: str) -> Optional[Dict[str, str
         if r.get("mode") == "full" and r.get("preset_id") and _reason_matches(r, reason):
             if _exists(r.get("template_id"), r.get("preset_id")):
                 return {"template_id": r["template_id"], "preset_id": r["preset_id"]}
-            logger.warning("[DESIGN_PRESET] The rule for %s names preset %s, which no longer exists",
+            logger.warning("[DESIGN_PRESET] The rule for %s names design %s, which no longer exists",
                            reason, r.get("preset_id"))
     return None
 
@@ -92,7 +92,7 @@ def for_title(server_id: Optional[str], rating_key: str, library_id: Optional[st
             if found:
                 return dict(found, source="rule")
     except Exception as e:
-        logger.debug("[DESIGN_PRESET] Rule preset lookup failed for %s: %s", rating_key, e)
+        logger.debug("[DESIGN_PRESET] Rule design lookup failed for %s: %s", rating_key, e)
     found = library_preset(server_id, lib, media_type)
     return dict(found, source="library") if found else None
 
@@ -108,14 +108,14 @@ def resolve(server_id: Optional[str], rating_key: str, library_id: Optional[str]
     url_t = url_template or "uniformlogo"
     if found and found["source"] == "rule":
         if url_preset and (found["preset_id"], found["template_id"]) != (url_preset, url_t):
-            logger.info("%s %s: using the rule's preset %s over the URL's %s",
+            logger.info("%s %s: using the rule's design %s over the URL's %s",
                         log_tag, rating_key, found["preset_id"], url_preset)
         return found["template_id"], found["preset_id"]
     if url_preset and (_exists(url_t, url_preset) or not found):
         return url_t, url_preset
     if found:
         if url_preset:
-            logger.info("%s %s: the URL's preset %s no longer exists; using the library's %s",
+            logger.info("%s %s: the URL's design %s no longer exists; using the library's %s",
                         log_tag, rating_key, url_preset, found["preset_id"])
         return found["template_id"], found["preset_id"]
     return None, None
@@ -145,7 +145,7 @@ def mediux_fallback(server_id: str, library_id: Optional[str], media_type: str,
             _p, t, p = (own.split(":", 2) + ["", ""])[:3]
             if p and _exists(t or "uniformlogo", p):
                 return {"template_id": t or "uniformlogo", "preset_id": p}
-            logger.warning("[DESIGN_PRESET] The title's own MediUX fallback preset %s no longer exists", p)
+            logger.warning("[DESIGN_PRESET] The title's own MediUX fallback design %s no longer exists", p)
     w = ((rule or {}).get("pieces") or {}).get("poster") or {}
     if w.get("waiting") == "server":
         return None
@@ -154,7 +154,7 @@ def mediux_fallback(server_id: str, library_id: Optional[str], media_type: str,
         if p and _exists(t, p):
             return {"template_id": t, "preset_id": p}
         if p:
-            logger.warning("[DESIGN_PRESET] The rule's MediUX fallback preset %s no longer exists", p)
+            logger.warning("[DESIGN_PRESET] The rule's MediUX fallback design %s no longer exists", p)
         return library_preset(server_id, library_id, media_type)
     try:
         from .config import get_library_group_for
@@ -169,7 +169,7 @@ def mediux_fallback(server_id: str, library_id: Optional[str], media_type: str,
         t = g.get("mediuxFallbackTemplateId") or "uniformlogo"
         if _exists(t, p):
             return {"template_id": t, "preset_id": p}
-        logger.warning("[DESIGN_PRESET] The MediUX fallback preset %s no longer exists", p)
+        logger.warning("[DESIGN_PRESET] The MediUX fallback design %s no longer exists", p)
     except Exception as e:
         logger.debug("[DESIGN_PRESET] MediUX fallback lookup failed: %s", e)
     return None

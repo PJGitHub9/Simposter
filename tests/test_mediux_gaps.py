@@ -130,7 +130,7 @@ def _cards_body():
                            "1 title card: kept (Simposter sent a card there before, or it couldn't be made)"], out
     out = mediux_gaps.fill("plex-1", "2", "tv", 1399, None, _set(), ["title_card"], {"title_card": "preset:gone"})
     assert out["kept"] == ["1 title card: still follow another set",
-                           "3 title cards: kept the server's (the preset no longer exists)"], out
+                           "3 title cards: kept the server's (the design no longer exists)"], out
 
 
 def test_thumb_art_gap_made_with_a_preset_or_the_librarys_choice():

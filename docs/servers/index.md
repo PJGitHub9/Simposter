@@ -58,7 +58,7 @@ A **library group** says "these libraries hold the same content". For example, P
 
 A group can contain any mix of servers, including just a single Jellyfin library. Each group appears as its own entry in the sidebar.
 
-Each group also holds its **artwork plan** (the **Artwork** section of its window): the poster plan, the design preset, and which pieces are sent on their own for new titles. See [Get posters automatically](../guide/poster-plans.md#the-boxes).
+Each group also holds its **artwork plan** (the **Artwork** section of its window): the poster plan, the design, and which pieces are sent on their own for new titles. See [Get posters automatically](../guide/poster-plans.md#the-boxes).
 
 #### Merged browsing
 
@@ -96,7 +96,7 @@ Either:
 
 - **One poster per title.** Silo keeps a single entry per title, so a movie with a 1080p file in one Silo library and a 4K file in another is one title with one poster, backdrop and logo.
     - Simposter shows it in both libraries (each with its own quality badges), but sending from either one changes Silo's poster for both.
-    - If the two library groups use different presets, the last send wins.
+    - If the two library groups use different designs, the last send wins.
     - Settings shows a note when Silo libraries are in more than one library group.
 - **One Silo server** can be added.
 - **API key.** Create it on an admin account, leave every permission unticked (in Silo that means full access) and don't tie it to a profile. A non-admin key, or one with permissions ticked, can't upload images; Test Connection says so.

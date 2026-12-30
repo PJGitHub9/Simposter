@@ -241,7 +241,7 @@
 <script setup lang="ts">
 import { computed, nextTick, reactive, ref } from 'vue'
 import PlexSignIn from '@/components/PlexSignIn.vue'
-import { siloGroupNames, siloSharedImageNote } from '@/services/siloGroups'
+import { siloSharedNotes } from '@/services/siloGroups'
 import { useSettingsStore, type MediaServerEntry } from '@/stores/settings'
 import { getApiBase } from '@/services/apiBase'
 import { mediaServerId } from '@/services/mediaServerId'
@@ -322,10 +322,7 @@ function togglePosterApi(enabled: boolean) {
   settingsStore.posterApi.value = { ...settingsStore.posterApi.value, enabled }
 }
 const servers = settingsStore.mediaServers
-const siloSharedNote = computed(() => {
-  const names = siloGroupNames(settingsStore.libraryGroups.value, servers.value)
-  return names.length > 1 ? siloSharedImageNote(names) : ''
-})
+const siloSharedNote = computed(() => siloSharedNotes(settingsStore.libraryGroups.value, servers.value))
 
 // The primary Plex connection can be named too, same as any other server --
 // stored on its own 'plex-1' entry inside the mediaServers list (not a new

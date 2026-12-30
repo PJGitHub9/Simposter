@@ -42,7 +42,7 @@ export function ruleSets(r: PosterModeRule, piece: StackPiece): string | null {
   if (!v || typeof v.send !== 'boolean') return null
   if (v.send && (v as { source?: string | null }).source === 'mediux') return 'From MediUX'
   if (!v.send) return "Don't send"
-  return piece === 'backdrop' ? "Send it (the library's source)" : piece === 'titlecard' ? 'Make them with a preset' : 'Make it with a preset'
+  return piece === 'backdrop' ? "Send it (the library's source)" : piece === 'titlecard' ? 'Make them with a design' : 'Make it with a design'
 }
 
 function handsOff(r: PosterModeRule, piece: StackPiece): number {

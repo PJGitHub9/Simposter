@@ -58,7 +58,7 @@ const cardLine = computed(() => {
   // v2.2.0-beta.31: only shows whose title cards this edit can change are counted.
   const whose = n === 1 && shows.length === 1 ? `${shows[0]}'s title cards` : n === 1 ? "1 show's title cards" : `The title cards of ${n} shows`
   if (!presets.length) return `${whose} can change with this edit.`
-  const via = presets.length === 1 ? `the title card preset ${quoted(presets)[0]}` : `the title card presets ${andList(quoted(presets))}`
+  const via = presets.length === 1 ? `the title card design ${quoted(presets)[0]}` : `the title card designs ${andList(quoted(presets))}`
   return `${whose} can change with this edit (through ${via}).`
 })
 
@@ -77,7 +77,7 @@ const thumbLine = computed(() => {
   const presets = [...new Set(props.groups.flatMap(g => g.thumb_presets || []))]
   const who = n === 1 ? '1 title has' : `${n} titles have`
   if (!presets.length) return `${who} this overlay on the server's thumb art.`
-  const via = presets.length === 1 ? `the thumb art preset ${quoted(presets)[0]}` : `the thumb art presets ${andList(quoted(presets))}`
+  const via = presets.length === 1 ? `the thumb art design ${quoted(presets)[0]}` : `the thumb art designs ${andList(quoted(presets))}`
   return `${who} this overlay on the server's thumb art, through ${via}.`
 })
 

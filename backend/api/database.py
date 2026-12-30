@@ -220,11 +220,11 @@ def api_import_database(data: Dict[str, Any]):
     from the backup (exported without them) keep their current values.
     """
     if not isinstance(data, dict) or not isinstance(data.get("settings"), dict) or not isinstance(data.get("presets"), list):
-        raise HTTPException(status_code=400, detail="This isn't a Simposter database backup (missing settings or presets).")
+        raise HTTPException(status_code=400, detail="This isn't a Simposter database backup (missing settings or designs).")
 
     preset_rows = [r for r in (_preset_row(p) for p in data["presets"] if isinstance(p, dict)) if r]
     if data["presets"] and not preset_rows:
-        raise HTTPException(status_code=400, detail="The backup's presets are in an unknown format; nothing was changed.")
+        raise HTTPException(status_code=400, detail="The backup's designs are in an unknown format; nothing was changed.")
 
     try:
         with db.get_db() as conn:
@@ -308,7 +308,7 @@ def api_import_database(data: Dict[str, Any]):
             logger.warning(f"[DB IMPORT] Restored, but restarting the scheduler failed: {sched_err}")
 
         logger.info(
-            "[DB IMPORT] Restored %d settings, %d presets, %d overlay configs, %d overlay assets",
+            "[DB IMPORT] Restored %d settings, %d designs, %d overlay configs, %d overlay assets",
             len(restored_keys), len(preset_rows),
             len((overlays or {}).get("configs") or []) if isinstance(overlays, dict) else 0,
             len((overlays or {}).get("assets") or []) if isinstance(overlays, dict) else 0,

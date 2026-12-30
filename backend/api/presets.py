@@ -82,7 +82,7 @@ def _api_presets_all():
                                 preset.get("name", preset["id"]),
                                 preset.get("options", {})
                             )
-                logger.info("[PRESETS] Migrated presets to database")
+                logger.info("[PRESETS] Migrated designs to database")
 
                 # Backup JSON file
                 backup_path = presets_file.with_suffix(".json.migrated")
@@ -97,7 +97,7 @@ def _api_presets_all():
 
         return data
     except Exception as e:
-        logger.error(f"[PRESETS] Error loading presets: {e}")
+        logger.error(f"[PRESETS] Error loading designs: {e}")
         # Fallback to JSON-based loading
         return load_presets()
 
@@ -671,11 +671,11 @@ def _remote_defaults(refresh: bool = False) -> Optional[dict]:
                     raise ValueError("defaults.json is larger than 2 MB")
                 data = r.json()
                 if not _valid_defaults(data):
-                    raise ValueError("defaults.json has no presets")
+                    raise ValueError("defaults.json has no designs")
                 _defaults_cache_file().write_text(json.dumps(data), encoding="utf-8")
                 _defaults_remote = data
             except Exception as e:
-                logger.debug("[PRESETS] Couldn't fetch default presets from simposter-assets: %s", e)
+                logger.debug("[PRESETS] Couldn't fetch default designs from simposter-assets: %s", e)
         return _defaults_remote
 
 
@@ -797,10 +797,10 @@ def api_presets_export():
     try:
         return _full_export(db.get_all_presets())
     except Exception as e:
-        logger.error(f"[PRESETS] Error exporting presets: {e}")
+        logger.error(f"[PRESETS] Error exporting designs: {e}")
         if isinstance(e, HTTPException):
             raise
-        raise HTTPException(status_code=500, detail="Couldn't export the presets. The log has the details.")
+        raise HTTPException(status_code=500, detail="Couldn't export the designs. The log has the details.")
 
 
 def _compact_options(opts: dict) -> dict:
@@ -839,7 +839,7 @@ def api_presets_export_compact():
     try:
         return _compact_export(db.get_all_presets())
     except Exception as e:
-        logger.error(f"[PRESETS] Error exporting compact presets: {e}")
+        logger.error(f"[PRESETS] Error exporting compact designs: {e}")
         if isinstance(e, HTTPException):
             raise
         raise HTTPException(status_code=500, detail="Couldn't export. The log has the details.")
@@ -853,7 +853,7 @@ def api_presets_export_selected(req: dict = Body(...)):
         data = _selected_presets(req.get("keys") or [])
         return _compact_export(data) if req.get("compact") else _full_export(data)
     except Exception as e:
-        logger.error(f"[PRESETS] Error exporting selected presets: {e}")
+        logger.error(f"[PRESETS] Error exporting selected designs: {e}")
         if isinstance(e, HTTPException):
             raise
         raise HTTPException(status_code=500, detail="Couldn't export. The log has the details.")
@@ -883,7 +883,7 @@ def _generate_overlay_caches_async(payload: dict) -> None:
             if refreshed:
                 logger.info(f"[PRESETS] Generated overlay cache for {refreshed} imported preset(s)")
         except Exception as overlay_batch_err:
-            logger.warning(f"[PRESETS] Overlay cache generation for imported presets failed: {overlay_batch_err}")
+            logger.warning(f"[PRESETS] Overlay cache generation for imported designs failed: {overlay_batch_err}")
 
     import threading
     threading.Thread(target=_run, name="preset-overlay-cache", daemon=True).start()
@@ -928,7 +928,7 @@ def api_presets_import(payload: dict = Body(...), keep_existing: bool = False):
         # keep_existing (v1.9.139): presets that already exist are left as they are
         # (the setup wizard and the v2 tour, so your edits to a starter preset stay).
         db.merge_presets(payload, keep_existing=keep_existing)
-        logger.info("[PRESETS] Imported and merged presets from JSON")
+        logger.info("[PRESETS] Imported and merged designs from JSON")
         _prefetch_preset_fonts(payload, extra_fonts, all_asset_fonts)
 
         # Real root cause found while investigating a reported "every render of
@@ -953,14 +953,14 @@ def api_presets_import(payload: dict = Body(...), keep_existing: bool = False):
         # the missing layer itself.
         _generate_overlay_caches_async(payload)
 
-        return {"message": "Presets imported and merged", "overlay_configs": restored_overlays}
+        return {"message": "Designs imported and merged", "overlay_configs": restored_overlays}
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"[PRESETS] Error importing presets: {e}")
+        logger.error(f"[PRESETS] Error importing designs: {e}")
         if isinstance(e, HTTPException):
             raise
-        raise HTTPException(status_code=500, detail="Couldn't import the presets. The log has the details.")
+        raise HTTPException(status_code=500, detail="Couldn't import the designs. The log has the details.")
 
 
 @router.post("/presets/save")
@@ -995,7 +995,7 @@ def api_save_preset(req: PresetSaveRequest):
     if owner and owner != template_id:
         raise HTTPException(
             status_code=409,
-            detail=f"The name '{preset_id}' is already used by a preset in another template. Pick another name.",
+            detail=f"The name '{preset_id}' is already used by a design in another template. Pick another name.",
         )
 
     try:
@@ -1004,22 +1004,22 @@ def api_save_preset(req: PresetSaveRequest):
         if not db.save_preset(template_id, preset_id, preset_name, options, season_options):
             raise HTTPException(
                 status_code=409,
-                detail=f"The name '{preset_id}' is already used by a preset in another template. Pick another name.",
+                detail=f"The name '{preset_id}' is already used by a design in another template. Pick another name.",
             )
-        logger.info(f"[PRESETS] Saved preset {preset_id} for template {template_id}")
+        logger.info(f"[PRESETS] Saved design {preset_id} for template {template_id}")
         
         # Overlay effect caches for this preset (series + season settings).
         from ..overlay_cache import refresh_preset
         refresh_preset(template_id, preset_id)
 
-        return {"message": f"Preset '{preset_id}' saved."}
+        return {"message": f"Design '{preset_id}' saved."}
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"[PRESETS] Error saving preset: {e}")
+        logger.error(f"[PRESETS] Error saving design: {e}")
         if isinstance(e, HTTPException):
             raise
-        raise HTTPException(status_code=500, detail="Couldn't save the preset. The log has the details.")
+        raise HTTPException(status_code=500, detail="Couldn't save the design. The log has the details.")
 
 
 class ThumbPresetCreateRequest(BaseModel):
@@ -1038,7 +1038,7 @@ def _thumb_options_from(from_template_id: str, from_preset_id: Optional[str],
     from ..templates.canvas import scale_options_for_canvas
     src = db.get_preset(from_template_id, from_preset_id) if from_preset_id else None
     if from_preset_id and not src:
-        raise HTTPException(status_code=404, detail="Poster preset not found")
+        raise HTTPException(status_code=404, detail="Poster design not found")
     opts = dict((src or {}).get("options") or {})
     for k in ("overlay_config_ids", "overlay_config_ids_below", "overlay_config_id",
               "fallbackPosterAction", "fallbackPosterTemplate", "fallbackPosterPreset",
@@ -1073,7 +1073,7 @@ def api_thumb_preset_from_poster(req: ThumbPresetCreateRequest):
     and its backdrop position. Overlays and season settings are left out."""
     name = (req.name or "").strip()
     if not name:
-        raise HTTPException(status_code=400, detail="Give the preset a name")
+        raise HTTPException(status_code=400, detail="Give the design a name")
     opts = _thumb_options_from(req.from_template_id, req.from_preset_id, req.logo_scale, req.poster_shift_y)
     # Preset ids are unique across all templates (they're the table's key), so a
     # new id must not match a preset of any other template either.
@@ -1085,7 +1085,7 @@ def api_thumb_preset_from_poster(req: ThumbPresetCreateRequest):
     db.save_preset("thumbart", preset_id, name, opts, None)
     from ..overlay_cache import refresh_preset
     refresh_preset("thumbart", preset_id)
-    logger.info("[PRESETS] New thumb art preset %s from %s:%s", preset_id, req.from_template_id, req.from_preset_id)
+    logger.info("[PRESETS] New thumb art design %s from %s:%s", preset_id, req.from_template_id, req.from_preset_id)
     return {"template_id": "thumbart", "preset_id": preset_id, "name": name, "options": opts}
 
 
@@ -1104,7 +1104,7 @@ def api_add_overlays(req: PresetAddOverlaysRequest):
         raise HTTPException(status_code=400, detail="config_ids is empty")
     current = db.get_preset(template_id, preset_id)
     if not current:
-        raise HTTPException(status_code=404, detail="Preset not found")
+        raise HTTPException(status_code=404, detail="Design not found")
     options = dict(current["options"] or {})
     stored_season = current.get("season_options") or {}
     merged = list(options.get("overlay_config_ids") or [])
@@ -1120,7 +1120,7 @@ def api_add_overlays(req: PresetAddOverlaysRequest):
     db.save_preset(template_id, preset_id, current.get("name") or preset_id, options, season_full)
     from ..overlay_cache import refresh_preset
     refresh_preset(template_id, preset_id)
-    logger.info(f"[PRESETS] Added overlays {ids} to preset {preset_id} (movies and series only)")
+    logger.info(f"[PRESETS] Added overlays {ids} to design {preset_id} (movies and series only)")
     return {"status": "ok", "overlay_config_ids": merged, "season_cleared": season_full is not None}
 
 
@@ -1140,7 +1140,7 @@ def api_save_season_options(req: dict = Body(...)):
         # Get current preset to verify it exists
         current = db.get_preset(template_id, preset_id)
         if not current:
-            raise HTTPException(status_code=404, detail="Preset not found")
+            raise HTTPException(status_code=404, detail="Design not found")
 
         # Store only what differs from the base options — the editor sends a complete
         # options blob here, but persisting it verbatim would duplicate ~45 fields that
@@ -1156,10 +1156,10 @@ def api_save_season_options(req: dict = Body(...)):
             )
         db._run_cache.invalidate()  # v2.2.0-beta.33: a running Overlay Refresh reads the preset again
 
-        logger.info(f"[PRESETS] Saved season options for preset {preset_id}")
+        logger.info(f"[PRESETS] Saved season options for design {preset_id}")
         from ..overlay_cache import refresh_preset
         refresh_preset(template_id, preset_id)
-        return {"message": f"Season options for preset '{preset_id}' saved."}
+        return {"message": f"Season options for design '{preset_id}' saved."}
     except HTTPException:
         raise
     except Exception as e:
@@ -1178,19 +1178,19 @@ def api_delete_preset(req: PresetDeleteRequest):
     try:
         deleted = db.delete_preset(template_id, preset_id)
         if not deleted:
-            raise HTTPException(status_code=404, detail="Preset not found")
+            raise HTTPException(status_code=404, detail="Design not found")
 
-        logger.info(f"[PRESETS] Deleted preset {preset_id} from template {template_id}")
+        logger.info(f"[PRESETS] Deleted design {preset_id} from template {template_id}")
         from ..overlay_cache import remove_preset
         remove_preset(template_id, preset_id)
-        return {"message": f"Preset '{preset_id}' deleted."}
+        return {"message": f"Design '{preset_id}' deleted."}
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"[PRESETS] Error deleting preset: {e}")
+        logger.error(f"[PRESETS] Error deleting design: {e}")
         if isinstance(e, HTTPException):
             raise
-        raise HTTPException(status_code=500, detail="Couldn't delete the preset. The log has the details.")
+        raise HTTPException(status_code=500, detail="Couldn't delete the design. The log has the details.")
 
 
 # ---------------------------------------------------------------------------
@@ -1270,13 +1270,13 @@ def api_titlecard_preset_new(req: TitleCardPresetCreateRequest):
     card / thumb art preset (same canvas, so no rescale)."""
     name = (req.name or "").strip()
     if not name:
-        raise HTTPException(status_code=400, detail="Give the preset a name")
+        raise HTTPException(status_code=400, detail="Give the design a name")
     opts = dict(TITLECARD_DEFAULTS)
     if req.from_preset_id:
         tpl = req.from_template_id if req.from_template_id in ("titlecard", "thumbart") else "titlecard"
         src = db.get_preset(tpl, validate_preset_id(req.from_preset_id))
         if not src:
-            raise HTTPException(status_code=404, detail="Preset not found")
+            raise HTTPException(status_code=404, detail="Design not found")
         opts = dict(src.get("options") or {})
         for k in ("overlay_config_ids", "overlay_config_ids_below", "overlay_config_id"):
             opts.pop(k, None)
@@ -1289,7 +1289,7 @@ def api_titlecard_preset_new(req: TitleCardPresetCreateRequest):
     while preset_id in existing:
         preset_id, n = f"{base_id}-{n}", n + 1
     db.save_preset("titlecard", preset_id, name, opts, None)
-    logger.info("[PRESETS] New title card preset %s", preset_id)
+    logger.info("[PRESETS] New title card design %s", preset_id)
     return {"template_id": "titlecard", "preset_id": preset_id, "name": name, "options": opts}
 
 
@@ -1335,13 +1335,13 @@ def api_backdrop_preset_new(req: BackdropPresetCreateRequest):
     copy of another backdrop, thumb art or title card preset. Overlays aren't copied."""
     name = (req.name or "").strip()
     if not name:
-        raise HTTPException(status_code=400, detail="Give the preset a name")
+        raise HTTPException(status_code=400, detail="Give the design a name")
     opts = dict(BACKDROP_DEFAULTS)
     if req.from_preset_id:
         tpl = req.from_template_id if req.from_template_id in _BACKDROP_SOURCES else "backdrop"
         src = db.get_preset(tpl, validate_preset_id(req.from_preset_id))
         if not src:
-            raise HTTPException(status_code=404, detail="Preset not found")
+            raise HTTPException(status_code=404, detail="Design not found")
         opts = dict(src.get("options") or {})
         for k in ("overlay_config_ids", "overlay_config_ids_below", "overlay_config_id"):
             opts.pop(k, None)
@@ -1354,7 +1354,7 @@ def api_backdrop_preset_new(req: BackdropPresetCreateRequest):
     db.save_preset("backdrop", preset_id, name, opts, None)
     from ..overlay_cache import refresh_preset
     refresh_preset("backdrop", preset_id)
-    logger.info("[PRESETS] New backdrop preset %s", preset_id)
+    logger.info("[PRESETS] New backdrop design %s", preset_id)
     return {"template_id": "backdrop", "preset_id": preset_id, "name": name, "options": opts}
 
 
@@ -1375,11 +1375,11 @@ class CollectionPresetCreateRequest(BaseModel):
 def api_collection_preset_new(req: CollectionPresetCreateRequest):
     name = (req.name or "").strip()
     if not name:
-        raise HTTPException(status_code=400, detail="Give the preset a name")
+        raise HTTPException(status_code=400, detail="Give the design a name")
     tpl = req.from_template_id if req.from_template_id in ("uniformlogo", "collection") else "uniformlogo"
     src = db.get_preset(tpl, validate_preset_id(req.from_preset_id))
     if not src:
-        raise HTTPException(status_code=404, detail="Preset not found")
+        raise HTTPException(status_code=404, detail="Design not found")
     opts = dict(src.get("options") or {})
     for k in ("fallbackPosterAction", "fallbackPosterTemplate", "fallbackPosterPreset",
               "fallbackLogoAction", "fallbackLogoTemplate", "fallbackLogoPreset", "fallbackKeepOverlays",
@@ -1396,5 +1396,5 @@ def api_collection_preset_new(req: CollectionPresetCreateRequest):
     db.save_preset("collection", preset_id, name, opts, None)
     from ..overlay_cache import refresh_preset
     refresh_preset("collection", preset_id)
-    logger.info("[PRESETS] New collection preset %s from %s:%s", preset_id, tpl, req.from_preset_id)
+    logger.info("[PRESETS] New collection design %s from %s:%s", preset_id, tpl, req.from_preset_id)
     return {"template_id": "collection", "preset_id": preset_id, "name": name, "options": opts}

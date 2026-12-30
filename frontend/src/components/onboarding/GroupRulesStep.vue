@@ -247,7 +247,7 @@ defineExpose({ apply, changed, planGroupIds })
             {{ g.name }} <span class="ob-optional">{{ g.mediaType === 'tv' ? 'TV' : 'Movies' }}</span>
           </div>
           <div class="gr-sum">{{ summary(g).join(' · ') }}</div>
-          <div v-if="needsPreset(g)" class="gr-warn">No design preset, so new titles get no poster. Pick one in the poster box below.</div>
+          <div v-if="needsPreset(g)" class="gr-warn">No design, so new titles get no poster. Pick one in the poster box below.</div>
         </div>
         <div class="gr-btns">
           <button type="button" class="ob-btn-ghost gr-btn" @click="guideFor = g.id">Walk me through it</button>

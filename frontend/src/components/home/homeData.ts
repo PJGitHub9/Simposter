@@ -42,7 +42,7 @@ export type HomeData = {
     cache_bytes: number | null
   }
   needs_you: {
-    should_have_overlays: (Omit<HomeLibrary, 'titles'> & { count: number })[]
+    should_have_overlays: (Omit<HomeLibrary, 'titles'> & { count: number; drawing?: number })[]
     failed_sends: number
     changed_on_server: number
     missing_season_posters: number

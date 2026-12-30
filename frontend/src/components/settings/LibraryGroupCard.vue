@@ -63,7 +63,7 @@
             </div>
             <p v-if="siloSharedNote" class="link-hint silo-shared-hint">{{ siloSharedNote }}</p>
             <p v-if="!pickerGroups.length && !group.members.length" class="no-labels-hint">
-              No media servers set up yet, or none reachable. Add one in Settings → Media Servers.
+              No media servers set up yet, or none reachable. Add one in Settings → Media servers.
             </p>
           </div>
       </div>
@@ -120,7 +120,7 @@
             :library-defaults="libraryDefaults"
             @update:rules="onRulesChange"
           />
-          <p v-if="!(plexMember || arrLinkedId) && !(group.posterModeRules || []).length" class="help-text">Link a Plex library, or add a {{ arrLabel }} in Settings → Media servers, to add rules.</p>
+          <p v-if="!(plexMember || arrLinkedId) && !(group.posterModeRules || []).length" class="help-text">{{ plexConfigured ? 'Link a Plex library, or add' : 'Add' }} a {{ arrLabel }} in Settings → Media servers, to add rules.</p>
         </div>
       </SettingsCard>
 
@@ -467,11 +467,11 @@ const summaryParts = computed<{ text: string; warn?: boolean }[]>(() => {
   if (autoGenEnabled.value) {
     parts.push(preset
       ? { text: 'New titles: on' }
-      : { text: 'New titles on, no design preset', warn: true })
+      : { text: 'New titles on, no design', warn: true })
   } else {
     parts.push({ text: 'New titles: off' })
     // v1.9.165: a webhook draws with the design preset too.
-    if (needsWebhookPreset.value) parts.push({ text: `No design preset for its ${arrLabel.value} webhook`, warn: true })
+    if (needsWebhookPreset.value) parts.push({ text: `No design for its ${arrLabel.value} webhook`, warn: true })
   }
   const extras = [
     props.group.autoSendBackdrop ? 'backdrop' : '',
@@ -557,8 +557,8 @@ const groups = settingsStore.libraryGroups
 const siloSharedNote = computed(() => {
   const servers = settingsStore.mediaServers.value
   if (!props.group.members.some(m => isSiloServer(m.serverId, servers))) return ''
-  const names = siloGroupNames(groups.value, servers)
-  return names.length > 1 ? siloSharedImageNote(names) : ''
+  const names = siloGroupNames(groups.value, servers, props.group.mediaType)
+  return names.length > 1 ? siloSharedImageNote(names.join(', ')) : ''
 })
 const apiBase = getApiBase()
 const scan = useScanStore()

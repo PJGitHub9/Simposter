@@ -63,7 +63,8 @@ function batchRow(r: BatchRun): Run {
   if (r.not_sent) parts.push(`${r.not_sent} not sent`)
   if (r.skipped) parts.push(`${r.skipped} skipped`)
   if (r.cancelled) parts.push(`${r.cancelled} cancelled`)
-  if (r.state !== 'done') parts.push(r.state)
+  if (r.state === 'interrupted') parts.push('cut off by a restart or an error')
+  else if (r.state !== 'done') parts.push(r.state)
   return {
     key: `batch-${r.id}`, batchId: r.id, time: iso(r.started_at || r.finished_at || ''),
     name: `Batch Edit, ${where}${server}`,

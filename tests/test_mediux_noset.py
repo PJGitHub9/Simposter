@@ -41,7 +41,7 @@ def test_no_set_is_filled_and_watched():
     r = out["results"][0]
     assert r["no_set"] and r["status"] == "ok" and r["waiting"] == ["poster", "title_card"], r
     assert r["filled"] == ["show poster made with mine"], r
-    assert "No set yet: filled with presets, waiting for a creator" in r["detail"], r
+    assert "No set yet: filled with designs, waiting for a creator" in r["detail"], r
     assert out["no_set"] == 1 and out["skipped"] == 0, out
     a, k = fills[0]
     assert a[5] == {} and a[7] == {"poster": "preset:uniformlogo:mine"} and k["wait"] is True, fills

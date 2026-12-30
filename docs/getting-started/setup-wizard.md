@@ -6,7 +6,7 @@ The first time you open Simposter, a setup wizard walks you through everything. 
 - a **TMDb API key** (free, [themoviedb.org](https://www.themoviedb.org/settings/api)); and optionally a **TVDB key** (extra show artwork) and a **Fanart.tv key**
 - optionally, your Radarr/Sonarr address and API key
 
-Every step can be changed later in **Settings**, and Settings → Advanced → **Run setup wizard** opens it again. **Skip setup** on the first page imports the starter presets and closes it without changing anything else.
+Every step can be changed later in **Settings**, and Settings → Advanced → **Run setup wizard** opens it again. **Skip setup** on the first page imports the starter designs and closes it without changing anything else.
 
 ??? abstract "The 14 steps at a glance"
     | # | Step | You decide |
@@ -16,7 +16,7 @@ Every step can be changed later in **Settings**, and Settings → Advanced → *
     | 3 | [Libraries](#3-libraries) | Which libraries Simposter manages |
     | 4 | [Library groups](#4-library-groups) | Which libraries are the same library on different servers |
     | 5 | [API keys](#5-api-keys) | TMDb (required), TVDB and Fanart.tv |
-    | 6 | [Your poster look](#6-your-poster-look) | Default preset, starter overlays, other artwork for new titles |
+    | 6 | [Your poster look](#6-your-poster-look) | Default design, starter overlays, other artwork for new titles |
     | 7 | [Radarr & Sonarr](#7-radarr--sonarr-optional) | Which Radarr/Sonarr serves each library, webhooks, tags |
     | 8 | [Group settings](#8-group-settings) | Each library's artwork plan, MediUX creators, rules |
     | 9 | [Extras](#9-extras-optional) | Maintainerr, MDBList and list services |
@@ -56,13 +56,13 @@ Libraries with the same name on different servers are put in one **library group
 
 <img src="../images/wizard-api-keys.png" alt="API keys" width="420">
 
-**TMDb** is required. **TVDB** is optional: it adds TheTVDB's artwork as another source for shows, and TMDb covers shows without it. **Fanart.tv** is optional but is the only source of collection logos ([why](../guide/artwork.md#fanarttv-and-collections)). **Test** checks each key. Clicking Next imports the starter presets and starts the first scan of your libraries.
+**TMDb** is required. **TVDB** is optional: it adds TheTVDB's artwork as another source for shows, and TMDb covers shows without it. **Fanart.tv** is optional but is the only source of collection logos ([why](../guide/artwork.md#fanarttv-and-collections)). **Test** checks each key. Clicking Next imports the starter designs and starts the first scan of your libraries.
 
 ## 6. Your poster look
 
 <img src="../images/wizard-look.png" alt="Your poster look" width="420">
 
-Pick the **default preset** new posters use (each is shown on a sample poster), and tick any **starter overlays** you want on them (resolution/audio badges, audience rating...). Under **Also for new titles** you can also tick **Title cards** for new episodes (TV), **Thumb art** (Jellyfin/Emby) and **Backdrops**; all are off unless you tick them. You can change all of these later.
+Pick the **default design** new posters use (each is shown on a sample poster), and tick any **starter overlays** you want on them (resolution/audio badges, audience rating...). Under **Also for new titles** you can also tick **Title cards** for new episodes (TV), **Thumb art** (Jellyfin/Emby) and **Backdrops**; all are off unless you tick them. You can change all of these later.
 
 ## 7. Radarr & Sonarr (optional)
 
@@ -73,8 +73,8 @@ Add Radarr and/or Sonarr; each shows its address (host and port) so you can tell
 | Setting | What it does |
 |---|---|
 | **Libraries** under each one | Tick the libraries it serves (movie libraries on a Radarr, TV libraries on a Sonarr). Each library uses one, so ticking a library that's on another one moves it, and a new library starts on the first one. |
-| **Add a webhook for each library** (leave ticked) | Simposter creates its webhooks in Radarr/Sonarr when you press Next on the next step: one per library (named after it, on import and upgrade), each drawing titles with its library's design preset. |
-| **Remove its older Simposter webhook** | Shown if an older Simposter webhook is already there; it's removed once the new ones are in. A library with no design preset takes over the preset in that older webhook. |
+| **Add a webhook for each library** (leave ticked) | Simposter creates its webhooks in Radarr/Sonarr when you press Next on the next step: one per library (named after it, on import and upgrade), each drawing titles with its library's design. |
+| **Remove its older Simposter webhook** | Shown if an older Simposter webhook is already there; it's removed once the new ones are in. A library with no design takes over the design in that older webhook. |
 | **Tag the titles Simposter manages** | Simposter adds its own tags (like `simposter`) to the titles it manages; your other tags are never changed. |
 | **Simposter's address** | As Radarr sees it: in Docker that's usually the container name, e.g. `http://simposter:8003`. |
 
@@ -89,7 +89,7 @@ Add Radarr and/or Sonarr; each shows its address (host and port) so you can tell
 Each library group is one line that sums up its plan.
 
 - **Walk me through it** opens a short guide for that library.
-- **Edit** shows its **artwork plan**, the same boxes as Settings → Libraries: Poster, Backdrop, Thumb art and Title cards (TV), each with **Auto-send** and where it comes from (Simposter design with a preset, MediUX, TMDb for backdrops, or keep the server's). It starts on Simposter design with the preset from the look step, plus whatever you ticked under Also for new titles.
+- **Edit** shows its **artwork plan**, the same boxes as Settings → Libraries: Poster, Backdrop, Thumb art and Title cards (TV), each with **Auto-send** and where it comes from (Simposter design with a design, MediUX, TMDb for backdrops, or keep the server's). It starts on Simposter design with the design from the look step, plus whatever you ticked under Also for new titles.
 - **MediUX creators** (shown if any group uses MediUX) ranks up to 5 creators. With none ranked, each title gets its most popular MediUX set.
 - **Radarr or Sonarr**: each library uses the one ticked on the step before (the first one unless you tick another), shown here with its address; it sends that library's webhook.
 - **Poster plan rules** (optional): titles with a certain Plex label or Radarr/Sonarr tag get another plan, for example **Server's poster + overlays** (keep another app's poster, add your overlays) or **Don't touch**. Skip this if no other app manages your posters. The rules are explained in [Poster plans](../guide/poster-plans.md#the-plan-box); see also [Posters from another app](../guide/poster-plans.md#posters-from-another-app).
@@ -122,15 +122,15 @@ Optionally turn on notifications to be told when posters are made. The wizard us
 
 ## 13. Your existing titles
 
-Shown when you have library groups. Each group uses its own preset from the group settings step, so no default preset is needed here.
+Shown when you have library groups. Each group uses its own design from the group settings step, so no default design is needed here.
 
 For each group, choose what happens to the titles already there:
 
 | Choice | What happens |
 |---|---|
 | **New titles only** | Nothing already there is touched. The first scan of a library only records what is already there; posters are made for titles that arrive after it (from a later scan or a Radarr/Sonarr webhook). |
-| **Make posters for everything** | A Batch Edit with your preset on every title, sent to every server in the group |
-| **Overlays on the current posters** | Keeps each title's own poster and draws only your preset's overlays on it; needs a preset with overlays |
+| **Make posters for everything** | A Batch Edit with your design on every title, sent to every server in the group |
+| **Overlays on the current posters** | Keeps each title's own poster and draws only your design's overlays on it; needs a design with overlays |
 
 It runs in the background after setup, once the library scan has finished. Scans make no posters while the wizard is open.
 
@@ -159,11 +159,11 @@ flowchart LR
 
 ## 14. Finish
 
-The last page shows what was set up, lists what else Simposter v2 can do (title cards in Batch Edit, Import from MediUX, thumb art, backdrops and rules in Settings → Libraries), and lists the presets now in Presets. The library scan started earlier, when you left the Libraries step; on a re-run the wizard doesn't scan.
+The last page shows what was set up, lists what else Simposter v2 can do (title cards in Batch Edit, Import from MediUX, thumb art, backdrops and rules in Settings → Libraries), and lists the designs now in Designs. The library scan started earlier, when you left the Libraries step; on a re-run the wizard doesn't scan.
 
 <img src="../images/wizard-finish.png" alt="Finished" width="420">
 
-To do more titles later, use [Batch Edit](../guide/batch-edit.md). If you skipped the wizard or deleted a starter preset, Presets → **Import** → **Import Simposter defaults** brings them back.
+To do more titles later, use [Batch Edit](../guide/batch-edit.md). If you skipped the wizard or deleted a starter design, Designs → **Import** → **Import Simposter defaults** brings them back.
 
 ## Your first poster
 
@@ -172,12 +172,12 @@ To do more titles later, use [Batch Edit](../guide/batch-edit.md). If you skippe
 Once the [setup wizard](setup-wizard.md) is done, your libraries are in the sidebar. Here's the quickest way to one finished poster.
 
 1. Open a library in the sidebar and click a movie. For a movie or show this opens the [title window](../guide/interface.md#the-title-window); click the poster to open the editor.
-2. Pick a preset at the top of the editor (for example `simposter-main`).
+2. Pick a design at the top of the editor (for example `simposter-main`).
 3. Change the background (**Image** tab), logo (**Logo** tab), text or overlays if you like. The preview on the right updates a moment after each change.
 4. Wait for the preview to say *Up to date*.
 5. Click **Send to Media Server** (pick the servers if the title is on more than one) and/or **Save to Disk**.
 
-To keep your changes for other titles, click the save icon next to the preset (changes the preset) or type a name and click **Save As** (new preset).
+To keep your changes for other titles, click the save icon next to the design (changes the design) or type a name and click **Save As** (new design).
 
 ### Where to next
 

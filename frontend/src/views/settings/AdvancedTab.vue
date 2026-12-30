@@ -162,7 +162,7 @@ const moveApiDown = (api: string) => {
     </SettingsCard>
 
     <SettingsCard v-if="part === 'output'" title="Add-ons">
-      <SettingsRow label="Title behind the subject" group wide advanced help="An add-on that finds the main subject of the art (a person, a car) and draws it in front of the logo or text, for presets with 'Behind the subject' on." more="It isn't in the Docker image: installing puts ONNX Runtime and one model in your config folder, so it stays through container updates. It needs pypi.org and github.com once.">
+      <SettingsRow label="Title behind the subject" group wide advanced help="An add-on that finds the main subject of the art (a person, a car) and draws it in front of the logo or text, for designs with 'Behind the subject' on." more="It isn't in the Docker image: installing puts ONNX Runtime and one model in your config folder, so it stays through container updates. It needs pypi.org and github.com once.">
         <SubjectCutoutSettings />
       </SettingsRow>
     </SettingsCard>
@@ -175,10 +175,10 @@ const moveApiDown = (api: string) => {
       </SettingsCard>
 
       <SettingsCard title="Guides">
-        <SettingsRow label="Setup wizard" group help="Step through servers, libraries, keys and starter presets again. Nothing is cleared.">
+        <SettingsRow label="Setup wizard" group help="Step through servers, libraries, keys and starter designs again. Nothing is cleared.">
           <UiButton @click="openWizard">Run setup wizard</UiButton>
         </SettingsRow>
-        <SettingsRow label="Simposter v2 tour" group help="What's new in v2: starter presets, Radarr and Sonarr webhooks and tags, and each library's artwork plan.">
+        <SettingsRow label="Simposter v2 tour" group help="What's new in v2: starter designs, Radarr and Sonarr webhooks and tags, and each library's artwork plan.">
           <UiButton @click="openV2Tour">Run the v2 tour</UiButton>
         </SettingsRow>
         <div data-setting="Settings on other pages" data-help="Media Mirror, Overlay Refresh, rating refresh, Live Kometa files, Poster API, poster drift"><OtherPagesSettings /></div>

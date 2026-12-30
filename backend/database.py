@@ -705,7 +705,7 @@ def init_database():
                             (json.dumps(season_diff), row["id"]),
                         )
             except Exception as backfill_err:
-                logger.warning("[DB] Failed to backfill season_options_json for preset %s: %s", row["id"], backfill_err)
+                logger.warning("[DB] Failed to backfill season_options_json for design %s: %s", row["id"], backfill_err)
 
         # One-time migrations that must never re-run. Not stored in the settings
         # table: every settings save rebuilds that table from UISettings (Quirk #60).
@@ -738,7 +738,7 @@ def init_database():
                         )
                         migrated += 1
                 except Exception as mig_err:
-                    logger.warning("[DB] %s failed for preset %s: %s", mig_name, row["id"], mig_err)
+                    logger.warning("[DB] %s failed for design %s: %s", mig_name, row["id"], mig_err)
             cursor.execute("INSERT INTO applied_migrations (name) VALUES (?)", (mig_name,))
             logger.info("[DB] Migration %s updated %d preset(s)", mig_name, migrated)
 
@@ -793,7 +793,7 @@ def init_database():
                             cleared += 1
                 if cleared:
                     cursor.execute("UPDATE settings SET value = ? WHERE key = 'libraryGroups'", (json.dumps(groups),))
-                    logger.info("[DB] Cleared an unused overlay preset on %d server-poster rule(s)", cleared)
+                    logger.info("[DB] Cleared an unused overlay design on %d server-poster rule(s)", cleared)
             cursor.execute("INSERT INTO applied_migrations (name) VALUES ('overlay_only_rule_preset_v1')")
 
         # Create indexes for better query performance
@@ -1129,7 +1129,7 @@ def init_database():
             presets_to_migrate = cursor.fetchone()["count"]
 
             if presets_to_migrate > 0:
-                logger.info(f"[DB] Migrating {presets_to_migrate} presets from 'default'/'universal' to 'uniformlogo'")
+                logger.info(f"[DB] Migrating {presets_to_migrate} designs from 'default'/'universal' to 'uniformlogo'")
 
                 # Get all presets that need migration
                 cursor.execute("""
@@ -1150,11 +1150,11 @@ def init_database():
                     if "logo_scale" in options and "uniform_logo_max_w" not in options:
                         logo_scale = float(options.get("logo_scale", 0.45))
                         options["uniform_logo_max_w"] = int(logo_scale * 2000)
-                        logger.debug(f"[DB] Converted logo_scale {logo_scale} -> uniform_logo_max_w {options['uniform_logo_max_w']} for preset {preset_id}")
+                        logger.debug(f"[DB] Converted logo_scale {logo_scale} -> uniform_logo_max_w {options['uniform_logo_max_w']} for design {preset_id}")
 
                     if "logo_offset" in options and "uniform_logo_offset_y" not in options:
                         options["uniform_logo_offset_y"] = float(options.get("logo_offset", 0.78))
-                        logger.debug(f"[DB] Converted logo_offset -> uniform_logo_offset_y for preset {preset_id}")
+                        logger.debug(f"[DB] Converted logo_offset -> uniform_logo_offset_y for design {preset_id}")
 
                     # Set defaults for uniform_logo if not present
                     if "uniform_logo_max_h" not in options:
@@ -1186,9 +1186,9 @@ def init_database():
                         WHERE id = ?
                     """, (json.dumps(options), json.dumps(season_options), preset_id))
 
-                    logger.debug(f"[DB] Migrated preset '{preset_id}' from '{old_template_id}' to 'uniformlogo'")
+                    logger.debug(f"[DB] Migrated design '{preset_id}' from '{old_template_id}' to 'uniformlogo'")
 
-                logger.info(f"[DB] Successfully migrated {presets_to_migrate} presets to 'uniformlogo'")
+                logger.info(f"[DB] Successfully migrated {presets_to_migrate} designs to 'uniformlogo'")
 
             # Migrate poster_history template references
             cursor.execute("""
@@ -1256,7 +1256,7 @@ def init_database():
                     migrated_fallback_count += 1
 
             if migrated_fallback_count > 0:
-                logger.info(f"[DB] Migrated fallback template references in {migrated_fallback_count} presets")
+                logger.info(f"[DB] Migrated fallback template references in {migrated_fallback_count} designs")
 
         except Exception as migration_err:
             logger.warning(f"[DB] Template consolidation migration failed (non-critical): {migration_err}")
@@ -1289,7 +1289,7 @@ def init_database():
         preset_cols = [row["name"] for row in cursor.fetchall()]
         if "overlay_config_id" not in preset_cols:
             cursor.execute("ALTER TABLE presets ADD COLUMN overlay_config_id TEXT")
-            logger.info("[DB] Added 'overlay_config_id' column to presets table")
+            logger.info("[DB] Added 'overlay_config_id' column to designs table")
 
         # Migration: add streaming_region column to overlay_configs if it doesn't exist
         cursor.execute("PRAGMA table_info(overlay_configs)")
@@ -2732,10 +2732,10 @@ def save_preset(template_id: str, preset_id: str, name: str, options: Dict[str, 
         saved = cursor.rowcount > 0
 
     if not saved:
-        logger.warning(f"[DB] Did not save preset {preset_id} for template {template_id}: "
-                       f"that id belongs to a preset of another template")
+        logger.warning(f"[DB] Did not save design {preset_id} for template {template_id}: "
+                       f"that id belongs to a design of another template")
         return False
-    logger.debug(f"[DB] Saved preset {preset_id} for template {template_id}")
+    logger.debug(f"[DB] Saved design {preset_id} for template {template_id}")
     return True
 
 
@@ -2750,7 +2750,7 @@ def delete_preset(template_id: str, preset_id: str) -> bool:
         deleted = cursor.rowcount > 0
 
     if deleted:
-        logger.info(f"[DB] Deleted preset {preset_id} from template {template_id}")
+        logger.info(f"[DB] Deleted design {preset_id} from template {template_id}")
     return deleted
 
 
@@ -3118,7 +3118,7 @@ def replace_all_presets(preset_data: Dict[str, Dict[str, Any]]) -> None:
                     INSERT INTO presets (id, template_id, name, options_json, season_options_json, created_at, updated_at)
                     VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
                 """, (pid, template_id, name, options_json, season_options_json))
-    logger.info("[DB] Replaced all presets from import")
+    logger.info("[DB] Replaced all designs from import")
 
 
 def _slugify(text: str) -> str:
@@ -3142,7 +3142,7 @@ def merge_presets(preset_data: Dict[str, Dict[str, Any]], keep_existing: bool = 
         for template_id, tpl_data in (preset_data or {}).items():
             presets_list = tpl_data.get("presets", []) if isinstance(tpl_data, dict) else []
             for preset in presets_list:
-                name = preset.get("name") or "Imported Preset"
+                name = preset.get("name") or "Imported Design"
                 options = preset.get("options") or {}
                 pid = preset.get("id")
 
@@ -3169,7 +3169,7 @@ def merge_presets(preset_data: Dict[str, Dict[str, Any]], keep_existing: bool = 
                         season_options_json = excluded.season_options_json,
                         updated_at = CURRENT_TIMESTAMP
                 """, (pid, template_id, name, options_json, season_options_json))
-    logger.info("[DB] Merged imported presets with existing presets")
+    logger.info("[DB] Merged imported designs with existing designs")
 
 
 def get_presets_for_template(template_id: str) -> List[Dict[str, Any]]:
@@ -5717,6 +5717,26 @@ def get_silo_sibling_keys(server_id: str, rating_key: str) -> List[str]:
     return sorted(set(out))
 
 
+def get_silo_shared_libraries(server_id: str, rating_key: str) -> List[Dict[str, str]]:
+    """The other Silo libraries that show this title's one set of art:
+    [{rating_key, name}]. A send to this copy replaces it there too."""
+    if not str(server_id or "").startswith("silo") or "@" not in str(rating_key or ""):
+        return []
+    from .config import get_library_group_for
+    out = []
+    for key in get_silo_sibling_keys(server_id, rating_key):
+        lib = key.rsplit("@", 1)[1]
+        name = None
+        for mt in ("movie", "tv"):
+            g = get_library_group_for(server_id, lib, mt)
+            if g:
+                m = next((m for m in g.get("members") or [] if str(m.get("libraryId")) == lib), {})
+                name = m.get("libraryName") or g.get("name")
+                break
+        out.append({"rating_key": key, "name": name or lib})
+    return out
+
+
 def _like_prefix(prefix: str) -> str:
     return prefix.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
 
@@ -6418,7 +6438,7 @@ def clear_retry_queue_for_library(library_id: str) -> int:
 
 def purge_server_cache(server_id: str) -> Dict[str, Any]:
     """Delete every cache-layer DB row belonging to one media server -- used when
-    a server is removed in Settings → Media Servers. Covers movie/TV/collection
+    a server is removed in Settings → Media servers. Covers movie/TV/collection
     cache rows, their label-cache rows, the server's pending retry-queue entries
     and any Media Mirror sync state where it was the source or a target.
 
@@ -6759,7 +6779,7 @@ def _media_server_id(server_type: str, url: str) -> str:
 @_invalidates_run_cache
 def seed_jellyfin_from_env():
     """JELLYFIN_URL + JELLYFIN_API_KEY (e.g. from an Unraid template) add a
-    Jellyfin server to Settings > Media Servers, once. After that the server
+    Jellyfin server to Settings > Media servers, once. After that the server
     is the user's: edits and removal in the UI stick (a removed server isn't
     added back on restart), and changing JELLYFIN_URL adds the new server."""
     import os

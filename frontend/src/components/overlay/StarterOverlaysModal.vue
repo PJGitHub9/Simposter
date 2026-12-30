@@ -132,13 +132,13 @@ const load = async (refresh = false) => {
 const add = async (s: Starter) => {
   if (s.update_available && !(await confirmDialog({
     title: `Update "${s.name}" to its new version?`,
-    message: 'Any changes you made to your copy (layers, rules, notes) are replaced. Presets that use it stay linked.',
+    message: 'Any changes you made to your copy (layers, rules, notes) are replaced. Designs that use it stay linked.',
     confirmLabel: 'Update',
     danger: true,
   }))) return
   if (s.installed && !s.update_available && !(await confirmDialog({
     title: `Replace "${s.name}" with the latest shipped version?`,
-    message: 'Any changes you made to it (layers, rules, notes) are lost. Presets that use it stay linked.',
+    message: 'Any changes you made to it (layers, rules, notes) are lost. Designs that use it stay linked.',
     confirmLabel: 'Replace',
     danger: true,
   }))) return
@@ -153,7 +153,7 @@ const add = async (s: Starter) => {
     message.value = {
       id: s.id, ok: missing === 0,
       text: missing ? `${updated ? 'Updated' : 'Added'}, but ${missing} image(s) couldn't be downloaded.`
-        : updated ? 'Updated. Presets that use it get the new version on their next render.' : 'Added. Tick it in a preset to use it.',
+        : updated ? 'Updated. Designs that use it get the new version on their next render.' : 'Added. Tick it in a design to use it.',
     }
     s.installed = true
     s.update_available = false
@@ -201,7 +201,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
         <header class="so-head">
           <div>
             <component :is="inline ? 'h2' : 'h3'" id="so-title">Starter overlays</component>
-            <p class="so-intro">Ready-made overlays. Add one, then tick it in a preset to use it.</p>
+            <p class="so-intro">Ready-made overlays. Add one, then tick it in a design to use it.</p>
           </div>
           <span class="so-head-actions">
             <button type="button" class="so-link" :disabled="loading" title="Look for new or updated starter overlays" @click="load(true)">Check for new</button>

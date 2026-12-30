@@ -14,7 +14,7 @@ router = APIRouter(prefix="/media-server", tags=["media-server"])
 @router.delete("/{server_id}/cache")
 def api_purge_media_server_cache(server_id: str):
     """Purge everything cached for a media server that's been removed in
-    Settings → Media Servers: its movie/TV/collection DB cache rows, label
+    Settings → Media servers: its movie/TV/collection DB cache rows, label
     cache, retry-queue entries, Media Mirror sync state, and the on-disk
     poster/logo/backdrop/square-art files (plus thumbnails and the resend
     render cache) for each of its items.
@@ -847,7 +847,9 @@ _INITIAL_SCAN_MAX_WAITS = 720  # an hour of waiting for one running scan
 
 def _run_initial_scans(req: InitialScansRequest) -> None:
     global _initial_scans_running
+    import json
     import time
+    from .. import database as db
     import logging
     log = logging.getLogger("simposter")
     jobs = []
@@ -861,8 +863,20 @@ def _run_initial_scans(req: InitialScansRequest) -> None:
             api_scan_media_server(lib.server_id, library_id=lib.library_id, media_type=lib.media_type,
                                   library_name=lib.library_name or lib.library_id)
         jobs.append((lib.library_name or lib.library_id, one))
+    # What's left is kept, so a restart in the middle picks it up again
+    # (resume_initial_scans); a half-read list never counts as new titles.
+    left = req.model_dump()
+
+    def keep(value):
+        try:
+            db.set_setting(_INITIAL_SCANS_KEY, value)
+        except Exception as e:
+            log.debug("[SCAN] Couldn't keep the list of first scans: %s", e)
+
     try:
-        for name, job in jobs:
+        for n, (name, job) in enumerate(jobs):
+            done = n - (1 if req.plex else 0)
+            keep(json.dumps({"plex": req.plex and n == 0, "libraries": left["libraries"][max(0, done):]}))
             for _ in range(_INITIAL_SCAN_MAX_WAITS):
                 try:
                     job()
@@ -876,7 +890,27 @@ def _run_initial_scans(req: InitialScansRequest) -> None:
                     log.warning("[SCAN] First-run scan of %s failed: %s", name, e)
                     break
     finally:
+        keep("")
         _initial_scans_running = False
+
+
+_INITIAL_SCANS_KEY = "initial_scans_left"
+
+
+def resume_initial_scans() -> None:
+    """At startup: the first scans a restart cut off run again. Never raises."""
+    import json
+    from .. import database as db
+    try:
+        raw = db.get_setting(_INITIAL_SCANS_KEY)
+        if not raw:
+            return
+        out = api_initial_scans(InitialScansRequest(**json.loads(raw)))
+        from ..config import logger as _log
+        _log.info("[SCAN] Simposter restarted before the first library scans were done; scanning the %d left", out.get("count") or 0)
+    except Exception as e:
+        from ..config import logger as _log
+        _log.warning("[SCAN] Couldn't pick up the first library scans again: %s", e)
 
 
 @router.post("/initial-scans")

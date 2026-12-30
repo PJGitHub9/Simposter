@@ -1311,7 +1311,7 @@ def preview_card(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
     from . import batch_art, database as db
     from .tmdb_render import load_preset_context
     if not db.get_preset(TITLECARD_TEMPLATE, preset_id):
-        return {"error": "Title card preset not found"}
+        return {"error": "Title card design not found"}
     preset_opts = dict(load_preset_context(TITLECARD_TEMPLATE, preset_id, {}, log_label="[TITLE_CARDS]").options)
     gid, copies, able = _able_copies(server_id, library_id, tmdb_id, tvdb_id)
     if not copies:
@@ -1391,10 +1391,10 @@ def render_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
     try:
         preset_opts = dict(load_preset_context(TITLECARD_TEMPLATE, preset_id, {}, log_label="[TITLE_CARDS]").options)
     except Exception as e:
-        out["errors"].append(f"Preset: {e}")
+        out["errors"].append(f"Design: {e}")
         return out
     if not db.get_preset(TITLECARD_TEMPLATE, preset_id):
-        out["errors"].append("Title card preset not found")
+        out["errors"].append("Title card design not found")
         return out
     gid, copies, able = _able_copies(server_id, library_id, tmdb_id, tvdb_id)
     if not copies:
@@ -1555,7 +1555,7 @@ def render_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
                                          card_previews=previews.previews(out["sent"]))
             except Exception as e:
                 logger.debug("[TITLE_CARDS] History line for %s on %s: %s", title, c["server_id"], e)
-    logger.info("[TITLE_CARDS] %s: made %d of %d title cards with preset %s (%d error(s))",
+    logger.info("[TITLE_CARDS] %s: made %d of %d title cards with design %s (%d error(s))",
                 title or item_key, out["sent"], out["total"], preset_id, len(out["errors"]))
     if drawn_on:
         logger.info("[TITLE_CARDS] %s: drawn on %s", title or item_key,
@@ -1655,7 +1655,7 @@ def refresh_one(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optional
         if made:
             preset = _made_preset(gid, tmdb_id, targets)
             if not preset:
-                out.update(action="reread", text="This card was made in the designer without a saved preset, "
+                out.update(action="reread", text="This card was made in the designer without a saved design, "
                                                  "so I only read it again.")
                 return out
             # v2.2.0-beta.33: "the episode's newest picture and name": TMDb is asked
@@ -1665,7 +1665,7 @@ def refresh_one(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optional
                 forget_cached([f"/tv/{tmdb_id}", f"/tv/{tmdb_id}/season/{sn}"])
             res = render_cards(server_id, library_id, tmdb_id, tvdb_id, preset, only={(sn, en)})
             if res["sent"]:
-                out.update(action="made", text="Made this card again with your preset and the episode's newest "
+                out.update(action="made", text="Made this card again with your design and the episode's newest "
                                                "picture and name.")
             else:
                 out["text"] = "; ".join(res["errors"][:2]) or "Nothing was sent."

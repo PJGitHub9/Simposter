@@ -104,7 +104,7 @@ This document explains how Simposter starts, how the backend and frontend intera
 #### `preview.py`
 - `api_preview` — Compose poster with template/options; returns base64 JPEG
 - Supports logo/poster fallback to different template/preset when assets missing
-- **`skip_fallback`**: When `True` (sent by the manual editor), no fallback is applied — selected preset always renders as-is
+- **`skip_fallback`**: When `True` (sent by the manual editor), no fallback is applied — selected design always renders as-is
 - Respects JPEG quality settings from database
 
 #### `save.py`
@@ -119,7 +119,7 @@ This document explains how Simposter starts, how the backend and frontend intera
 - Logo/poster fallback logic matching preview behavior, plus overlay-cache reuse for a 3-5x speedup over the manual editor's uncached render
 
 #### `overlay_config.py`
-- `/overlay-configs` — list, get, save, usage (which presets use it), delete. A config holds its layers, `streaming_region` and whole-overlay `conditions`
+- `/overlay-configs` — list, get, save, usage (which designs use it), delete. A config holds its layers, `streaming_region` and whole-overlay `conditions`
 - `/overlay-assets` — list, upload, serve the file, delete, rescan the folder (overlay images)
 - `GET /fonts` — fonts text layers can use (system fonts plus `config/fonts`)
 - `GET /asset-image` — simposter-assets badge image, optional `company_id` for TMDb lookup; `GET /proxy-image` — relays an external image for the preview (strict SSRF guard)
@@ -147,7 +147,7 @@ This document explains how Simposter starts, how the backend and frontend intera
 - Helpers live beside it: `webhook_helpers.py` (cooldowns, cache updates, labels, poster modes), `webhook_lookup.py` (finding the item on each server), `webhook_sync.py` (pending and cross-server poster sync); `webhooks.py` re-exports them
 
 #### `presets.py` / `template_manager.py`
-- CRUD for presets; import/export (merge mode)
+- CRUD for designs; import/export (merge mode)
 - Fallback rule configuration per preset/template
 - Global template preferences (logo source, poster filter, logo mode)
 
@@ -158,15 +158,15 @@ This document explains how Simposter starts, how the backend and frontend intera
 #### `history.py`
 - `api_poster_history` — List poster generation history with filtering
 - Tracks manual, batch, webhook, and auto-generate operations
-- Filterable by library, template, preset, action, source
+- Filterable by library, template, design, action, source
 
 ---
 
 ### Overlay modules
 
 - **`overlay_engine.py`**: rule checking (`check_condition()`; `select_elements()` with badge sets and hide rules), per-render data loading (`needed_data()` decides what's needed, `build_context()` loads it: file paths, ids, MDBList ratings/lists, days since added, show status), Kometa-style placement (`render_kometa_element()`), `{value}` text filling (`fill_text()`), and the log explanations (`explain_selection()`, `data_summary()`). `frontend/src/services/overlayEngine.ts` is the preview's copy of the selection logic; keep the two in step.
-- **`overlay_cache.py`**: pre-rendered effect layers, one file per preset and settings signature, built at startup and when a preset is saved.
-- **`overlay_bundle.py`**: packs overlay configs and their images into preset exports and database backups, and restores them.
+- **`overlay_cache.py`**: pre-rendered effect layers, one file per design and settings signature, built at startup and when a design is saved.
+- **`overlay_bundle.py`**: packs overlay configs and their images into design exports and database backups, and restores them.
 
 ### Media servers (`backend/media_server/`)
 
@@ -251,7 +251,7 @@ Backend receives render request with preset_id
 
 - `box_only` — a background box with nothing in it (from Kometa `backdrop` overlays)
 
-Every element can have `conditions`, `group`/`weight`, `suppress`, a `name`, and Kometa placement keys. A whole overlay can be placed **below** the logo/text instead of the default above, via `overlay_config_ids_below` on the preset.
+Every element can have `conditions`, `group`/`weight`, `suppress`, a `name`, and Kometa placement keys. A whole overlay can be placed **below** the logo/text instead of the default above, via `overlay_config_ids_below` on the design.
 
 **Legacy aliases (still render for old configs, hidden from the UI):** `resolution_badge` → `video_badge`, `codec_badge` → `audio_badge`, `label_badge` → removed from the UI entirely
 
@@ -277,8 +277,8 @@ Every element can have `conditions`, `group`/`weight`, `suppress`, a `name`, and
 - Progress tracking during batch operations
 
 #### `TemplateManagerView.vue`
-- Preset CRUD (create, update, delete, import, export, "Copy compact" for sharing)
-- "Import Simposter defaults" — pulls in the same starter preset bundle onboarding offers
+- Design CRUD (create, update, delete, import, export, "Copy compact" for sharing)
+- "Import Simposter defaults" — pulls in the same starter design bundle onboarding offers
 - Fallback configuration (poster/logo missing → switch template/preset)
 - Preview rendering with movie search
 
@@ -305,7 +305,7 @@ Every element can have `conditions`, `group`/`weight`, `suppress`, a `name`, and
 
 #### `HistoryView.vue`
 - Poster generation history table
-- Filtering by library, template, preset, action, source
+- Filtering by library, template, design, action, source
 - Preview on hover (loads poster from disk or Plex)
 
 ---
@@ -328,7 +328,7 @@ Every element can have `conditions`, `group`/`weight`, `suppress`, a `name`, and
   - `live_kometa_files` — watched Kometa overlay files
   - `mirror_sync_state` — Media Mirror change detection
 - **Disk cache**: Downloaded poster/logo files in `POSTER_CACHE_DIR`
-- **Overlay cache**: Pre-rendered template effect layers (matte/fade/vignette) in `config/overlays/{template}/{preset}--{signature}.png`, built at startup and when a preset is saved (`overlay_cache.py`)
+- **Overlay cache**: Pre-rendered template effect layers (matte/fade/vignette) in `config/overlays/{template}/{preset}--{signature}.png`, built at startup and when a design is saved (`overlay_cache.py`)
 
 ### Cache Invalidation
 - **Manual**: "Refresh Cache" button in Settings
@@ -501,17 +501,17 @@ Input (movie/show/collection + options) → Fetch assets (poster, logo) → Rend
 1. **Frontend** (`EditorPane.vue` / `TvShowEditorPane.vue` / `KometaCreatorPane.vue`) reads the current slider values and builds an `options` payload — `poster_zoom`, `logo_scale`, `matte_height_ratio`, `text_overlay_enabled`, etc.
 
 2. `render.preview()` in `services/render.ts` POSTs to `/api/preview` with:
-   - `template_id`, `preset_id` — which template and preset to use
-   - `options` — the live slider values (override the saved preset)
+   - `template_id`, `preset_id` — which template and design to use
+   - `options` — the live slider values (override the saved design)
    - `background_url` — the poster URL already shown in the editor
    - `rating_key` — Plex item ID (needed for media metadata)
-   - `skip_fallback: true` — never switch to a fallback preset mid-render, so what you're editing is always exactly what you asked for
+   - `skip_fallback: true` — never switch to a fallback design mid-render, so what you're editing is always exactly what you asked for
 
 3. **Backend** (`preview.py`):
-   - Loads the saved preset from DB, merges with the incoming `options` (request options win, so sliders work live)
+   - Loads the saved design from DB, merges with the incoming `options` (request options win, so sliders work live)
    - Since `background_url` is a pre-selected TMDb URL, skips re-fetching poster
    - Fetches logos from TMDb/Fanart based on `logo_preference` (recent lookups are cached briefly — see Performance below)
-   - If no logo found: `skip_fallback=True` so it renders without a logo rather than switching presets
+   - If no logo found: `skip_fallback=True` so it renders without a logo rather than switching designs
    - Fetches Plex media metadata via `rating_key` → `video_resolution`, `audio_codec`, `edition`, etc. (skipped for collections — they have none)
    - Calls `render_poster_image()`, which runs the full PIL pipeline **without** the overlay cache — every preview is a from-scratch render, which is what keeps slider changes live-accurate instead of showing a stale cached effect layer
    - Returns base64 JPEG → displayed in editor
@@ -532,10 +532,10 @@ Collections route through the same manual-editor pipeline, just with a different
    - Creates a `ThreadPoolExecutor` with `concurrentRenders` workers (default 2, configurable up to 10 in Settings → Performance)
    - For each item, `_process_single_movie()` (`batch_movie.py`) / `_process_single_tv_show()` (`batch_tv.py`) runs the full render pipeline:
      - Fetches poster/logo from TMDb/Fanart
-     - **Fallback IS active here** — if no logo, switches to the configured fallback preset (e.g. text-only)
+     - **Fallback IS active here** — if no logo, switches to the configured fallback design (e.g. text-only)
      - Fetches Plex media metadata for overlay badges
-     - Renders via `render_with_overlay_cache()` — reuses the pre-rendered matte/fade/vignette/grain layer for that template+preset when the overlay cache is enabled, which is what makes batch rendering 3-5x faster than the manual editor's per-item uncached render
-     - Saves to disk and/or uploads to Plex (see [Webhooks](../automation/webhooks.md) and [Presets and templates](../guide/presets.md) for what "uploads" involves — connection-pooled, tiered PNG encode)
+     - Renders via `render_with_overlay_cache()` — reuses the pre-rendered matte/fade/vignette/grain layer for that template+design when the overlay cache is enabled, which is what makes batch rendering 3-5x faster than the manual editor's per-item uncached render
+     - Saves to disk and/or uploads to Plex (see [Webhooks](../automation/webhooks.md) and [Designs and templates](../guide/presets.md) for what "uploads" involves — connection-pooled, tiered PNG encode)
      - Records a history entry with `source='batch'`
    - Streams progress back to frontend as each item completes (polled via `/api/batch-progress`)
 
@@ -624,7 +624,7 @@ Overlay pass (universal.py)
 
 **Step by step in `backend/templates/universal.py`:**
 
-1. **Load overlay config(s)** — reads from DB using `overlay_config_ids` (and `overlay_config_ids_below`, for overlays placed under the logo/text instead of over it) from the preset
+1. **Load overlay config(s)** — reads from DB using `overlay_config_ids` (and `overlay_config_ids_below`, for overlays placed under the logo/text instead of over it) from the design
 
 2. **Data and selection** (`_prepare_overlays()`, using `backend/overlay_engine.py`):
    - `needed_data()` works out which extra data the rules and `{text}` values use; `build_context()` loads only that: file paths from the scan cache, TMDb/TVDB ids, MDBList ratings and lists, days since added, TMDb show status
@@ -646,13 +646,13 @@ Overlay pass (universal.py)
    - Position the badge at `(position_x * poster_width, position_y * poster_height)`, or with Kometa placement (align + offsets in a 1000x1500 space, optional back box and outline)
    - Text layers get their `{values}` filled; a layer with a missing value is skipped
 
-5. **Overlay cache** — the base template effects (matte/fade/top-matte/top-fade/vignette layers) are cached as a PNG per preset and effect settings (`config/overlays/{template}/{preset}--{signature}.png`, built at startup and on preset save). On cache hit, the base render is skipped and only the dynamic parts (logo, badges) are recomposed. This is what gives batch mode its 3-5x speedup over the manual editor's uncached render.
+5. **Overlay cache** — the base template effects (matte/fade/top-matte/top-fade/vignette layers) are cached as a PNG per design and effect settings (`config/overlays/{template}/{preset}--{signature}.png`, built at startup and on design save). On cache hit, the base render is skipped and only the dynamic parts (logo, badges) are recomposed. This is what gives batch mode its 3-5x speedup over the manual editor's uncached render.
 
 ---
 
 ### Overlay Refresh
 
-Every poster sent with overlays is recorded (`overlay_state`: template, preset, source art URLs, options and an overlay signature). Overlay Refresh (per library group, manual or on a schedule) rebuilds the item's data, recomputes the signature, and re-renders and re-uploads only the posters whose overlay would now come out differently, from the same source art. Live Kometa files (`backend/live_kometa.py`) can start a refresh when a watched overlay file changes.
+Every poster sent with overlays is recorded (`overlay_state`: template, design, source art URLs, options and an overlay signature). Overlay Refresh (per library group, manual or on a schedule) rebuilds the item's data, recomputes the signature, and re-renders and re-uploads only the posters whose overlay would now come out differently, from the same source art. Live Kometa files (`backend/live_kometa.py`) can start a refresh when a watched overlay file changes.
 
 ---
 
@@ -660,11 +660,11 @@ Every poster sent with overlays is recorded (`overlay_state`: template, preset, 
 
 When a movie/show has no logo available:
 
-- **Manual editor**: `skip_fallback=True` → renders without a logo (blank logo area), preserves your selected preset exactly
+- **Manual editor**: `skip_fallback=True` → renders without a logo (blank logo area), preserves your selected design exactly
 - **Batch / webhook / scheduled**: fallback IS applied
-  - Checks `fallbackLogoAction` in the preset (`"continue"`, `"template"`, or `"skip"`)
-  - If `"template"` → switches to the configured fallback template/preset (e.g. a text-only preset that renders the title instead of a logo)
-  - The fallback preset's full options override the current ones — so the text overlay, font, etc. from the fallback preset all take effect
+  - Checks `fallbackLogoAction` in the design (`"continue"`, `"template"`, or `"skip"`)
+  - If `"template"` → switches to the configured fallback template/preset (e.g. a text-only design that renders the title instead of a logo)
+  - The fallback design's full options override the current ones — so the text overlay, font, etc. from the fallback design all take effect
   - The render is also flagged `needs_retry` so it lands in the retry queue instead of being treated as a final, ideal result
 
 ---

@@ -64,7 +64,7 @@ const install = () => post('install', { model: model.value })
 async function remove() {
   const ok = await confirmDialog({
     title: 'Remove the subject cut-out add-on?',
-    message: 'Presets with "behind the subject" on render as usual until you install it again.',
+    message: 'Designs with "behind the subject" on render as usual until you install it again.',
     confirmLabel: 'Remove',
     danger: true,
   })

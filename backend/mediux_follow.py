@@ -881,7 +881,7 @@ def _send_bare(copies, bare, images, is_tv, title, year, errors) -> bool:
 
     _each_copy(copies, one)
     if n_sent:
-        logger.info("[MEDIUX_FOLLOW] %s: the overlay preset has nothing to draw on %d poster(s), "
+        logger.info("[MEDIUX_FOLLOW] %s: the overlay design has nothing to draw on %d poster(s), "
                     "so they went out as the set made them", title or "?", n_sent)
     return n_sent > 0
 

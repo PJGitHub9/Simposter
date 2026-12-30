@@ -135,19 +135,19 @@ onBeforeUnmount(() => window.clearInterval(timer))
       <label class="bt-radio">
         <input v-model="action" type="radio" value="design" />
         <span>
-          Make them with a title card preset
-          <span class="bt-sub">Every episode on your servers gets a card made with the preset, overlays included.</span>
+          Make them with a title card design
+          <span class="bt-sub">Every episode on your servers gets a card made with the design, overlays included.</span>
         </span>
       </label>
       <div v-if="action === 'design'" class="bt-indent tcb-stack">
         <label class="bt-field">
-          <span>Preset</span>
-          <select v-model="presetId" class="bt-select" aria-label="Title card preset">
-            <option v-if="!presets.length" value="">No title card presets yet</option>
+          <span>Design</span>
+          <select v-model="presetId" class="bt-select" aria-label="Title card design">
+            <option v-if="!presets.length" value="">No title card designs yet</option>
             <option v-for="p in presets" :key="p.id" :value="p.id">{{ p.name }}{{ p.overlays ? ' (with overlays)' : '' }}</option>
           </select>
         </label>
-        <p v-if="!presets.length" class="bt-sub">Make one in <router-link to="/templates">Presets</router-link> (Title card).</p>
+        <p v-if="!presets.length" class="bt-sub">Make one in <router-link to="/templates">Designs</router-link> (Title card).</p>
         <label class="bt-check">
           <input v-model="skipFollowed" type="checkbox" />
           Leave cards that follow a MediUX set alone
@@ -162,7 +162,7 @@ onBeforeUnmount(() => window.clearInterval(timer))
         <span class="tcb-dot" aria-hidden="true"></span>
         <span>
           From MediUX
-          <span class="bt-sub">Import from MediUX sends creators' title cards and follows them. Tick Title cards there, and pick Title card overlays to draw a preset's overlays on them.</span>
+          <span class="bt-sub">Import from MediUX sends creators' title cards and follows them. Tick Title cards there, and pick Title card overlays to draw a design's overlays on them.</span>
           <button type="button" class="btn-save bt-btn-sm tcb-link" @click="emit('mediux')">Switch to Import from MediUX</button>
         </span>
       </div>

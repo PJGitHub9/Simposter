@@ -13,7 +13,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 
 from ..config import settings, logger
 from .. import database as db
@@ -123,6 +123,13 @@ def api_system_health():
             item(f"server:{s['id']}", "error", f"{s['name']} can't be reached",
                  "Check that the server is running, and its address and key.", "/settings?tab=media-servers")
 
+    def tmdb_key():
+        from .. import tmdb_client
+        if _groups() and not tmdb_client.has_key():
+            item("tmdb-key", "warning", "No TMDb key is set",
+                 "Without it Simposter can't get clean art, so it draws your design on the poster the server has now, "
+                 "title and all. Add a free key in Settings, Sources.", "/settings?tab=sources")
+
     def failed():
         n = _failed_sends()
         if not n["failed"]:
@@ -168,7 +175,7 @@ def api_system_health():
                  "Identical images are stored as separate files, so they take more space. Nothing is lost.",
                  "/system/storage")
 
-    for check in (servers, failed, jobs, files, log, links):
+    for check in (servers, tmdb_key, failed, jobs, files, log, links):
         try:
             check()
         except Exception as e:
@@ -490,6 +497,32 @@ def _cleanup_task(ui: Dict[str, Any]) -> Dict[str, Any]:
                 enabled=bool(sch.get("cleanupEnabled")),
                 schedule=_cron(sch.get("cleanupCronExpression") or "0 3 * * 0"), editable=True,
                 next_run=_next_run("cleanup_job"), link="/system/storage")
+
+
+_sync_running = threading.Lock()
+
+
+@router.post("/tasks/library-sync/run")
+def api_run_library_sync():
+    """Run now: the scheduled library sync with its own libraries, one after
+    another in the background, so closing the page doesn't stop it."""
+    from ..scheduler import _run_library_scan, scan_library_ids
+    if scan_status_running() or not _sync_running.acquire(blocking=False):
+        raise HTTPException(409, "A library scan is already running")
+    ids = scan_library_ids((db.get_ui_settings() or {}).get("scheduler"))
+
+    def run():
+        try:
+            _run_library_scan(ids)
+        finally:
+            _sync_running.release()
+    threading.Thread(target=run, daemon=True, name="library-sync").start()
+    return {"status": "started"}
+
+
+def scan_status_running() -> bool:
+    from .movies import scan_status
+    return scan_status.get("state") == "running"
 
 
 @router.get("/tasks")

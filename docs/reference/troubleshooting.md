@@ -31,18 +31,18 @@ Answer a question or two and the doctor points you at the likely cause and the f
     Work through [Debugging a webhook that isn't firing](../automation/webhooks.md#debugging-a-webhook-that-isnt-firing). The usual causes:
 
     - Radarr or Sonarr can't reach the address in the webhook. In Docker it's usually the container name, for example `http://simposter:8003`.
-    - The library has no **design preset**, so its webhook has nothing to draw with. **Settings → Libraries** marks such a library.
+    - The library has no **design**, so its webhook has nothing to draw with. **Settings → Libraries** marks such a library.
     - The title's poster plan is **Don't touch** (set by hand, or by a label or tag rule).
     - A webhook secret is set but not sent, or doesn't match. That's rejected with a 401 in the log.
 
-??? question "A title got two posters, or was drawn with the wrong preset"
-    An older webhook (from before v1.9.140, or with a preset in its address) and a new per-library webhook may both be in Radarr or Sonarr. Remove the older one in **Settings → Media Servers**. A matching **Simposter design** rule's preset always wins over the library's. See [Webhooks](../automation/webhooks.md#one-webhook-for-each-library).
+??? question "A title got two posters, or was drawn with the wrong design"
+    An older webhook (from before v1.9.140, or with a design in its address) and a new per-library webhook may both be in Radarr or Sonarr. Remove the older one in **Settings → Media Servers**. A matching **Simposter design** rule's design always wins over the library's. See [Webhooks](../automation/webhooks.md#one-webhook-for-each-library).
 
 ??? question "New titles found by a scan don't get posters"
     Turn on **Auto-send** for the poster and **Also check for new titles when a library scan runs** in the library's artwork plan. A library's very first scan only records what is already there. See [Poster plans and automatic posters](../guide/poster-plans.md#the-boxes).
 
 ??? question "A poster went out with the fallback look"
-    The preset couldn't be met yet: no textless poster, or no logo anywhere. The title stays in the [retry queue](../guide/history.md#retry-queue) and gets the intended look once the artwork appears. [How a poster and logo are picked](../guide/presets.md#how-a-poster-and-logo-are-picked) has the full flow.
+    The design couldn't be met yet: no textless poster, or no logo anywhere. The title stays in the [retry queue](../guide/history.md#retry-queue) and gets the intended look once the artwork appears. [How a poster and logo are picked](../guide/presets.md#how-a-poster-and-logo-are-picked) has the full flow.
 
 ## Artwork
 

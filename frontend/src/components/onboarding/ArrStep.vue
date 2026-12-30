@@ -252,7 +252,7 @@ defineExpose({
         <input v-model="simposterUrl" class="ob-input ob-input-mono" placeholder="http://simposter:8003" @input="urlEdited = true" />
         <div v-if="urlProblem" class="ob-key-status error">✗ {{ urlProblem }}</div>
         <div v-else-if="missingText" class="ob-key-status error">✗ {{ missingText }}</div>
-        <p v-if="anyOlder" class="ob-hint-text">An older webhook made for one preset still works and keeps its preset. Tick "Remove its older Simposter webhook" to switch that Radarr/Sonarr to one webhook per library, each drawn with its library's design preset. A library with no design preset keeps the older webhook's.</p>
+        <p v-if="anyOlder" class="ob-hint-text">An older webhook made for one design still works and keeps its design. Tick "Remove its older Simposter webhook" to switch that Radarr/Sonarr to one webhook per library, each drawn with its library's design. A library with no design keeps the older webhook's.</p>
         <p v-if="urlEdited && !urlProblem && Object.values(hookAddr).some(Boolean)" class="ob-hint-text">Your existing Simposter webhooks will be changed to this address too.</p>
         <p v-else-if="!urlEdited && mixedAddr" class="ob-hint-text">Your Radarr/Sonarr webhooks use different addresses. Each keeps its own unless you change this one, which then applies to all.</p>
         <p class="ob-hint-text">In Docker this is usually the container name, like <code>http://simposter:8003</code>. Each ticked library gets its own webhook.</p>

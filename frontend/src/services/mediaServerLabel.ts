@@ -20,7 +20,8 @@ export function mediaServerLabel(serverId: string, mediaServers: MediaServerEntr
     // other server -- falls back to the plain generic 'Plex' label when unset.
     return entry?.name && entry.name.trim() ? entry.name.trim() : 'Plex'
   }
-  if (!entry) return serverId
+  // Not saved yet (setup) or removed since: its kind reads better than its id.
+  if (!entry) return /^(jellyfin|emby|plex|silo)-/.test(serverId) ? mediaServerTypeLabel(serverId.split('-')[0]!) : serverId
   if (entry.name && entry.name.trim()) return entry.name.trim()
   return mediaServerTypeLabel(entry.type)
 }

@@ -333,7 +333,7 @@ def _execute_batch(req: Union[BatchRequest, MovieBatchRequest, TVShowBatchReques
         _update_batch_status({"state": "error", "error": str(e),
                               "finished_at": datetime.now(timezone.utc).isoformat(),
                               "current_step": "Failed", "cancel_requested": False})
-        batch_runs.finish_run(run_id, "interrupted", [], is_tv_batch)
+        batch_runs.interrupt_run(run_id)
         raise
     state = out.pop("_state", "done")
     batch_runs.finish_run(run_id, state, out.get("results") or [], is_tv_batch)
@@ -545,6 +545,7 @@ def _run_batch(req: Union[BatchRequest, MovieBatchRequest, TVShowBatchRequest], 
                 failed_count += 1
                 with batch_status_lock:
                     batch_status["processed"] = len(results)
+            batch_runs.save_progress(batch_status.get("run_id"), results, is_tv_batch)
 
             # Update Discord progress every N seconds
             if discord_message_id and (time.time() - last_discord_update) >= discord_update_interval:
@@ -801,7 +802,7 @@ def process_single_movie_poster(
         preset = next((p for p in template_presets if p.get("id") == preset_id), None)
 
         if not preset:
-            logger.error(f"[{source.upper()}] Preset {preset_id} not found for template {template_id}")
+            logger.error(f"[{source.upper()}] Design {preset_id} not found for template {template_id}")
             return False
 
         base_options = preset.get("options", {})
@@ -908,7 +909,7 @@ def process_single_tv_show_poster(
         preset = next((p for p in template_presets if p.get("id") == preset_id), None)
 
         if not preset:
-            logger.error(f"[{source.upper()}] Preset {preset_id} not found for template {template_id}")
+            logger.error(f"[{source.upper()}] Design {preset_id} not found for template {template_id}")
             return False
 
         base_options = preset.get("options", {})

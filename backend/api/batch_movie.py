@@ -526,7 +526,7 @@ def _process_single_movie(
         do_multiserver_send = bool(sync_targets)
         if skip_send_not_ideal:
             _report_unreported(server_report, _requested_servers(req), "not_sent",
-                               "held back until the render meets the preset")
+                               "held back until the render meets the design")
             if not _creator_blocked:
                 logger.info("[BATCH] Skipping Plex upload for %s [%s] — still needs_retry and send_only_if_ideal is set", rating_key, title_hint)
         elif req.send_to_plex or do_multiserver_send:
@@ -777,6 +777,8 @@ def _process_single_movie(
         except Exception as logo_cache_err:
             logger.debug("[BATCH] Failed to cache logo_url for %s [%s]: %s", rating_key, title_hint, logo_cache_err)
 
+        batch_runs.record_upload_failures(server_report, rating_key, req.library_id, movie_details.get("title") or title_hint,
+                                          movie_details.get("year"), template_id, preset_id, source)
         logger.info("[BATCH] '%s' done in %.1fs (rating_key=%s)", title_hint, time.time() - _item_start, rating_key)
 
         result = {

@@ -372,7 +372,7 @@ const testWebhook = async () => {
         <SettingsRow label="Discord: Media Mirror" help="When a mirror run finishes (scheduled runs only when something changed)">
           <template #default="{ id }"><input :id="id" v-model="localDiscordNotifyMediaMirror" type="checkbox" role="switch" /></template>
         </SettingsRow>
-        <SettingsRow label="Discord: MediUX following" help="When followed MediUX sets get the creator's new art, and what MediUX titles got (from MediUX or your preset)">
+        <SettingsRow label="Discord: MediUX following" help="When followed MediUX sets get the creator's new art, and what MediUX titles got (from MediUX or your design)">
           <template #default="{ id }"><input :id="id" v-model="localDiscordNotifyMediuxFollow" type="checkbox" role="switch" /></template>
         </SettingsRow>
         <SettingsRow label="Discord: Overlay Refresh" help="When an overlay refresh updates posters (scheduled runs only when something changed)">
@@ -433,7 +433,7 @@ const testWebhook = async () => {
         <SettingsRow label="Apprise: Media Mirror" help="When a mirror run finishes (scheduled runs only when something changed)">
           <template #default="{ id }"><input :id="id" v-model="localAppriseNotifyMediaMirror" type="checkbox" role="switch" /></template>
         </SettingsRow>
-        <SettingsRow label="Apprise: MediUX following" help="When followed MediUX sets get the creator's new art, and what MediUX titles got (from MediUX or your preset)">
+        <SettingsRow label="Apprise: MediUX following" help="When followed MediUX sets get the creator's new art, and what MediUX titles got (from MediUX or your design)">
           <template #default="{ id }"><input :id="id" v-model="localAppriseNotifyMediuxFollow" type="checkbox" role="switch" /></template>
         </SettingsRow>
         <SettingsRow label="Apprise: Overlay Refresh" help="When an overlay refresh updates posters (scheduled runs only when something changed)">

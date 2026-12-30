@@ -112,11 +112,11 @@ const templateHeading = (id: string) => templateLabel(id)
 // One line under each template's heading saying what that image is.
 const TEMPLATE_HELP: Record<string, string> = {
   uniformlogo: 'The 2:3 poster for movies, shows and seasons.',
-  thumbart: 'The 16:9 image Jellyfin and Emby show for a title.',
+  thumbart: 'The wide 16:9 image Jellyfin, Emby and Silo can show for a title.',
   titlecard: "An episode's 16:9 image: its still, the show's logo and the episode's name.",
   kometa: 'A collection poster with a flat colour background, a gradient fade and a centred logo.',
-  backdrop: 'The wide background behind a title, on every server (Plex, Jellyfin, Emby and Silo). Without a backdrop preset, backdrops are sent as they are.',
-  collection: "A collection poster made in the poster editor. These presets show only for collections, so poster presets stay for titles.",
+  backdrop: 'The wide background behind a title, on every server (Plex, Jellyfin, Emby and Silo). Without a backdrop design, backdrops are sent as they are.',
+  collection: "A collection poster made in the poster editor. These designs show only for collections, so poster designs stay for titles.",
 }
 const templateHelp = (id: string) => TEMPLATE_HELP[id] || ''
 
@@ -129,9 +129,9 @@ const inShow = (id: string) => showOf(id) === show.value
 const shownTemplates = computed(() => orderedTemplates.value.filter(([id]) => inShow(id)))
 const pageTitle = computed(() => ({ posters: 'Poster designs', cards: 'Title card designs', other: 'Other art designs' })[show.value])
 const pageSubtitle = computed(() => ({
-  posters: 'A preset is a look you save for the 2:3 posters of movies, shows and seasons.',
-  cards: "A preset is a look you save for an episode's title card.",
-  other: 'Saved looks (presets) for backdrops, thumb art and collection posters.',
+  posters: 'A design is a look you save for the 2:3 posters of movies, shows and seasons.',
+  cards: "A design is a look you save for an episode's title card.",
+  other: 'Saved looks (designs) for backdrops, thumb art and collection posters.',
 })[show.value])
 const shownCount = computed(() => shownTemplates.value.reduce((n, [, t]) => n + (t.presets?.length || 0), 0))
 
@@ -195,11 +195,11 @@ const createCopyPreset = async (templateId: string) => {
     if (!res.ok) throw new Error(`API error ${res.status}`)
     await fetchPresets(true)
     expandedPresets.value = new Set([...expandedPresets.value, `${templateId}::${newId}`])
-    showSuccess(`Created ${templateHeading(templateId).toLowerCase()} preset "${name}"`)
+    showSuccess(`Created ${templateHeading(templateId).toLowerCase()} design "${name}"`)
     newCopyName.value = ''
     newFormFor.value = null
   } catch (e) {
-    showError(e instanceof Error ? e.message : 'Could not create the preset')
+    showError(e instanceof Error ? e.message : 'Could not create the design')
   } finally {
     creatingCopy.value = false
   }
@@ -238,10 +238,10 @@ const createCardPreset = async () => {
     if (!res.ok) throw new Error(data?.detail || `API error ${res.status}`)
     newCardName.value = ''
     await fetchPresets(true)
-    showSuccess(`Created title card preset "${name}"`)
+    showSuccess(`Created title card design "${name}"`)
     openDesigner('titlecard', data.preset_id)
   } catch (e) {
-    showError(e instanceof Error ? e.message : 'Could not create the preset')
+    showError(e instanceof Error ? e.message : 'Could not create the design')
   } finally {
     creatingCard.value = false
   }
@@ -267,10 +267,10 @@ const createThumbPreset = async () => {
     newThumbName.value = ''
     await fetchPresets(true)
     expandedPresets.value = new Set([...expandedPresets.value, `thumbart::${data.preset_id}`])
-    showSuccess(`Created thumb art preset "${name}"`)
+    showSuccess(`Created thumb art design "${name}"`)
     openDesigner('thumbart', data.preset_id)
   } catch (e) {
-    showError(e instanceof Error ? e.message : 'Could not create the preset')
+    showError(e instanceof Error ? e.message : 'Could not create the design')
   } finally {
     creatingThumb.value = false
   }
@@ -300,10 +300,10 @@ const createBackdropPreset = async () => {
     newBackdropName.value = ''
     await fetchPresets(true)
     expandedPresets.value = new Set([...expandedPresets.value, `backdrop::${data.preset_id}`])
-    showSuccess(`Created backdrop preset "${name}"`)
+    showSuccess(`Created backdrop design "${name}"`)
     openDesigner('backdrop', data.preset_id)
   } catch (e) {
-    showError(e instanceof Error ? e.message : 'Could not create the preset')
+    showError(e instanceof Error ? e.message : 'Could not create the design')
   } finally {
     creatingBackdrop.value = false
   }
@@ -334,10 +334,10 @@ const createCollectionPreset = async () => {
     newCollectionName.value = ''
     await fetchPresets(true)
     expandedPresets.value = new Set([...expandedPresets.value, `collection::${data.preset_id}`])
-    showSuccess(`Created collection preset "${name}"`)
+    showSuccess(`Created collection design "${name}"`)
     newFormFor.value = null
   } catch (e) {
-    showError(e instanceof Error ? e.message : 'Could not create the preset')
+    showError(e instanceof Error ? e.message : 'Could not create the design')
   } finally {
     creatingCollection.value = false
   }
@@ -370,7 +370,7 @@ onBeforeRouteLeave(async () => {
   if (!dirtyPresets.value.size) return true
   return await confirmDialog({
     title: 'Leave without saving?',
-    message: 'You have unsaved preset changes.',
+    message: 'You have unsaved design changes.',
     confirmLabel: 'Leave',
     danger: true,
   })
@@ -415,7 +415,7 @@ const backdropLabel = (opts: Record<string, unknown>) =>
 
 // v1.9.124: fallback chips in words, and only for a choice that can happen
 // (a "no logo" rule on a preset that uses no logo is left out).
-const fallbackWord = (action: unknown) => (action === 'skip' ? 'skip' : action === 'template' ? 'other preset' : null)
+const fallbackWord = (action: unknown) => (action === 'skip' ? 'skip' : action === 'template' ? 'other design' : null)
 const fallbackChips = (templateId: string, opts: Record<string, unknown> = {}) => {
   const chips: string[] = []
   if (templateId === 'thumbart' || templateId === 'backdrop') {
@@ -464,7 +464,7 @@ const fetchPresets = async (quiet = false) => {
     presets.value = { ...data, thumbart: data?.thumbart || { presets: [] }, titlecard: data?.titlecard || { presets: [] },
       backdrop: data?.backdrop || { presets: [] }, collection: data?.collection || { presets: [] } }
   } catch (e) {
-    showError(e instanceof Error ? e.message : 'Failed to load presets')
+    showError(e instanceof Error ? e.message : 'Failed to load designs')
   } finally {
     loading.value = false
   }
@@ -509,7 +509,7 @@ const onPresetFile = async (e: Event) => {
       const extras = []
       if (data.overlay_configs) extras.push(`${data.overlay_configs} overlay${data.overlay_configs === 1 ? '' : 's'}`)
       if (data.fonts_saved) extras.push(`${data.fonts_saved} font${data.fonts_saved === 1 ? '' : 's'}`)
-      showSuccess(extras.length ? `Presets imported, with ${extras.join(' and ')}` : 'Presets imported')
+      showSuccess(extras.length ? `Designs imported, with ${extras.join(' and ')}` : 'Designs imported')
     } catch (err) {
       showError(err instanceof Error ? err.message : 'Import failed')
     } finally {
@@ -606,8 +606,11 @@ const duplicatePreset = async (templateId: string, preset: Preset) => {
   }
 }
 
+const presetName = (templateId: string, id: string) =>
+  presets.value?.[templateId]?.presets?.find((p: Preset) => p.id === id)?.name || id
+
 const deletePreset = async (templateId: string, presetId: string) => {
-  if (!await confirmDialog({ title: `Delete preset "${presetId}"?`, confirmLabel: 'Delete', danger: true })) return
+  if (!await confirmDialog({ title: `Delete design "${presetName(templateId, presetId)}"?`, confirmLabel: 'Delete', danger: true })) return
   deleting.value = `${templateId}::${presetId}`
   try {
     const res = await fetch(`${apiBase}/api/presets/delete`, {
@@ -642,7 +645,7 @@ const handleImport = async () => {
     importText.value = ''
     await fetchPresets()
     const n = data?.overlay_configs || 0
-    showSuccess(n ? `Presets imported, with ${n} overlay${n === 1 ? '' : 's'}` : 'Presets imported')
+    showSuccess(n ? `Designs imported, with ${n} overlay${n === 1 ? '' : 's'}` : 'Designs imported')
   } catch (e) {
     showError(e instanceof Error ? e.message : 'Invalid JSON')
   } finally {
@@ -1036,15 +1039,15 @@ function autoPreview() {
   <div class="template-manager">
     <PageHeader flush :title="pageTitle" :subtitle="pageSubtitle">
       <template #actions>
-        <button class="secondary" @click="showImportExport = true" title="Open an exported .json or .zip, paste preset JSON, or add Simposter's starter presets">Import</button>
-        <button class="secondary" @click="showExport = true" title="Download presets as one file: poster, thumb art, title card and collection presets">
+        <button class="secondary" @click="showImportExport = true" title="Open an exported .json or .zip, paste design JSON, or add Simposter's starter designs">Import</button>
+        <button class="secondary" @click="showExport = true" title="Download designs as one file: poster, thumb art, title card and collection designs">
           {{ selectedPresets.size > 0 ? `Export ${selectedPresets.size} selected` : 'Export' }}
         </button>
       </template>
     </PageHeader>
 
     <!-- Jump bar (v1.9.124): every template with its count; a click scrolls to it. -->
-    <nav v-if="!loading && shownTemplates.length > 1" class="jump-bar" aria-label="Preset groups">
+    <nav v-if="!loading && shownTemplates.length > 1" class="jump-bar" aria-label="Design groups">
       <button
         v-for="[templateId, tpl] in shownTemplates"
         :key="`jump-${templateId}`"
@@ -1055,13 +1058,13 @@ function autoPreview() {
       >
         {{ templateHeading(templateId) }} <span class="jump-count">{{ tpl.presets?.length || 0 }}</span>
       </button>
-      <span class="jump-total">{{ shownCount }} preset{{ shownCount === 1 ? '' : 's' }}</span>
+      <span class="jump-total">{{ shownCount }} design{{ shownCount === 1 ? '' : 's' }}</span>
     </nav>
 
     <div class="layout" :class="{ single: show === 'cards' }">
       <div class="column">
 
-        <div v-if="loading" class="section loading">Loading presets…</div>
+        <div v-if="loading" class="section loading">Loading designs…</div>
         <template v-else>
           <!-- One card per template, all in the same shape (v1.9.124): heading,
                count, what it's for and a New preset button. -->
@@ -1074,13 +1077,13 @@ function autoPreview() {
           >
             <div class="template-header">
               <h3 class="group-title">{{ templateHeading(templateId) }}</h3>
-              <span class="count">{{ tpl.presets?.length || 0 }} preset{{ tpl.presets?.length === 1 ? '' : 's' }}</span>
+              <span class="count">{{ tpl.presets?.length || 0 }} design{{ tpl.presets?.length === 1 ? '' : 's' }}</span>
               <button
                 class="tiny new-btn"
                 :class="tpl.presets?.length ? 'secondary' : 'primary'"
                 :aria-expanded="newFormFor === templateId"
                 @click="toggleNewForm(String(templateId))"
-              >{{ newFormFor === templateId ? 'Cancel' : 'New preset' }}</button>
+              >{{ newFormFor === templateId ? 'Cancel' : 'New design' }}</button>
             </div>
             <p class="group-help">{{ templateHelp(String(templateId)) }}</p>
 
@@ -1088,8 +1091,8 @@ function autoPreview() {
             <div v-if="newFormFor === templateId" class="new-form">
               <template v-if="templateId === 'thumbart'">
                 <div class="thumb-new-row">
-                  <input v-model="newThumbName" class="thumb-new-name" placeholder="New preset name" aria-label="New thumb art preset name" @keydown.enter="createThumbPreset" />
-                  <select v-model="newThumbFrom" aria-label="Start from poster preset">
+                  <input v-model="newThumbName" class="thumb-new-name" placeholder="New design name" aria-label="New thumb art design name" @keydown.enter="createThumbPreset" />
+                  <select v-model="newThumbFrom" aria-label="Start from poster design">
                     <option value="">Start from the defaults</option>
                     <option v-for="p in posterPresetList" :key="p.id" :value="p.id">Start from {{ p.name || p.id }}</option>
                   </select>
@@ -1097,11 +1100,11 @@ function autoPreview() {
                     {{ creatingThumb ? 'Creating…' : 'Create' }}
                   </button>
                 </div>
-                <p class="new-form-help">Starting from a poster preset makes it look the way that preset looks as thumb art today.</p>
+                <p class="new-form-help">Starting from a poster design makes it look the way that design looks as thumb art today.</p>
               </template>
               <template v-else-if="templateId === 'backdrop'">
                 <div class="thumb-new-row">
-                  <input v-model="newBackdropName" class="thumb-new-name" placeholder="New preset name" aria-label="New backdrop preset name" @keydown.enter="createBackdropPreset" />
+                  <input v-model="newBackdropName" class="thumb-new-name" placeholder="New design name" aria-label="New backdrop design name" @keydown.enter="createBackdropPreset" />
                   <select v-model="newBackdropFrom" aria-label="Start from">
                     <option value="">Start from the plain backdrop</option>
                     <option v-for="o in backdropSourceList" :key="o.value" :value="o.value">Start from {{ o.label }}</option>
@@ -1114,7 +1117,7 @@ function autoPreview() {
               </template>
               <template v-else-if="templateId === 'collection'">
                 <div v-if="collectionSourceList.length" class="thumb-new-row">
-                  <input v-model="newCollectionName" class="thumb-new-name" placeholder="New preset name" aria-label="New collection preset name" @keydown.enter="createCollectionPreset" />
+                  <input v-model="newCollectionName" class="thumb-new-name" placeholder="New design name" aria-label="New collection design name" @keydown.enter="createCollectionPreset" />
                   <select v-model="newCollectionFrom" aria-label="Start from">
                     <option value="" disabled>Start from…</option>
                     <option v-for="o in collectionSourceList" :key="o.value" :value="o.value">Start from {{ o.label }}</option>
@@ -1123,11 +1126,11 @@ function autoPreview() {
                     {{ creatingCollection ? 'Creating…' : 'Create' }}
                   </button>
                 </div>
-                <p class="new-form-help">This copies a poster or collection preset, to change here. You can also open a collection on a library's Collections page, choose Simposter, set the look and click Save As.</p>
+                <p class="new-form-help">This copies a poster or collection design, to change here. You can also open a collection on a library's Collections page, choose Simposter, set the look and click Save As.</p>
               </template>
               <template v-else-if="templateId === 'titlecard'">
                 <div class="thumb-new-row">
-                  <input v-model="newCardName" class="thumb-new-name" placeholder="New preset name" aria-label="New title card preset name" @keydown.enter="createCardPreset" />
+                  <input v-model="newCardName" class="thumb-new-name" placeholder="New design name" aria-label="New title card design name" @keydown.enter="createCardPreset" />
                   <select v-model="newCardFrom" aria-label="Start from">
                     <option value="">Start from the defaults</option>
                     <option v-for="o in cardSourceList" :key="o.value" :value="o.value">Start from {{ o.label }}</option>
@@ -1140,7 +1143,7 @@ function autoPreview() {
               </template>
               <template v-else>
                 <div v-if="tpl.presets?.length" class="thumb-new-row">
-                  <input v-model="newCopyName" class="thumb-new-name" placeholder="New preset name" :aria-label="`New ${templateHeading(templateId)} preset name`" @keydown.enter="createCopyPreset(String(templateId))" />
+                  <input v-model="newCopyName" class="thumb-new-name" placeholder="New design name" :aria-label="`New ${templateHeading(templateId)} design name`" @keydown.enter="createCopyPreset(String(templateId))" />
                   <select v-model="newCopyFrom" aria-label="Start from">
                     <option v-for="p in tpl.presets" :key="p.id" :value="p.id">Start from {{ p.name || p.id }}</option>
                   </select>
@@ -1149,14 +1152,14 @@ function autoPreview() {
                   </button>
                 </div>
                 <p class="new-form-help">
-                  <template v-if="tpl.presets?.length">This copies a preset you have, to change here. </template>
+                  <template v-if="tpl.presets?.length">This copies a design you have, to change here. </template>
                   <template v-if="templateId === 'kometa'">To design one from scratch, open a collection on a library's Collections page, choose Kometa, set the look and click Save As.</template>
                   <template v-else>To design one from scratch, open any title in the poster editor, set the look and click Save As.</template>
                 </p>
               </template>
             </div>
 
-            <p v-if="!tpl.presets?.length && newFormFor !== templateId" class="group-empty">No {{ templateHeading(templateId).replace(/^./, c => c.toLowerCase()) }} presets yet.</p>
+            <p v-if="!tpl.presets?.length && newFormFor !== templateId" class="group-empty">No {{ templateHeading(templateId).replace(/^./, c => c.toLowerCase()) }} designs yet.</p>
 
             <div v-if="tpl.presets?.length" class="preset-cards">
                 <div
@@ -1211,7 +1214,7 @@ function autoPreview() {
                         <span class="chip-val">{{ backdropLabel(preset.options) }}</span>
                       </span>
                       <span v-if="preset.options.text_overlay_enabled" class="chip chip-accent">Text overlay</span>
-                      <span v-if="hasSeasonOptions(preset) && !NO_SEASON_TEMPLATES.has(templateId)" class="chip chip-season" title="Season posters use this preset's own season settings">Own season look</span>
+                      <span v-if="hasSeasonOptions(preset) && !NO_SEASON_TEMPLATES.has(templateId)" class="chip chip-season" title="Season posters use this design's own season settings">Own season look</span>
                       <span v-for="fb in fallbackChips(String(templateId), preset.options)" :key="fb" class="chip chip-warn" :title="`What happens when a title is missing artwork: ${fb}`">{{ fb }}</span>
                     </div>
 
@@ -1239,7 +1242,7 @@ function autoPreview() {
 
                   <!-- Expanded body -->
                   <div v-if="expandedPresets.has(`${templateId}::${preset.id}`)" class="preset-card-body">
-                    <div class="preset-id-line">Preset ID <code>{{ preset.id }}</code></div>
+                    <div class="preset-id-line">Design ID <code>{{ preset.id }}</code></div>
                     <PresetEditForm
                       :template-id="String(templateId)"
                       :preset="preset as any"
@@ -1258,7 +1261,7 @@ function autoPreview() {
           <button class="section-toggle" @click="showDefaultsOpen = !showDefaultsOpen">
             <div class="toggle-left">
               <h3>Image and logo defaults</h3>
-              <span class="help">How Simposter picks the poster image and logo a preset is drawn on</span>
+              <span class="help">How Simposter picks the poster image and logo a design is drawn on</span>
             </div>
             <svg class="acc-chevron" :class="{ open: showDefaultsOpen }" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
               <polyline points="6 9 12 15 18 9" />
@@ -1284,7 +1287,7 @@ function autoPreview() {
                   <option value="fanart_tmdb">Fanart first, TMDb fallback</option>
                   <option value="both">Both merged (all results)</option>
                 </select>
-                <span class="help small">Where logos come from. Also copied into a preset the first time it's saved; a preset with its own source keeps it.</span>
+                <span class="help small">Where logos come from. Also copied into a design the first time it's saved; a design with its own source keeps it.</span>
               </label>
               <label>
                 <span class="label-text">White logo fallback</span>
@@ -1292,11 +1295,11 @@ function autoPreview() {
                   <option value="use_next">Use next available logo</option>
                   <option value="skip">Render without logo</option>
                 </select>
-                <span class="help small">What to do when a preset asks for a white logo and the title has none.</span>
+                <span class="help small">What to do when a design asks for a white logo and the title has none.</span>
               </label>
             </div>
             <h4 class="defaults-group">Starting values</h4>
-            <p class="help defaults-group-help">Only used to fill in new presets and the editor. Changing them doesn't change presets you've already saved.</p>
+            <p class="help defaults-group-help">Only used to fill in new designs and the editor. Changing them doesn't change designs you've already saved.</p>
             <div class="grid preferences-grid">
               <label>
                 <span class="label-text">Poster filter</span>
@@ -1306,7 +1309,7 @@ function autoPreview() {
                   <option value="original">Original language only</option>
                   <option value="no_text">Textless only</option>
                 </select>
-                <span class="help small">Copied into a preset the first time it's saved, and the editor's starting poster filter.</span>
+                <span class="help small">Copied into a design the first time it's saved, and the editor's starting poster filter.</span>
               </label>
               <label>
                 <span class="label-text">Logo filter</span>
@@ -1325,7 +1328,7 @@ function autoPreview() {
                   <option value="color">Colored (high saturation)</option>
                   <option value="none">No logo</option>
                 </select>
-                <span class="help small">Copied into a preset the first time it's saved.</span>
+                <span class="help small">Copied into a design the first time it's saved.</span>
               </label>
             </div>
             <div class="actions" style="justify-content: flex-end; margin-top: 4px;">
@@ -1342,7 +1345,7 @@ function autoPreview() {
       <div v-if="show !== 'cards'" class="section preview-panel">
         <div class="section-header">
           <h3>Preview</h3>
-          <span class="help">Click Preview on any preset</span>
+          <span class="help">Click Preview on any design</span>
         </div>
         <div class="preview-controls">
           <div class="preview-on">
@@ -1384,7 +1387,7 @@ function autoPreview() {
             <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
               <rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>
             </svg>
-            <p>Click Preview on a preset to see it here</p>
+            <p>Click Preview on a design to see it here</p>
           </div>
         </div>
       </div>
@@ -1412,15 +1415,15 @@ function autoPreview() {
 
     <!-- Import presets (v1.9.124): a window from Import at the top, not a box at the bottom. -->
     <div v-if="showImportExport" class="modal-overlay" @click.self="showImportExport = false">
-      <div class="modal import-modal" role="dialog" aria-label="Import presets">
+      <div class="modal import-modal" role="dialog" aria-label="Import designs">
         <div class="modal-header">
-          <h4>Import presets</h4>
+          <h4>Import designs</h4>
           <button class="icon-btn" aria-label="Close" @click="showImportExport = false">×</button>
         </div>
-        <p class="help">Open an exported .json or .zip, or paste preset JSON.</p>
+        <p class="help">Open an exported .json or .zip, or paste design JSON.</p>
         <textarea
           v-model="importText"
-          placeholder="Paste preset JSON here, or use Open file…"
+          placeholder="Paste design JSON here, or use Open file…"
           rows="8"
           class="import-box"
         ></textarea>
@@ -1430,11 +1433,11 @@ function autoPreview() {
             {{ importing ? 'Importing…' : 'Import JSON' }}
           </button>
           <button class="secondary" @click="importText = ''" :disabled="!importText.trim()">Clear</button>
-          <button class="secondary" @click="presetFileInput?.click()" title="Load a preset .json into the box, or import a shared .zip">Open file…</button>
+          <button class="secondary" @click="presetFileInput?.click()" title="Load a design .json into the box, or import a shared .zip">Open file…</button>
           <input ref="presetFileInput" type="file" accept=".json,application/json,.zip,application/zip" style="display: none" @change="onPresetFile" />
         </div>
         <div class="import-defaults">
-          <span class="help">Want Simposter's built-in starter presets (the ones offered during onboarding)?</span>
+          <span class="help">Want Simposter's built-in starter designs (the ones offered during onboarding)?</span>
           <button class="secondary tiny" @click="handleImportDefaults" :disabled="importingDefaults">
             {{ importingDefaults ? 'Importing…' : 'Import Simposter defaults' }}
           </button>

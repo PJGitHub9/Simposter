@@ -159,7 +159,7 @@ def api_scan_library(library_id: Optional[str] = Query(None), force_poster_refre
         raise HTTPException(status_code=409, detail="Scan already in progress")
     # Running from the start, so the popup's first poll doesn't see the
     # previous scan's "done" while Plex is still listing (scan_progress, Quirk #244).
-    scan_progress.start(0, "Reading the library list from Plex")
+    scan_progress.start(0, "Reading the library list")
     try:
         # Normalize library_id
         if library_id in ("default", ""):

@@ -277,7 +277,7 @@ def api_cleanup_scan(history_days: int = Query(180, ge=1)):
     categories.append({
         "id": "overlay_effect_cache",
         "label": "Orphaned overlay effect cache",
-        "description": "Pre-rendered matte/fade/vignette layers for presets that have since been deleted or renamed.",
+        "description": "Pre-rendered matte/fade/vignette layers for designs that have since been deleted or renamed.",
         "kind": "files",
         "count": len(overlay_cache_orphans),
         "bytes": _dir_size(overlay_cache_orphans),
@@ -294,7 +294,7 @@ def api_cleanup_scan(history_days: int = Query(180, ge=1)):
     categories.append({
         "id": "uploaded_files",
         "label": "Unused uploaded images",
-        "description": "Custom posters/logos uploaded in the editor that were never saved into a preset. "
+        "description": "Custom posters/logos uploaded in the editor that were never saved into a design. "
                         "Note: a file you just uploaded but haven't saved yet will show here too.",
         "kind": "files",
         "count": len(uploaded_orphans),

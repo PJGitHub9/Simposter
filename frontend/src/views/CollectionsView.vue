@@ -370,14 +370,14 @@ watch(defaultLibraryId, (val, oldVal) => {
             <button class="creator-item" @click="chooseCreator('simposter')">
               <div>
                 <p class="name">Simposter</p>
-                <p class="desc">The poster editor with your collection presets, or your poster presets. Upload your own poster and logo art.</p>
+                <p class="desc">The poster editor with your collection designs, or your poster designs. Upload your own poster and logo art.</p>
               </div>
               <span class="pill">Use</span>
             </button>
             <button class="creator-item" @click="chooseCreator('kometa')">
               <div>
                 <p class="name">Kometa</p>
-                <p class="desc">Flat-color background, gradient fade, and a centered logo, with your collection (Kometa) presets.</p>
+                <p class="desc">Flat-color background, gradient fade, and a centered logo, with your collection (Kometa) designs.</p>
               </div>
               <span class="pill">Use</span>
             </button>

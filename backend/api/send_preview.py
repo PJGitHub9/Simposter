@@ -102,7 +102,7 @@ class _Run:
             found = overlay_only.resolve_preset(state, self.mt, self.ids(it)[0], copy[0], copy[3],
                                                 rating_key=str(copy[1]))
         except Exception as e:
-            logger.debug("[PREVIEW] Overlay preset lookup failed for %s: %s", copy[1], e)
+            logger.debug("[PREVIEW] Overlay design lookup failed for %s: %s", copy[1], e)
             return False
         return bool(found and found.get("preset_id"))
 
@@ -128,7 +128,7 @@ def _send(run: _Run, it: Dict[str, Any], row: Dict[str, Any]) -> Tuple[str, str]
     if mode == "overlay_only":
         ready = [c for c in copies if run.overlay_preset(c, it)]
         if not ready:
-            return "skip", "No overlay preset picked for it"
+            return "skip", "No overlay design picked for it"
         run.on(ready)
         for c in ready:
             run.call(c, it)
@@ -139,7 +139,7 @@ def _send(run: _Run, it: Dict[str, Any], row: Dict[str, Any]) -> Tuple[str, str]
     plan = poster_plan.plan_for(first[0], str(first[1]), first[3], run.is_tv, tmdb_id=tmdb, tvdb_id=tvdb)
     preset = plan.get("design_preset")
     if not preset:
-        return "skip", "This library has no design preset"
+        return "skip", "This library has no design. Pick one in Settings, Libraries"
     if not auto_extras.poster_on(first[0], first[3], run.is_tv):
         return "skip", "Sending posters is off for this library"
     run.on(copies)
@@ -174,7 +174,7 @@ def _fix(run: _Run, it: Dict[str, Any], row: Dict[str, Any]) -> Tuple[str, str]:
         return "change", "MediUX poster sent again with overlays"
     ready = [c for c in copies if run.overlay_preset(c, it)]
     if not ready:
-        return "skip", "No overlay preset picked for it"
+        return "skip", "No overlay design picked for it"
     run.on(ready)
     return "change", "Overlays drawn on the server's poster"
 
@@ -252,7 +252,7 @@ def _set_plan(run: _Run, it: Dict[str, Any], row: Dict[str, Any]) -> Tuple[str, 
             run.on(ready)
             return "change", f"{name}: overlays drawn in about a minute", True
         if undrawn:
-            return "change", f"{name}: no overlay preset picked, so nothing is drawn", False
+            return "change", f"{name}: no overlay design picked, so nothing is drawn", False
         return "change", f"{name}: nothing sent now", False
     if follows:
         return "change", f"{name}: the followed set stays until you stop following it", False
@@ -293,7 +293,13 @@ def api_send_preview(req: SendPreviewRequest):
             sends = group in ("change", "check")
         out.append({"key": str(it["key"]), "title": it.get("title") or str(it["key"]),
                     "group": group, "reason": reason, "sends": sends})
+    # Silo has one poster per title for all its libraries: say which others change.
+    shared: Dict[str, int] = {}
+    for call in run.calls:
+        for s in db.get_silo_shared_libraries(call["server_id"], call["rating_key"]):
+            shared[s["name"]] = shared.get(s["name"], 0) + 1
     return {"items": out,
+            "shared": [{"name": k, "titles": n} for k, n in sorted(shared.items())],
             "servers": [{"id": s, "name": _server_name(s)} for s in run.servers],
             "calls": run.calls,
             "keys": run.keys,

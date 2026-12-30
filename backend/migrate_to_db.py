@@ -77,7 +77,7 @@ def migrate_presets():
 
         # Remove original file
         presets_file.unlink()
-        logger.info(f"[MIGRATE] Migrated {preset_count} presets to database")
+        logger.info(f"[MIGRATE] Migrated {preset_count} designs to database")
         return True
 
     except Exception as e:

@@ -11,6 +11,8 @@ export interface CopyFacts {
   overlays: string | null
   refreshable: boolean
   retry: boolean
+  shares_with?: string[]     // Silo: other libraries that show the same art
+  sent_via?: string | null   // the last send went through that library
 }
 
 export async function getTitleFacts(copies: { server_id: string; rating_key: string }[]): Promise<CopyFacts[]> {

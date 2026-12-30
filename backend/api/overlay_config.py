@@ -53,6 +53,16 @@ def api_get_all_overlay_configs():
         raise HTTPException(500, "Failed to fetch overlay configurations")
 
 
+def _design_places() -> dict:
+    """_preset_places over every library: the library groups, and Plex's own
+    libraries, whose design is kept with the Plex settings."""
+    ui = db.get_ui_settings() or {}
+    plex = ui.get("plex") or {}
+    libs = [{**m, "name": m.get("displayName") or m.get("title")} for k in ("libraryMappings", "tvShowLibraryMappings")
+            for m in plex.get(k) or [] if isinstance(m, dict)]
+    return _preset_places((ui.get("libraryGroups") or []) + libs)
+
+
 def _preset_places(groups: list) -> dict:
     """{preset_id: [(kind, name, library)]}: the library groups whose settings
     name the preset, and their label or tag rules that do."""
@@ -85,7 +95,7 @@ def api_overlay_configs_where_used():
     """v2.1.1-beta.17: for every overlay, the presets that use it, and the
     libraries and label or tag rules that use those presets."""
     ui = db.get_ui_settings() or {}
-    places = _preset_places(ui.get("libraryGroups") or [])
+    places = _design_places()
     by_config: dict = {}
     all_presets = db.get_all_presets()
     for template_id, data in all_presets.items():

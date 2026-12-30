@@ -55,7 +55,7 @@ const add = async (templateId: string, p: Starter) => {
   const replace = installed(templateId, p)
   if (replace && !await confirmDialog({
     title: `Replace "${p.name}" with the starter version?`,
-    message: 'Any changes you made to this preset are lost. Posters already sent are not changed.',
+    message: 'Any changes you made to this design are lost. Posters already sent are not changed.',
     confirmLabel: 'Replace',
     danger: true,
   })) return
@@ -86,7 +86,7 @@ const add = async (templateId: string, p: Starter) => {
     <div class="sd-head">
       <div>
         <h2 id="sd-title">Starter designs</h2>
-        <p>Ready-made presets for posters, title cards and other art.</p>
+        <p>Ready-made designs for posters, title cards and other art.</p>
       </div>
       <UiButton size="sm" variant="ghost" :disabled="loading" @click="load(true)">Check for new</UiButton>
     </div>

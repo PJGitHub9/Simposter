@@ -159,7 +159,7 @@ def test_plex_connection(plex_url: str = None, plex_token: str = None):
             "sections": sections
         }
     except requests.exceptions.SSLError as e:
-        logger.error(f"[TEST] SSL Error: {e}")
+        logger.info(f"[TEST] SSL Error: {e}")
         return {
             "status": "error",
             "error": "SSL Certificate Error",
@@ -168,7 +168,7 @@ def test_plex_connection(plex_url: str = None, plex_token: str = None):
             "verify_tls": settings.PLEX_VERIFY_TLS
         }
     except requests.exceptions.ConnectionError as e:
-        logger.error(f"[TEST] Connection Error: {e}")
+        logger.info(f"[TEST] Connection Error: {e}")
         hint = ""
         url_lower = test_url.lower()
         if "localhost" in url_lower or "127.0.0.1" in url_lower:
@@ -180,7 +180,7 @@ def test_plex_connection(plex_url: str = None, plex_token: str = None):
             "plex_url": test_url
         }
     except Exception as e:
-        logger.error(f"[TEST] Plex connection test failed: {e}")
+        logger.info(f"[TEST] Plex connection test failed: {e}")
         return {
             "status": "error",
             "error": str(type(e).__name__),

@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import { confirmDialog } from '@/composables/useConfirm'
+import { noTmdbKeyNote } from '@/composables/useHealth'
+import { mediaServerLabel } from '@/services/mediaServerLabel'
+import { useOperationStatus } from '@/stores/operationStatus'
 import { afterBatchRun, batchOutcome, newRequestId, plexIsSendTarget, repeatState } from '@/services/batchEdit'
 import { thumbSlot } from '@/services/thumbTargets'
 import { loadBackdropPresets } from '@/services/thumbPresets'
@@ -188,7 +192,7 @@ const otherServerOptions = computed(() => libraryGroupPref.options.value.filter(
 // v2.1.12: no Plex box (and nothing sent to Plex) when this library has no Plex server.
 const plexAvailable = computed(() => plexIsSendTarget(
   libraryGroupPref.group.value ? libraryGroupPref.group.value.members.map(m => m.serverId) : null,
-  currentServer.value))
+  currentServer.value, settings.plexActive.value))
 watch(plexAvailable, (ok) => { if (!ok) sendToPlex.value = false })
 // v2.2.0-beta.12: Thumb art shows only when a linked server takes it.
 const thumbAvailable = computed(() => otherServerOptions.value.some(o => thumbSlot(o.id, settings.mediaServers.value) !== null))
@@ -233,6 +237,11 @@ const savedFilter = ref<'all' | 'saved' | 'unsaved'>('all')
 const labelsToRemove = ref<Set<string>>(new Set())
 const processing = ref(false)
 const currentIndex = ref(0)
+// The run's own count, from the poller that also feeds the bar at the top.
+const operationStatus = useOperationStatus()
+watch([operationStatus.progress, operationStatus.state], ([p, state]) => {
+  if (processing.value && state === 'running' && operationStatus.type.value === 'batch') currentIndex.value = p.processed
+})
 const posterStatus = ref<Record<string, PosterStatus>>({})
 const statusLoading = ref(false)
 
@@ -504,7 +513,7 @@ const loadTemplatesAndPresets = async () => {
       })
       presets.value = allPresets
     } else {
-      console.error('Failed to load presets:', presetsRes.status)
+      console.error('Failed to load designs:', presetsRes.status)
     }
   } catch (err) {
     console.error('Error loading templates/presets:', err)
@@ -559,7 +568,7 @@ const toggleLabelToRemove = (label: string) => {
 
 const processBatch = async () => {
   if (selectedMovies.value.size === 0 || !selectedTemplate.value) {
-    showError('Please select movies and a preset')
+    showError('Please select movies and a design')
     return
   }
 
@@ -567,6 +576,15 @@ const processBatch = async () => {
     showError('Choose a server or Save to disk.')
     return
   }
+
+  const count = selectedMovies.value.size
+  const servers = [...(sendToPlex.value ? ['plex-1'] : []), ...selectedTargets.value]
+  if (servers.length && !(await confirmDialog({
+    title: `Make and send posters for ${count} ${count === 1 ? 'movie' : 'movies'}?`,
+    message: `Design: ${barPresetName.value || selectedPreset.value}. This replaces the posters on the server now.${noTmdbKeyNote() ? `\n\n${noTmdbKeyNote()}` : ''}`,
+    confirmLabel: 'Make and send',
+    impact: { titles: count, servers: servers.map(id => mediaServerLabel(id, settings.mediaServers.value)) },
+  }))) return
 
   processing.value = true
   currentIndex.value = 0
@@ -918,7 +936,7 @@ onMounted(async () => {
       <div class="batch-mode" role="tablist" aria-label="What to do">
         <button type="button" role="tab" :aria-selected="batchMode === 'create'" :class="{ on: batchMode === 'create' }" @click="setBatchMode('create')">
           Create posters
-          <small>Make them with a preset</small>
+          <small>Make them with a design</small>
         </button>
         <button type="button" role="tab" :aria-selected="batchMode === 'mediux'" :class="{ on: batchMode === 'mediux' }" @click="setBatchMode('mediux')">
           Import from MediUX
@@ -928,12 +946,12 @@ onMounted(async () => {
 
       <template v-if="batchMode === 'create'">
       <div class="bt">
-      <p class="bt-note">Makes posters with a preset for the selected movies and sends them to your servers.</p>
+      <p class="bt-note">Makes posters with a design for the selected movies and sends them to your servers.</p>
 
       <fieldset class="bt-group" :disabled="processing">
-        <legend>Preset</legend>
-        <select aria-label="Preset" v-model="selectedPreset" class="bt-select">
-          <option value="">Select a preset...</option>
+        <legend>Design</legend>
+        <select aria-label="Design" v-model="selectedPreset" class="bt-select">
+          <option value="">Select a design...</option>
           <option v-for="preset in filteredPresets" :key="preset.id" :value="preset.id">{{ preset.name }}</option>
         </select>
       </fieldset>
@@ -966,24 +984,24 @@ onMounted(async () => {
             Logos
           </label>
           <label class="bt-check" :class="{ 'bt-off': !hasAnySendTarget }"
-            title="The first textless backdrop from your image sources, as it is or through a backdrop preset, sent to the same servers">
+            title="The first textless backdrop from your image sources, as it is or through a backdrop design, sent to the same servers">
             <input type="checkbox" v-model="sendBackdrops" :disabled="!hasAnySendTarget" />
             Backdrops
           </label>
           <label v-if="thumbAvailable" class="bt-check" :class="{ 'bt-off': selectedTargets.size === 0 }"
-            title="A thumb art preset, or this poster preset on a 16:9 canvas, over the backdrop with the logo. Jellyfin and Emby only">
+            title="A thumb art design, or this poster design on a 16:9 canvas, over the backdrop with the logo. Jellyfin and Emby only">
             <input type="checkbox" v-model="sendThumbArt" :disabled="selectedTargets.size === 0" />
             Thumb art
           </label>
         </div>
         <select v-if="sendBackdrops && hasAnySendTarget && backdropPresetList.length" v-model="backdropPresetId" class="bt-select"
-          aria-label="Backdrop preset" title="Which look the backdrops use">
+          aria-label="Backdrop design" title="Which look the backdrops use">
           <option value="">Backdrop: TMDb, as it is</option>
           <option v-for="p in backdropPresetList" :key="p.id" :value="p.id">Backdrop: {{ p.name || p.id }}</option>
         </select>
         <select v-if="thumbAvailable && sendThumbArt && selectedTargets.size > 0" v-model="thumbPresetId" class="bt-select"
-          aria-label="Thumb art preset" title="Which look the thumb art uses">
-          <option value="">Thumb art: this poster preset, fitted to 16:9</option>
+          aria-label="Thumb art design" title="Which look the thumb art uses">
+          <option value="">Thumb art: this poster design, fitted to 16:9</option>
           <option v-for="p in thumbPresetList" :key="p.id" :value="p.id">Thumb art: {{ p.name || p.id }}</option>
         </select>
         <p v-if="!hasAnySendTarget" class="bt-sub">Logos and backdrops need a server to send to.<template v-if="thumbAvailable"> Thumb art is for Jellyfin and Emby.</template></p>
@@ -1006,7 +1024,7 @@ onMounted(async () => {
           Include titles kept as the server's poster or from MediUX
         </label>
         <p class="bt-sub">
-          <template v-if="selectedOverlayOnlyCount > 0">{{ selectedOverlayOnlyCount }} selected title{{ selectedOverlayOnlyCount === 1 ? ' is' : 's are' }} Server poster + overlays: the preset's overlays are drawn on their current poster, and no new poster is made. </template>
+          <template v-if="selectedOverlayOnlyCount > 0">{{ selectedOverlayOnlyCount }} selected title{{ selectedOverlayOnlyCount === 1 ? ' is' : 's are' }} Server poster + overlays: the design's overlays are drawn on their current poster, and no new poster is made. </template>
           <template v-if="selectedLeaveAloneCount > 0">{{ selectedLeaveAloneCount }} selected title{{ selectedLeaveAloneCount === 1 ? ' is' : 's are' }} Don't touch or MediUX ({{ includeLeaveAlone ? 'processed because the box above is ticked' : 'skipped unless you tick the box above' }}).</template>
           <template v-if="selectedFollowingCount > 0">{{ selectedFollowingCount }} selected title{{ selectedFollowingCount === 1 ? ' follows' : 's follow' }} a MediUX set for the poster (counted above by the plan the set gave {{ selectedFollowingCount === 1 ? 'it' : 'them' }}).</template>
         </p>
@@ -1062,7 +1080,7 @@ onMounted(async () => {
               <option value="addedAt-asc">Date Added (Oldest First)</option>
             </select>
           </div>
-          <select aria-label="Label" v-model="filterLabel" class="filter-select">
+          <select v-if="allLabels.length || filterLabel" aria-label="Label" v-model="filterLabel" class="filter-select">
             <option value="">All Labels</option>
             <option v-for="label in allLabels" :key="label" :value="label">
               {{ label }}
@@ -1161,7 +1179,7 @@ onMounted(async () => {
               <p class="title">{{ movie.title }}</p>
               <p class="year">{{ movie.year }}</p>
               <div class="status-row">
-                <span class="pill pill-template" :title="`Preset: ${getTemplatePresetText(movie.key)}`">
+                <span class="pill pill-template" :title="`Design: ${getTemplatePresetText(movie.key)}`">
                   {{ getTemplatePresetText(movie.key) }}
                 </span>
                 <span
@@ -1235,7 +1253,7 @@ onMounted(async () => {
         <!-- Hints -->
         <div v-if="!selectedTemplate || !selectedPreset" class="preview-hints">
           <p v-if="!selectedTemplate" class="preview-hint">Select a template to preview</p>
-          <p v-else-if="!selectedPreset" class="preview-hint">No preset yet: the preview uses the poster defaults and a textless poster where there is one</p>
+          <p v-else-if="!selectedPreset" class="preview-hint">No design yet: the preview uses the poster defaults and a textless poster where there is one</p>
         </div>
 
         <!-- Navigation Controls -->

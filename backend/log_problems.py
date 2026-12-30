@@ -17,8 +17,8 @@ _LINE = re.compile(r"^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})(?:,\d+)?\s+(?:\[API\
 _KNOWN = [
     # Logged by versions before 2.2.0-beta.15, one line per server and poster.
     ("mediux_no_overlays", r"\[MEDIUX_FOLLOW\].*preset has no overlays",
-     "MediUX import: the overlay preset had nothing to draw on a poster",
-     "Logged by Simposter before 2.2.0-beta.15, once per server, when the import's overlay preset draws "
+     "MediUX import: the overlay design had nothing to draw on a poster",
+     "Logged by Simposter before 2.2.0-beta.15, once per server, when the import's overlay design draws "
      "nothing on that poster (often season posters). Those versions left that poster as it was; "
      "newer ones send the set's poster without overlays."),
     ("preview_no_background", r"\[PREVIEW\] No background URL available",
@@ -35,13 +35,13 @@ _KNOWN = [
      "Harmless: Plex rejects uploads over about 10 MB, so this poster was sent as a high-quality JPEG instead."),
     ("plex_down", r"\[PLEX\].*(Max retries|timed out|Connection|refused|unreachable|Name or service)",
      "Couldn't reach Plex",
-     "Check that Plex is running and the URL in Settings → Media Servers is right."),
+     "Check that Plex is running and the URL in Settings → Media servers is right."),
     ("server_upload", r"\[(MEDIA_SERVER_SEND|JELLYFIN|EMBY|SILO)[^\]]*\].*(upload failed|failed)",
      "Upload to Jellyfin, Emby or Silo failed",
      "Check the server is reachable. If the item was replaced or re-imported, scan the library and send again."),
     ("server_down", r"\[(JELLYFIN|EMBY|SILO)[^\]]*\].*(Max retries|timed out|Connection|refused)",
      "Couldn't reach Jellyfin, Emby or Silo",
-     "Check the server is running and its URL and API key in Settings → Media Servers."),
+     "Check the server is running and its URL and API key in Settings → Media servers."),
     ("discord", r"\[DISCORD\]|discord\.com",
      "Discord notification not delivered",
      "Discord didn't answer or rejected the message. Check the webhook URL in Settings → Notifications."),
@@ -50,13 +50,13 @@ _KNOWN = [
      "Check the Apprise URL in Settings → Notifications."),
     ("tmdb", r"\[TMDB\]",
      "TMDb request failed",
-     "Check the TMDb API key in Settings → Ratings & Lists. A 429 means too many requests; it slows down and retries."),
+     "Check the TMDb API key in Settings → Sources. A 429 means too many requests; it slows down and retries."),
     ("mdblist", r"\[MDBLIST\]",
      "MDBList request failed",
-     "Check the MDBList key in Settings → Ratings & Lists. A 429 means the daily limit was reached."),
+     "Check the MDBList key in Settings → Sources. A 429 means the daily limit was reached."),
     ("lists", r"\[(WETRAKR|SIMKL|FLOPPY|LISTS?)\]",
      "List service request failed",
-     "A WeTrakr, SIMKL or Floppy list couldn't be read. Check that service in Settings → Ratings & Lists."),
+     "A WeTrakr, SIMKL or Floppy list couldn't be read. Check that service in Settings → Sources."),
     ("no_poster", r"No valid .*poster found|No poster found",
      "No poster found for an item",
      "TMDb/Fanart have no usable poster yet (common for new or unreleased titles). The retry queue tries again later."),

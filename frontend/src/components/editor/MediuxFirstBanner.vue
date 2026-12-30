@@ -45,8 +45,8 @@ const text = computed(() => {
     let t = `${i.pending ? 'Not sent yet. ' : ''}MediUX sends ${piece.value} from ${from}${set}`
     if (props.withOverlays) {
       t += ov.value
-        ? `, with the overlays of the ${ov.value.preset_name} preset (${ov.value.source_text || ov.value.source}).`
-        : '. No overlays: none of this title\'s presets has any. Use the editor\'s preset, or pick a design preset with overlays in Settings → Libraries.'
+        ? `, with the overlays of the ${ov.value.preset_name} design (${ov.value.source_text || ov.value.source}).`
+        : '. No overlays: none of this title\'s designs has any. Use the editor\'s design, or pick a design with overlays in Settings → Libraries.'
     } else {
       t += '.'
     }
@@ -56,7 +56,7 @@ const text = computed(() => {
   }
   if (i.status === 'template') {
     if (!i.preset_name) {
-      return 'No MediUX poster yet, and no design preset to fall back on. Pick one in Settings → Libraries.'
+      return 'No MediUX poster yet, and no design to fall back on. Pick one in Settings → Libraries.'
     }
     return `${i.pending ? 'Not applied yet. ' : ''}No MediUX poster yet. Using ${i.preset_name} until one appears.`
   }
@@ -71,7 +71,7 @@ const canSwitch = computed(() => props.own || props.info?.status === 'mediux')
   <div v-if="text" class="mx-first-banner" :class="{ own, warn: withOverlays && !own && info?.status === 'mediux' && !ov }">
     <span>{{ text }}</span>
     <button v-if="offerEditor" type="button" class="banner-btn" :disabled="choosing"
-      title="Draw the overlays saved in the editor's selected preset on this title's MediUX posters, and send them again"
+      title="Draw the overlays saved in the editor's selected design on this title's MediUX posters, and send them again"
       @click="emit('use-overlays')">
       {{ choosing ? 'Saving...' : `Use ${editorPreset?.preset_id} overlays` }}
     </button>

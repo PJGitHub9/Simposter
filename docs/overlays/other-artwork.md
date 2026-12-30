@@ -6,15 +6,15 @@ Overlays on another app's poster are a poster plan: see [Posters from another ap
 
 ## Overlays on title cards
 
-A TV library can keep the title cards the media server already has (each episode's own image) and draw overlays on them, the way Maintainerr puts its leaving badge on episode images. It works like poster overlays: you make **title card overlays**, put them in a **title card preset**, and give shows that preset for their title cards, next to their poster preset.
+A TV library can keep the title cards the media server already has (each episode's own image) and draw overlays on them, the way Maintainerr puts its leaving badge on episode images. It works like poster overlays: you make **title card overlays**, put them in a **title card design**, and give shows that design for their title cards, next to their poster design.
 
 ![Overlays → Title card overlays](../images/overlays-title-cards.png)
 
 1. In **📐 Overlays**, open **Title card overlays** and click **New title card overlay**. It previews at 16:9 (the 2000x1125 card).
-2. In **Presets**, open a title card preset (or make one) and add the overlays on its **Overlays** tab. Only title card overlays are offered there, and only poster overlays in poster presets. The top of the list is drawn on top.
-3. In **Settings → Libraries**, edit the TV group, and in **Artwork** set **Title cards** to **From: Keep the server's** and **Overlays** to that preset. Or give it to some shows only with a label or tag rule: **Title cards: Keep the server's, with overlays** and the preset.
+2. In **Designs**, open a title card design (or make one) and add the overlays on its **Overlays** tab. Only title card overlays are offered there, and only poster overlays in poster designs. The top of the list is drawn on top.
+3. In **Settings → Libraries**, edit the TV group, and in **Artwork** set **Title cards** to **From: Keep the server's** and **Overlays** to that design. Or give it to some shows only with a label or tag rule: **Title cards: Keep the server's, with overlays** and the design.
 
-Title cards Simposter designs with the preset get the same overlays. In the **title card designer** they're on the **Extras** tab (**Overlays**), and the preview draws them on the episode you pick, with that episode's values. Each card made with the preset is drawn for its own episode, and Overlay Refresh keeps it current (below).
+Title cards Simposter designs with the design get the same overlays. In the **title card designer** they're on the **Extras** tab (**Overlays**), and the preview draws them on the episode you pick, with that episode's values. Each card made with the design is drawn for its own episode, and Overlay Refresh keeps it current (below).
 
 ### Values on a card
 
@@ -36,7 +36,7 @@ An episode's card is checked like a poster of its season: the show's ids, rating
 | Trigger | What happens |
 |---|---|
 | Every [Overlay Refresh](#overlay-refresh) run of the library group | Goes through the title cards after the posters, and only uploads the cards whose overlay changed. Give the library group a scheduled Overlay Refresh, daily for `{leaving}`. |
-| Saving a title card overlay, or a title card preset's overlays | Offers to refresh the shows that use it |
+| Saving a title card overlay, or a title card design's overlays | Offers to refresh the shows that use it |
 | A new episode | Gets its card a couple of minutes after Sonarr or Tautulli reports it, and once more 15 minutes later in case the server fetches the episode's image after the file |
 
 ### Clean copies of cards
@@ -44,35 +44,35 @@ An episode's card is checked like a poster of its season: the show's ids, rating
 | Card | Its clean copy |
 |---|---|
 | **The server's own image** | Kept in `config/cache/title_card_base/`, as with [posters from another app](../guide/poster-plans.md#posters-from-another-app). The overlays are always drawn on that copy. A run only downloads an episode's image when the server says it changed: a new image (the server fetched one, or another app changed it) becomes the new clean copy and gets the overlays again; the same card re-encoded changes nothing. When two servers have the same card, both copies are one file on disk. Settings → Cleanup has a **Leftover title card bases** category for shows that left the library. |
-| **A card Simposter designed** with a title card preset | The card as designed. When what the preset's overlays show changes (the episode joins or leaves a Maintainerr collection, or the preset's overlays change), Overlay Refresh draws them again on that copy; when none applies the card goes back to the design. Turning a library's overlays off doesn't touch designed cards. |
+| **A card Simposter designed** with a title card design | The card as designed. When what the design's overlays show changes (the episode joins or leaves a Maintainerr collection, or the design's overlays change), Overlay Refresh draws them again on that copy; when none applies the card goes back to the design. Turning a library's overlays off doesn't touch designed cards. |
 | **A creator's MediUX card** | The creator's card, which stays followed (below) |
 
 ### MediUX title cards
 
-A show whose title cards come from MediUX can have a title card preset's overlays drawn on the creator's cards. This is separate from the poster's overlays, so you can have MediUX posters with Simposter overlays, MediUX title cards with Simposter overlays, or both.
+A show whose title cards come from MediUX can have a title card design's overlays drawn on the creator's cards. This is separate from the poster's overlays, so you can have MediUX posters with Simposter overlays, MediUX title cards with Simposter overlays, or both.
 
-Pick the preset in one of three places; **the first one set wins**:
+Pick the design in one of three places; **the first one set wins**:
 
 1. **The title window**: when you import a MediUX set, **Card overlays** next to **Title cards** (beside **Poster overlays** for the poster). It starts on the show's own choice; picking something else is kept for that show.
-2. **A rule**: a label or tag rule with **MediUX** or **MediUX + overlays** has **Title card overlays** (the library's, or from a title card preset). A **MediUX + overlays** rule also has **Poster overlays**, its own poster overlay preset instead of the library's.
+2. **A rule**: a label or tag rule with **MediUX** or **MediUX + overlays** has **Title card overlays** (the library's, or from a title card design). A **MediUX + overlays** rule also has **Poster overlays**, its own poster overlay design instead of the library's.
 3. **The library**: **Artwork**, **Title cards: From MediUX**, **Overlays**. Used while the library's posters come from MediUX, or for Simposter design shows when the library's title cards are **From MediUX** (with any poster choice).
 
-Overlay Refresh redraws their overlays when what they show changes, draws them on cards sent before you picked a preset, and puts the creator's card back when you turn them off. New cards from the set get them as they arrive. Don't touch shows keep these cards current too.
+Overlay Refresh redraws their overlays when what they show changes, draws them on cards sent before you picked a design, and puts the creator's card back when you turn them off. New cards from the set get them as they arrive. Don't touch shows keep these cards current too.
 
 ### Other details
 
 - **Left alone**: title cards from a MediUX set without card overlays, the server's own cards in a Don't touch or MediUX show, and a MediUX card changed outside Simposter. A show whose artwork plan can't be read is left as it is and listed as failed.
-- **A card made with a title card preset, replaced on the server since** (for example by a metadata refresh in Jellyfin): when the show keeps the server's title cards with overlays, **Refresh changed title cards** and scheduled runs take the server's new image and draw the overlays on that. **Re-send all** doesn't look at the server: it sends Simposter's card again.
+- **A card made with a title card design, replaced on the server since** (for example by a metadata refresh in Jellyfin): when the show keeps the server's title cards with overlays, **Refresh changed title cards** and scheduled runs take the server's new image and draw the overlays on that. **Re-send all** doesn't look at the server: it sends Simposter's card again.
 - **Refresh button**: in a show's **Title cards** (title window), each card has a refresh button in its corner.
 
     | Card | What the refresh does |
     |---|---|
     | Followed from a MediUX set | Checks MediUX now and brings in the creator's newest card, with your card overlays |
-    | Made with a title card preset | Makes it again with the episode's newest picture and name |
+    | Made with a title card design | Makes it again with the episode's newest picture and name |
     | The server's own | Reads it again from your server, and checks and draws its overlays when the library draws them. Simposter can't bring in a newer image for a card it didn't send. |
 
 - **Turning it off**: set Overlays back to None (or a rule's Title cards to Don't send or Send them). The next Overlay Refresh run puts each episode's own image back.
-- **After you edit an overlay or a title card preset**: the refresh Simposter offers only lists the shows whose title cards the edit can change: cards that showed that overlay at their last check (restyled, moved, or no longer matching) and cards whose values match the overlay's rules as saved now. The other shows are left out, and the offer says how many. When Simposter can't tell (a rule on a value it didn't note, an overlay with groups or suppress, or cards not checked since v2.2.0-beta.31), those cards are checked as before. A card that gets closer to a date in a rule (a Maintainerr removal date) isn't an edit: the scheduled refresh picks it up.
+- **After you edit an overlay or a title card design**: the refresh Simposter offers only lists the shows whose title cards the edit can change: cards that showed that overlay at their last check (restyled, moved, or no longer matching) and cards whose values match the overlay's rules as saved now. The other shows are left out, and the offer says how many. When Simposter can't tell (a rule on a value it didn't note, an overlay with groups or suppress, or cards not checked since v2.2.0-beta.31), those cards are checked as before. A card that gets closer to a date in a rule (a Maintainerr removal date) isn't an edit: the scheduled refresh picks it up.
 - **Results**: the run lists each card as "Show S01E05", and the Overlay Refresh page counts the title cards that have overlays. **Re-send all** draws every card again, and **Refresh these** after a check includes the title cards it found. Re-sending or removing selected posters leaves the title cards alone.
 
 ## Overlays on thumb art
@@ -82,31 +82,31 @@ Thumb art (the 16:9 image Jellyfin and Emby show for a movie or show) can carry 
 ![Thumb art](../images/thumb-art.png)
 
 1. In **📐 Overlays**, open **Thumb art overlays** and click **New thumb art overlay**. It previews at 16:9 (2000x1125) on the backdrop of the title you pick.
-2. In **Presets**, open a thumb art preset (or make one) and add the overlays on its **Overlays** tab, or in the **thumb art designer** on the **Extras** tab. Only thumb art overlays are offered there. The top of the list is drawn on top.
+2. In **Designs**, open a thumb art design (or make one) and add the overlays on its **Overlays** tab, or in the **thumb art designer** on the **Extras** tab. Only thumb art overlays are offered there. The top of the list is drawn on top.
 
-They're drawn on all thumb art Simposter makes with the preset (the designer, a title's Thumb art window, Batch Edit and auto-send), on top of the design, with the title's own values for each server copy, as a poster's overlays are. In Batch Edit and the designer, a poster preset fitted to 16:9 draws no overlays, since its overlays are made for posters. Thumb art made with a preset that has overlays is drawn again only when you send it again.
+They're drawn on all thumb art Simposter makes with the design (the designer, a title's Thumb art window, Batch Edit and auto-send), on top of the design, with the title's own values for each server copy, as a poster's overlays are. In Batch Edit and the designer, a poster design fitted to 16:9 draws no overlays, since its overlays are made for posters. Thumb art made with a design that has overlays is drawn again only when you send it again.
 
 ### Overlays on the server's own thumb art
 
-A library can also keep the thumb art Jellyfin or Emby already has and draw a thumb art preset's overlays on it.
+A library can also keep the thumb art Jellyfin or Emby already has and draw a thumb art design's overlays on it.
 
-- **For a library**: in its **Artwork** box, set **Thumb art → From** to **Keep the server's** and pick **Overlays from** a thumb art preset.
-- **For some titles**: a label or tag rule, under **Other pieces**, sets **Thumb art** to **Keep the server's, with overlays** and the preset.
+- **For a library**: in its **Artwork** box, set **Thumb art → From** to **Keep the server's** and pick **Overlays from** a thumb art design.
+- **For some titles**: a label or tag rule, under **Other pieces**, sets **Thumb art** to **Keep the server's, with overlays** and the design.
 
 **Overlay Refresh** looks after them:
 
 - The library's Overlay Refresh page has a **Thumb art** part next to Posters (and Title cards), with its own Check, Refresh and Re-send buttons. A scheduled refresh runs it after the posters.
 - Simposter keeps a clean copy of each title's thumb art and always draws on that copy, so overlays never stack. If the server gets a new thumb art image, the next refresh takes it as the new clean copy.
 - New titles get their overlays on the next refresh. Turning the setting off puts the server's own images back on the next refresh.
-- Saving a thumb art preset or a thumb art overlay offers to refresh the titles that use it.
+- Saving a thumb art design or a thumb art overlay offers to refresh the titles that use it.
 
-**Not covered**: thumb art Simposter made and sent itself (its overlays come from the preset it was made with), and titles a rule or a hand choice set to be left alone. This works on Jellyfin and Emby only (Silo uses the backdrop as its thumb art).
+**Not covered**: thumb art Simposter made and sent itself (its overlays come from the design it was made with), and titles a rule or a hand choice set to be left alone. This works on Jellyfin and Emby only (Silo uses the backdrop as its thumb art).
 
 ## Spoiler blur
 
 Title cards can give away an episode before you've watched it. The spoiler blur blurs the card and hides its name until the episode is watched, then puts the card back sharp. Added in v2.1.0.
 
-Add one from **Overlays → Starter overlays**, then tick it in a title card preset (or in the library's title card overlays).
+Add one from **Overlays → Starter overlays**, then tick it in a title card design (or in the library's title card overlays).
 
 | Starter | Blurs | Until | Servers |
 | --- | --- | --- | --- |
@@ -182,12 +182,12 @@ A poster's overlay can change after it's been sent: a better rating, a new list 
 - **Schedule** runs it automatically (e.g. nightly). A scheduled run that changes nothing sends no notification.
 - **Plex label**: posters refreshed on Plex get this label (default `Simposter-Overlay`), like Kometa's `Overlay` label.
 - **Tracked posters** lists every poster Simposter is tracking, with the overlays each was sent with. Filter by an overlay to re-send just the posters that use it, or re-send one poster.
-- **After editing an overlay**: when you save a changed overlay in the Overlay Manager, Simposter lists the tracked posters sent with it, per library, and offers to refresh them. Only posters whose overlay now looks different are re-sent. A title card overlay lists the shows whose title cards use it and the title card preset they get it from.
+- **After editing an overlay**: when you save a changed overlay in the Overlay Manager, Simposter lists the tracked posters sent with it, per library, and offers to refresh them. Only posters whose overlay now looks different are re-sent. A title card overlay lists the shows whose title cards use it and the title card design they get it from.
 
 How it works and its limits:
 
 - Only posters sent by Simposter since this feature existed are tracked. A poster is re-rendered from the artwork it was originally rendered from, not from what's on the server now.
-- A poster keeps the overlays it was sent with. Turning an overlay on or off in a preset reaches already-sent posters the next time they're sent (use Re-send in Tracked posters).
+- A poster keeps the overlays it was sent with. Turning an overlay on or off in a design reaches already-sent posters the next time they're sent (use Re-send in Tracked posters).
 - New data (resolution, file name, date added, media server ratings) arrives with library scans; MDBList ratings and lists arrive from MDBList.
 - Runs are logged and send a summary notification (toggle "Overlay Refresh" in Settings → Notifications). A poster sent to several servers is listed once, with the servers.
 - A TV library that draws overlays on its title cards has them checked in the same scheduled run, after the posters (see [Overlays on title cards](#overlays-on-title-cards)).

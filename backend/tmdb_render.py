@@ -110,7 +110,7 @@ def load_preset_context(
                 base_logo_mode = base_options.get("logo_mode", base_logo_mode)
                 base_logo_preference = base_options.get("logo_preference") or base_logo_mode or base_logo_preference
                 base_logo_preference = map_logo_mode_to_preference(base_logo_preference)
-                logger.debug("%s Applied preset '%s' options for template '%s'", log_label, preset_id, template_id)
+                logger.debug("%s Applied design '%s' options for template '%s'", log_label, preset_id, template_id)
 
                 # Extract season_options if available (for TV show batch)
                 season_opts = preset.get("season_options", {})
@@ -122,9 +122,9 @@ def load_preset_context(
                     season_options = dict(base_options)
                     season_poster_filter = base_poster_filter
             else:
-                logger.warning("%s Preset '%s' not found for template '%s'", log_label, preset_id, template_id)
+                logger.warning("%s Design '%s' not found for template '%s'", log_label, preset_id, template_id)
         else:
-            logger.warning("%s Template '%s' not found in presets", log_label, template_id)
+            logger.warning("%s Template '%s' not found in designs", log_label, template_id)
 
     return PresetContext(
         template_id=template_id,
@@ -271,9 +271,9 @@ def select_movie_assets(
                     logo_preference = map_logo_mode_to_preference(logo_preference)
                     logo_mode = render_options_base.get("logo_mode", logo_mode)
                     preset_id = fallback_preset
-                    logger.info("%s Applied fallback poster template '%s' preset '%s'", log_label, fallback_template, fallback_preset)
+                    logger.info("%s Applied fallback poster template '%s' design '%s'", log_label, fallback_template, fallback_preset)
                 else:
-                    logger.warning("%s Fallback preset '%s' not found for template '%s'", log_label, fallback_preset, fallback_template)
+                    logger.warning("%s Fallback design '%s' not found for template '%s'", log_label, fallback_preset, fallback_template)
             # Re-pick poster with updated filter from fallback preset
             poster = custom or pick_poster(posters, poster_filter)
             # Re-evaluate logos with any updated preferences from the fallback preset
@@ -318,7 +318,7 @@ def select_movie_assets(
                     logo_preference = map_logo_mode_to_preference(logo_preference)
                     logo_mode = render_options_base.get("logo_mode", logo_mode)
                     preset_id = fallback_logo_preset
-                    logger.info("%s Applied fallback logo template '%s' preset '%s'", log_label, fallback_logo_template, fallback_logo_preset)
+                    logger.info("%s Applied fallback logo template '%s' design '%s'", log_label, fallback_logo_template, fallback_logo_preset)
                     # Re-fetch logos if logo source changed, or check for static logo override
                     logo_source_pref = render_options_base.get("logoSource") or render_options_base.get("logo_source")
                     logos = get_logos_merged(tmdb_id, logo_source_pref, movie_details.get("original_language"), tmdb_imgs=imgs)
@@ -334,9 +334,9 @@ def select_movie_assets(
                     if logo_override:
                         logo_url = logo_override
                         logo = None
-                        logger.info("%s Using static logo URL from fallback preset: %s", log_label, logo_url)
+                        logger.info("%s Using static logo URL from fallback design: %s", log_label, logo_url)
                 else:
-                    logger.warning("%s Fallback logo preset '%s' not found for template '%s'", log_label, fallback_logo_preset, fallback_logo_template)
+                    logger.warning("%s Fallback logo design '%s' not found for template '%s'", log_label, fallback_logo_preset, fallback_logo_template)
             # Re-pick logo with updated preference and mode from fallback preset
             if logo_mode != "none" and logo_url is None:
                 logo = pick_logo(logos, logo_preference, white_logo_fallback, language_pref)
@@ -446,7 +446,7 @@ def select_tv_series_assets(
                 poster = custom or pick_poster(posters, "all")
                 logger.info("%s Using fallback poster from TMDB after template switch", log_label)
             else:
-                logger.warning("%s Fallback preset '%s' not found for template '%s'", log_label, fallback_preset, fallback_template)
+                logger.warning("%s Fallback design '%s' not found for template '%s'", log_label, fallback_preset, fallback_template)
         else:
             # continue action - try to get any available poster
             poster_fallback_action_used = "continue"
@@ -476,7 +476,7 @@ def select_tv_series_assets(
             tpl_presets = load_presets().get(fb_template, {}).get("presets", [])
             fpreset = next((p for p in tpl_presets if p.get("id") == fb_preset), None) if fb_preset else None
             if fb_preset and not fpreset:
-                logger.warning("%s Fallback logo preset '%s' not found for template '%s'", log_label, fb_preset, fb_template)
+                logger.warning("%s Fallback logo design '%s' not found for template '%s'", log_label, fb_preset, fb_template)
             else:
                 logo_fallback_used = True
                 logo_fallback_template_used = fb_template
@@ -485,7 +485,7 @@ def select_tv_series_assets(
                 if fpreset:
                     render_options = merge_fallback_options(render_options, fpreset.get("options", {}))
                     preset_id = fb_preset
-                logger.info("%s Applied fallback logo template '%s' preset '%s' for series", log_label, fb_template, fb_preset)
+                logger.info("%s Applied fallback logo template '%s' design '%s' for series", log_label, fb_template, fb_preset)
                 new_filter = render_options.get("poster_filter") or ctx.poster_filter
                 repicked = custom or pick_poster(posters, new_filter)
                 if repicked:
@@ -605,7 +605,7 @@ def select_tv_season_assets(
                 poster = custom or pick_poster(all_posters, "all")
                 logger.info("%s Using fallback poster from TMDB after template switch", log_label)
             else:
-                logger.warning("%s Fallback preset '%s' not found for template '%s'", log_label, fallback_preset, fallback_template)
+                logger.warning("%s Fallback design '%s' not found for template '%s'", log_label, fallback_preset, fallback_template)
         else:
             # continue action - try to get any available poster
             poster_fallback_action_used = "continue"
@@ -661,7 +661,7 @@ def select_tv_season_assets(
             tpl_presets = load_presets().get(fb_template, {}).get("presets", [])
             fpreset = next((p for p in tpl_presets if p.get("id") == fb_preset), None) if fb_preset else None
             if fb_preset and not fpreset:
-                logger.warning("%s Fallback logo preset '%s' not found for template '%s'", log_label, fb_preset, fb_template)
+                logger.warning("%s Fallback logo design '%s' not found for template '%s'", log_label, fb_preset, fb_template)
             else:
                 logo_fallback_used = True
                 logo_fallback_template_used = fb_template
@@ -671,7 +671,7 @@ def select_tv_season_assets(
                     fp_opts = db.resolve_season_options(fpreset.get("options", {}), fpreset.get("season_options", {}))
                     season_render_options = merge_fallback_options(season_render_options, fp_opts)
                     season_preset_id = fb_preset
-                logger.info("%s Applied fallback logo template '%s' preset '%s' for %s", log_label, fb_template, fb_preset, season_title)
+                logger.info("%s Applied fallback logo template '%s' design '%s' for %s", log_label, fb_template, fb_preset, season_title)
                 repicked = custom or pick_poster(all_posters, season_render_options.get("poster_filter") or season_poster_filter)
                 if repicked:
                     poster = repicked

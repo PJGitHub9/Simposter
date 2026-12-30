@@ -5,8 +5,8 @@ attributes (modules/plex.py), so they need no outside service. Scans store
 them here: Plex audienceRating/rating, Jellyfin/Emby CommunityRating and
 CriticRating (0-100, stored /10). All values are 0-10.
 
-Settings > Ratings & Lists picks one source per field: "server" (the default:
-the first enabled media server in Settings > Media Servers that has a rating
+Settings > Sources picks one source per field: "server" (the default:
+the first enabled media server in Settings > Media servers that has a rating
 for the item), "plex", "jellyfin" (Jellyfin or Emby), "tmdb" or an MDBList
 source. When an MDBList source is picked but there is no MDBList key, the
 media server's value is used instead, so overlays that use a rating still work
@@ -252,7 +252,7 @@ def _sources() -> Dict[str, str]:
 
 def server_order() -> List[str]:
     """"plex"/"jellyfin" in the order the enabled servers are listed in
-    Settings > Media Servers (Emby counts as "jellyfin"). Both, Plex first,
+    Settings > Media servers (Emby counts as "jellyfin"). Both, Plex first,
     when nothing is configured."""
     from . import database as db
     try:

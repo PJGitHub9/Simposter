@@ -67,6 +67,8 @@ const resolveLibraryTarget = (libId: string): { library: string; server?: string
 
 // A library page needs a linked library: a Plex server with nothing linked yet has
 // none, so its Movies and TV Shows entries stay hidden until one is linked.
+// The backup box, closed by hand: it comes back when the backup ends or fails.
+const hiddenOperation = ref('')
 const libraryTabs = computed<{ movie: LibraryTab[]; tv: LibraryTab[] }>(() => {
   if (serverless.value || !anyServerConfigured.value) return { movie: [], tv: [] }
   const plex = settings.plexActive.value
@@ -529,9 +531,17 @@ const TV_LIBRARY_ROUTES = new Set(['tv-shows', 'tv-batch-edit', 'tv-boxsets', 't
 watch(
   [() => route.name, () => route.query.library, () => settings.loaded.value, libraryTabs],
   () => {
-    if (!settings.loaded.value || route.query.library) return
+    if (!settings.loaded.value) return
     const name = String(route.name || '')
     const kind = libraryKind(name)
+    if (route.query.library) {
+      // A library without its server means Plex. When Plex has none with this id
+      // but another server does (a typed or old address), fill in that server.
+      if (!kind || route.query.server) return
+      const same = libraryTabs.value[kind].map(t => libraryQuery(kind, t)).filter(q => String(q.library) === String(route.query.library))
+      if (same.length && same.every(q => q.server)) router.replace({ name: route.name as string, query: { ...route.query, ...same[0] } })
+      return
+    }
     const first = kind && defaultLibrary(kind)
     if (!kind || !first) return
     router.replace({ name: route.name as string, query: { ...route.query, ...libraryQuery(kind, first) } })
@@ -568,7 +578,7 @@ const sectionBar = computed<SectionBar | null>(() => {
       title: 'System',
       tabs: [
         t('system', 'Status'),
-        ...(serverless.value ? [] : [t('system-tasks', 'Tasks')]),
+        t('system-tasks', 'Tasks'),
         t('system-storage', 'Storage'), t('logs', 'Logs'), t('system-backups', 'Backups'), t('system-updates', 'Updates'),
         ...(settings.posterApiEnabledSaved.value && !serverless.value ? [t('poster-api', 'Poster API')] : []),
       ],
@@ -1145,7 +1155,7 @@ const handleSearchSelect = (item: SearchResultItem) => {
     <!-- New unified operation status overlay -->
     <!-- Batch Edit and library scans show in the Activity tray (bottom right, with Stop
          for a batch, v1.9.101); this box is left for backup / restore. -->
-    <div v-if="operationStatus.visible.value && operationStatus.type.value !== 'batch' && operationStatus.type.value !== 'scan'" class="global-operation-overlay glass">
+    <div v-if="operationStatus.visible.value && operationStatus.type.value !== 'batch' && operationStatus.type.value !== 'scan' && hiddenOperation !== operationStatus.state.value" class="global-operation-overlay glass">
       <div v-if="operationStatus.state.value === 'running'" class="spinner"></div>
       <div v-else-if="operationStatus.state.value === 'done'" class="checkmark">✓</div>
       <div v-else-if="operationStatus.state.value === 'error'" class="error-icon">✕</div>
@@ -1158,12 +1168,10 @@ const handleSearchSelect = (item: SearchResultItem) => {
         </p>
 
         <p v-if="operationStatus.state.value === 'running'" class="batch-status">
-          <span class="batch-count">{{ operationStatus.progress.value.processed + 1 }}/{{ operationStatus.progress.value.total }}</span>
+          <span v-if="operationStatus.progress.value.total" class="batch-count">{{ Math.min(operationStatus.progress.value.processed + 1, operationStatus.progress.value.total) }}/{{ operationStatus.progress.value.total }}</span>
           <span v-if="operationStatus.currentStep.value" class="batch-step">{{ operationStatus.currentStep.value }}</span>
           <span v-if="operationStatus.currentMovie.value" class="batch-movie">{{ operationStatus.currentMovie.value }}</span>
         </p>
-        <p v-if="operationStatus.currentMovie.value" class="current">{{ operationStatus.currentMovie.value }}</p>
-        <p v-if="operationStatus.currentStep.value" class="step">{{ operationStatus.currentStep.value }}</p>
 
         <div v-if="operationStatus.progress.value.total" class="progress-row">
           <div class="progress-bar">
@@ -1177,6 +1185,7 @@ const handleSearchSelect = (item: SearchResultItem) => {
 
         <p v-if="operationStatus.error.value" class="error-text">{{ operationStatus.error.value }}</p>
       </div>
+      <button type="button" class="operation-hide" aria-label="Hide" @click="hiddenOperation = operationStatus.state.value">✕</button>
     </div>
 
     <!-- Normal workspace (movies/settings/logs) -->
@@ -1365,9 +1374,18 @@ const handleSearchSelect = (item: SearchResultItem) => {
 }
 
 /* New unified operation overlay styles */
+.operation-hide {
+  align-self: flex-start;
+  padding: 4px 8px;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
 .global-operation-overlay {
   position: fixed;
-  top: 16px;
+  bottom: 16px;
   right: 16px;
   z-index: 3000;
   display: flex;

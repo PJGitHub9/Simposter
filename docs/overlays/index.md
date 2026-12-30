@@ -27,7 +27,7 @@ This section covers [building overlays](#building-overlays) and their rules, [ra
 
 **Reuse what you have**
 - Import Kometa overlay files (including Kometa's own default templates, UMTK and TSSK), or keep an overlay in step with a file another tool rewrites daily.
-- Share a preset together with its overlays and images as a single file.
+- Share a design together with its overlays and images as a single file.
 
 **Stay current**
 - Overlay Refresh finds posters whose overlay would now look different (a new rating, a list, an upgrade, an edited overlay) and re-sends them, on a schedule or right after you edit an overlay, and says what changed.
@@ -39,10 +39,10 @@ Works with Plex, Jellyfin, Emby and Silo. Labels and editions come from Plex onl
 ![Overlays page](../images/overlays.png)
 
 - An **overlay** is a named set of **layers**. You build overlays in **📐 Overlays** (sidebar).
-- An overlay does nothing until it's turned on in a **preset** (Presets page) or in the poster editor (**Extras → Overlays**). A preset can use several overlays.
+- An overlay does nothing until it's turned on in a **design** (Designs page) or in the poster editor (**Extras → Overlays**). A design can use several overlays.
 - Each overlay sits **above** the logo and text by default; tick **Place below logo & text** next to it in the editor's Extras → Overlays to draw it underneath.
-- Overlays apply wherever that preset renders: the manual editor, Batch Edit, webhooks, auto-generate and the retry queue.
-- Poster presets support overlays. Collection (Kometa) presets don't.
+- Overlays apply wherever that design renders: the manual editor, Batch Edit, webhooks, auto-generate and the retry queue.
+- Poster designs support overlays. Collection (Kometa) designs don't.
 
 Simposter renders the poster from the original artwork with the overlay baked in. It doesn't stack badges on top of whatever poster is currently on your server, so a poster never collects two copies of the same badge.
 
@@ -59,7 +59,7 @@ The overlay editor has the list of layers on the left and a live preview on the 
 
 ![Overlay editor](../images/overlay-editor.png)
 
-An overlay does nothing until it's added to a preset: tick it in the poster editor (Extras → Overlays) or in Presets, then save the preset. Overlays has two lists: **Poster overlays** go in poster presets, and **Title card overlays** go in title card presets, which can draw them on the server's own title cards ([Overlays on title cards](other-artwork.md#overlays-on-title-cards)).
+An overlay does nothing until it's added to a design: tick it in the poster editor (Extras → Overlays) or in Designs, then save the design. Overlays has two lists: **Poster overlays** go in poster designs, and **Title card overlays** go in title card designs, which can draw them on the server's own title cards ([Overlays on title cards](other-artwork.md#overlays-on-title-cards)).
 
 ## Starter overlays
 
@@ -91,7 +91,7 @@ More posters: **Leaving soon banner** (a red bar counting down to the day Mainta
 
 ![Starter overlays](../images/starter-overlays.png)
 
-The Simposter ones (Ratings & info pills, Critic stamp, Spec strip, Award banner, Library flags and the spoiler blurs) need v2.1.0; the stamp, strip, banner and flags are text layers only. The jmxd ones were made by [jmxd](https://github.com/jmxd/Kometa); the Leaving Soon border image is by [netplexflix](https://github.com/netplexflix/Overlays). Adding one downloads its images (and any font it uses) from the creator's repository into **Your images**; none of their files are bundled with Simposter. After adding, tick it in a preset to use it, as with any overlay. **Replace** (on one you've already added) overwrites it with the version that ships with Simposter, including any updates since you added it; your own changes to it are lost, and presets using it stay linked.
+The Simposter ones (Ratings & info pills, Critic stamp, Spec strip, Award banner, Library flags and the spoiler blurs) need v2.1.0; the stamp, strip, banner and flags are text layers only. The jmxd ones were made by [jmxd](https://github.com/jmxd/Kometa); the Leaving Soon border image is by [netplexflix](https://github.com/netplexflix/Overlays). Adding one downloads its images (and any font it uses) from the creator's repository into **Your images**; none of their files are bundled with Simposter. After adding, tick it in a design to use it, as with any overlay. **Replace** (on one you've already added) overwrites it with the version that ships with Simposter, including any updates since you added it; your own changes to it are lost, and designs using it stay linked.
 
 **Show on** (v2.1.5) draws every starter on one of your own movies or shows instead of the sample pictures: type a few letters of its name and pick it. Each picture then uses that title's poster and its own values (media info, ratings, awards, Maintainerr, ...), so you see what the overlay would really add before you add it, and a layer whose rules the title doesn't meet isn't shown. Title cards are drawn on a show's backdrop with its first episode's values, so pick a show for them. The larger view of a starter has the same search. Simposter remembers the title in this browser; **Sample pictures** goes back.
 
@@ -102,14 +102,14 @@ When a starter you added gets a new version in simposter-assets, Simposter says 
 ## Add a 4K or rating badge
 
 1. **Overlays → Starter overlays → Add** next to "MediaInfo - jmxd" (resolution and audio) or "Audience Rating - jmxd".
-2. Open a poster in the editor, go to **Extras → Overlays**, tick the overlay and save the preset.
+2. Open a poster in the editor, go to **Extras → Overlays**, tick the overlay and save the design.
 3. Send posters as usual. To update posters you already sent, use **Tools → Overlay Refresh**.
 
 ## Limits
 
 - **Labels and editions** come from Plex only. On Jellyfin/Emby, use file-name rules (edition tags are usually in the file name).
 - **HDR and Dolby Vision** are read from the file name, as in Kometa's default overlays.
-- **Square Art and Thumb Art** use the preset's overlays too, but layers are placed for a 2:3 poster, so check how they sit on the square or wide image. Overlay Refresh tracks posters, title cards when the library draws overlays on them, and the server's own thumb art when the library draws overlays on it; not square art or thumb art Simposter made. Collection (Kometa) presets don't support overlays.
+- **Square Art and Thumb Art** use the design's overlays too, but layers are placed for a 2:3 poster, so check how they sit on the square or wide image. Overlay Refresh tracks posters, title cards when the library draws overlays on them, and the server's own thumb art when the library draws overlays on it; not square art or thumb art Simposter made. Collection (Kometa) designs don't support overlays.
 - **Title card overlays** use the show's media info (best episode), not each episode's own file. They're their own kind of overlay, placed for the 16:9 card, so a layer made for a 2:3 poster needs its own title card overlay.
 - **Kometa builders** other than TMDb/TVDB ID lists and MDBList lists (Trakt, Plex searches, IMDb lists…) aren't supported; those layers import hidden.
 - **Overlay Refresh** only tracks posters sent since it existed, and re-renders from the artwork they were rendered from.
@@ -117,7 +117,7 @@ When a starter you added gets a new version in simposter-assets, Simposter says 
 
 ## Where an overlay is used
 
-Each card under **Your overlays** has a line saying where the overlay is used: the presets that have it ticked, then the libraries and label or tag rules that use those presets. Hover it for the full list. "Not in a preset yet" means it isn't drawn anywhere until you tick it in a preset.
+Each card under **Your overlays** has a line saying where the overlay is used: the designs that have it ticked, then the libraries and label or tag rules that use those designs. Hover it for the full list. "Not in a design yet" means it isn't drawn anywhere until you tick it in a design.
 
 ## Submit to simposter-assets
 
@@ -146,7 +146,7 @@ Every ready-made overlay you can add from **📐 Overlays → Starter overlays**
 
 1. In Simposter, open **📐 Overlays** and press **Starter overlays**.
 2. Find the overlay (the same tabs and groups as above) and press **Add**. Its images and any font come with it.
-3. Tick it in a preset: the poster editor's **Extras → Overlays**, or the **Overlays** tab of a preset on the Presets page. Then save the preset.
+3. Tick it in a design: the poster editor's **Extras → Overlays**, or the **Overlays** tab of a design on the Designs page. Then save the design.
 
 **Show on** in the Starter overlays window draws every starter on one of your own titles first, with its real values, so you see what it would add before you add it. More in [Starter overlays](#starter-overlays).
 
@@ -330,7 +330,7 @@ The logos come from simposter-assets' `logos` folder (v2.1.6 and v2.1.7 used TMD
 
 ### Badge sets and hide rules
 
-- **Badge sets** (left tab 2): put layers in a set and order them; only the first one whose rules match is drawn. For example, a set of "Ultra HD Dolby Vision", "Ultra HD HDR", "Ultra HD", "1080p" badges shows only the best match. Sets work across all the overlays a preset uses.
+- **Badge sets** (left tab 2): put layers in a set and order them; only the first one whose rules match is drawn. For example, a set of "Ultra HD Dolby Vision", "Ultra HD HDR", "Ultra HD", "1080p" badges shows only the best match. Sets work across all the overlays a design uses.
 - **Hide rules**: a layer can hide other named layers when it's drawn (e.g. a combined "DV + Atmos" badge hides the separate DV and Atmos badges). These mostly come from Kometa imports (`suppress_overlays`); they're shown when a layer has them.
 
 Rename a layer with the pencil icon or by double-clicking its name. Hide rules follow the rename.

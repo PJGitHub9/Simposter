@@ -56,7 +56,7 @@ flowchart LR
 
 ## MediUX, piece by piece {#mediux-auto-pick}
 
-**MediUX** is a poster plan for titles you'd rather take from MediUX than from your own preset (it was called MediUX first).
+**MediUX** is a poster plan for titles you'd rather take from MediUX than from your own design (it was called MediUX first).
 
 !!! info "Auto pick or follow a set?"
     - **Follow a set**: one creator's set for a title. Import it in the title's window or with Batch Edit.
@@ -68,7 +68,7 @@ flowchart LR
 flowchart TD
   P[A poster, season poster or title card] --> R{Does a ranked creator have it?}
   R -- yes --> B[Take it from the highest-ranked one]
-  R -- no, poster or season --> D[Make it with the library's design preset]
+  R -- no, poster or season --> D[Make it with the library's design]
   R -- no, title card --> K[Keep the server's own card]
   B --> U[Later: a higher-ranked creator posts it] --> X[Replaced]
   D --> U
@@ -81,12 +81,12 @@ flowchart TD
 
 | Topic | How it works |
 |---|---|
-| **+ overlays** | **MediUX + overlays** draws a preset's overlays on the MediUX posters. It uses the first of these that has overlays: the preset you picked for the title in the editor (**Use ... overlays** in the MediUX note above the preview), the library's design preset, the preset last drawn on or sent with the title. If none has any, the MediUX poster isn't sent and the editor note says so. Template posters look the way the design preset makes them either way. |
+| **+ overlays** | **MediUX + overlays** draws a design's overlays on the MediUX posters. It uses the first of these that has overlays: the design you picked for the title in the editor (**Use ... overlays** in the MediUX note above the preview), the library's design, the design last drawn on or sent with the title. If none has any, the MediUX poster isn't sent and the editor note says so. Template posters look the way the design makes them either way. |
 | **Your changes win** | A poster or season you send yourself is kept and never replaced. Choosing MediUX again takes the whole title back. |
-| **Automatic renders** | Webhooks, auto-generate and retries skip an auto pick title; they only prompt it to look for new pieces. If MediUX can't be read, nothing falls back to your preset; it tries again later. |
+| **Automatic renders** | Webhooks, auto-generate and retries skip an auto pick title; they only prompt it to look for new pieces. If MediUX can't be read, nothing falls back to your design; it tries again later. |
 | **Switching to another plan** | Stops following everything MediUX sent, so the new plan applies. |
 | **Set in the editor** | Starts at once, like Batch Edit and rules (there's no separate Apply step since v2.1.19). |
-| **The editor preview** | Shows the poster MediUX sends (on a show, for the series or the season you're viewing), with a note naming the creator and their place in your ranking. When none of your ranked creators has it, the note names the preset that makes it and the preview is your own render. **Preview my own render** switches to the normal preview; sending that replaces the poster, and MediUX keeps your poster until you choose MediUX again. |
+| **The editor preview** | Shows the poster MediUX sends (on a show, for the series or the season you're viewing), with a note naming the creator and their place in your ranking. When none of your ranked creators has it, the note names the design that makes it and the preview is your own render. **Preview my own render** switches to the normal preview; sending that replaces the poster, and MediUX keeps your poster until you choose MediUX again. |
 
 ## Boxsets
 
@@ -115,7 +115,7 @@ After applying:
 
 - **Stop following** keeps the art but stops the updates.
 - A title that follows a boxset's set shows "Part of boxset ..." in its window.
-- Applying again starts on the overlay preset you used last time.
+- Applying again starts on the overlay design you used last time.
 
 ### Collection posters (movie libraries)
 
@@ -132,7 +132,7 @@ Collection posters aren't followed, so send them again if the creator changes th
 
 **Follow boxset** is in the boxset window's bar and on by default when you apply.
 
-- **New titles**: the boxset's titles that aren't in your library yet get it when they arrive, with the same pieces and overlay preset, and follow their set like the rest. When one shows up (a library scan, or a webhook or auto-generate reaching it), it gets the boxset's poster instead of a template poster first.
+- **New titles**: the boxset's titles that aren't in your library yet get it when they arrive, with the same pieces and overlay design, and follow their set like the rest. When one shows up (a library scan, or a webhook or auto-generate reaching it), it gets the boxset's poster instead of a template poster first.
 - **New sets**: the nightly MediUX check re-reads the boxset, so a set the creator adds later counts too.
 - **Left alone**: titles that were in your library when you applied but weren't picked, titles you changed by hand, and titles that follow another creator's set.
 - **MediUX unreachable**: the title waits and is tried again at the next scan or nightly check.
@@ -173,11 +173,11 @@ Poster, logo, backdrop, square art, thumb art and, for TV, title cards. Each tit
 |---|---|
 | **Try my other creators first** (with Your creator order) | A piece the picked set lacks comes from the next ranked creator who has it (each piece follows the set it came from). Only what none of them has gets the fill. Each result lists what came **From your other creators**. A new season or episode later still gets the main set's fill until a creator adds it. |
 | **Fill it for now** (3) | Fills a show poster, a season on your server the set has no poster for, the backdrop or an episode's title card. |
-| **Fill it now and keep looking** (4) | A title none of your sources has a set for gets every ticked piece filled (result: **No set yet: filled with presets, waiting for a creator**). The daily follow check reads MediUX's list of sets added or changed that day and looks again only at the waiting titles that list names (up to 100 a day; the rest wait for the next check), using the same **Whose sets** choice. A title MediUX doesn't know yet is looked at again when a set with its name shows up, and in the weekly full check. The first set found is imported and followed in place of the fillers, with a notification. For a show, Simposter also looks right away when a new episode or season arrives (after Sonarr's webhook or a library scan). A title stops waiting when you import a set for it another way or change its poster by hand. |
+| **Fill it now and keep looking** (4) | A title none of your sources has a set for gets every ticked piece filled (result: **No set yet: filled with designs, waiting for a creator**). The daily follow check reads MediUX's list of sets added or changed that day and looks again only at the waiting titles that list names (up to 100 a day; the rest wait for the next check), using the same **Whose sets** choice. A title MediUX doesn't know yet is looked at again when a set with its name shows up, and in the weekly full check. The first set found is imported and followed in place of the fillers, with a notification. For a show, Simposter also looks right away when a new episode or season arrives (after Sonarr's webhook or a library scan). A title stops waiting when you import a set for it another way or change its poster by hand. |
 | **Leave it as the server has it** | Choose this if every piece should match. |
 
 !!! warning "Fills can mix and match"
-    Filling, or trying your other creators, can leave a show with some title cards from the creator and the rest from a preset or another creator, so they won't all look alike.
+    Filling, or trying your other creators, can leave a show with some title cards from the creator and the rest from a design or another creator, so they won't all look alike.
 
 ### 5. Fill with
 
@@ -186,8 +186,8 @@ One choice per ticked piece, used by both 3 and 4:
 | Choice | What fills the gap |
 |---|---|
 | **Keep the server's** | The server's own image. Not kept for later, so the library's fallbacks apply as before. |
-| **The rule's or library's choice** | What the title's rule or library sends while no ranked creator has the piece: the MediUX **If missing** preset (poster), the **Season posters** choice (seasons), TMDb or the server's (backdrop), the thumb art choice (thumb art), the title cards' **If missing** preset (cards) |
-| **A preset** | TMDb textless for the backdrop, a thumb art preset for thumb art. Logo and square art keep the server's. |
+| **The rule's or library's choice** | What the title's rule or library sends while no ranked creator has the piece: the MediUX **If missing** design (poster), the **Season posters** choice (seasons), TMDb or the server's (backdrop), the thumb art choice (thumb art), the title cards' **If missing** design (cards) |
+| **A design** | TMDb textless for the backdrop, a thumb art design for thumb art. Logo and square art keep the server's. |
 
 - **Where pieces go**: thumb art (the wide tile Jellyfin and Emby show in rows) goes to Jellyfin and Emby only, and Silo when it takes thumb art as its backdrop; Plex has none. The backdrop (the wide background) goes to every server.
 - **The set stays followed for the gaps.** When the creator adds the piece, Simposter sends it in place of the filler: the show poster and season posters with the new-season check, title cards with the new-episode check, a whole missing piece with the daily follow check.
@@ -199,7 +199,7 @@ One choice per ticked piece, used by both 3 and 4:
 |---|---|
 | **Leave titles that follow a set as they are** | Titles you've already set up are left alone, so you can run it over a whole library again later to fill in new titles. Titles already filled and waiting for a set are left alone too. A title that only follows creators outside your ranking is no longer skipped. |
 | **Give them the new set where it has pieces** | Replaces their followed pieces where the new set has them. |
-| **Start over with these choices** (needs a fill in 3 or 4) | For any source, each title gets its set and your Fill with choices as if nothing was sent before. Pieces that follow any other set, earlier fillers and title cards Simposter made before (say with an older title card preset) are replaced, and the fillers wait for the creator like any other. Only title cards you picked by hand in a title's window are kept; pieces you stopped or replaced by hand get the new choices too. The replace option is hidden while it's on, and each result lists what was **Started over**. It's how to resend a new title card preset to many shows as placeholders until MediUX has their cards. |
+| **Start over with these choices** (needs a fill in 3 or 4) | For any source, each title gets its set and your Fill with choices as if nothing was sent before. Pieces that follow any other set, earlier fillers and title cards Simposter made before (say with an older title card design) are replaced, and the fillers wait for the creator like any other. Only title cards you picked by hand in a title's window are kept; pieces you stopped or replaced by hand get the new choices too. The replace option is hidden while it's on, and each result lists what was **Started over**. It's how to resend a new title card design to many shows as placeholders until MediUX has their cards. |
 
 - **Kept unless you Start over**: pieces you stopped following or replaced by hand (a season poster you changed, a title card you made in the Title cards tab). Each result counts them.
 - **Always kept**: title cards you picked by hand in the title window, and pieces from the set just imported.
@@ -210,8 +210,8 @@ One choice per ticked piece, used by both 3 and 4:
 
 Shown when Poster or Title cards is ticked.
 
-- **Posters: draw overlays from** a poster preset, as in the title window.
-- **Title cards**: each show's own choice, none, or a title card preset's overlays.
+- **Posters: draw overlays from** a poster design, as in the title window.
+- **Title cards**: each show's own choice, none, or a title card design's overlays.
 
 ### Results
 
@@ -238,10 +238,10 @@ flowchart TD
   T["Trigger: nightly check, library scan,<br/>Sonarr/Tautulli new item, or a webhook nudge"] --> P[For each piece:<br/>poster, each season, each title card]
   P --> R{A ranked creator<br/>has this piece?}
   R -- yes --> B[Take it from the<br/>highest-ranked one]
-  R -- "no: poster or season" --> D[Make it with the<br/>library's design preset]
+  R -- "no: poster or season" --> D[Make it with the<br/>library's design]
   R -- "no: title card" --> K[Keep the server's card]
   B --> O{+ overlays?}
-  O -- yes --> OV[Draw the preset's overlays on it]
+  O -- yes --> OV[Draw the design's overlays on it]
   O -- no --> SEND[Send]
   OV --> SEND
   D --> SEND
@@ -250,7 +250,7 @@ flowchart TD
 
 - **Nobody ranked yet**: each title takes its most popular set.
 - **Your changes win**: a poster or season you send by hand is kept (the title shows as paused).
-- **MediUX unreachable**: nothing falls back to your preset; it tries again later.
+- **MediUX unreachable**: nothing falls back to your design; it tries again later.
 - **Set in the editor**: nothing goes until you press **Apply MediUX now**.
 
 ### Followed sets
@@ -263,7 +263,7 @@ flowchart LR
   C -- no --> X[Nothing]
   E["New episode or season<br/>(scan, Sonarr, Tautulli)"] --> EP{The set has it?}
   EP -- yes --> SEND
-  EP -- "no, and a fill was picked" --> FILL[Fill from a preset,<br/>replaced when the creator adds it]
+  EP -- "no, and a fill was picked" --> FILL[Fill from a design,<br/>replaced when the creator adds it]
 ```
 
 - **A piece you change by hand** stops following; the rest of the set keeps following.

@@ -505,7 +505,7 @@ def _handle_poster_mode(mode: str, server_id: Optional[str], rating_key: str, li
                                          last_resort={"template_id": template_id, "preset_id": preset_id}
                                          if preset_id else None)
     if not chosen or not chosen.get("preset_id"):
-        logger.info("[WEBHOOK] %s is overlay-only but no preset is known; nothing sent", log_title)
+        logger.info("[WEBHOOK] %s is overlay-only but no design is known; nothing sent", log_title)
         return True
     res = overlay_only.apply_for_title(server_id or "plex-1", rating_key, library_id, is_tv,
                                        chosen.get("template_id") or "uniformlogo", chosen["preset_id"], source,

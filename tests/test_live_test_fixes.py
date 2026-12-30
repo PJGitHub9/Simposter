@@ -231,9 +231,9 @@ def test_year_already_in_the_title_is_not_doubled():
 
 def test_one_name_for_the_mediux_overlay_preset():
     modes = (ROOT / "frontend/src/services/posterModes.ts").read_text(encoding="utf-8")
-    assert "library's overlay preset" not in modes
-    assert "library: \"this library's MediUX overlay preset\"" in modes
-    assert "else its design preset" in modes
+    assert "library's overlay design" not in modes
+    assert "library: \"this library's MediUX overlay design\"" in modes
+    assert "else its design" in modes
 
 
 if __name__ == "__main__":

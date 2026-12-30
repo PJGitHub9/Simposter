@@ -43,7 +43,7 @@ def _keys(req: dict) -> List[dict]:
     if not keys and req.get("template_id") and req.get("preset_id"):
         keys = [{"template_id": req["template_id"], "preset_id": req["preset_id"]}]
     if not keys:
-        raise HTTPException(400, "Pick at least one preset")
+        raise HTTPException(400, "Pick at least one design")
     return keys
 
 
@@ -79,7 +79,7 @@ def _font_names(export: dict) -> Set[str]:
 def _build(req: dict) -> Dict[str, Any]:
     data = _selected_presets(_keys(req))
     if not data:
-        raise HTTPException(404, "Preset not found")
+        raise HTTPException(404, "Design not found")
     export = _compact_export(data) if req.get("compact", True) else _full_export(data)
     if not req.get("include_overlays", True):
         export = _strip_overlays(export)
@@ -90,8 +90,8 @@ def _build(req: dict) -> Dict[str, Any]:
 
 def _share_name(data: dict) -> str:
     names = [p.get("name") or p.get("id") for t in data.values() for p in t.get("presets", [])]
-    base = names[0] if len(names) == 1 else f"{len(names)}-presets"
-    return re.sub(r"[^A-Za-z0-9._-]+", "-", str(base)).strip("-") or "presets"
+    base = names[0] if len(names) == 1 else f"{len(names)}-designs"
+    return re.sub(r"[^A-Za-z0-9._-]+", "-", str(base)).strip("-") or "designs"
 
 
 @router.post("/presets/share-info")
@@ -164,7 +164,7 @@ def _read_zip(raw: bytes) -> Dict[str, Any]:
     except Exception:
         raise HTTPException(400, "presets.json isn't valid JSON")
     if not isinstance(payload, dict):
-        raise HTTPException(400, "presets.json isn't a preset export")
+        raise HTTPException(400, "presets.json isn't a design export")
 
     for asset in (payload.get("_overlays") or {}).get("assets") or []:
         if isinstance(asset, dict) and asset.get("zip_path") and not asset.get("data"):
@@ -195,9 +195,9 @@ async def api_preset_import_file(file: UploadFile = File(...)):
         try:
             payload = json.loads(raw.decode("utf-8"))
         except Exception:
-            raise HTTPException(400, "Not a preset .json or .zip file")
+            raise HTTPException(400, "Not a design .json or .zip file")
         if not isinstance(payload, dict):
-            raise HTTPException(400, "Not a preset export")
+            raise HTTPException(400, "Not a design export")
     fonts_saved = payload.pop("_fonts_saved", 0)
     result = await run_in_threadpool(api_presets_import, payload)
     return {**result, "fonts_saved": fonts_saved}

@@ -354,7 +354,7 @@ const overlayExtra = computed(() => {
 })
 // v2.1.22: the full preset name on hover (the card is narrow).
 const overlayPickTitle = computed(() => !overlaysOn.value ? 'None'
-  : ovChoice.value?.preset_name || 'No preset with overlays yet')
+  : ovChoice.value?.preset_name || 'No design with overlays yet')
 async function onOverlayPick(ev: Event) {
   const v = (ev.target as HTMLSelectElement).value
   if (v === 'plan') return
@@ -480,7 +480,7 @@ watch([mode, () => props.movie.key], loadOverlayOnlyPreset, { immediate: true })
 const ooText = computed(() => {
   if (!ooLoaded.value) return ''
   const p = ooPreset.value
-  if (!p) return "When another app changes the poster, no overlays are drawn yet: no preset is known. Send it once from here, or pick a design preset in Settings → Libraries."
+  if (!p) return "When another app changes the poster, no overlays are drawn yet: no design is known. Send it once from here, or pick a design in Settings → Libraries."
   return `When another app changes the poster, Simposter draws the ${p.preset_name} overlays on it (${OVERLAY_ONLY_SOURCE[p.source]}).`
 })
 
@@ -511,7 +511,7 @@ watch(() => props.movie.key, () => {
           @change="choose(($event.target as HTMLSelectElement).value, ($event.target as HTMLSelectElement).value === 'server' || overlaysOn, $event)">
           <option value="mediux" title="Your highest-ranked MediUX creator who has it, upgraded when a better one posts it">MediUX</option>
           <option v-if="followingCreator" value="set">MediUX: {{ followingCreator }}'s set</option>
-          <option value="design" title="Simposter makes the poster with one of your poster presets, overlays included">Simposter design</option>
+          <option value="design" title="Simposter makes the poster with one of your poster designs, overlays included">Simposter design</option>
           <option value="server" title="Keep the poster that's on the server (another app's, or one you uploaded) and draw overlays on it">Server's poster</option>
           <option value="leave" title="Keep the server's poster. Simposter doesn't change it on its own">Don't touch</option>
         </select>
@@ -521,12 +521,12 @@ watch(() => props.movie.key, () => {
         <select class="pp-select" :value="overlayPickValue" :disabled="!groupLoaded || saving || posterChoice === 'set'"
           aria-label="Overlays" :title="overlayPickTitle" @change="onOverlayPick">
           <option v-if="posterChoice === 'mediux'" value="">None</option>
-          <option v-if="overlaysOn && !ovChoice" value="plan" disabled>No preset with overlays yet</option>
+          <option v-if="overlaysOn && !ovChoice" value="plan" disabled>No design with overlays yet</option>
           <option v-if="overlayExtra" :value="keyOfPreset(overlayExtra)">{{ overlayExtra.preset_name }}</option>
           <option v-for="p in ovList" :key="keyOfPreset(p)" :value="keyOfPreset(p)">{{ p.preset_name }}{{ ovAuto && keyOfPreset(ovAuto) === keyOfPreset(p) ? ' (library default)' : '' }}</option>
         </select>
       </label>
-      <p v-else-if="posterChoice === 'design'" class="pp-line">Preset: the one picked in the editor, overlays included</p>
+      <p v-else-if="posterChoice === 'design'" class="pp-line">Design: the one picked in the editor, overlays included</p>
       <label v-if="posterChoice === 'mediux'" class="pp-field">
         <span class="pp-label">If missing</span>
         <select class="pp-select" :value="missingValue" :disabled="!groupLoaded || saving" aria-label="If missing"
@@ -603,7 +603,7 @@ watch(() => props.movie.key, () => {
     <p v-if="posterChoice === 'set'" class="pm-note">Following {{ followingCreator }}'s MediUX set{{ overlaysOn ? ', with overlays' : '' }}: the set's updates are sent. Pick another source above to stop following it.</p>
     <template v-else-if="mode === 'overlay_only'">
       <p v-if="ooText && !canPickOverlays" class="pm-note">{{ ooText }}</p>
-      <p class="pm-note">Sending from here uses the preset picked above and replaces the other app's poster on this server.</p>
+      <p class="pm-note">Sending from here uses the design picked above and replaces the other app's poster on this server.</p>
     </template>
     <p v-else-if="mode === 'leave_alone'" class="pm-note pm-warn">Simposter leaves this poster alone; sending will still replace it.</p>
     <p v-else-if="mode === 'mediux' || mode === 'mediux_overlay'" class="pm-note">

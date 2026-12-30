@@ -442,8 +442,8 @@ onMounted(async () => {
               </select>
             </div>
             <div class="control">
-              <label>Preset</label>
-              <select aria-label="Preset" v-model="selectedPreset" :disabled="loadingPresets || !availablePresets.length">
+              <label>Design</label>
+              <select aria-label="Design" v-model="selectedPreset" :disabled="loadingPresets || !availablePresets.length">
                 <option v-for="p in availablePresets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
               </select>
             </div>
@@ -531,7 +531,7 @@ onMounted(async () => {
           </div>
 
           <div class="section-note">
-            Makes a square version with this title's preset. Sending it fills Plex's square art slot; the poster and background stay as they are.
+            Makes a square version with the design picked below. Sending it fills Plex's square art slot; the poster and background stay as they are.
           </div>
         </template>
 

@@ -47,7 +47,7 @@ export function useSetupState() {
   const plex = settings.plex.value
   servers.plex.url = plex.url || ''
   servers.plex.key = plex.token || ''
-  servers.plex.wanted = isRerun ? !!plex.url : true
+  servers.plex.wanted = !!plex.url || (!isRerun && !settings.mediaServers.value.length)
   for (const type of ['jellyfin', 'emby', 'silo'] as const) {
     const s = settings.mediaServers.value.find(x => x.type === type)
     if (!s) continue
@@ -87,7 +87,8 @@ export function useSetupState() {
         f.ok = true
         f.sections = (data.sections || []).map((s: Section) => ({ ...s, key: String(s.key) }))
       } else {
-        f.error = data.error || data.message || "Couldn't connect. Check the address and key."
+        f.error = data.error === 'Connection Error' ? "Couldn't reach it. Check the address and port, and that the server is running."
+          : data.error || data.message || "Couldn't connect. Check the address and key."
       }
     } catch (e) {
       f.error = e instanceof Error ? e.message : "Couldn't connect"

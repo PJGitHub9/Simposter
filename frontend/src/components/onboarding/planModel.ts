@@ -39,7 +39,7 @@ export interface PlanState {
   initialPresetId: string
 }
 
-const artPlanFor = (g: LibraryGroup, plan: Exclude<PlanChoice, 'keep_current'>, presetId: string): ArtPlan => {
+const artPlanFor = (g: LibraryGroup, plan: Exclude<PlanChoice, 'keep_current'>, presetId: string, isRerun = true): ArtPlan => {
   const source = plan === 'design' ? 'design' : plan === 'server_overlay' ? 'server' : 'mediux'
   const overlays = plan === 'mediux_overlay' || plan === 'server_overlay'
   const preset = presetId || null
@@ -52,7 +52,7 @@ const artPlanFor = (g: LibraryGroup, plan: Exclude<PlanChoice, 'keep_current'>, 
     titlecard: { auto: false, source: 'design', presetId: null, waiting: 'server' },
   }
   base.poster = {
-    ...base.poster, source, overlays,
+    ...base.poster, source, overlays, ...(isRerun ? {} : { auto: true }),
     templateId: preset ? 'uniformlogo' : null, presetId: preset,
     overlayTemplateId: overlays && source !== 'design' ? 'uniformlogo' : null,
     overlayPresetId: overlays && source !== 'design' ? preset : null,
@@ -82,11 +82,14 @@ export function applyPlan(s: SetupState, st: PlanState): boolean {
       (g.members || []).some(m => m.serverId === 'plex-1') ? g : on(g))
   }
   // A new install on Simposter design needs nothing more: that's the default.
-  if (planChanged && st.plan !== 'keep_current' && (isRerun || st.plan !== 'design')) {
+  // After a reload in the middle of setup the groups come back with the plan
+  // they were first saved with (posters off), which would undo the lines above.
+  const savedPlan = settings.libraryGroups.value.some(g => g.artPlan)
+  if (planChanged && st.plan !== 'keep_current' && (isRerun || savedPlan || st.plan !== 'design')) {
     const plan = st.plan
     settings.libraryGroups.value = settings.libraryGroups.value.map(g => {
       if (!g.members.length) return g
-      const artPlan = artPlanFor(g, plan, preset)
+      const artPlan = artPlanFor(g, plan, preset, isRerun)
       return { ...g, artPlan, posterModeDefault: plan === 'design' ? null : plan === 'server_overlay' ? 'overlay_only' : plan }
     })
   }

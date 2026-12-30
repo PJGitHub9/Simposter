@@ -935,7 +935,7 @@ const timezones = computed(() => {
 
     <template v-if="part === 'servers'">
       <SettingsCard title="Poster API" :unsaved="changed?.posterApi">
-        <SettingsRow label="Enable Poster API" help="Lets other apps ask Simposter for a poster by TMDb id. Turning it on adds its page under System, where you set the key and default presets.">
+        <SettingsRow label="Enable Poster API" help="Lets other apps ask Simposter for a poster by TMDb id. Turning it on adds its page under System, where you set the key and default designs.">
           <template #default="{ id }">
             <input :id="id" type="checkbox" role="switch" :checked="posterApiEnabled" @change="togglePosterApi(($event.target as HTMLInputElement).checked)" />
           </template>

@@ -62,9 +62,9 @@ function fillName(v: string, piece: 'poster' | 'backdrop' | 'card' | 'thumb'): s
   if (v === 'server') return 'the server\'s'
   if (v === 'library') return 'rule or library choice'
   if (v === 'tmdb') return 'TMDb textless'
-  if (piece === 'thumb') return (props.thumbPresets || []).find(p => `preset:${p.id}` === v)?.name || 'a thumb art preset'
-  if (piece === 'card') return props.cardPresets.find(p => `preset:${p.id}` === v)?.name || 'a title card preset'
-  return props.posterPresets.find(p => `preset:${p.template_id}:${p.preset_id}` === v)?.preset_name || 'a preset'
+  if (piece === 'thumb') return (props.thumbPresets || []).find(p => `preset:${p.id}` === v)?.name || 'a thumb art design'
+  if (piece === 'card') return props.cardPresets.find(p => `preset:${p.id}` === v)?.name || 'a title card design'
+  return props.posterPresets.find(p => `preset:${p.template_id}:${p.preset_id}` === v)?.preset_name || 'a design'
 }
 const pieceList = computed(() => allPieces.value.filter(has).map(p =>
   p === 'poster' && isTv.value ? 'poster and season posters' : APPLY_LABELS[p].toLowerCase()).join(', '))

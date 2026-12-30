@@ -107,9 +107,9 @@
 
         <!-- Preset Selection -->
         <div class="section">
-          <label>Preset (Optional)</label>
-          <select aria-label="Preset" v-model="selectedPreset" class="form-control">
-            <option value="">No preset</option>
+          <label>Design (Optional)</label>
+          <select aria-label="Design" v-model="selectedPreset" class="form-control">
+            <option value="">No design</option>
             <option v-for="pre in presets" :key="pre.id" :value="pre.id">
               {{ pre.name }}
             </option>
@@ -294,7 +294,7 @@ const loadTemplatesAndPresets = async () => {
     templates.value = data.templates || [];
     presets.value = data.presets || [];
   } catch (err) {
-    error("Error loading templates and presets");
+    error("Error loading templates and designs");
     console.error(err);
   }
 };

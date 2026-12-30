@@ -253,7 +253,7 @@ def _posters(server_id, library_id, media_type, tmdb_id, s, choice, seasons, wai
         if design_preset._exists(t, p):
             plan[(t, p)] = list(gaps)
         else:
-            kept, why = list(gaps), "the preset no longer exists"
+            kept, why = list(gaps), "the design no longer exists"
     else:  # library: what the rule or library sends while no creator has it
         main = design_preset.mediux_fallback(server_id, library_id, media_type, rule)
         season_pick = (piece_plan.season_for_key(gid, key, server_id, library_id, main) if is_tv
@@ -401,7 +401,7 @@ def _thumb(server_id, library_id, is_tv, choice, gid, key, copies, out) -> None:
     res = batch_art.send_extras(rk, req, is_tv, base)
     t = res.get("thumb_art") or {}
     if t.get("sent"):
-        out["filled"].append("thumb art made with " + (_thumb_name(preset_id) if preset_id else "the poster preset"))
+        out["filled"].append("thumb art made with " + (_thumb_name(preset_id) if preset_id else "the poster design"))
     else:
         err = res.get("error") or "; ".join((t.get("errors") or [])[:2]) or "not sent"
         out["errors"].append(f"thumb art: {err}")
@@ -445,7 +445,7 @@ def _cards(server_id, library_id, tmdb_id, tvdb_id, s, choice, gid, ikey, key, f
     why = ""
     if choice.startswith("preset:"):
         preset = set_fallbacks.card_preset(server_id, library_id, choice[7:])
-        why = "" if preset else "the preset no longer exists"
+        why = "" if preset else "the design no longer exists"
     elif choice == "library":
         try:
             ov = piece_plan.extras_for_key(gid, "tv", key)
@@ -453,7 +453,7 @@ def _cards(server_id, library_id, tmdb_id, tvdb_id, s, choice, gid, ikey, key, f
             ov = {"cards": None, "card_preset_id": None}
         if ov.get("cards") is not False:
             preset = set_fallbacks.card_preset(server_id, library_id, ov.get("card_preset_id"))
-        why = "" if preset else "no title card fallback preset is set for the library"
+        why = "" if preset else "no title card fallback design is set for the library"
     if not preset:
         out["kept"].append(f"{_count(len(gaps))}: kept the server's" + (f" ({why})" if why else ""))
         return

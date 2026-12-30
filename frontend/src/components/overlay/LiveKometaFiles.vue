@@ -225,7 +225,7 @@ onMounted(load)
     </div>
     <button v-else type="button" class="btn add" @click="startAdd">+ Add a live file</button>
     <p class="muted small">
-      The overlay it creates works like any other: turn it on in a preset, or in the editor's Extras tab. Overlay Refresh only
+      The overlay it creates works like any other: turn it on in a design, or in the editor's Extras tab. Overlay Refresh only
       re-renders posters Simposter has sent since Overlay Refresh was added.
     </p>
   </div>

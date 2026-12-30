@@ -5,7 +5,7 @@ The docs are now split into smaller pages. This guide's content moved to:
 - [The interface](guide/interface.md)
 - [The title window](guide/interface.md#the-title-window)
 - [Poster editor](guide/poster-editor.md)
-- [Presets and templates](guide/presets.md)
+- [Designs and templates](guide/presets.md)
 - [Batch Edit](guide/batch-edit.md)
 - [Title cards](guide/title-cards.md)
 - [Logos, backdrops and thumb art](guide/artwork.md)

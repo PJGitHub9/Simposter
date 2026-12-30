@@ -807,9 +807,9 @@ const tabCount = (tab: Tab) => tab === 'retry-queue' ? retryCount.value : tab ==
         </label>
 
         <label>
-          <span>Template</span>
+          <span>Style</span>
           <select v-model="selectedTemplate" @change="fetchHistory">
-            <option value="all">All templates</option>
+            <option value="all">All styles</option>
             <option v-for="tmpl in templates" :key="tmpl" :value="tmpl">
               {{ templateLabel(tmpl) }}
             </option>
@@ -891,7 +891,7 @@ const tabCount = (tab: Tab) => tab === 'retry-queue' ? retryCount.value : tab ==
             <th>Title</th>
             <th>What happened</th>
             <th>Library</th>
-            <th>Preset</th>
+            <th>Design</th>
             <th>Source</th>
             <th>When</th>
           </tr>
@@ -970,7 +970,7 @@ const tabCount = (tab: Tab) => tab === 'retry-queue' ? retryCount.value : tab ==
           </span>
           <span v-else class="retry-pending-count retry-none">Nothing waiting for a retry</span>
           <span class="retry-info-hint">
-            <template v-if="retryNextRun">Next automatic check: {{ formatDate(retryNextRun) }}. Each item is redone with its own preset when the missing artwork appears.</template>
+            <template v-if="retryNextRun">Next automatic check: {{ formatDate(retryNextRun) }}. Each item is redone with its own design when the missing artwork appears.</template>
             <template v-else>Automatic retrying is off (Settings → Automation). Use Retry now to try an item.</template>
           </span>
         </div>
@@ -1002,7 +1002,7 @@ const tabCount = (tab: Tab) => tab === 'retry-queue' ? retryCount.value : tab ==
               <th>Reason</th>
               <th>Attempts</th>
               <th>Last tried</th>
-              <th>Template / preset</th>
+              <th>Template / design</th>
               <th>Status</th>
               <th>Actions</th>
             </tr>

@@ -51,10 +51,10 @@ const selected = computed({
 
 <template>
   <select v-model="selected" class="ops-select" :disabled="disabled || !loaded || !list.some(p => p.has_overlays)"
-    aria-label="Preset whose overlays to draw" @change="emit('picked', model)">
-    <option v-if="!loaded" value="">Loading presets…</option>
-    <option v-else-if="!list.some(p => p.has_overlays)" value="">No preset has overlays</option>
-    <option v-else-if="noDefault && !model" value="" disabled>Pick a preset</option>
+    aria-label="Design whose overlays to draw" @change="emit('picked', model)">
+    <option v-if="!loaded" value="">Loading designs…</option>
+    <option v-else-if="!list.some(p => p.has_overlays)" value="">No design has overlays</option>
+    <option v-else-if="noDefault && !model" value="" disabled>Pick a design</option>
     <option v-if="extra" :value="keyOf(extra)">{{ extra.preset_name }}</option>
     <option v-for="p in list" :key="keyOf(p)" :value="keyOf(p)" :disabled="!p.has_overlays">
       {{ p.preset_name }}{{ keyOf(p) === autoKey ? ' (library default)' : '' }}{{ p.has_overlays ? '' : ' (no overlays)' }}

@@ -59,7 +59,7 @@ function add() {
       <span>Same as series</span>
       <button type="button" class="pol-btn" @click="emit('override')">Use different overlays for seasons</button>
     </div>
-    <p v-if="!rows.length" class="pol-empty">No overlays on this preset.</p>
+    <p v-if="!rows.length" class="pol-empty">No overlays on this design.</p>
     <ol v-else class="pol-list">
       <li v-for="(id, i) in rows" :key="id" class="pol-row" :class="{ missing: !nameById.has(id) }">
         <span class="pol-pos">{{ i + 1 }}</span>
@@ -74,7 +74,7 @@ function add() {
             <button type="button" class="pol-icon" title="Move up (drawn later, on top)" :disabled="i === 0" @click="move(id, 1)">↑</button>
             <button type="button" class="pol-icon" title="Move down" :disabled="i === rows.length - 1" @click="move(id, -1)">↓</button>
           </template>
-          <button type="button" class="pol-icon danger" title="Remove from this preset" @click="remove(id)">×</button>
+          <button type="button" class="pol-icon danger" title="Remove from this design" @click="remove(id)">×</button>
         </template>
         <span v-else-if="!noBelow" class="pol-where-static">{{ modelValue.below.includes(id) ? 'Below logo & text' : 'Above logo & text' }}</span>
       </li>

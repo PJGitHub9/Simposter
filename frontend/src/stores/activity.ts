@@ -43,6 +43,8 @@ const CLIENT_DONE_KEEP_MS = 8000
 // POSTs that start a background job: poll quickly for a while so it shows at once.
 const STARTS: RegExp[] = [
   /\/api\/scan-library$/,
+  /\/api\/system\/tasks\/library-sync\/run$/,
+  /\/api\/library-list\/fix-overlays$/,
   /\/api\/media-server\/[^/]+\/scan$/,
   /\/api\/media-server\/(initial-scans|scan-linked)$/,
   /\/api\/scheduler\/library-scan$/,

@@ -94,11 +94,11 @@ async function download() {
     <div class="modal-overlay epm-backdrop" @click.self="emit('close')">
       <div class="epm-modal" role="dialog" aria-labelledby="epm-title">
         <div class="epm-head">
-          <h3 id="epm-title">Export presets</h3>
+          <h3 id="epm-title">Export designs</h3>
           <button class="epm-x" aria-label="Close" @click="emit('close')">✕</button>
         </div>
         <div class="epm-body">
-          <p class="hint">Tick what to export. You get one file; open it in Presets with <strong>Open file</strong> to import it.</p>
+          <p class="hint">Tick what to export. You get one file; open it in Designs with <strong>Open file</strong> to import it.</p>
           <div class="epm-quick">
             <button type="button" class="btn small" @click="picked = new Set(allKeys)">Everything</button>
             <button type="button" class="btn small" @click="picked = new Set()">None</button>
@@ -128,7 +128,7 @@ async function download() {
                 </label>
               </div>
             </div>
-            <p v-if="!groups.length" class="hint">No presets yet.</p>
+            <p v-if="!groups.length" class="hint">No designs yet.</p>
           </div>
           <label class="epm-check">
             <input v-model="includeOverlays" type="checkbox" />
@@ -138,7 +138,7 @@ async function download() {
           <div class="epm-foot">
             <button class="btn" @click="emit('close')">Cancel</button>
             <button class="btn primary" :disabled="!total || downloading" @click="download">
-              {{ downloading ? 'Preparing…' : `Download ${total} preset${total === 1 ? '' : 's'}` }}
+              {{ downloading ? 'Preparing…' : `Download ${total} design${total === 1 ? '' : 's'}` }}
             </button>
           </div>
         </div>

@@ -17,6 +17,7 @@ and not counted as "not sent"; every other non-sent outcome is.
 from __future__ import annotations
 
 import json
+import time
 import logging
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
@@ -169,7 +170,33 @@ def _item_flags(item: Dict) -> Dict[str, bool]:
     return {"failed": failed, "not_sent": not_sent, "poster_fallback": bool(pf), "logo_fallback": bool(lf)}
 
 
-def counts(items: List[Dict]) -> Dict[str, int]:
+def _reached_somewhere(item: Dict, saved: bool) -> bool:
+    """False when every server this title was meant for got nothing (and it
+    wasn't saved to disk either): that title isn't done."""
+    entries = list(item.get("servers") or []) + [e for s in item.get("seasons") or [] for e in s.get("servers") or []]
+    return saved or not any(_entry_flagged(e) for e in entries) or any(
+        (e.get(k) or {}).get("outcome") == "sent" for e in entries for k in ("poster", "logo"))
+
+
+def record_upload_failures(report: List[Dict], rating_key: str, library_id: Optional[str], title: Optional[str],
+                           year, template_id: Optional[str], preset_id: Optional[str], source: str) -> None:
+    """A History row for each server whose poster upload failed while the title
+    itself went on (v2.3.0-beta.3: these were only in the run's own summary)."""
+    for e in report or []:
+        p = e.get("poster") or {}
+        if p.get("outcome") != "failed":
+            continue
+        try:
+            db.record_poster_history(
+                rating_key=rating_key, library_id=str(library_id or ""), title=title, year=year,
+                template_id=template_id, preset_id=preset_id, action="failed", source=source,
+                status="failed", error_message=str(p.get("reason") or "The upload failed"),
+                server_id=e.get("server_id") or "plex-1")
+        except Exception as err:
+            logger.debug("[BATCH] Couldn't record a failed upload: %s", err)
+
+
+def counts(items: List[Dict], saved: bool = False) -> Dict[str, int]:
     c = {"ok": 0, "failed": 0, "cancelled": 0, "skipped": 0, "not_sent": 0,
          "poster_fallback": 0, "logo_fallback": 0}
     for it in items:
@@ -181,7 +208,7 @@ def counts(items: List[Dict]) -> Dict[str, int]:
             c["skipped"] += 1
         elif f["failed"]:
             c["failed"] += 1
-        else:
+        elif _reached_somewhere(it, saved):
             c["ok"] += 1
         if f["not_sent"]:
             c["not_sent"] += 1
@@ -229,17 +256,43 @@ def start_run(req, is_tv: bool) -> Optional[int]:
         return None
 
 
+def interrupt_run(run_id: Optional[int]) -> None:
+    """The run hit an error: what save_progress() kept stays."""
+    if not run_id:
+        return
+    try:
+        with db.get_db() as conn:
+            conn.execute("UPDATE batch_runs SET state = 'interrupted', finished_at = ? WHERE id = ?", (_now(), run_id))
+    except Exception as e:
+        logger.warning("[BATCH] Couldn't mark the batch run as interrupted: %s", e)
+
+
+# A run that a restart cuts off keeps the titles done so far.
+SAVE_EVERY = 5.0
+_last_saved: Dict[int, float] = {}
+
+
+def save_progress(run_id: Optional[int], results: List[Dict], is_tv: bool) -> None:
+    """Store the results so far, at most every SAVE_EVERY seconds."""
+    if not run_id or time.monotonic() - _last_saved.get(run_id, 0.0) < SAVE_EVERY:
+        return
+    finish_run(run_id, "running", results, is_tv)
+    _last_saved.clear()
+    _last_saved[run_id] = time.monotonic()
+
+
 def finish_run(run_id: Optional[int], state: str, results: List[Dict], is_tv: bool) -> None:
     if not run_id:
         return
     try:
         items = build_items(results, is_tv)
-        c = counts(items)
         with db.get_db() as conn:
+            row = conn.execute("SELECT targets FROM batch_runs WHERE id = ?", (run_id,)).fetchone()
+            c = counts(items, bool(json.loads((row and row["targets"]) or "{}").get("save_locally")))
             conn.execute(
                 "UPDATE batch_runs SET state = ?, finished_at = ?, ok = ?, failed = ?, cancelled = ?, "
                 "skipped = ?, not_sent = ?, poster_fallback = ?, logo_fallback = ?, items_json = ? WHERE id = ?",
-                (state, _now(), c["ok"], c["failed"], c["cancelled"], c["skipped"], c["not_sent"],
+                (state, None if state == "running" else _now(), c["ok"], c["failed"], c["cancelled"], c["skipped"], c["not_sent"],
                  c["poster_fallback"], c["logo_fallback"], json.dumps(items), run_id))
     except Exception as e:
         logger.warning("[BATCH] Couldn't record the batch run summary: %s", e)

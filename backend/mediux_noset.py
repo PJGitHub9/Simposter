@@ -56,7 +56,7 @@ _TABLE = """
 _DAILY_LIMIT = 100
 _GAP = 1.0
 
-RESULT_LINE = "No set yet: filled with presets, waiting for a creator"
+RESULT_LINE = "No set yet: filled with designs, waiting for a creator"
 
 
 def _now() -> str:

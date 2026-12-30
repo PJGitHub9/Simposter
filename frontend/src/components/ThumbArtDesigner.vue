@@ -124,7 +124,7 @@ async function loadPresets(selectId?: string) {
 async function choosePreset(id: string, select?: HTMLSelectElement) {
   if (id === currentId.value) return
   if (dirty.value && !(await confirmDialog({
-    title: 'Discard the unsaved changes to this preset?',
+    title: 'Discard the unsaved changes to this design?',
     confirmLabel: 'Discard',
     danger: true,
   }))) {
@@ -134,7 +134,7 @@ async function choosePreset(id: string, select?: HTMLSelectElement) {
   try {
     await ensureFitted(id)
   } catch (e) {
-    notifyError(`Couldn't open the preset: ${e instanceof Error ? e.message : e}`)
+    notifyError(`Couldn't open the design: ${e instanceof Error ? e.message : e}`)
     if (select) select.value = currentId.value
     return
   }
@@ -326,7 +326,7 @@ async function loadImages() {
       }
       if (tmdbProblem) {
         imagesError.value = tmdbProblem === 'no TMDb API key'
-          ? 'No TMDb API key is set and your media server has no backdrop for this title. Pick another title, or add a TMDb key in Settings → General.'
+          ? 'No TMDb API key is set and your media server has no backdrop for this title. Pick another title, or add a TMDb key in Settings → Sources.'
           : `Couldn't load images (${tmdbProblem}), and your media server has no backdrop for this title. Pick another one.`
         return
       }
@@ -528,8 +528,8 @@ async function saveAsNew() {
   if (saving.value) return
   const base = current.value?.name || current.value?.id || KIND_TITLE
   const name = await promptDialog({
-    title: `Save as a new ${KIND_NAME} preset`,
-    label: `Name for the new ${KIND_NAME} preset`,
+    title: `Save as a new ${KIND_NAME} design`,
+    label: `Name for the new ${KIND_NAME} design`,
     value: isPoster.value ? `${base} thumb` : `${base} copy`,
     confirmLabel: 'Save',
   })
@@ -542,7 +542,7 @@ async function saveAsNew() {
   try {
     await savePreset(id, name)
     await loadPresets(id)
-    success(`Created ${KIND_NAME} preset "${name}"`)
+    success(`Created ${KIND_NAME} design "${name}"`)
     emit('saved', id)
   } catch (e) {
     notifyError(`Couldn't save: ${e instanceof Error ? e.message : e}`)
@@ -584,7 +584,7 @@ onMounted(async () => {
     const [, fo] = await Promise.all([loadPresets(), fetch(`${apiBase}/api/fonts`).then(r => r.json()).catch(() => ({}))])
     fonts.value = fo?.fonts || []
   } catch (e) {
-    notifyError(`Couldn't load presets: ${e instanceof Error ? e.message : e}`)
+    notifyError(`Couldn't load designs: ${e instanceof Error ? e.message : e}`)
   }
   if (item.value) loadImages()
   loadTitles()
@@ -664,22 +664,22 @@ defineExpose({ dirty })
     <div class="tad" role="dialog" :aria-label="`${KIND_TITLE} designer`">
       <header class="tad-head">
         <h2>{{ KIND_TITLE }} designer</h2>
-        <select class="tad-preset" :value="currentId" :aria-label="`${KIND_TITLE} preset`" @change="choosePreset(($event.target as HTMLSelectElement).value, $event.target as HTMLSelectElement)">
-          <optgroup v-if="presets.length" :label="`${KIND_TITLE} presets`">
+        <select class="tad-preset" :value="currentId" :aria-label="`${KIND_TITLE} design`" @change="choosePreset(($event.target as HTMLSelectElement).value, $event.target as HTMLSelectElement)">
+          <optgroup v-if="presets.length" :label="`${KIND_TITLE} designs`">
             <option v-for="p in presets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
           </optgroup>
-          <optgroup v-if="posterPresets.length" label="Poster presets, fitted to 16:9 (Save as new only)">
+          <optgroup v-if="posterPresets.length" label="Poster designs, fitted to 16:9 (Save as new only)">
             <option v-for="p in posterPresets" :key="'poster-' + p.id" :value="POSTER + p.id">{{ p.name || p.id }}</option>
           </optgroup>
         </select>
-        <span v-if="isPoster" class="tad-readonly">Poster preset: changes can only be kept with Save as new</span>
+        <span v-if="isPoster" class="tad-readonly">Poster design: changes can only be kept with Save as new</span>
         <span v-if="dirty" class="tad-dirty">Unsaved changes</span>
         <button type="button" class="tad-x" title="Close" @click="close">×</button>
       </header>
 
       <div v-if="!presets.length && !posterPresets.length" class="tad-empty">
-        <template v-if="isCard || isBackdrop">No {{ KIND_NAME }} presets yet. Create one in Presets first.</template>
-        <template v-else>No thumb art presets yet. Create one in Presets or the Thumb Art editor first.</template>
+        <template v-if="isCard || isBackdrop">No {{ KIND_NAME }} designs yet. Create one in Designs first.</template>
+        <template v-else>No thumb art designs yet. Create one in Designs or the Thumb Art editor first.</template>
       </div>
 
       <div v-else class="tad-body">
@@ -763,7 +763,7 @@ defineExpose({ dirty })
               </button>
             </div>
           </div>
-          <p v-if="isCard && sendTo" class="tad-note">Send to {{ episodeVars.episode_code }} sends this card as it looks now, with this background and logo. Making a season with the preset gives each episode its own still and the show's logo.</p>
+          <p v-if="isCard && sendTo" class="tad-note">Send to {{ episodeVars.episode_code }} sends this card as it looks now, with this background and logo. Making a season with the design gives each episode its own still and the show's logo.</p>
           <p v-else-if="isCard" class="tad-note">The show, episode, background and logo are only for the preview. Each episode gets its own still and the show's logo when the cards are made.</p>
           <p v-else class="tad-note">The title, backdrop and logo are only for the preview. Batch Edit and the Thumb Art editor pick them per title.</p>
         </section>
@@ -779,11 +779,11 @@ defineExpose({ dirty })
               <h5>Overlays</h5>
               <PresetOverlayList v-model="cardOverlays" :configs="cardConfigs" no-below />
               <p v-if="!cardConfigs.length" class="tad-help">No {{ isBackdrop ? 'thumb art' : KIND_NAME }} overlays yet. Make one in Overlays, under {{ isCard ? 'Title card overlays' : 'Thumb art overlays' }}{{ isBackdrop ? ' (they fit backdrops too)' : '' }}.</p>
-              <p class="tad-help">These go on every {{ isCard ? 'card' : KIND_NAME }} made with this preset, on top of the design, with each title's own values. Save the preset to keep them.</p>
+              <p class="tad-help">These go on every {{ isCard ? 'card' : KIND_NAME }} made with this design, on top of the design, with each title's own values. Save the design to keep them.</p>
             </section>
             <section v-else-if="tab === 'extras'" class="tad-section">
               <h5>Overlays</h5>
-              <p class="tad-help">Poster presets carry poster overlays, which thumb art doesn't use. Save as new to make a thumb art preset, then pick thumb art overlays here.</p>
+              <p class="tad-help">Poster designs carry poster overlays, which thumb art doesn't use. Save as new to make a thumb art design, then pick thumb art overlays here.</p>
             </section>
             <section v-for="sec in sections" :key="sec.title" class="tad-section">
               <h5 v-if="sec.title">{{ sec.title }}</h5>
@@ -820,6 +820,7 @@ defineExpose({ dirty })
                     :max="f.max"
                     :step="sliderStep(f)"
                     :value="values[f.key] ?? sliderValue(f)"
+                    :placeholder="String(sliderValue(f))"
                     @input="setValue(f, ($event.target as HTMLInputElement).value)"
                   />
                 </span>
@@ -831,7 +832,7 @@ defineExpose({ dirty })
           </div>
           <footer ref="footEl" class="tad-foot">
             <button v-if="isCard && sendTo" type="button" class="tad-btn tad-send" :disabled="!canSend || sending || saving" @click="sendOne"
-              title="Sends this card as it looks now. Saving the preset isn't needed.">
+              title="Sends this card as it looks now. Saving the design isn't needed.">
               {{ sending ? 'Sending…' : `Send to ${episodeVars.episode_code}` }}
             </button>
             <button type="button" class="tad-btn" :disabled="!dirty || saving" @click="resetEdits">Undo changes</button>
@@ -840,7 +841,7 @@ defineExpose({ dirty })
               type="button"
               class="tad-btn primary"
               :disabled="!dirty || saving || isPoster"
-              :title="isPoster ? 'Poster presets can’t be changed here. Use Save as new to keep your changes as a thumb art preset.' : ''"
+              :title="isPoster ? 'Poster designs can’t be changed here. Use Save as new to keep your changes as a thumb art design.' : ''"
               @click="save"
             >{{ saving ? 'Saving…' : 'Save' }}</button>
           </footer>

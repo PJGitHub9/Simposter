@@ -432,7 +432,7 @@ const clearLogs = async () => {
             </summary>
             <div class="download-pop package-pop">
               <p class="download-note package-lead">One .zip to send when you ask for help: a cleaned copy of the database, the last two days of logs and the size of each cache folder.</p>
-              <p class="download-note">Taken out: API keys, tokens, passwords, server addresses, IP addresses, e-mail addresses, usernames and the folders of your files. Titles, presets and overlays stay.</p>
+              <p class="download-note">Taken out: API keys, tokens, passwords, server addresses, IP addresses, e-mail addresses, usernames and the folders of your files. Titles, designs and overlays stay.</p>
               <button v-if="pkg.state !== 'working'" class="primary package-make" @click="makePackage">
                 {{ pkg.state === 'ready' ? 'Make it again' : 'Make debug package' }}
               </button>

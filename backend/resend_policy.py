@@ -79,35 +79,35 @@ def reuse_check(template_id: Optional[str], preset_id: Optional[str]) -> Tuple[b
             return True, ""
         preset = _preset_row(template_id, preset_id)
         if preset and _uses_overlays(preset):
-            return False, f"preset '{preset_id}' uses overlays, which may come out differently for the new file"
+            return False, f"design '{preset_id}' uses overlays, which may come out differently for the new file"
         return True, ""
     except Exception as e:
         logger.debug("[RESEND] reuse check failed for %s: %s", preset_id, e)
-        return False, "could not check the preset"
+        return False, "could not check the design"
 
 
 def resend_check(rating_key: str, template_id: Optional[str], preset_id: Optional[str]) -> Tuple[bool, str]:
     """(ok_to_resend, reason). reason explains a refusal, for the log."""
     try:
         if not template_id or not preset_id:
-            return False, "no preset given"
+            return False, "no design given"
         preset = _preset_row(template_id, preset_id)
         if not preset:
-            return False, f"preset '{preset_id}' not found"
+            return False, f"design '{preset_id}' not found"
         if _uses_overlays(preset):
-            return False, f"preset '{preset_id}' uses overlays, which may have changed"
+            return False, f"design '{preset_id}' uses overlays, which may have changed"
         last = _last_real_send(rating_key)
         if not last:
             return False, "no record of what the saved poster was rendered with"
         if last.get("action") == "overlay_only_sent":
             return False, "the saved poster is an overlay-only copy of another app's poster"
         if (last.get("template_id"), last.get("preset_id")) != (template_id, preset_id):
-            return False, f"saved poster was made with preset '{last.get('preset_id')}'"
+            return False, f"saved poster was made with design '{last.get('preset_id')}'"
         if last.get("pfb") or last.get("lfb"):
-            return False, "saved poster used a fallback preset"
+            return False, "saved poster used a fallback design"
         updated = preset.get("updated_at")
         if updated and last.get("created_at") and str(updated) > str(last["created_at"]):
-            return False, f"preset '{preset_id}' was edited after the saved poster was made"
+            return False, f"design '{preset_id}' was edited after the saved poster was made"
         return True, ""
     except Exception as e:
         logger.debug("[RESEND] check failed for %s: %s", rating_key, e)

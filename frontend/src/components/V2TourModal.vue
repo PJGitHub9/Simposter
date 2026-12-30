@@ -33,9 +33,9 @@ const arrAtStart = settings.arrInstances.value.length
 const HIGHLIGHTS = [
   { icon: '🗂️', title: 'An artwork plan per library', text: 'Settings → Libraries: pick where each piece comes from (poster, season, backdrop, thumb art, title cards) and what is sent on its own.' },
   { icon: '⭐', title: 'MediUX', text: 'Posters, backdrops and title cards from your ranked MediUX creators, followed and upgraded when a better one appears.' },
-  { icon: '🎞️', title: 'Title cards', text: 'Episode title cards from MediUX or your own title card presets, sent to Plex, Jellyfin, Emby and Silo.' },
+  { icon: '🎞️', title: 'Title cards', text: 'Episode title cards from MediUX or your own title card designs, sent to Plex, Jellyfin, Emby and Silo.' },
   { icon: '🖼️', title: 'Thumb art', text: 'A 16:9 thumb designer and a Thumb Art page with a Missing filter. Thumb art is shown by Jellyfin and Emby (and by Silo as its backdrop, if you turn that on); Plex has none.' },
-  { icon: '🔔', title: 'A webhook for each library', text: 'Radarr and Sonarr get one Simposter webhook per library, and each title is drawn with its library\'s design preset. Simposter can also tag the titles it manages.' },
+  { icon: '🔔', title: 'A webhook for each library', text: 'Radarr and Sonarr get one Simposter webhook per library, and each title is drawn with its library\'s design. Simposter can also tag the titles it manages.' },
   { icon: '🪟', title: 'Title window and Boxsets', text: 'Click a title to see what is on your server next to the MediUX sets for it.' },
 ]
 
@@ -79,7 +79,7 @@ const loadStarters = async () => {
     picked.value = new Set(groups.filter(g => g.templateId === 'uniformlogo')
       .flatMap(g => g.items.map(p => key(g.templateId, p.id)).filter(k => !have.has(k))))
   } catch {
-    presetsError.value = "Couldn't load the starter presets. Presets has the same import later."
+    presetsError.value = "Couldn't load the starter designs. Designs has the same import later."
   } finally {
     presetsLoading.value = false
   }
@@ -284,13 +284,13 @@ onMounted(() => { if (!settings.loaded.value) void settings.load() })
         <!-- ── Starter presets ── -->
         <template v-else-if="step === 'presets'">
           <div class="ob-icon">🎨</div>
-          <h2 class="ob-title">New starter presets</h2>
+          <h2 class="ob-title">New starter designs</h2>
           <p class="ob-sub">
-            Simposter v2 comes with presets for posters, title cards and thumb art. Tick the ones to add.
-            Presets you already have are never changed.
+            Simposter v2 comes with designs for posters, title cards and thumb art. Tick the ones to add.
+            Designs you already have are never changed.
           </p>
           <div v-if="presetsLoading" class="ob-sub"><span class="ob-spinner" /> Loading…</div>
-          <p v-else-if="!missingCount && !presetsError" class="ob-sub">You already have every starter preset.</p>
+          <p v-else-if="!missingCount && !presetsError" class="ob-sub">You already have every starter design.</p>
           <div v-for="g in starterGroups" :key="g.templateId" class="tour-preset-group">
             <div class="tour-sub-head">{{ g.label }}</div>
             <label
@@ -320,7 +320,7 @@ onMounted(() => { if (!settings.loaded.value) void settings.load() })
           <h2 class="ob-title">Radarr and Sonarr</h2>
           <p class="ob-sub">
             Each library now gets its own webhook in Radarr or Sonarr, and each new title is drawn with its
-            library's design preset. Simposter can also tag the titles it manages.
+            library's design. Simposter can also tag the titles it manages.
           </p>
           <ArrStep ref="arrRef" preset-id="" preset-free :hooks-default="arrAtStart === 0" />
           <div v-if="arrWarned && arrErrors.length && !hasGroups" class="ob-key-status error">
@@ -383,17 +383,17 @@ onMounted(() => { if (!settings.loaded.value) void settings.load() })
           <div class="ob-icon">✅</div>
           <h2 class="ob-title">You're all set</h2>
           <ul class="tour-summary">
-            <li v-if="done.presets">Added {{ done.presets }} starter preset{{ done.presets === 1 ? '' : 's' }}.</li>
+            <li v-if="done.presets">Added {{ done.presets }} starter design{{ done.presets === 1 ? '' : 's' }}.</li>
             <li v-if="arrInstances.length > arrAtStart">Added {{ arrInstances.length - arrAtStart === 1 ? 'a Radarr or Sonarr connection' : `${arrInstances.length - arrAtStart} Radarr and Sonarr connections` }}.</li>
             <li v-if="done.tags">Saved the Radarr and Sonarr tag choices.</li>
             <li v-if="hookText">{{ hookText }}</li>
             <li v-if="noPresetWarning" class="tour-warn">{{ noPresetWarning }}</li>
-            <li v-if="arrErrors.length">Some Radarr/Sonarr webhooks weren't added. Settings → Media Servers → Webhooks can add them.</li>
+            <li v-if="arrErrors.length">Some Radarr/Sonarr webhooks weren't added. Settings → Media servers → Webhooks can add them.</li>
             <li v-if="done.libraries">Saved the libraries' artwork plans.</li>
             <li v-if="done.silo">Saved the Silo thumb art choice.</li>
             <li v-if="!done.presets && !done.tags && !done.libraries && !done.silo && !hookText && !arrErrors.length && arrInstances.length <= arrAtStart">Nothing was changed.</li>
           </ul>
-          <p class="ob-sub">You can open this tour again from Settings → Advanced, and the full list of changes from What's new on the Help page.</p>
+          <p class="ob-sub">You can open this tour again from Settings → General, and the full list of changes from What's new on the Help page.</p>
           <div class="ob-actions">
             <button class="ob-btn-ghost" @click="goBack">Back</button>
             <button class="ob-btn-primary" :disabled="busy" @click="finish(true)">Done</button>

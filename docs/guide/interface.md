@@ -9,7 +9,7 @@ A quick tour of what you see when Simposter opens: the top bar, the sidebar and 
 <span class="sp-pin" role="button" tabindex="0" aria-expanded="false" style="--x:20.5%;--y:3%">1<span class="sp-tip"><strong>Top bar</strong>The version, and a status pill for each media server: green means Simposter can reach it. <a href="#the-layout">More</a></span></span>
 <span class="sp-pin sp-tip-left" role="button" tabindex="0" aria-expanded="false" style="--x:79.5%;--y:3%">2<span class="sp-tip"><strong>Search</strong>Finds any movie, show or collection. Pick a result and choose what to edit: poster, logo, backdrop or square art.</span></span>
 <span class="sp-pin sp-tip-right" role="button" tabindex="0" aria-expanded="false" style="--x:11.5%;--y:12%">3<span class="sp-tip"><strong>Your libraries</strong>One entry per library group, each with its own pages under it: Batch Edit, Collections, Tools and more. <a href="../servers/index.html#library-groups">Library groups</a></span></span>
-<span class="sp-pin sp-tip-right" role="button" tabindex="0" aria-expanded="false" style="--x:9%;--y:42.7%">4<span class="sp-tip"><strong>Workspace</strong>Presets (your saved looks), Overlays (badges), the Poster API and History. <a href="presets.html">Presets</a></span></span>
+<span class="sp-pin sp-tip-right" role="button" tabindex="0" aria-expanded="false" style="--x:9%;--y:42.7%">4<span class="sp-tip"><strong>Workspace</strong>Designs (your saved looks), Overlays (badges), the Poster API and History. <a href="presets.html">Designs</a></span></span>
 <span class="sp-pin sp-tip-right sp-tip-up" role="button" tabindex="0" aria-expanded="false" style="--x:8.5%;--y:87.7%">5<span class="sp-tip"><strong>Settings, Logs and Help</strong>Settings has a tab for everything; Logs groups the day's problems at the top. <a href="../reference/settings.html">Settings</a></span></span>
 <span class="sp-pin" role="button" tabindex="0" aria-expanded="false" style="--x:43.5%;--y:11.1%">6<span class="sp-tip"><strong>Show</strong>The poster grid, or one kind of artwork at a time: Logos, Backdrops, Square Art, Thumb Art. <a href="artwork.html">Artwork types</a></span></span>
 <span class="sp-pin" role="button" tabindex="0" aria-expanded="false" style="--x:64%;--y:11.1%">7<span class="sp-tip"><strong>Sort and filter</strong>Sort, Order, Label and Mode (the title's poster plan) narrow what's shown; Generated shows only titles Simposter made a poster for. <a href="#library-grid">Library grid</a></span></span>
@@ -22,7 +22,7 @@ A quick tour of what you see when Simposter opens: the top bar, the sidebar and 
     1. **Top bar.** The version, and a status pill for each media server: green means Simposter can reach it. [More](#the-layout)
     2. **Search.** Finds any movie, show or collection. Pick a result and choose what to edit: poster, logo, backdrop or square art.
     3. **Your libraries.** One entry per library group, each with its own pages under it: Batch Edit, Collections, Tools and more. [Library groups](../servers/index.md#library-groups)
-    4. **Workspace.** Presets (your saved looks), Overlays (badges), the Poster API and History. [Presets](presets.md)
+    4. **Workspace.** Designs (your saved looks), Overlays (badges), the Poster API and History. [Designs](presets.md)
     5. **Settings, Logs and Help.** Settings has a tab for everything; Logs groups the day's problems at the top. [Settings](../reference/settings.md)
     6. **Show.** The poster grid, or one kind of artwork at a time: Logos, Backdrops, Square Art, Thumb Art. [Artwork types](artwork.md)
     7. **Sort and filter.** Sort, Order, Label and Mode (the title's poster plan) narrow what's shown; Generated shows only titles Simposter made a poster for. [Library grid](#library-grid)
@@ -31,7 +31,7 @@ A quick tour of what you see when Simposter opens: the top bar, the sidebar and 
 
 
 - **Top bar**: the version, a status pill for each media server (green = reachable), and a search box that finds any movie, show or collection. Picking a search result asks what you want to edit: poster, logo, backdrop or square art.
-- **Sidebar**: under **Libraries**, one entry per library group (for example "Movies" and "Movies (4k)"), each with its sub-pages always listed under it: **Batch Edit**, **Collections** (movies only) and **Tools**. Under **Workspace** are Presets, Overlays and History. **Settings** and **Logs** sit at the bottom, with the button that narrows the sidebar. The sidebar stays in view while you scroll; if the list is longer than the window, it scrolls by itself.
+- **Sidebar**: under **Libraries**, one entry per library group (for example "Movies" and "Movies (4k)"), each with its sub-pages always listed under it: **Batch Edit**, **Collections** (movies only) and **Tools**. Under **Workspace** are Designs, Overlays and History. **Settings** and **Logs** sit at the bottom, with the button that narrows the sidebar. The sidebar stays in view while you scroll; if the list is longer than the window, it scrolls by itself.
 - **Activity** pill, bottom right: shows whenever something runs in the background, with a ring that fills as the job progresses. It stays on whatever page you go to.
     - Jobs it tracks: a MediUX set or batch import, title cards, a Kometa YML import, Batch Edit, Poster Import, Overlay Refresh, Media Mirror, the boxset scan, the follow check.
     - Click it for the list of jobs, each with its progress and how it ended. Finished jobs drop off after about 30 seconds, or close them with the x.
@@ -60,16 +60,16 @@ Every library group opens on a grid of its posters (the screenshot above).
 
 | Column | What it shows |
 |---|---|
-| **Poster** | MediUX set or MediUX with the creator, Simposter design with its preset, sent by hand, or the server's own. A poster sent by hand that the plan will replace shows a badge (see below) |
+| **Poster** | MediUX set or MediUX with the creator, Simposter design with its design, sent by hand, or the server's own. A poster sent by hand that the plan will replace shows a badge (see below) |
 | **Poster plan** | The plan, with where it comes from: **rule 3**, **set by hand** or **library default**. Click it to change the plan right there (see below). A poster that follows a MediUX set shows **Follows the MediUX set**, because the follow keeps it current, with the stored plan under it: that one only applies if you stop following. (Importing a set stores Don't touch so the poster stays put then.) |
 | **Title cards** (TV) | Where they came from and how many episodes have one Simposter sent |
-| **Overlays** | One line per piece: **Poster**, and for TV **Seasons** and **Title cards**, each with the overlay preset drawn on it (and how many seasons or episodes), or **none**. **none yet** in amber means the plan adds overlays to the poster but none are drawn on it yet |
+| **Overlays** | One line per piece: **Poster**, and for TV **Seasons** and **Title cards**, each with the overlay design drawn on it (and how many seasons or episodes), or **none**. **none yet** in amber means the plan adds overlays to the poster but none are drawn on it yet |
 | **Rules** | The rule that decides the plan, such as **3 Plan: Aura-poster** (or, when no rule sets the plan, the first rule that sets a piece). **+N** opens every rule the title matches with what each one decides here, for example **Season posters** or **nothing here (another rule wins)**. The same list shows when you point at the cell |
 
 - **Chip colours** show where each poster or title card came from: purple MediUX, your accent colour for a Simposter design, amber sent by hand, grey the server's own (the key is above the table). A dash means nothing on record.
 - **Sort** by clicking a column heading (the header stays at the top as you scroll).
 - **Filter** (the Posters view's **Mode** menu, which in List view also has the list's own choices) lists titles by poster plan or by what Simposter last sent, for example only MediUX + overlays, server posters with overlays, posters sent by hand or shows with no title cards sent. Label and search still apply.
-- **Overlays menu** (above the table): titles with a given overlay preset on any piece, titles with no overlays at all, or titles whose plan adds overlays that aren't drawn yet.
+- **Overlays menu** (above the table): titles with a given overlay design on any piece, titles with no overlays at all, or titles whose plan adds overlays that aren't drawn yet.
 - **Needs a look** (above the table, with a count) shows only the titles with a badge or **none yet**.
 - **Should have overlays, doesn't**: a title whose plan wants overlays but whose poster has none shows the reason, with **Fix** (sends it again with its overlays, after one confirm) and **This is fine** (stops flagging it while its plan stays the same). Both also work on ticked titles. See [A title that should have overlays but doesn't](poster-plans.md#missing-overlays).
 - **Click a row** to open the title window.
@@ -83,7 +83,7 @@ Every library group opens on a grid of its posters (the screenshot above).
 #### Posters sent by hand that the plan replaces
 
 - **Will be replaced** (red): the plan is MediUX, so MediUX's poster goes out over the one you sent. This happens when a rule (a label or tag) or a plan you pick moves a title into MediUX after you sent its poster by hand. A poster you send by hand while the title is already on MediUX is kept, and shows **Kept by hand**.
-- **Can be replaced** (amber): the plan is Simposter design, so the next automatic send (a new download, an upgrade or a label change) puts the design back. It only shows when the library or the rule has a design preset to send and you sent a different one.
+- **Can be replaced** (amber): the plan is Simposter design, so the next automatic send (a new download, an upgrade or a label change) puts the design back. It only shows when the library or the rule has a design to send and you sent a different one.
 - **Keep mine** keeps your poster. On a MediUX plan it marks the poster as kept by hand, and MediUX still does the seasons and title cards (**Resume plan** in the editor undoes it). On a Simposter design plan it sets the title's plan by hand to **Don't touch**, so automatic sends skip it (**Back to rules** undoes it). With titles ticked, **Keep mine (N)** in the bottom bar does the same for each ticked title with a badge.
 
 A poster changed on the server outside Simposter still shows what Simposter last sent (the **Changed** badge in the Posters view tells you).
@@ -146,12 +146,12 @@ Clicking a set switches the left side to **After import**. Each piece shows what
 #### Import + follow
 
 1. Tick the pieces you want and pick a set.
-2. In the bar at the bottom, tick **Overlays** to draw a poster preset's overlays on the set's poster, and pick the preset next to it (for example simposter-main or stock-poster).
+2. In the bar at the bottom, tick **Overlays** to draw a poster design's overlays on the set's poster, and pick the design next to it (for example simposter-main or stock-poster).
 3. Press **Import + follow**.
 
 | Bar option | Details |
 |---|---|
-| **Overlays** | Starts ticked when the title already follows a set with overlays. The list starts on the library's **design preset** (Settings → Libraries) and shows only poster presets: Collection (Kometa) presets such as Plex-Requests make collection posters, so they aren't listed. A preset with no overlays is shown but can't be picked. The overlays are drawn again with the same preset whenever the set's poster updates; the other pieces go as they are. Batch Edit's MediUX apply and the boxset window have the same picker. |
+| **Overlays** | Starts ticked when the title already follows a set with overlays. The list starts on the library's **design** (Settings → Libraries) and shows only poster designs: Collection (Kometa) designs such as Plex-Requests make collection posters, so they aren't listed. A design with no overlays is shown but can't be picked. The overlays are drawn again with the same design whenever the set's poster updates; the other pieces go as they are. Batch Edit's MediUX apply and the boxset window have the same picker. |
 | **Title cards** (shows, when the set has them) | Ticked by default: imports the cards ticked under Title cards in the same click, with progress shown there. |
 
 **After the import**, the pieces follow the set: when the creator updates one, Simposter sends it again, and changing one by hand stops that piece following. Pieces you didn't tick aren't touched or followed. **Stop following ticked** (next to the On your server heading) stops the ticked pieces.
@@ -166,7 +166,7 @@ Clicking a set switches the left side to **After import**. Each piece shows what
 
 ### Title cards
 
-TV shows have a **Title cards** section under the pieces, one season at a time, where you can import a MediUX set's cards, make your own with a title card preset, or edit one episode's card by hand. It's all explained in [Title cards](title-cards.md).
+TV shows have a **Title cards** section under the pieces, one season at a time, where you can import a MediUX set's cards, make your own with a title card design, or edit one episode's card by hand. It's all explained in [Title cards](title-cards.md).
 
 ### Opening the editor directly
 
@@ -210,7 +210,7 @@ Taken out of the database and the logs:
 - the folders of media files and save locations (the file name stays),
 - any setting that isn't on Simposter's list of known safe settings (its true/false and number values stay), so a setting added later that holds a secret is left out by default.
 
-The image fingerprints and the saved MediUX answers are left empty to keep the file small. Titles, ids, library and server names, presets, overlays, plans and the history stay. The database opens in any SQLite viewer (for example DB Browser for SQLite) if you want to look through it first. The package is kept for an hour in the `debug-package` folder of the config folder and replaced when you make a new one.
+The image fingerprints and the saved MediUX answers are left empty to keep the file small. Titles, ids, library and server names, designs, overlays, plans and the history stay. The database opens in any SQLite viewer (for example DB Browser for SQLite) if you want to look through it first. The package is kept for an hour in the `debug-package` folder of the config folder and replaced when you make a new one.
 
 ### Help page
 

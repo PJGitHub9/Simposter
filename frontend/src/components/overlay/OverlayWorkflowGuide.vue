@@ -31,7 +31,7 @@ const emit = defineEmits<{ openScheduler: []; openAdvanced: [] }>()
       </li>
       <li>
         <span class="num">2</span>
-        <p><strong>Add it to a preset:</strong> in the poster editor, tick it under Extras → Overlays and Save Preset. Batch Edit, webhooks and auto-generate then use it.</p>
+        <p><strong>Add it to a design:</strong> in the poster editor, tick it under Extras → Overlays and Save Design. Batch Edit, webhooks and auto-generate then use it.</p>
       </li>
       <li>
         <span class="num">3</span>

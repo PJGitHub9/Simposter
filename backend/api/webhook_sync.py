@@ -6,7 +6,7 @@ import time
 import threading
 
 from ..config import logger
-from .. import database as db
+from .. import database as db, send_outcome
 from ..media_server import get_client
 from .notifications import send_discord_notification, send_apprise_notification
 
@@ -165,7 +165,7 @@ def _run_pending_sync(key: tuple) -> None:
                     entry["server_id"], entry["title"], get_server_label(entry["server_id"]))
 
 
-def _sync_poster_to_other_servers(tmdb_id: Optional[int], media_type: str, title_hint: str = "?", library_id: Optional[str] = None, season_index: Optional[int] = None, tvdb_id: Optional[int] = None, template_id: Optional[str] = None, preset_id: Optional[str] = None, year: Optional[int] = None, season_title: Optional[str] = None, image_bytes: Optional[bytes] = None, report: Optional[Dict[str, List[str]]] = None, history_action: str = "sent_to_media_server", source_rating_key: Optional[str] = None) -> List[str]:
+def _sync_poster_to_other_servers(tmdb_id: Optional[int], media_type: str, title_hint: str = "?", library_id: Optional[str] = None, season_index: Optional[int] = None, tvdb_id: Optional[int] = None, template_id: Optional[str] = None, preset_id: Optional[str] = None, year: Optional[int] = None, season_title: Optional[str] = None, image_bytes: Optional[bytes] = None, report: Optional[Dict[str, List[str]]] = None, history_action: str = "sent_to_media_server", source_rating_key: Optional[str] = None, source: str = "webhook") -> List[str]:
     """Phase 6 (webhooks) -- after a webhook-triggered Plex render+send
     succeeds, check whether the same title also exists on any OTHER server
     that's actually linked to this Plex library via a Library Group
@@ -281,6 +281,7 @@ def _sync_poster_to_other_servers(tmdb_id: Optional[int], media_type: str, title
         for client in get_enabled_clients():
             if isinstance(client, PlexClient) or client.server_id not in allowed_servers:
                 continue
+            item_id = None
             try:
                 series_item_id = client.find_item_by_external_id(tmdb_id, tvdb_id, find_media_type, library_id=allowed_servers.get(client.server_id))
                 item_id = None
@@ -300,6 +301,7 @@ def _sync_poster_to_other_servers(tmdb_id: Optional[int], media_type: str, title
                     # library scan also delivers it (auto_generate).
                     what = title_hint if season_index is None else f"{title_hint} season {season_index}"
                     logger.info("[WEBHOOK_SYNC:%s] %s isn't on this server yet -- checking again over the next few minutes", client.server_id, what)
+                    send_outcome.add(client.server_id, False, "it doesn't have this title yet; tried again after its next scan")
                     if report is not None:
                         report.setdefault("pending", []).append(get_server_label(client.server_id))
                     _queue_pending_sync(client.server_id, allowed_servers.get(client.server_id), str(library_id), find_media_type,
@@ -335,16 +337,21 @@ def _sync_poster_to_other_servers(tmdb_id: Optional[int], media_type: str, title
                         template_id=template_id,
                         preset_id=preset_id,
                         action=history_action,
-                        source="webhook",
+                        source=source,
                         poster_data=send_bytes,
                         server_id=client.server_id,
                     )
                 except Exception as history_err:
                     logger.debug("[WEBHOOK_SYNC:%s] Failed to record history for item_id=%s: %s", client.server_id, item_id, history_err)
                 synced_server_ids.append(client.server_id)
+                send_outcome.add(client.server_id, True)
                 if report is not None:
                     report.setdefault("sent", []).append(get_server_label(client.server_id))
             except Exception as e:
+                send_outcome.add(client.server_id, False, e)
+                from ..batch_runs import record_upload_failures
+                record_upload_failures([{"server_id": client.server_id, "poster": {"outcome": "failed", "reason": e}}],
+                                       item_id or "", str(library_id or ""), title_hint, year, template_id, preset_id, source)
                 logger.warning("[WEBHOOK_SYNC:%s] Failed to sync poster for tmdb_id=%s [%s]: %s", client.server_id, tmdb_id, title_hint, e)
     except Exception as e:
         logger.debug("[WEBHOOK_SYNC] _sync_poster_to_other_servers failed for tmdb_id=%s [%s]: %s", tmdb_id, title_hint, e)

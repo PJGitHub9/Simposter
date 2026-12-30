@@ -178,12 +178,12 @@ function sentence(g: LibraryGroup): string {
   if (mediuxOn.value && a.first === 'mediux') {
     const ov = a.ovOn ? `, with ${a.ovPreset ? nameOf(a.ovPreset) : design}'s overlays` : ''
     const fb = a.auto ? `If none of your ranked creators has one, ${design} is used until one posts.`
-      : 'If none of your ranked creators has one, its poster stays as it is (tick automatic posters in the first step to use your preset instead).'
+      : 'If none of your ranked creators has one, its poster stays as it is (tick automatic posters in the first step to use your design instead).'
     return `All ${k} get a poster from your best-ranked MediUX creator${ov}. ${fb} Existing ${k} get theirs when you save.`
   }
   const f = fallback[a.preset]
   const fbText = !f || f.action === 'continue' ? 'a poster with text is used'
-    : f.action === 'template' ? `${f.preset ? nameOf(f.preset) : 'another preset'} is used until it can`
+    : f.action === 'template' ? `${f.preset ? nameOf(f.preset) : 'another design'} is used until it can`
     : 'the current poster stays until it can'
   const art = mediuxOn.value && preferMediuxArt.value ? ' MediUX artwork from your ranked creators comes first.' : ''
   return a.auto
@@ -292,16 +292,16 @@ async function save() {
 
     <template v-else-if="step === 'new'">
       <h3>Make a poster for new titles automatically?</h3>
-      <p>When a title is added to your library, Simposter makes its poster with the preset you pick.</p>
+      <p>When a title is added to your library, Simposter makes its poster with the design you pick.</p>
       <div class="g-block">
         <div v-for="g in groups" :key="g.id" class="g-line psg-lib">
           <label class="g-check"><input v-model="answers[g.id]!.auto" type="checkbox" /> {{ g.name || kind(g) }}</label>
-          <select v-model="answers[g.id]!.preset" :aria-label="`Preset for ${g.name}`">
+          <select v-model="answers[g.id]!.preset" :aria-label="`Design for ${g.name}`">
             <option v-for="p in presetList" :key="p.key" :value="p.key">{{ p.name }}</option>
           </select>
         </div>
       </div>
-      <p class="g-note">If a library will use MediUX, this preset is its fallback when your creators have nothing. That only works with the box ticked.</p>
+      <p class="g-note">If a library will use MediUX, this design is its fallback when your creators have nothing. That only works with the box ticked.</p>
     </template>
 
     <template v-else-if="step === 'webhooks'">
@@ -321,7 +321,7 @@ async function save() {
         </div>
         <p class="g-note">Skip this if you don't want it; library scans still find new titles.</p>
       </template>
-      <p v-else class="g-note">No Radarr or Sonarr is connected. Add them in Settings → Media Servers, then run this guide again. Library scans still find new titles.</p>
+      <p v-else class="g-note">No Radarr or Sonarr is connected. Add them in Settings → Media servers, then run this guide again. Library scans still find new titles.</p>
     </template>
 
     <template v-else-if="step === 'mediux'">
@@ -360,22 +360,22 @@ async function save() {
     </template>
 
     <template v-else-if="step === 'fallback'">
-      <h3>When your preset can't be made yet</h3>
-      <p>A preset that needs a textless poster or a logo can't be made until one exists. Meanwhile:</p>
+      <h3>When your design can't be made yet</h3>
+      <p>A design that needs a textless poster or a logo can't be made until one exists. Meanwhile:</p>
       <div v-for="k in designPresets" :key="k" class="g-block">
         <strong>{{ nameOf(k) }}</strong>
         <label class="g-opt"><input v-model="fallback[k]!.action" type="radio" value="continue" /> <span>Use a poster with text</span></label>
-        <label class="g-opt"><input v-model="fallback[k]!.action" type="radio" value="template" /> <span>Use another preset</span></label>
+        <label class="g-opt"><input v-model="fallback[k]!.action" type="radio" value="template" /> <span>Use another design</span></label>
         <div v-if="fallback[k]!.action === 'template'" class="g-row">
-          <span>Preset</span>
-          <select v-model="fallback[k]!.preset" aria-label="Fallback preset">
+          <span>Design</span>
+          <select v-model="fallback[k]!.preset" aria-label="Fallback design">
             <option value="">Pick one</option>
             <option v-for="p in presets.filter(x => `${x.template_id}:${x.preset_id}` !== k)" :key="p.template_id + p.preset_id" :value="`${p.template_id}:${p.preset_id}`">{{ p.preset_name }}</option>
           </select>
         </div>
         <label class="g-opt"><input v-model="fallback[k]!.action" type="radio" value="skip" /> <span>Leave the current poster</span></label>
       </div>
-      <p class="g-note">With another preset or Leave, Simposter keeps trying and switches to your preset once it can be made.</p>
+      <p class="g-note">With another design or Leave, Simposter keeps trying and switches to your design once it can be made.</p>
     </template>
 
     <template v-else-if="step === 'overlays'">
@@ -389,7 +389,7 @@ async function save() {
           </select>
         </div>
       </div>
-      <p class="g-note">The overlays saved in that preset (ratings, resolution and so on) are drawn on the creator's poster. A title can use other overlays from its editor.</p>
+      <p class="g-note">The overlays saved in that design (ratings, resolution and so on) are drawn on the creator's poster. A title can use other overlays from its editor.</p>
     </template>
 
     <template v-else-if="step === 'summary'">

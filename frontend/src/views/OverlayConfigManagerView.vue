@@ -195,8 +195,8 @@ const kindWords = computed(() => ({ poster: 'poster', card: 'title card', thumb:
 const pageTitle = computed(() => `Overlays for ${({ poster: 'posters', card: 'title cards', thumb: 'thumb art' })[overlayKind.value]}`)
 const pageSubtitle = computed(() => ({
   poster: 'Badges, images and text drawn on top of a poster, kept up to date when ratings, lists or labels change.',
-  card: "Drawn on the server's own title cards. Add them to a title card preset, then pick that preset for the library's title cards (Keep the server's) or in a rule.",
-  thumb: 'Drawn on the thumb art Simposter makes. Add them to a thumb art preset: every thumb art made with it gets them.',
+  card: "Drawn on the server's own title cards. Add them to a title card design, then pick that design for the library's title cards (Keep the server's) or in a rule.",
+  thumb: 'Drawn on the thumb art Simposter makes. Add them to a thumb art design: every thumb art made with it gets them.',
 })[overlayKind.value])
 const assets = ref<OverlayAsset[]>([])
 const fonts = ref<string[]>([])
@@ -506,7 +506,7 @@ const usedText = (id: string): string => {
   if (!u || !u.presets.length) return ''
   const parts: string[] = []
   const names = u.presets.map(p => p.name)
-  parts.push(`${names.slice(0, 2).join(', ')}${names.length > 2 ? ` +${names.length - 2}` : ''} preset${names.length === 1 ? '' : 's'}`)
+  parts.push(`${names.slice(0, 2).join(', ')}${names.length > 2 ? ` +${names.length - 2}` : ''} design${names.length === 1 ? '' : 's'}`)
   if (u.libraries.length) parts.push(u.libraries.map(l => l.name).join(', '))
   if (u.rules.length) parts.push(u.rules.map(r => `${r.name} (${r.library})`).join(', '))
   return parts.join(' · ')
@@ -515,7 +515,7 @@ const usedTitle = (id: string): string => {
   const u = whereUsed.value[id]
   if (!u) return ''
   return [
-    ...u.presets.map(p => `Preset: ${p.name}`),
+    ...u.presets.map(p => `Design: ${p.name}`),
     ...u.libraries.map(l => `Library: ${l.name}`),
     ...u.rules.map(r => `Rule: ${r.name} in ${r.library}`),
   ].join('\n')
@@ -984,7 +984,7 @@ const deleteConfig = async (configId: string) => {
       const usage = await usageRes.json()
       if (usage.count > 0) {
         const names = usage.presets.map((p: { name: string }) => p.name).join(', ')
-        message = `This overlay is tied to these presets: ${names}. It will be removed from those presets.`
+        message = `This overlay is tied to these designs: ${names}. It will be removed from those designs.`
       }
     }
   } catch {
@@ -1333,7 +1333,7 @@ const layerWarnings = (el: OverlayElement): string[] => {
   }
   if (!hasSeerr.value && ((el.conditions || []).some(c => SEERR_KEYS.has(String(c.field || '')))
     || textKeys(el).some(k => SEERR_KEYS.has(k)) || el.image_source === 'seerr_avatar')) {
-    out.push("Uses Seerr requests, but Seerr isn't set up (Settings → Ratings & Lists), so this layer never shows.")
+    out.push("Uses Seerr requests, but Seerr isn't set up (Settings → Sources), so this layer never shows.")
   }
   for (const c of el.conditions || []) {
     const field = String(c.field || '')
@@ -3463,7 +3463,7 @@ onMounted(() => {
               <div class="config-meta">
                 {{ config.elements.length }} layer{{ config.elements.length !== 1 ? 's' : '' }}<template v-if="imagesUsedBy(config)"> · uses {{ imagesUsedBy(config) }} of your images</template>
               </div>
-              <div v-if="whereUsedLoaded && !usedText(config.id)" class="config-used unused">Not in a preset yet</div>
+              <div v-if="whereUsedLoaded && !usedText(config.id)" class="config-used unused">Not in a design yet</div>
               <button v-if="starterUpdates.has(config.id)" type="button" class="config-update" title="This starter overlay has a new version in Starter overlays" @click="openStarterUpdate(config.id)">
                 <span class="config-update-dot" aria-hidden="true"></span>Update available
               </button>

@@ -28,7 +28,7 @@ load()
 
 <template>
   <div class="panel glass">
-    <div class="panel__title">Template & preset</div>
+    <div class="panel__title">Template & design</div>
     <div v-if="error" class="callout error">{{ error }}</div>
     <div v-else>
       <label class="field">
@@ -38,7 +38,7 @@ load()
         </select>
       </label>
       <label class="field">
-        <span>Preset</span>
+        <span>Design</span>
         <select v-model="selectedPreset">
           <option v-for="p in presets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
         </select>

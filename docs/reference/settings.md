@@ -6,7 +6,7 @@ Every Settings tab at a glance. Settings only take effect when you click **Save 
 |-----|----------|
 | [General](#general) | Theme, posters per page, timezone, library display. |
 | [Sources](#sources) | TMDb/TVDB/Fanart.tv API keys, MediUX on/off, the Poster API switch, where overlay audience/critic ratings come from (your media server, TMDb or MDBList), the MDBList key, the OMDb key (awards), WeTrakr, SIMKL and Floppy lists, Maintainerr and Seerr (see [Ratings and lists](../overlays/ratings-and-lists.md#ratings)) |
-| [Libraries](#libraries) | Library groups: which libraries belong together, library default (poster plan, design preset, make posters for new titles), automatic sends (poster, backdrop, thumb art), merge items, poster plan rules, labels to remove |
+| [Libraries](#libraries) | Library groups: which libraries belong together, library default (poster plan, design, make posters for new titles), automatic sends (poster, backdrop, thumb art), merge items, poster plan rules, labels to remove |
 | [Media Servers](#media-servers) | Add and test Plex, Jellyfin, Emby, Silo, Radarr and Sonarr. Only the servers you have are shown, each on one line: **Edit** opens it. Add more with the **Add a server** buttons (and **+ Radarr** / **+ Sonarr**). Radarr and Sonarr can add and remove Simposter webhooks (one for each library) |
 | [Output](#output) | Where saved posters go and how they're named, image format and quality |
 | [Automation](#automation) | Webhooks and the webhook URL generator, existing-poster handling, retry queue, Plex labels |
@@ -37,7 +37,7 @@ Theme, posters per page, timezone (for schedules and History times), hiding dupl
 
 - **Use MediUX poster sets** adds MediUX as a source (no account or key needed). Its place in the order is set in **Advanced → API Source Priority**, which every poster pick follows (editor, Batch Edit, webhooks, automation).
 - **Preferred MediUX creators** ranks up to 5 creators; their sets are tried first.
-- **Retry for a better creator**: with *Retry until the preset can be met* (Automation) on, a title whose poster came from a lower-ranked creator keeps retrying until your highest-ranked creator available has a set. This only applies when MediUX comes before the source that supplied the poster in the order. An option also keeps retrying titles that have no ranked creator's poster yet, for a set number of days.
+- **Retry for a better creator**: with *Retry until the design can be met* (Automation) on, a title whose poster came from a lower-ranked creator keeps retrying until your highest-ranked creator available has a set. This only applies when MediUX comes before the source that supplied the poster in the order. An option also keeps retrying titles that have no ranked creator's poster yet, for a set number of days.
 
 **Switch followed sets to a higher-ranked creator** lets a followed set give way:
 
@@ -66,7 +66,7 @@ Click **Edit** on a library group to see all its settings:
 | Section | What's in it |
 |---|---|
 | **Linked libraries** | Which libraries belong together, and merging a title found on more than one server into one card |
-| **Artwork** | The Library default: poster plan, design preset, what is sent on its own (poster, backdrop, thumb art), making posters for new titles. Explained in [Poster plans and automatic posters](../guide/poster-plans.md#the-boxes) |
+| **Artwork** | The Library default: poster plan, design, what is sent on its own (poster, backdrop, thumb art), making posters for new titles. Explained in [Poster plans and automatic posters](../guide/poster-plans.md#the-boxes) |
 | **Rules** | Poster plan rules from Plex labels or Radarr/Sonarr tags (see [Poster plans](../guide/poster-plans.md#the-plan-box)) |
 | **Server changes** | What happens when art changes on the server, and Plex labels to remove |
 | **Scan and remove** | Scanning and removing the group |
@@ -90,7 +90,7 @@ See [Media servers](../servers/index.md) and [Radarr and Sonarr](../automation/w
 
 ![Settings → Output](../images/settings-output.png)
 
-- **Save-location path templates** for movies, TV shows and collections, with Kometa-compatible presets, including a `{folder}` variable that matches Radarr/Sonarr's real on-disk folder names.
+- **Save-location path templates** for movies, TV shows and collections, with Kometa-compatible designs, including a `{folder}` variable that matches Radarr/Sonarr's real on-disk folder names.
 - **Batch subfolder**: put each batch run in its own folder.
 - **Image format and quality** for Preview and Save to Disk.
 - **Poster uploads: Send posters to media servers as JPEG** (off by default): lossless PNG otherwise. JPEG is about 6 times smaller on the media server's disk; very sharp text can show faint smudging up close.

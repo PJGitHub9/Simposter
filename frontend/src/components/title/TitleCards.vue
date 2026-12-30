@@ -25,7 +25,7 @@ const props = defineProps<{
    * title card preset id, '' for none, undefined for the show's own choice. */
   cardOverlay?: string
 }>()
-const emit = defineEmits<{ (e: 'pick', setId: string): void }>()
+const emit = defineEmits<{ (e: 'pick', setId: string): void; (e: 'now'): void }>()
 
 const server = ref<ServerTitleCards | null>(null)
 const loadError = ref('')
@@ -97,7 +97,7 @@ function followTag(s: number, ep: ServerEpisode): { text: string; kind: string; 
     return { text: 'Made in Simposter · pending set upgrade', kind: 'made',
       tip: `${by}'s set has no card for this episode yet. When ${by} adds one, Simposter sends it and follows it.` }
   }
-  if (src === 'made') return { text: 'Made in Simposter', kind: 'made', tip: 'Made with a title card preset or the designer. Not followed.' }
+  if (src === 'made') return { text: 'Made in Simposter', kind: 'made', tip: 'Made with a title card design or the designer. Not followed.' }
   if (src === 'unfollowed') return { text: f?.creator ? `${f.creator}'s, not followed` : 'Not followed', kind: 'own',
     tip: 'A set card you stopped following. It stays as it is.' }
   if (src === 'server') return { text: "Server's own", kind: 'own', tip: 'The image your server has. Simposter never sent this one.' }
@@ -274,7 +274,7 @@ const scopeCount = computed(() => scopePairs.value
 async function doDesign() {
   if (running.value || !cardPreset.value || !scopeCount.value) return
   const name = cardPresets.value.find(p => p.id === cardPreset.value)?.name || cardPreset.value
-  const where = cardScope.value === 'all' ? 'every episode on your servers' : `${label(season.value ?? 1).toLowerCase()} (${scopeCount.value} episodes)`
+  const where = cardScope.value === 'all' ? 'every episode on your servers' : `${label(season.value ?? 1).toLowerCase()} (${scopeCount.value} episode${scopeCount.value === 1 ? '' : 's'})`
   const extra = followCount.value ? ' MediUX title cards followed for these episodes stop being followed.' : ''
   // As shown when asked: the season or preset can change while the dialog is open.
   const title = props.title
@@ -329,7 +329,7 @@ async function refreshCard(s: number, e: number) {
 function refreshTip(s: number, ep: ServerEpisode): string {
   const kind = followTag(s, ep).kind
   if (kind === 'following') return "Bring in the creator's newest card"
-  if (kind === 'made') return 'Make this card again with its preset'
+  if (kind === 'made') return 'Make this card again with its design'
   return "Read this card from your server again and check its overlays"
 }
 
@@ -338,7 +338,13 @@ const cardOverlayDefault = computed(() => server.value?.card_overlay_preset_id ?
 const cardOverlayPresets = computed(() => server.value?.card_overlay_presets ?? [])
 
 // The title window's Import + follow starts the same import (v1.9.62).
-defineExpose({ doImport, tickedCount, running, setLoading, cardOverlayDefault, cardOverlayPresets, loaded: computed(() => !!server.value) })
+const followSets = computed(() => [...new Set(Object.values(server.value?.follows || {}).filter(f => f.status === 'following').map(f => String(f.set_id)))])
+const followCounts = computed(() => {
+  const out: Record<string, number> = {}
+  for (const f of Object.values(server.value?.follows || {})) if (f.status === 'following') out[f.creator || 'Unknown creator'] = (out[f.creator || 'Unknown creator'] || 0) + 1
+  return out
+})
+defineExpose({ followSets, followCounts, doImport, tickedCount, running, setLoading, cardOverlayDefault, cardOverlayPresets, loaded: computed(() => !!server.value) })
 
 watch(() => props.chosen?.set_id, loadSetCards)
 onMounted(async () => {
@@ -394,8 +400,9 @@ onBeforeUnmount(() => window.clearInterval(timer))
           <template v-if="setsWithCards.length"> Pick a set with title cards to import them:</template>
           <template v-else> None of {{ showTitle }}'s MediUX sets have title cards.</template>
         </p>
-        <p v-else class="tc-note">The episode images on your servers. Switch to After import to see {{ chosen.creator }}'s.</p>
-        <div v-if="(!chosen || !chosenHasCards) && setsWithCards.length" class="tc-chips tc-sets">
+        <p v-else class="tc-note">The episode images on your servers. Click one to edit it, or pick a MediUX set to see its cards.</p>
+        <button v-if="showPreview" type="button" class="tc-link" @click="emit('now')">Back to what's on your server</button>
+        <div v-if="(!previewing || !chosen || !chosenHasCards) && setsWithCards.length" class="tc-chips tc-sets">
           <button v-for="s in setsWithCards" :key="s.set_id" type="button" class="tc-chip" @click="emit('pick', s.set_id)">
             {{ s.creator || 'Set ' + s.set_id }} · {{ Object.values(s.title_cards || {}).reduce((a, b) => a + b, 0) }}
           </button>
@@ -459,20 +466,20 @@ onBeforeUnmount(() => window.clearInterval(timer))
         <div class="tc-actions">
           <button v-if="followCount" type="button" class="tc-btn" :disabled="running" @click="stopAll"
             :title="`Following ${followCreators.join(', ')}`">Stop following title cards</button>
-          <button v-if="chosen && chosenHasCards" type="button" class="tc-btn tc-primary" :disabled="running || !tickedCount || setLoading" @click="confirmImport">
+          <button v-if="chosen && chosenHasCards && (previewing || running)" type="button" class="tc-btn tc-primary" :disabled="running || !tickedCount || setLoading" @click="confirmImport">
             <template v-if="running && ahead">Queued, {{ ahead }} ahead</template>
             <template v-else-if="running">Sending {{ done }} of {{ total }}</template>
             <template v-else>Import {{ tickedCount }} title card{{ tickedCount === 1 ? '' : 's' }} from {{ chosen.creator || 'this set' }}</template>
           </button>
         </div>
-        <p v-if="chosen && chosenHasCards && !running" class="tc-note tc-sub">
+        <p v-if="chosen && chosenHasCards && previewing && !running" class="tc-note tc-sub">
           All seasons: {{ tickedCount }} of {{ importable.length }} ticked. Imported cards follow the set and update when the creator changes them.
         </p>
 
         <div class="tc-design">
-          <span class="tc-design-label">Or make your own with a title card preset</span>
+          <span class="tc-design-label">Or make your own with a title card design</span>
           <template v-if="cardPresets.length">
-            <select v-model="cardPreset" aria-label="Title card preset" :disabled="running">
+            <select v-model="cardPreset" aria-label="Title card design" :disabled="running">
               <option v-for="p in cardPresets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
             </select>
             <select v-model="cardScope" aria-label="Which episodes" :disabled="running">
@@ -484,7 +491,7 @@ onBeforeUnmount(() => window.clearInterval(timer))
             </button>
           </template>
           <button type="button" class="tc-btn" :disabled="!designItem" @click="openDesigner">
-            {{ cardPresets.length ? 'Design' : 'Design a title card preset' }}
+            {{ cardPresets.length ? 'Design' : 'Edit a title card design' }}
           </button>
         </div>
       </template>

@@ -23,7 +23,7 @@ NOT_CHOSEN = ("import_legacy",)
 TEXTS = {
     "imported": "Imported from MediUX without overlays",
     "mediux_waiting": "MediUX has no poster yet, waiting",
-    "no_overlays": "Sent without overlays: no preset with overlays",
+    "no_overlays": "Sent without overlays: no design with overlays",
     "not_drawn": "Overlays not drawn yet",
 }
 

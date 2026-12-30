@@ -237,7 +237,7 @@ const trackedSort = ref<TrackedSort>((() => {
 })())
 watch(trackedSort, v => { try { localStorage.setItem('simposter-tracked-sort', v) } catch { /* ignore */ } })
 
-const presetLabel = (i: TrackedItem) => i.preset_name || i.preset_id || 'Editor (no preset)'
+const presetLabel = (i: TrackedItem) => i.preset_name || i.preset_id || 'Editor (no design)'
 const overlaysLabel = (i: TrackedItem) => i.overlays.map(o => o.name).join(', ')
 const presetFilter = ref('')
 const presetOptions = computed(() => {
@@ -282,7 +282,7 @@ const removeOverlays = async (items: TrackedRow[], what: string) => {
   const keys = items.flatMap(i => i.keys)
   if (!await confirmDialog({
     title: `Remove the overlays from ${what}?`,
-    message: `${keys.length === 1 ? 'The poster is' : `${keys.length} posters are`} re-rendered from the original art without any overlays and sent to the media server now. They are no longer tracked here, so a refresh won't add the overlays back; sending them again with a preset that has overlays will.`,
+    message: `${keys.length === 1 ? 'The poster is' : `${keys.length} posters are`} re-rendered from the original art without any overlays and sent to the media server now. They are no longer tracked here, so a refresh won't add the overlays back; sending them again with a design that has overlays will.`,
     confirmLabel: 'Remove',
     danger: true,
   })) return
@@ -677,13 +677,13 @@ onUnmounted(() => {
         </button>
         <template v-if="showTracked">
           <p class="state-msg small">
-            Each poster keeps the overlays it was last sent with (from its preset, or what was turned on in the editor).
-            Changing a preset's overlays later applies to a poster the next time it's sent.
+            Each poster keeps the overlays it was last sent with (from its design, or what was turned on in the editor).
+            Changing a design's overlays later applies to a poster the next time it's sent.
           </p>
           <div class="tracked-toolbar">
             <input aria-label="Search title or overlay" v-model="trackedSearch" type="text" class="text-input search-input" placeholder="Search title or overlay..." />
             <select v-model="presetFilter" class="text-input overlay-filter">
-              <option value="">All presets</option>
+              <option value="">All designs</option>
               <option v-for="p in presetOptions" :key="p.name" :value="p.name">{{ p.name }} ({{ p.count }})</option>
             </select>
             <select v-model="overlayFilter" class="text-input overlay-filter">
@@ -710,7 +710,7 @@ onUnmounted(() => {
             <thead>
               <tr>
                 <th><button type="button" class="sort-btn" :class="{ active: trackedSort === 'title' }" @click="trackedSort = 'title'">Item</button></th>
-                <th><button type="button" class="sort-btn" :class="{ active: trackedSort === 'preset' }" @click="trackedSort = 'preset'">Preset</button></th>
+                <th><button type="button" class="sort-btn" :class="{ active: trackedSort === 'preset' }" @click="trackedSort = 'preset'">Design</button></th>
                 <th><button type="button" class="sort-btn" :class="{ active: trackedSort === 'overlays' }" @click="trackedSort = 'overlays'">Overlays sent with</button></th>
                 <th>Server</th>
                 <th><button type="button" class="sort-btn" :class="{ active: trackedSort === 'sent' }" @click="trackedSort = 'sent'">Last sent</button></th>
@@ -723,7 +723,7 @@ onUnmounted(() => {
                   {{ itemTitle(item.title, item.year, item.season_index) }}
                 </td>
                 <td>
-                  <button type="button" class="preset-link" :class="{ none: !item.preset_id }" title="Show only posters sent with this preset"
+                  <button type="button" class="preset-link" :class="{ none: !item.preset_id }" title="Show only posters sent with this design"
                     @click="presetFilter = presetLabel(item)">{{ presetLabel(item) }}</button>
                 </td>
                 <td class="overlay-cell">

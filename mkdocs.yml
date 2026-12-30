@@ -1,5 +1,5 @@
 site_name: Simposter Docs
-site_description: Preset-based poster generation for Plex, Jellyfin, Emby and Silo
+site_description: Design-based poster generation for Plex, Jellyfin, Emby and Silo
 site_url: https://pjgithub9.github.io/Simposter/
 repo_url: https://github.com/PJGitHub9/Simposter
 repo_name: PJGitHub9/Simposter
@@ -174,7 +174,7 @@ nav:
   - Using Simposter:
       - The interface and the title window: guide/interface.md
       - Poster editor and looks: guide/poster-editor.md
-      - Presets and templates: guide/presets.md
+      - Designs and templates: guide/presets.md
       - Batch Edit: guide/batch-edit.md
       - Title cards: guide/title-cards.md
       - Logos, backdrops, thumb art and collections: guide/artwork.md

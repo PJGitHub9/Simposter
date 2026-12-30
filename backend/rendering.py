@@ -697,7 +697,7 @@ def render_with_overlay_cache(
 
     else:
         if use_cache and preset_id:
-            logger.info("[CACHE] No cached overlay yet for preset '%s' with these settings; full render this time, building it for next time", preset_id)
+            logger.info("[CACHE] No cached overlay yet for design '%s' with these settings; full render this time, building it for next time", preset_id)
         else:
             logger.debug("[CACHE] Overlay cache off for template=%s preset=%s; full render", template_id, preset_id)
         # Self-heal a missing cache instead of falling back to a full render forever.

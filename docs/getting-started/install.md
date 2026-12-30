@@ -1,10 +1,10 @@
 # Install and upgrade
 
-Simposter runs as one Docker container with a single `/config` folder for its database, presets and saved posters. Pick the way that suits your setup, then open it in a browser and the [setup wizard](setup-wizard.md) takes over.
+Simposter runs as one Docker container with a single `/config` folder for its database, designs and saved posters. Pick the way that suits your setup, then open it in a browser and the [setup wizard](setup-wizard.md) takes over.
 
 ## Docker Compose (recommended)
 
-Two ways to get the image — pull the pre-built one from GHCR (fastest, no local build), or build it yourself from source. Both use the same `./config` bind mount, so your database, presets, and saved posters live outside the container either way.
+Two ways to get the image — pull the pre-built one from GHCR (fastest, no local build), or build it yourself from source. Both use the same `./config` bind mount, so your database, designs, and saved posters live outside the container either way.
 
 **Option A — pull the pre-built image (no clone/build needed):**
 
@@ -128,7 +128,7 @@ npm run dev
 
 ## Upgrading to v2
 
-Simposter v2 (v2.0.0 and later on `latest`) brings the setup wizard, per-library webhooks, an artwork plan for every library, title cards, MediUX following and full artwork backups. If you're coming from v1.8 (the `main` branch or an older `webui-overhaul-dev`), your settings, presets and posters carry over.
+Simposter v2 (v2.0.0 and later on `latest`) brings the setup wizard, per-library webhooks, an artwork plan for every library, title cards, MediUX following and full artwork backups. If you're coming from v1.8 (the `main` branch or an older `webui-overhaul-dev`), your settings, designs and posters carry over.
 
 ### Which image has v2
 
@@ -160,7 +160,7 @@ The version badge in the top bar shows a dot when a newer version of your branch
 ### What happens on the first start
 
 - Your database is upgraded in place. Before that, a copy of the old one is saved beside it in `config/settings/` as `simposter_<old version>.db.bak` (or `simposter_pre-upgrade.db.bak` when the old version isn't known). This happens on every version upgrade.
-- Settings, presets, overlays, History and saved posters are all kept.
+- Settings, designs, overlays, History and saved posters are all kept.
 - Nothing is redrawn on its own. Titles keep their posters until a webhook, a scan that finds a new title, Batch Edit or a plan you change sends something.
 - Your older Radarr and Sonarr webhook keeps working as it is. You don't have to switch to per-library webhooks.
 - No new ports, volumes or environment variables are needed. The image now sets a few memory settings (`MALLOC_ARENA_MAX` and two others) that keep memory use lower after big renders.
@@ -171,7 +171,7 @@ An install set up before v2 skips the wizard and gets a short **Welcome to Simpo
 
 ![Welcome to Simposter v2](../images/v2-tour.png)
 
-1. **Starter presets**: add the new starter presets. Ones you already have are left alone.
+1. **Starter designs**: add the new starter designs. Ones you already have are left alone.
 2. **Radarr and Sonarr**: connect or check them on the same step as the wizard. Tick the libraries each one serves, pick tags, and decide on **Add a webhook for each library** (it starts unticked when Radarr or Sonarr were already connected). See [Webhooks](../automation/webhooks.md#one-webhook-for-each-library).
 3. **Artwork plans**: check each library's [artwork plan](../guide/poster-plans.md#the-boxes).
 
@@ -180,10 +180,10 @@ Nothing changes unless you change it there. **Don't show again** or **Remind me 
 ### Things that work differently
 
 - **Schedules**: with a timezone set in **Settings → General**, scheduled jobs run on that time. In a cron weekday field, 0 now means Sunday.
-- **Webhooks are per library**: Simposter adds one Radarr or Sonarr webhook for each library, drawing titles with that library's design preset. An older webhook with a preset in its address keeps working. When you remove it in favour of per-library webhooks, a library with no design preset takes over the older webhook's preset. The v2 tour, the wizard and **Settings → Libraries** warn about a library with no design preset. See [Older webhooks](../automation/webhooks.md#one-webhook-for-each-library).
+- **Webhooks are per library**: Simposter adds one Radarr or Sonarr webhook for each library, drawing titles with that library's design. An older webhook with a design in its address keeps working. When you remove it in favour of per-library webhooks, a library with no design takes over the older webhook's design. The v2 tour, the wizard and **Settings → Libraries** warn about a library with no design. See [Older webhooks](../automation/webhooks.md#one-webhook-for-each-library).
 - **Items that already have a poster**: new installs default to **Resend** (send the saved copy). An install that never changed this setting keeps **Regenerate**. See [Webhooks](../automation/webhooks.md#shared-setup).
 - **Poster plan names**: Full is now **Simposter design**, Server's poster + overlays is **Server's poster + overlays**, Don't touch is **Don't touch**, and MediUX first is **MediUX**. See [Poster plans](../guide/poster-plans.md).
-- **Presets page**: it was called Template Manager. Old links to it still work.
+- **Designs page**: it was called Template Manager. Old links to it still work.
 
 ### Going back to v1.8
 

@@ -82,17 +82,17 @@ async function refreshNow() {
 
         <div v-else class="prp-body">
           <p v-if="isCard" class="hint">
-            This preset's overlays changed.
+            This design's overlays changed.
             {{ state.total_matching === 1 ? '1 show has' : `${state.total_matching} shows have` }} title cards drawn with them.
             A refresh redraws only the title cards that come out different.
           </p>
           <p v-else-if="isThumb" class="hint">
-            This preset's overlays changed.
+            This design's overlays changed.
             {{ state.total_matching === 1 ? '1 title has' : `${state.total_matching} titles have` }} the server's thumb art drawn with them.
             A refresh redraws only the thumb art that comes out different.
           </p>
           <p v-else class="hint">
-            This preset's overlays changed.
+            This design's overlays changed.
             {{ state.total_matching === 1 ? '1 poster sent with it still has' : `${state.total_matching} posters sent with it still have` }}
             the old overlays. A refresh gives them the new ones and only re-sends the posters that come out different.
           </p>
@@ -111,7 +111,7 @@ async function refreshNow() {
           </div>
           <label v-if="state.total_different > 0" class="prp-different">
             <input v-model="includeDifferent" type="checkbox" />
-            Also refresh {{ differentCount }} posters sent with this preset that currently have different overlays
+            Also refresh {{ differentCount }} posters sent with this design that currently have different overlays
           </label>
           <p v-if="error" class="warn">{{ error }}</p>
           <div class="prp-foot">

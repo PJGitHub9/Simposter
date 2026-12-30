@@ -10,7 +10,7 @@ Posters aren't the only artwork Simposter handles. The **Show** switch at the to
 |------|---------|------------|
 | **Logos** | All | The clear logo, the transparent title graphic. Pick one from TMDb, Fanart.tv or TVDB (or upload one) and send it. |
 | **Backdrops** | All | The background art behind the poster. Pick one and send it. |
-| **Square Art** | Plex only | A 1:1 version of the poster, made with a poster preset and sent to Plex's square art slot. |
+| **Square Art** | Plex only | A 1:1 version of the poster, made with a poster design and sent to Plex's square art slot. |
 | **Thumb Art** | Jellyfin, Emby (and Silo, see below) | The 16:9 "Thumb" image shown in thumbnail views, with the logo. The tab only appears for library groups with a Jellyfin or Emby library. |
 
 ![Square art](../images/square-art.png)
@@ -19,10 +19,10 @@ Silo shows its backdrop where a thumb is asked for: turn on **Send thumb art as 
 
 ## Sending one
 
-Click a tile to choose a new one from TMDb or Fanart.tv (or make one from a preset, for square and thumb art) and send it. If the title is on several servers, you pick which ones get it.
+Click a tile to choose a new one from TMDb or Fanart.tv (or make one from a design, for square and thumb art) and send it. If the title is on several servers, you pick which ones get it.
 
-- Square and thumb art start on the **stock-poster** preset (the plain poster with its logo); pick another from the list.
-- Thumb art lists your **thumb art presets** first (and starts on the first one), then your poster presets fitted to 16:9. **Save as thumb art preset** keeps the current look (preset, logo size and backdrop position) as a new thumb art preset. See [Thumb art presets](presets.md#thumb-art-presets).
+- Square and thumb art start on the **stock-poster** design (the plain poster with its logo); pick another from the list.
+- Thumb art lists your **thumb art designs** first (and starts on the first one), then your poster designs fitted to 16:9. **Save as thumb art design** keeps the current look (design, logo size and backdrop position) as a new thumb art design. See [Thumb art designs](presets.md#thumb-art-designs).
 - On the Thumb Art tab, the **Missing** filter lists the titles with no thumb art (**Has thumb art** the others); the count of missing ones is next to the title count.
 
 In the poster editor you can also use a **backdrop as the poster background** (Image tab: Backdrops), with zoom and left/right pan.
@@ -34,7 +34,7 @@ In the poster editor you can also use a **backdrop as the poster background** (I
 - **Batch Edit → Create posters** can send **Logos**, **Backdrops** and **Thumb art** along with the posters. See [Batch Edit](batch-edit.md#create-posters).
 - **New titles** can get a backdrop and thumb art on their own: turn on **Auto-send** in the library's artwork plan. See [Poster plans and automatic posters](poster-plans.md#the-boxes).
 - **MediUX sets** can bring a creator's logo, backdrop, square art and thumb art, and keep them up to date. See [MediUX](mediux.md).
-- **Overlays on thumb art**: thumb art presets can carry overlays too. See [Overlays on thumb art](../overlays/other-artwork.md#overlays-on-thumb-art).
+- **Overlays on thumb art**: thumb art designs can carry overlays too. See [Overlays on thumb art](../overlays/other-artwork.md#overlays-on-thumb-art).
 
 ## Collections
 
@@ -50,18 +50,18 @@ Click a collection to pick its **Collection type**:
 
 ![Choosing a collection type](../images/collection-type.png)
 
-- **Simposter**: the normal poster editor, with your poster presets.
-- **Kometa**: Kometa-style collection posters: a background color or texture, a centered logo and text, with your Collection (Kometa) presets.
+- **Simposter**: the normal poster editor, with your poster designs.
+- **Kometa**: Kometa-style collection posters: a background color or texture, a centered logo and text, with your Collection (Kometa) designs.
 
 Both types support **Save to Disk** and sending to your media servers, same as movies and shows.
 
 #### Simposter collections
 
-The same manual editor used for movies/TV, with your poster presets, made collection-aware — upload your own poster/logo, or let it pull one in automatically (see [Fanart.tv and collections](#fanarttv-and-collections)). Good if you want full manual control per collection.
+The same manual editor used for movies/TV, with your poster designs, made collection-aware — upload your own poster/logo, or let it pull one in automatically (see [Fanart.tv and collections](#fanarttv-and-collections)). Good if you want full manual control per collection.
 
 #### Kometa collections
 
-A dedicated editor, with its own Collection (Kometa) presets, modeled directly on **[bullmoose00](https://github.com/bullmoose00)'s `create_poster.ps1`** (from their [Plex-Stuff](https://github.com/bullmoose00/Plex-Stuff) repo) and the wider Kometa community's poster conventions. Credit to bullmoose00 for the original tool this editor's mechanics are built on.
+A dedicated editor, with its own Collection (Kometa) designs, modeled directly on **[bullmoose00](https://github.com/bullmoose00)'s `create_poster.ps1`** (from their [Plex-Stuff](https://github.com/bullmoose00/Plex-Stuff) repo) and the wider Kometa community's poster conventions. Credit to bullmoose00 for the original tool this editor's mechanics are built on.
 
 | Part | What you get |
 |---|---|
@@ -75,7 +75,7 @@ A dedicated editor, with its own Collection (Kometa) presets, modeled directly o
 
 ### What Simposter leaves alone
 
-- **No overlays**: collection posters never get overlays. The editor's Overlays card is hidden for collections, Collection (Simposter) presets are saved without overlays, and Overlay Refresh never tracks a collection poster.
+- **No overlays**: collection posters never get overlays. The editor's Overlays card is hidden for collections, Collection (Simposter) designs are saved without overlays, and Overlay Refresh never tracks a collection poster.
 - **No automatic posters**: Batch Edit, webhooks and scans never make collection posters. Media Mirror copies collection artwork between servers only if you tick **Also mirror Collections**, and Poster Import uploads collection posters as they are.
 - **Changes are only reported**: when a collection poster is changed on the server, it's listed under [Changed outside Simposter](history.md#changed-outside-simposter) (with a notification if you chose that), but Simposter never puts it back by itself. **Put Simposter's back** there still works when you press it.
 

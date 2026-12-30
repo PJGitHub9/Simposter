@@ -52,7 +52,7 @@ def put_poster_api_settings(body: PosterApiSettings):
     for field in ("defaultMoviePreset", "defaultTvPreset"):
         pid = getattr(body, field)
         if pid and pid not in uniform:
-            raise HTTPException(status_code=400, detail=f"Unknown uniformlogo preset '{pid}' for {field}")
+            raise HTTPException(status_code=400, detail=f"Unknown uniformlogo design '{pid}' for {field}")
     for field, media_type in (("movieGroup", "movie"), ("tvGroup", "tv")):
         gid = (getattr(body, field) or "").strip()
         if gid and not store.resolve_group(media_type, gid):
@@ -161,7 +161,7 @@ def handle_poster_request(request: Request, tmdb_id: Optional[int], type_: Optio
         raise HTTPException(status_code=400, detail="season must be >= 0")
     preset = (preset or "").strip() or None
     if preset and not re.fullmatch(r"[a-zA-Z0-9_-]+", preset):
-        raise HTTPException(status_code=400, detail="invalid preset")
+        raise HTTPException(status_code=400, detail="invalid design")
 
     # group: a library group id or name (e.g. a 4K group vs a regular one); decides
     # which library copy's poster is served and whose media info feeds the badges.
@@ -232,7 +232,7 @@ def _admin_key(body, allow_preset: bool = True) -> "store.CacheKey":
             raise HTTPException(status_code=400, detail="season must be >= 0")
     preset = (getattr(body, "preset", None) or "").strip() if allow_preset else ""
     if preset and not re.fullmatch(r"[a-zA-Z0-9_-]+", preset):
-        raise HTTPException(status_code=400, detail="invalid preset")
+        raise HTTPException(status_code=400, detail="invalid design")
     group = (getattr(body, "group", None) or "").strip() if allow_preset else ""
     return store.CacheKey(media_type, int(body.tmdb_id), season, preset, group)
 
@@ -371,7 +371,7 @@ def poster_api_regenerate(body: PosterApiTarget):
 
     key = _admin_key(body)
     if key.preset_key and key.preset_key not in poster_api._uniformlogo_preset_ids():
-        raise HTTPException(status_code=400, detail="Unknown uniformlogo preset")
+        raise HTTPException(status_code=400, detail="Unknown uniformlogo design")
     poster_api.regenerate(key)
     return JSONResponse({"queued": True}, status_code=202)
 

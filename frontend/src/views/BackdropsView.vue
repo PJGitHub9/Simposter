@@ -196,7 +196,7 @@ onMounted(() => {
         <option value="has_backdrop">Has backdrop</option>
         <option value="missing">Missing backdrop</option>
       </select>
-      <select aria-label="Label" v-model="filterLabel" class="toolbar-select">
+      <select v-if="allLabels.length || filterLabel" aria-label="Label" v-model="filterLabel" class="toolbar-select">
         <option value="">All labels</option>
         <option v-for="label in allLabels" :key="label" :value="label">{{ label }}</option>
       </select>

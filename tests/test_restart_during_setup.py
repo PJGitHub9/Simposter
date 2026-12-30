@@ -53,7 +53,7 @@ def test_message_names_the_libraries_and_shows_once():
     first_run.recover()
     c = TestClient(app)
     n = c.get("/api/first-run/status").json()["notice"]
-    assert "Movies and Kids: nothing was changed" in n and "TV" not in n and "Backup & Restore" in n, n
+    assert "Movies and Kids: nothing was changed" in n and "TV" not in n and "System → Backups" in n, n
     first_run.recover()  # restarted again before anyone saw it
     assert c.get("/api/first-run/status").json()["notice"] == n
     c.post("/api/first-run/notice-seen")

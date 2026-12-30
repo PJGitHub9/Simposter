@@ -141,7 +141,7 @@ const fallbackSummary = computed(() => {
   const self = `"${props.preset.name || props.preset.id}"`
   const action = (act: string, presetId: string, cont: string) =>
     act === 'skip' ? 'skip the title (nothing is sent)'
-      : act === 'template' ? `switch to ${presetId ? (name(presetId) ?? `"${presetId}"`) : 'the first preset'}`
+      : act === 'template' ? `switch to ${presetId ? (name(presetId) ?? `"${presetId}"`) : 'the first design'}`
       : cont
   const lines: string[] = []
   const warnings: string[] = []
@@ -152,12 +152,12 @@ const fallbackSummary = computed(() => {
     if (bf === 'all') lines.push('Backdrop: the first backdrop in your source order is used, so the fallback never applies.')
     else {
       const how = bAct === 'skip' ? (props.templateId === 'backdrop' ? 'no backdrop is sent for that title' : 'no thumb art is made for that title')
-        : bAct === 'template' ? `switch to ${val('fallbackBackdropPreset') ? (name(val('fallbackBackdropPreset')) ?? `"${val('fallbackBackdropPreset')}"`) : 'another preset (pick one)'}, which picks its own kind of backdrop`
+        : bAct === 'template' ? `switch to ${val('fallbackBackdropPreset') ? (name(val('fallbackBackdropPreset')) ?? `"${val('fallbackBackdropPreset')}"`) : 'another design (pick one)'}, which picks its own kind of backdrop`
         : 'use the first available backdrop'
       lines.push(`No ${bf === 'textless' ? 'textless' : 'with-text'} backdrop → ${how}.`)
     }
     const id = val('fallbackBackdropPreset')
-    if (bAct === 'template' && id && !name(id)) warnings.push(`The fallback preset "${id}" no longer exists, so the first available backdrop is used.`)
+    if (bAct === 'template' && id && !name(id)) warnings.push(`The fallback design "${id}" no longer exists, so the first available backdrop is used.`)
     return { lines, warnings }
   }
   const filter = val('poster_filter') || 'all'
@@ -171,17 +171,17 @@ const fallbackSummary = computed(() => {
     lines.push(`No ${kind} poster → ${action(pAct, val('fallbackPosterPreset'), 'use the first available poster')}.`)
   }
   if (!wantsLogo) {
-    lines.push('Logo: this preset uses no logo, so the logo fallback never applies.')
+    lines.push('Logo: this design uses no logo, so the logo fallback never applies.')
   } else {
     lines.push(`No logo → ${action(lAct, val('fallbackLogoPreset'), 'make the poster without a logo')}.`)
     if (filter !== 'all' && pAct === 'template' && lAct !== 'continue')
-      lines.push('If the poster fallback already switched presets, a missing logo just renders without one.')
+      lines.push('If the poster fallback already switched designs, a missing logo just renders without one.')
   }
   if ((filter !== 'all' && pAct !== 'skip') || (wantsLogo && lAct !== 'skip'))
     lines.push(`Titles that used a fallback stay in the retry queue and are redone with ${self} once the missing artwork appears.`)
   for (const [act, key, what] of [[pAct, 'fallbackPosterPreset', 'poster'], [lAct, 'fallbackLogoPreset', 'logo']] as const) {
     const id = val(key)
-    if (act === 'template' && id && !name(id)) warnings.push(`The ${what} fallback preset "${id}" no longer exists, so that fallback does nothing.`)
+    if (act === 'template' && id && !name(id)) warnings.push(`The ${what} fallback design "${id}" no longer exists, so that fallback does nothing.`)
   }
   const order = (settingsStore.apiOrder.value || []).map(String)
   const mediuxOn = !!settingsStore.mediux.value?.enabled
@@ -263,8 +263,8 @@ async function save() {
       const action = seriesOptions[`fallback${kind}Action`]
       if (action !== undefined && action !== 'template') {
         seriesOptions[`fallback${kind}Template`] = ''
-        seriesOptions[`fallback${kind}Preset`] = ''
-      } else if (action === 'template' || seriesOptions[`fallback${kind}Preset`] !== undefined) {
+        seriesOptions[`fallback${kind}Design`] = ''
+      } else if (action === 'template' || seriesOptions[`fallback${kind}Design`] !== undefined) {
         // The fallback always uses this preset's own template; the renderer
         // needs it stored next to the fallback preset.
         seriesOptions[`fallback${kind}Template`] = props.templateId
@@ -335,11 +335,11 @@ defineExpose({ dirty })
     </div>
     <p v-if="view === 'season'" class="pef-note">Season posters use the series value unless one is set here (marked "season").</p>
 
-    <p v-if="group === 'overlays' && isCard" class="pef-note">These overlays go on every title card made with this preset: cards Simposter designs, and the server's own cards for shows set to keep them with this preset's overlays.</p>
-    <p v-if="group === 'overlays' && isThumb" class="pef-note">These overlays go on every {{ templateId === 'backdrop' ? 'backdrop' : 'thumb art' }} made with this preset, checked against that movie's or show's values. Make them in Overlays, under Thumb art overlays.</p>
+    <p v-if="group === 'overlays' && isCard" class="pef-note">These overlays go on every title card made with this design: cards Simposter designs, and the server's own cards for shows set to keep them with this design's overlays.</p>
+    <p v-if="group === 'overlays' && isThumb" class="pef-note">These overlays go on every {{ templateId === 'backdrop' ? 'backdrop' : 'thumb art' }} made with this design, checked against that movie's or show's values. Make them in Overlays, under Thumb art overlays.</p>
     <p v-if="group === 'overlays' && overlayConfigsLoaded && !overlayConfigs.length" class="pef-empty-kind">
       You have no {{ overlayKindName }} overlays yet, so there's nothing to add here.
-      <RouterLink :to="{ path: '/overlays', query: { kind: overlayShape } }">Make one in Overlays</RouterLink>, then come back and add it to this preset.
+      <RouterLink :to="{ path: '/overlays', query: { kind: overlayShape } }">Make one in Overlays</RouterLink>, then come back and add it to this design.
     </p>
     <PresetOverlayList
       v-if="group === 'overlays'"
@@ -353,8 +353,8 @@ defineExpose({ dirty })
 
     <template v-else-if="group === 'fallback'">
       <p class="pef-note">
-        <template v-if="templateId === 'thumbart' || templateId === 'backdrop'">What Batch Edit and automatic sends do when this preset's preferred kind of backdrop can't be found.</template>
-        <template v-else>What batch, webhook and scheduled renders do when this preset's preferred poster or logo can't be found. The manual editor never falls back.</template>
+        <template v-if="templateId === 'thumbart' || templateId === 'backdrop'">What Batch Edit and automatic sends do when this design's preferred kind of backdrop can't be found.</template>
+        <template v-else>What batch, webhook and scheduled renders do when this design's preferred poster or logo can't be found. The manual editor never falls back.</template>
       </p>
       <div class="pef-fallback-summary">
         <strong>What happens with these settings</strong>
@@ -382,7 +382,7 @@ defineExpose({ dirty })
               :value="valueOf(f)"
               @change="setValue(f, ($event.target as HTMLSelectElement).value)"
             >
-              <option value="">{{ templateId === 'thumbart' || templateId === 'backdrop' ? 'Pick a preset' : 'Use the first preset' }}</option>
+              <option value="">{{ templateId === 'thumbart' || templateId === 'backdrop' ? 'Pick a design' : 'Use the first design' }}</option>
               <option v-for="p in fallbackPresetChoices" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
             </select>
             <span v-else-if="f.type === 'color'" class="pef-color">

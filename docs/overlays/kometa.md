@@ -18,7 +18,7 @@
 3. **Check** shows a report per file and per overlay: what imported, what was skipped and why, and which images weren't found.
 4. **Import** saves the overlays. Re-importing a file updates the same overlay instead of creating a copy.
 
-Then turn the overlays on in a preset (or the editor's Extras → Overlays).
+Then turn the overlays on in a design (or the editor's Extras → Overlays).
 
 ### What carries over
 
@@ -89,14 +89,14 @@ Linked images (image links, simposter-assets badges) stay links.
 | They already have | Result |
 |---|---|
 | An overlay with the same layers | Reused |
-| A different overlay with the same id | Saved as a copy named "(imported)", unless they tick **Replace my copy**, which updates it in place (presets using it pick up the new version) |
+| A different overlay with the same id | Saved as a copy named "(imported)", unless they tick **Replace my copy**, which updates it in place (designs using it pick up the new version) |
 | A font with the same name | Kept |
 
-The imported overlay still has to be ticked in a preset (poster editor → Extras → Overlays) to be drawn.
+The imported overlay still has to be ticked in a design (poster editor → Extras → Overlays) to be drawn.
 
-To give someone a preset with its overlays, use the **share** button on the preset in Presets (or **Share selected** for several). Tick **Include overlays** and download:
+To give someone a design with its overlays, use the **share** button on the design in Designs (or **Share selected** for several). Tick **Include overlays** and download:
 
 - a **.zip** when the overlays use images or fonts Simposter can't download by itself: `presets.json`, the images, and the fonts from your `config/fonts`;
 - a **.json** when nothing else is needed.
 
-The other install imports it with Presets → Import / Export → **Open file**. Overlays already there with identical layers are reused; a different overlay with the same id is imported under a new id, so nothing of theirs is overwritten. Fonts with a name they already have are kept as they are. Without "Include overlays", the shared preset has its overlays turned off.
+The other install imports it with Designs → Import / Export → **Open file**. Overlays already there with identical layers are reused; a different overlay with the same id is imported under a new id, so nothing of theirs is overwritten. Fonts with a name they already have are kept as they are. Without "Include overlays", the shared design has its overlays turned off.

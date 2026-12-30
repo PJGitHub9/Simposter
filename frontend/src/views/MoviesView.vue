@@ -618,12 +618,10 @@ function onBulkDone() {
 
 // Sync URL query parameters with state
 watch([page, sortBy, sortOrder, filterLabel], () => {
-  const query: Record<string, string> = {}
-
-  // CRITICAL: Preserve library parameter!
-  if (currentLibrary.value) {
-    query.library = currentLibrary.value
-  }
+  // Everything else in the address stays: without `server` the page would show
+  // (and save plans to) the Plex library with the same id.
+  const query = { ...route.query }
+  for (const k of ['page', 'sortBy', 'sortOrder', 'label']) delete query[k]
 
   if (page.value > 1) query.page = String(page.value)
 
@@ -715,7 +713,7 @@ onMounted(async () => {
               <option value="">Any</option>
               <option value="none">No overlays on any piece</option>
               <option value="missing">Should have overlays, has none</option>
-              <optgroup v-if="browser.overlayPresets.value.length" label="Overlay preset">
+              <optgroup v-if="browser.overlayPresets.value.length" label="Overlay design">
                 <option v-for="p in browser.overlayPresets.value" :key="p.name" :value="`p:${p.name}`">{{ p.name }} ({{ p.n }})</option>
               </optgroup>
             </select>

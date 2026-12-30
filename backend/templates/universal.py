@@ -1657,7 +1657,7 @@ def _prepare_overlays(
                     config_ids.append(linked_id)
                     seen.add(linked_id)
         except Exception as e:
-            logger.error(f"[OVERLAY] Failed to load preset {preset_id}: {e}")
+            logger.error(f"[OVERLAY] Failed to load design {preset_id}: {e}")
 
     # 2. From explicit overlay_config_ids
     if overlay_config_ids:
@@ -1792,12 +1792,12 @@ def _warn_missing_overlay(preset_id: Optional[str], config_id: str) -> None:
     from ..config import logger
     key = (preset_id or "", config_id)
     if key in _missing_overlay_warned:
-        logger.debug("[OVERLAY] Overlay %s not found (preset %s)", config_id, preset_id)
+        logger.debug("[OVERLAY] Overlay %s not found (design %s)", config_id, preset_id)
         return
     _missing_overlay_warned.add(key)
-    where = f"Preset '{preset_id}' turns on" if preset_id else "This render turns on"
+    where = f"Design '{preset_id}' turns on" if preset_id else "This render turns on"
     logger.warning("[OVERLAY] %s an overlay that no longer exists (%s), so it's skipped. "
-                   "Open the preset in the editor and save it to remove it. (Shown once.)", where, config_id)
+                   "Open the design in the editor and save it to remove it. (Shown once.)", where, config_id)
 
 
 def _item_title(meta: Dict[str, Any]) -> str:

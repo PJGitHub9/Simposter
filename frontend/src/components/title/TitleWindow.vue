@@ -228,7 +228,9 @@ function onImageError(piece: FollowPiece) {
 async function loadInfo() {
   infoError.value = ''
   if (!title.value) {
-    infoError.value = 'This title has no TMDb id yet, so MediUX sets and following are not available. Editing still works.'
+    infoError.value = useActivity().jobs.value.some(j => j.id === 'library-scan' && j.state === 'running')
+      ? "The library scan hasn't read this title's TMDb id yet. Its poster plan and MediUX sets show once it has."
+      : 'This title has no TMDb id yet, so MediUX sets and following are not available. Editing still works.'
     info.value = null
     return
   }
@@ -367,7 +369,30 @@ const previewing = computed(() => view.value === 'preview' && !!chosen.value)
 function pickSet(id: string) {
   chosenSet.value = id
   view.value = 'preview'
+  // Several sets on one title (posters from one creator, title cards from
+  // another): what follows another set starts unticked, so importing this one
+  // doesn't replace it.
+  const next = new Set([...ticked.value, ...heldBack])
+  heldBack = PIECES.filter(p => next.has(p) && otherCreator(p))
+  heldBack.forEach(p => next.delete(p))
+  ticked.value = next
+  const cardSets = cardsRef.value?.followSets || []
+  withCards.value = !cardSets.length || cardSets.includes(id)
 }
+let heldBack: FollowPiece[] = []
+/** The creator this piece follows, when that's not the chosen set. */
+function otherCreator(p: FollowPiece): string {
+  const row = rowFor(p)
+  return row?.status === 'following' && String(row.set_id) !== String(chosenSet.value) ? row.creator || 'another set' : ''
+}
+// Who each piece comes from, for a title that follows several sets.
+const followedBy = computed(() => {
+  const by = new Map<string, string[]>()
+  const add = (who: string, what: string) => by.set(who, [...(by.get(who) || []), what])
+  for (const p of PIECES) if (rowFor(p)?.status === 'following') add(rowFor(p)?.creator || 'Unknown creator', PIECE_LABELS[p].toLowerCase())
+  for (const [who, n] of Object.entries(cardsRef.value?.followCounts || {})) add(who, `${n} title card${n === 1 ? '' : 's'}`)
+  return [...by].map(([who, what]) => `${what.join(', ')} from ${who}`)
+})
 // MediUX first is working on this title right now (v1.9.64): say so, since
 // a new title's artwork takes a little while to arrive. Reload when it's done.
 const activity = useActivity()
@@ -406,7 +431,7 @@ function previewState(p: FollowPiece): PreviewState {
   return ticked.value.has(p) ? 'import' : 'unticked'
 }
 const PREVIEW_TAG: Record<PreviewState, string> = {
-  import: 'Import + follow', unticked: 'Not ticked, stays', wait: 'Follow when added', none: 'Not in set, stays', off: '',
+  import: 'Import', unticked: 'Not ticked, stays', wait: 'Follow when added', none: 'Not in set, stays', off: '',
 }
 const PREVIEW_TIP: Partial<Record<PreviewState, string>> = {
   wait: 'The set has no such piece yet. Simposter sends it when the creator adds it, then follows it.',
@@ -417,7 +442,7 @@ const waitPieces = computed<FollowPiece[]>(() => PIECES.filter(p => waitTicked.v
 // TV: Import + follow also starts the title card import for the cards ticked
 // under Title cards (v1.9.62), when Title cards is ticked in the bar.
 const cardsRef = ref<{ doImport: () => Promise<number | null>; tickedCount: number; running: boolean; setLoading: boolean;
-  cardOverlayDefault: string | null; cardOverlayPresets: { id: string; name: string }[]; loaded: boolean } | null>(null)
+  followSets: string[]; followCounts: Record<string, number>; cardOverlayDefault: string | null; cardOverlayPresets: { id: string; name: string }[]; loaded: boolean } | null>(null)
 const withCards = ref(true)
 // pr-116 edits: Simposter overlays on the MediUX title cards too, from a title
 // card preset, apart from the poster's. Starts on the show's own choice (its
@@ -991,7 +1016,7 @@ watch(() => props.movie.key, async () => {
                     <input type="checkbox" :checked="isChecked(p)" :disabled="!canTake(p)" @change="onCheck(p)" />
                     <span class="tw-piece-name">{{ PIECE_LABELS[p] }}</span>
                   </label>
-                  <span v-if="previewing && canTake(p)" class="tw-tag" :class="'tw-pv-tag-' + previewState(p)" :title="PREVIEW_TIP[previewState(p)] || PREVIEW_TAG[previewState(p)]">{{ PREVIEW_TAG[previewState(p)] }}</span>
+                  <span v-if="previewing && canTake(p)" class="tw-tag" :class="'tw-pv-tag-' + previewState(p)" :title="PREVIEW_TIP[previewState(p)] || (otherCreator(p) ? `Follows ${otherCreator(p)}. Tick it to replace that with this set's.` : PREVIEW_TAG[previewState(p)])">{{ otherCreator(p) && previewState(p) === 'unticked' ? `Stays with ${otherCreator(p)}` : PREVIEW_TAG[previewState(p)] }}</span>
                   <span v-else-if="canTake(p)" class="tw-tag" :class="'tw-tag-' + tagFor(p).kind" :title="tagFor(p).text">{{ tagFor(p).text }}</span>
                 </div>
                 <button v-if="canTake(p) && previewing" type="button" class="tw-thumb tw-thumb-btn tw-pv"
@@ -1077,6 +1102,7 @@ watch(() => props.movie.key, async () => {
           <section v-if="title?.tmdb_id" class="tw-mediux" aria-label="MediUX sets">
             <div class="tw-mediux-head">
               <h3 class="tw-h">MediUX sets for this {{ isTv ? 'show' : 'movie' }} <span v-if="sets.length" class="tw-count">{{ shownSets.length === sets.length ? sets.length : `${shownSets.length} of ${sets.length}` }}</span></h3>
+              <p v-if="followedBy.length" class="tw-note">Following: {{ followedBy.join('; ') }}. Pick another set to add its artwork; what you already follow stays unless you tick it.</p>
               <p v-if="sets.length" class="tw-note tw-sub2">Each card is one creator's artwork for {{ movie.title }}.<template v-if="setBoxset.size"> Cards marked with a boxset are part of a bigger series: open it from Collection to apply it to every title.</template></p>
               <div v-if="sets.length" class="tw-filters">
                 <input v-model="setQuery" type="search" class="tw-search" placeholder="Creator or set name" aria-label="Filter sets" />
@@ -1143,7 +1169,7 @@ watch(() => props.movie.key, async () => {
                 </label>
                 <select v-if="setHasCards && withCards && (cardOverlayChoices.length || cardOverlay)" v-model="cardOverlay" class="tw-card-ov"
                   :disabled="busy" aria-label="Overlays on the MediUX title cards"
-                  title="Draw a title card preset's overlays on the MediUX title cards. Overlay Refresh keeps them up to date.">
+                  title="Draw a title card design's overlays on the MediUX title cards. Overlay Refresh keeps them up to date.">
                   <option value="">Card overlays: none</option>
                   <option v-if="cardOverlay && !cardOverlayChoices.some(p => p.id === cardOverlay)" :value="cardOverlay">Card overlays from {{ cardOverlay }}</option>
                   <option v-for="p in cardOverlayChoices" :key="p.id" :value="p.id">Card overlays from {{ p.name }}</option>
@@ -1166,7 +1192,7 @@ watch(() => props.movie.key, async () => {
 
       <div v-if="isTv && title?.tmdb_id" v-show="tab === 'cards' || tab === 'mediux'">
         <TitleCards ref="cardsRef" :title="title" :show-title="movie.title || 'this show'"
-          :sets="sets" :chosen="chosen" :previewing="previewing" :card-overlay="cardOverlayArg" @pick="pickSet" />
+          :sets="sets" :chosen="chosen" :previewing="previewing" :card-overlay="cardOverlayArg" @pick="pickSet" @now="view = 'now'" />
       </div>
     </div>
   </Teleport>
@@ -1181,10 +1207,11 @@ watch(() => props.movie.key, async () => {
         <EditorPane :movie="editorMovie" @close="closeEditor" />
       </div>
     </div>
-    <LogoEditorModal v-if="editing === 'logo'" :item="artItem" @close="closeEditor" @updated="closeEditor" />
-    <BackdropEditorModal v-if="editing === 'backdrop'" :item="artItem" @close="closeEditor" @updated="closeEditor" />
-    <SquareArtModal v-if="editing === 'square_art'" :item="squareItem" @close="closeEditor" @updated="closeEditor" />
-    <ThumbArtModal v-if="editing === 'thumb'" :item="thumbItem" @close="closeEditor" @updated="closeEditor" />
+    <!-- Each stays open after a send, so its message (or what failed) can be read. -->
+    <LogoEditorModal v-if="editing === 'logo'" :item="artItem" @close="closeEditor" />
+    <BackdropEditorModal v-if="editing === 'backdrop'" :item="artItem" @close="closeEditor" />
+    <SquareArtModal v-if="editing === 'square_art'" :item="squareItem" @close="closeEditor" />
+    <ThumbArtModal v-if="editing === 'thumb'" :item="thumbItem" @close="closeEditor" />
   </Teleport>
 </template>
 
@@ -1267,7 +1294,7 @@ watch(() => props.movie.key, async () => {
 .tw-piece-thumb .tw-thumb img, .tw-piece-square_art .tw-thumb img { width: 100%; height: 100%; object-fit: cover; }
 .tw-piece-logo .tw-thumb img { padding: 10px; }
 
-.tw-piece-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 22px; min-width: 0; }
+.tw-piece-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 8px; min-height: 22px; min-width: 0; }
 .tw-piece-pick { flex: none; display: flex; align-items: center; gap: 7px; cursor: pointer; min-width: 0; }
 .tw-piece-pick input { accent-color: var(--accent); margin: 0; width: auto; }
 .tw-piece-name { font-size: var(--fs-small); font-weight: 500; color: var(--text-primary); }

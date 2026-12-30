@@ -81,7 +81,7 @@ const localTrustedProxies = computed({
       </SettingsCard>
 
       <SettingsCard title="Advanced" :unsaved="performanceChanged">
-        <SettingsRow label="Use the overlay cache" advanced :changed="!useOverlayCache" help="Pre-renders each preset's effects (matte, fade, vignette): 3 to 5 times faster batches. Recommended.">
+        <SettingsRow label="Use the overlay cache" advanced :changed="!useOverlayCache" help="Pre-renders each design's effects (matte, fade, vignette): 3 to 5 times faster batches. Recommended.">
           <template #default="{ id }"><input :id="id" v-model="localUseOverlayCache" type="checkbox" role="switch" /></template>
         </SettingsRow>
         <SettingsRow label="Posters rendered at once" advanced :changed="concurrentRenders !== 2" help="In batches. Higher is faster but uses more CPU.">

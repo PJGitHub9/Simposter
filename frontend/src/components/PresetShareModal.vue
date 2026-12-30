@@ -37,7 +37,7 @@ onMounted(async () => {
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     info.value = await res.json()
   } catch (e) {
-    loadError.value = `Couldn't read the preset: ${e instanceof Error ? e.message : e}`
+    loadError.value = `Couldn't read the design: ${e instanceof Error ? e.message : e}`
   }
 })
 
@@ -86,7 +86,7 @@ async function download() {
                 <span v-if="info.overlays.length" class="hint">
                   ({{ info.overlays.map(o => o.name).join(', ') }}{{ info.images ? `, ${info.images} image${info.images === 1 ? '' : 's'}` : '' }})
                 </span>
-                <span v-else class="hint">(this preset uses none)</span>
+                <span v-else class="hint">(this design uses none)</span>
               </span>
             </label>
             <label class="psm-check">
@@ -95,13 +95,13 @@ async function download() {
             </label>
             <p class="hint">
               <template v-if="isZip">
-                Downloads a <strong>.zip</strong> with the preset{{ images ? ', its overlay images' : '' }}{{ fonts.length ? `${images ? ' and' : ','} these fonts: ${fonts.join(', ')}` : '' }}.
+                Downloads a <strong>.zip</strong> with the design{{ images ? ', its overlay images' : '' }}{{ fonts.length ? `${images ? ' and' : ','} these fonts: ${fonts.join(', ')}` : '' }}.
               </template>
               <template v-else>Downloads a <strong>.json</strong> file.</template>
-              Open it in Presets → Import / Export → Open file.
+              Open it in Designs → Import / Export → Open file.
             </p>
             <p v-if="!includeOverlays && info.overlays.length" class="hint">
-              The preset's overlays are turned off in the shared copy.
+              The design's overlays are turned off in the shared copy.
             </p>
           </template>
           <p v-if="error" class="warn">{{ error }}</p>

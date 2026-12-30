@@ -478,7 +478,7 @@ def _notify(source: str, server_id: str, library_id: Optional[str], title: str, 
         logger.debug("[OVERLAY_ONLY] Notification failed: %s", e)
 
 
-NO_OVERLAYS = "preset has no overlays"
+NO_OVERLAYS = "design has no overlays"
 
 
 def apply_for_item(server_id: str, rating_key: str, library_id: Optional[str], is_tv: bool,
@@ -760,9 +760,9 @@ def on_external_poster(server_id: str, rating_key: str, season_index: Optional[i
     found = resolve_preset(state, media_type, ident.get("tmdb_id"), server_id, library_id, rating_key=rating_key)
     template_id, preset_id = (found or {}).get("template_id"), (found or {}).get("preset_id")
     if not preset_id:
-        logger.info("[OVERLAY_ONLY] %s: new poster kept as the clean copy, but no preset is known "
-                    "for it (no earlier send, no design preset); overlays not applied", title)
-        return {"status": "skipped", "reason": "no preset"}
+        logger.info("[OVERLAY_ONLY] %s: new poster kept as the clean copy, but no design is known "
+                    "for it (no earlier send, no design); overlays not applied", title)
+        return {"status": "skipped", "reason": "no design"}
     return apply_for_item(server_id, rating_key, library_id, is_tv, template_id or "uniformlogo", preset_id,
                           source="auto_generate", season_index=season_index, notify=notify)
 
@@ -781,6 +781,26 @@ _FIRST_NOTIFY_MAX = 3  # more titles at once than this: one log line, no per-tit
 # A webhook or scan that made the change usually draws the overlays itself within
 # seconds; waiting a minute and checking again keeps two draws from crossing.
 FIRST_DRAW_DELAY = 60.0
+# What the tray shows: titles drawn or being drawn since the queue was last empty.
+_first_progress: Dict[str, Any] = {"done": 0, "total": 0, "current": ""}
+_first_stop = False
+
+
+def first_draw_status() -> Dict[str, Any]:
+    with _first_lock:
+        n = len(_first_seen)
+        return {"running": n > 0, "left": n, **_first_progress}
+
+
+def stop_first_draw() -> int:
+    """Drop what is still waiting; the titles keep their posters. Returns how many."""
+    global _first_stop
+    with _first_lock:
+        n = len(_first_seen)
+        _first_seen.difference_update((sid, rk) for _due, sid, rk in _first_queue)
+        _first_queue.clear()
+        _first_stop = bool(_first_seen)  # the worker is in the middle of a batch
+    return n
 
 
 def has_drawn(server_id: str, rating_key: str) -> bool:
@@ -806,6 +826,10 @@ def queue_first_draw(copies: List[Tuple[str, str]], delay: float = FIRST_DRAW_DE
             _first_seen.add(k)
             _first_queue.append((due, k[0], k[1]))
             added += 1
+        if len(_first_seen) == added:  # nothing was waiting: a new count
+            _first_progress.update(done=0, total=0, current="")
+            globals()["_first_stop"] = False
+        _first_progress["total"] += added
         if added and (_first_worker is None or not _first_worker.is_alive()):
             _first_worker = threading.Thread(target=_first_run, name="overlay-first-draw", daemon=True)
             _first_worker.start()
@@ -827,8 +851,14 @@ def _first_run() -> None:
             continue
         notify = len(batch) <= _FIRST_NOTIFY_MAX
         drawn = skipped = 0
-        for sid, rk in batch:
+        for i, (sid, rk) in enumerate(batch):
+            if _first_stop:
+                with _first_lock:
+                    _first_seen.difference_update(batch[i:])
+                logger.info("[OVERLAY_ONLY] Stopped: %d title(s) keep their posters without overlays", len(batch) - i)
+                break
             try:
+                _first_progress["current"] = db.get_title_for_rating_key(rk)[0] or ""
                 from . import poster_mode
                 if has_drawn(sid, rk):
                     skipped += 1
@@ -847,6 +877,7 @@ def _first_run() -> None:
             finally:
                 with _first_lock:
                     _first_seen.discard((sid, rk))
+                    _first_progress["done"] += 1
         logger.info("[OVERLAY_ONLY] Overlays drawn on %d server poster(s) that had none yet; %d skipped",
                     drawn, skipped)
 
@@ -964,7 +995,7 @@ def preset_name(template_id: str, preset_id: str) -> str:
             if p.get("id") in (preset_id, short):
                 return p.get("name") or short
     except Exception as e:
-        logger.debug("[OVERLAY_ONLY] Preset name lookup failed: %s", e)
+        logger.debug("[OVERLAY_ONLY] Design name lookup failed: %s", e)
     return short
 
 
@@ -985,7 +1016,7 @@ def library_design_preset(server_id: str, library_id: Optional[str], media_type:
         from .design_preset import library_preset
         return library_preset(server_id, library_id, media_type)
     except Exception as e:
-        logger.debug("[OVERLAY_ONLY] Design preset lookup failed: %s", e)
+        logger.debug("[OVERLAY_ONLY] Design lookup failed: %s", e)
         return None
 
 
@@ -1007,5 +1038,5 @@ def _group_auto_generate(server_id: str, library_id: Optional[str], media_type: 
             return None
         return _resolve_auto_generate_config(group, media_type, db.get_ui_settings() or {})
     except Exception as e:
-        logger.debug("[OVERLAY_ONLY] Auto-generate preset lookup failed: %s", e)
+        logger.debug("[OVERLAY_ONLY] Auto-generate design lookup failed: %s", e)
         return None

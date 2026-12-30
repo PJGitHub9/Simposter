@@ -96,9 +96,9 @@ const reasons = computed(() => {
   out.push({ title: `From: ${p.posterChoice === 'set' ? `${p.following}'s MediUX set` : CHOICE[p.posterChoice] || p.posterChoice}`, text: plan.now?.text || onIt })
   if (p.posterChoice === 'design') {
     const d = plan.design_preset?.preset_name
-    out.push({ title: 'Overlays: from the design preset', text: d ? `${d} brings its own overlays, if it has any.` : 'No design preset is picked for this library.' })
+    out.push({ title: 'Overlays: from the design', text: d ? `${d} brings its own overlays, if it has any.` : 'No design is picked for this library.' })
   } else {
-    const name = p.overlaysOn ? (p.overlayPreset?.preset_name || 'no preset found') : 'none'
+    const name = p.overlaysOn ? (p.overlayPreset?.preset_name || 'no design found') : 'none'
     const drawn = row?.overlays.poster
     out.push({
       title: `Overlays: ${name}`,
@@ -124,7 +124,7 @@ const hints = computed(() => {
   const from: Record<string, string> = {
     mediux: 'The best-ranked creator who has it. It moves up when a better one posts.',
     set: 'The set you imported. It updates when the creator changes it. Pick another source to stop following it.',
-    design: 'Simposter makes the poster with a poster preset.',
+    design: 'Simposter makes the poster with a poster design.',
     server: 'The poster on the server stays; overlays are drawn on it, and again when another app changes it.',
   }
   return {
@@ -259,7 +259,7 @@ function state(f: CopyFacts): { text: string; tone: 'success' | 'warning' | 'dan
             <tbody>
               <tr v-for="f in facts" :key="f.server_id + f.rating_key">
                 <th scope="row">{{ server(f.server_id) }}</th>
-                <td data-label="Sent">{{ sentText(f) }}</td>
+                <td data-label="Sent">{{ sentText(f) }}<span v-if="f.sent_via"> (sent from {{ f.sent_via }})</span></td>
                 <td data-label="When" class="tpo-when">{{ when(f.sent?.at) || '-' }}</td>
                 <td data-label="Now">
                   <StatusBadge :tone="state(f).tone" :title="state(f).tip">{{ state(f).text }}</StatusBadge>
@@ -268,6 +268,9 @@ function state(f: CopyFacts): { text: string; tone: 'success' | 'warning' | 'dan
               </tr>
             </tbody>
           </table>
+          <p v-for="f in facts.filter(x => x.shares_with?.length)" :key="'shared' + f.rating_key" class="tpo-shared">
+            Silo keeps one poster, logo and backdrop per title. Sending here also changes it in {{ f.shares_with!.join(', ') }}.
+          </p>
         </SectionCard>
 
         <slot />
@@ -277,6 +280,7 @@ function state(f: CopyFacts): { text: string; tone: 'success' | 'warning' | 'dan
 </template>
 
 <style scoped>
+.tpo-shared { margin: var(--space-3) 0 0; font-size: var(--fs-small); color: var(--text-secondary); }
 .tpo { display: flex; flex-direction: column; gap: var(--space-4); }
 .tpo-banner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); border: 1px solid color-mix(in srgb, var(--warning) 40%, var(--border)); background: color-mix(in srgb, var(--warning) 8%, var(--surface)); }
 .tpo-banner-text { flex: 1 1 260px; font-size: var(--fs-small); color: var(--text-primary); }

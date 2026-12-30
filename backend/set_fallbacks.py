@@ -74,7 +74,7 @@ def card_preset(server_id: str, library_id: Optional[str], override: Optional[st
             return p
     except Exception:
         pass
-    logger.warning("[FALLBACK] The title card fallback preset %s no longer exists", p)
+    logger.warning("[FALLBACK] The title card fallback design %s no longer exists", p)
     return None
 
 
@@ -216,10 +216,10 @@ def run_followed(tmdb_ids: Optional[Set[int]] = None, ask_mediux: bool = False) 
                     _mark(gid, ikey, SEASON, new, preset["preset_id"])
                     names = ", ".join(f"Season {i}" for i in new)
                     out["sent"].append(f"{names} poster made with {preset['preset_id']}")
-                    total["updated"].append(Line(f"{title}: {names} poster made with your design preset until "
+                    total["updated"].append(Line(f"{title}: {names} poster made with your design until "
                                                  f"{who} adds one", lib))
                 elif new:
-                    out["errors"].append("no design preset for this library")
+                    out["errors"].append("no design for this library")
 
             # Title cards
             card_rows = [tc.split_index(int(r["season_index"])) for r in rows
@@ -238,7 +238,7 @@ def run_followed(tmdb_ids: Optional[Set[int]] = None, ask_mediux: bool = False) 
                                    out, "the followed set has none yet", mf.SOURCE)
                     if n:
                         total["updated"].append(Line(f"{title}: {n} title card{'s' if n != 1 else ''} made with "
-                                                     f"your fallback preset until {who} adds them", lib))
+                                                     f"your fallback design until {who} adds them", lib))
             total["sent"].extend(f"{title}: {x}" for x in out["sent"])
             total["errors"].extend(f"{title}: {e}" for e in out["errors"][:3])
         except Exception as e:

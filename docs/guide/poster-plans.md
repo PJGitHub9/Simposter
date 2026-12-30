@@ -12,27 +12,27 @@ The library default, each label or tag rule, and a title's own plan all use the 
 | Row | Choices |
 |---|---|
 | **From** | **MediUX** (your ranked creators), **Simposter design**, **Server's poster** (keep it and draw overlays on it) or **Don't touch**. A rule or a title can also say **Same as the library**. |
-| **Overlays** | Beside MediUX: **None** or a preset. Beside Server's poster: a preset. A rule or a title can use the library's. A Simposter design brings its own overlays, so it shows its **Preset** instead. |
-| **If missing** | MediUX only. What a title gets while none of your ranked creators has its poster, and for pieces a followed set doesn't have: **Simposter design** with a preset, or **Keep the server's**. With nothing picked it's the library's design preset. |
+| **Overlays** | Beside MediUX: **None** or a design. Beside Server's poster: a design. A rule or a title can use the library's. A Simposter design brings its own overlays, so it shows its **Design** instead. |
+| **If missing** | MediUX only. What a title gets while none of your ranked creators has its poster, and for pieces a followed set doesn't have: **Simposter design** with a design, or **Keep the server's**. With nothing picked it's the library's design. |
 
 The five plans, by name:
 
 | Plan | What Simposter does with the poster |
 |---|---|
-| **MediUX + overlays** | Sends your best-ranked creator's poster with a preset's overlays, and upgrades it when a better-ranked creator posts one. |
+| **MediUX + overlays** | Sends your best-ranked creator's poster with a design's overlays, and upgrades it when a better-ranked creator posts one. |
 | **MediUX, no overlays** | The same, with no overlays. A normal choice: some people want MediUX posters as they are. |
-| **Simposter design** | Makes the whole poster with a preset (art, logo, text, effects and overlays) and sends it. |
-| **Server's poster + overlays** | Never replaces the poster. Draws only a preset's overlays on the poster that's on the server (another app's, or one you uploaded). |
+| **Simposter design** | Makes the whole poster with a design (art, logo, text, effects and overlays) and sends it. |
+| **Server's poster + overlays** | Never replaces the poster. Draws only a design's overlays on the poster that's on the server (another app's, or one you uploaded). |
 | **Don't touch** | Leaves the poster alone. Automatic sends skip it. A poster you send from the editor still replaces it. |
 
 A title that follows a set you imported shows **MediUX: (creator)'s set**, with or without overlays as you imported it.
 
 !!! example "MediUX with overlays, else a Simposter design"
-    **From** MediUX, **Overlays** your overlay preset, **If missing** Simposter design with your design preset.
+    **From** MediUX, **Overlays** your overlay design, **If missing** Simposter design with your design.
 
 **Plans act as soon as they apply.** A plan you set in the editor or the List view is sent at once; there's no separate Apply step. A title that gets **Server's poster + overlays**, by hand or because it gets a tagged label, has the overlays drawn on its current poster about a minute later.
 
-**Overlays always have a preset.** When a title or rule names none, the overlays come from the preset last drawn on the title, else the rule's overlay preset, else the preset it was last sent with, else the library's overlay preset, else its design preset.
+**Overlays always have a design.** When a title or rule names none, the overlays come from the design last drawn on the title, else the rule's overlay design, else the design it was last sent with, else the library's overlay design, else its design.
 
 ## Which plan a title has {#which-plan-a-title-has}
 
@@ -90,9 +90,9 @@ Add rules in a library's **Rules** section (Settings → Libraries → **Edit**)
 
 | Rule setting | What it does |
 |---|---|
-| **Simposter design** with its own preset | For example an anime look for titles tagged anime |
-| **MediUX** with **If missing** | What its titles get while no ranked creator has the poster: the library's choice, keep the server's, or a design preset |
-| **Server's poster** with **Overlays** | Keep the poster another app sent and draw this preset's overlays on it, or the library's |
+| **Simposter design** with its own design | For example an anime look for titles tagged anime |
+| **MediUX** with **If missing** | What its titles get while no ranked creator has the poster: the library's choice, keep the server's, or a design |
+| **Server's poster** with **Overlays** | Keep the poster another app sent and draw this design's overlays on it, or the library's |
 | **Don't touch** | Simposter leaves these posters alone |
 | **Other pieces** (under **Advanced**) | Season posters, backdrop, thumb art and title cards for those titles, each **Same as library** unless you change it. The rule's own plan can be **Same as library** too, so it sets only other pieces. A rule that already sets another piece always shows it. |
 
@@ -115,18 +115,18 @@ A library's **Artwork** section has one box per piece. The Poster box is the pla
 
 | Box | Choices |
 |-----|---------|
-| **Poster** | The plan box. When From isn't Simposter design, a smaller **Design preset** box sets the preset for titles a rule or you set to Simposter design. |
-| **Season posters** (TV) | **Same as the poster** (the default); **Simposter design** with a preset (its season settings), even when the show poster is from MediUX or the server; or **Keep the server's**. A preset with no season overlays makes no season posters for Server's poster + overlays shows. |
+| **Poster** | The plan box. When From isn't Simposter design, a smaller **Design** box sets the design for titles a rule or you set to Simposter design. |
+| **Season posters** (TV) | **Same as the poster** (the default); **Simposter design** with a design (its season settings), even when the show poster is from MediUX or the server; or **Keep the server's**. A design with no season overlays makes no season posters for Server's poster + overlays shows. |
 | **Backdrop** | The first textless backdrop from TMDb; MediUX (your ranked creators, followed and upgraded), with **If missing** sending the TMDb backdrop or keeping the server's; or keep the server's. |
-| **Thumb art** | Simposter design (a thumb art preset, or the poster preset fitted to 16:9) or keep the server's. Jellyfin and Emby only. |
-| **Title cards** (TV) | Simposter design with a title card preset; keep the server's, with or without a title card preset's overlays; or MediUX. See [Title cards](title-cards.md#title-cards-for-new-episodes). |
+| **Thumb art** | Simposter design (a thumb art design, or the poster design fitted to 16:9) or keep the server's. Jellyfin and Emby only. |
+| **Title cards** (TV) | Simposter design with a title card design; keep the server's, with or without a title card design's overlays; or MediUX. See [Title cards](title-cards.md#title-cards-for-new-episodes). |
 
 - **Auto-send** in a box's corner sends that piece when Radarr or Sonarr adds a new title. The Poster box's Auto-send is only for Simposter design; MediUX and Server's poster plans are handled automatically.
 - **Also check for new titles when a library scan runs** makes a scan do the same for new titles it finds, for a library Radarr or Sonarr doesn't manage or as a backup.
 - **MediUX: keep pieces from one creator when possible**: off, each piece comes from the best-ranked creator that has it; on, the creator with the most pieces for the title is used first.
 - **If missing** on a MediUX poster also covers followed sets on TV: a new season or episode the set doesn't have yet gets a Simposter design until the creator adds theirs, or keeps the server's. For other libraries this is under **Advanced: shows that follow a MediUX set**.
 
-Each title gets its backdrop and thumb art **once**, so later webhooks for it don't send them again. **Don't touch** and MediUX titles get none of these from Simposter's own presets.
+Each title gets its backdrop and thumb art **once**, so later webhooks for it don't send them again. **Don't touch** and MediUX titles get none of these from Simposter's own designs.
 
 ## Switching one title {#switching-one-title}
 
@@ -169,7 +169,7 @@ flowchart TD
 - Each server in a group gets its own clean copy, since the other app may only have changed one of them.
 - A library scan notices when the other app changes a poster, stores it as the new clean copy and draws the overlays again. Season posters aren't checked by scans yet.
 - For a title Simposter never sent, the first poster the scan sees is taken as the other app's (assumed clean).
-- [Overlay Refresh](../overlays/other-artwork.md#overlay-refresh) keeps these posters up to date from the clean copy. A preset with no overlays leaves the title as it is.
+- [Overlay Refresh](../overlays/other-artwork.md#overlay-refresh) keeps these posters up to date from the clean copy. A design with no overlays leaves the title as it is.
 - Cleanup has a **Clean base posters** category for copies of titles that left the library.
 
 ## What the automatic paths do with each plan {#what-the-automatic-paths-do}
@@ -178,8 +178,8 @@ Webhooks, scans and retries look at the plan before they make anything:
 
 | Plan | What an automatic path does |
 |---|---|
-| **Simposter design** | [Makes the poster](../how-it-works/triggers.md#making-a-simposter-design) with the rule's preset, else the library's design preset. An older webhook address with a preset in it keeps drawing with that preset (a matching rule's preset still wins). |
-| **Server's poster + overlays** | Draws overlays on the clean copy, with the preset chosen as in [The plan box](#the-plan-box). |
+| **Simposter design** | [Makes the poster](../how-it-works/triggers.md#making-a-simposter-design) with the rule's design, else the library's design. An older webhook address with a design in it keeps drawing with that design (a matching rule's design still wins). |
+| **Server's poster + overlays** | Draws overlays on the clean copy, with the design chosen as in [The plan box](#the-plan-box). |
 | **MediUX** (either) | Asks MediUX to look for new pieces for that title. MediUX sends them itself; nothing is rendered by the trigger. |
 | **Don't touch** | Sends nothing. |
 | A followed set | The set keeps the poster (with overlays if you imported it with them). |

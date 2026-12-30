@@ -14,25 +14,25 @@ Title cards are for TV libraries only. Movie libraries never get them.
 
 | You want | Use |
 |----------|-----|
-| Your own design on every episode of one show | [Make them with a title card preset](#make-title-cards-for-one-show) in the show's title window |
+| Your own design on every episode of one show | [Make them with a title card design](#make-title-cards-for-one-show) in the show's title window |
 | Your own design on many shows at once | [Batch Edit → Title cards](#in-batch-edit) |
 | One episode tuned by hand | [Edit one title card by hand](#edit-one-title-card-by-hand) |
 | A MediUX creator's cards, kept up to date | [Import from a MediUX set](#mediux-title-cards) |
 | Cards for new episodes as they arrive | The library's [artwork plan](#title-cards-for-new-episodes) |
 | Your overlays on the cards the server already has | [Overlays on title cards](../overlays/other-artwork.md#overlays-on-title-cards) |
 
-## Title card presets
+## Title card designs
 
-A **title card preset** is a saved look for title cards, the same way a poster preset is a look for posters. Create one on the **Presets** page with **New preset** on the **Title card** card: give it a name and start from the defaults (the episode still, the logo top left, and the episode code and name at the bottom) or from one of your thumb art or title card presets. The designer opens straight away.
+A **title card design** is a saved look for title cards, the same way a poster design is a look for posters. Create one on the **Designs** page with **New design** on the **Title card** card: give it a name and start from the defaults (the episode still, the logo top left, and the episode code and name at the bottom) or from one of your thumb art or title card designs. The designer opens straight away.
 
 ### The title card designer
 
-The designer works like the [thumb art designer](presets.md#thumb-art-presets), with a big live preview:
+The designer works like the [thumb art designer](presets.md#thumb-art-designs), with a big live preview:
 
 - Pick a show to preview on, then a **Season** and **Episode** under the preview. The background strip starts with that episode's **still**, then the show's backdrops.
-- The tabs on the right (**Backdrop**, **Logo**, **Text**, **Extras**) hold the preset's settings, and the preview follows each change.
+- The tabs on the right (**Backdrop**, **Logo**, **Text**, **Extras**) hold the design's settings, and the preview follows each change.
 - **Boxes** shows the logo box and the text boxes on the preview: drag a box to move it, or drag its corner to resize it.
-- **Save** updates the preset, **Save as new** keeps the original and makes a copy, and **Undo changes** goes back to what's saved.
+- **Save** updates the design, **Save as new** keeps the original and makes a copy, and **Undo changes** goes back to what's saved.
 
 The show, episode and backdrop you pick are only for the preview. Each episode gets its own still when cards are made.
 
@@ -60,11 +60,11 @@ The text can use these values, filled in for each episode:
 - Its box shows on the preview as **Text 2**, and you can drag and resize it like the others.
 - It uses the same values as the main text (see [Text values](#text-values)).
 
-The second box goes out everywhere the preset is used: cards made from a show, Batch Edit, automatic cards for new episodes, MediUX fill-ins and previews. A title card preset made before v1.9.169 looks exactly the same until you turn the second box on.
+The second box goes out everywhere the design is used: cards made from a show, Batch Edit, automatic cards for new episodes, MediUX fill-ins and previews. A title card design made before v1.9.169 looks exactly the same until you turn the second box on.
 
 ### Overlays on your cards
 
-**Extras → Overlays** in the designer (or the preset's **Overlays** tab on the Presets page) adds **title card overlays**, drawn on every card made with the preset, each with its own episode's values. Overlay Refresh keeps them current, for example when an episode joins a Maintainerr collection. See [Overlays on title cards](../overlays/other-artwork.md#overlays-on-title-cards).
+**Extras → Overlays** in the designer (or the design's **Overlays** tab on the Designs page) adds **title card overlays**, drawn on every card made with the design, each with its own episode's values. Overlay Refresh keeps them current, for example when an episode joins a Maintainerr collection. See [Overlays on title cards](../overlays/other-artwork.md#overlays-on-title-cards).
 
 ## Make title cards for one show
 
@@ -72,14 +72,14 @@ Open the show's [title window](interface.md#the-title-window). Its **Title cards
 
 ![Title cards in the title window](../images/title-cards.png)
 
-Under the MediUX part of the section, **Or make your own with a title card preset** lists your title card presets. Pick one, then the current season or **All seasons**, and press **Make N title cards**.
+Under the MediUX part of the section, **Or make your own with a title card design** lists your title card designs. Pick one, then the current season or **All seasons**, and press **Make N title cards**.
 
-- Each episode gets its own card, drawn from its TMDb still. With no TMDb key, or no still there, it's drawn on the episode's own picture on your media server (Jellyfin and Emby also look it up online when a card already replaced it), and only then on the show's first textless backdrop. Each card has the show's logo and the preset's text. It goes to every server that has the show.
+- Each episode gets its own card, drawn from its TMDb still. With no TMDb key, or no still there, it's drawn on the episode's own picture on your media server (Jellyfin and Emby also look it up online when a card already replaced it), and only then on the show's first textless backdrop. Each card has the show's logo and the design's text. It goes to every server that has the show.
 - The job waits its turn behind other title card jobs, like an import. The Activity pill shows its progress.
 - History has one line per server, for example **Title cards on Jellyfin: 8 title cards made with Clean card**.
 - MediUX title cards you followed for those episodes stop being followed, so they aren't replaced later.
 
-**Design** opens the title card designer for this show (or **Design a title card preset** when you have none yet).
+**Design** opens the title card designer for this show (or **Design a title card design** when you have none yet).
 
 ## Edit one title card by hand
 
@@ -90,15 +90,15 @@ Click an episode's card in the Title cards section (it says **Edit** when you po
 
 Good to know:
 
-- You don't need to save the preset first, and the preset isn't changed unless you press **Save**.
+- You don't need to save the design first, and the design isn't changed unless you press **Save**.
 - A MediUX title card followed for that episode stops being followed.
 - Switch to another episode with the Season and Episode pickers and send that one too.
-- Title card overlays on the **Extras** tab show in the preview with that episode's values and go out with the card; if you changed them without saving the preset, the card keeps them as sent.
+- Title card overlays on the **Extras** tab show in the preview with that episode's values and go out with the card; if you changed them without saving the design, the card keeps them as sent.
 - History says **S01E05 title card made by hand**.
 
 ## In Batch Edit
 
-In a TV library, **Batch Edit → Title cards** makes the selected shows' cards in one go with a title card preset, overlays included. **Leave cards that follow a MediUX set alone** (ticked by default) skips episodes whose card follows a creator's set. See [Batch Edit → Title cards](batch-edit.md) for the details.
+In a TV library, **Batch Edit → Title cards** makes the selected shows' cards in one go with a title card design, overlays included. **Leave cards that follow a MediUX set alone** (ticked by default) skips episodes whose card follows a creator's set. See [Batch Edit → Title cards](batch-edit.md) for the details.
 
 ![Batch Edit for TV shows](../images/batch-edit-tv.png)
 
@@ -115,12 +115,12 @@ From then on, a card the creator changes or adds arrives on its own, and a new e
 Each card says where it came from:
 
 - **Following** *creator*, with a **Set followed** badge: it follows a set.
-- **Made in Simposter**: made with a title card preset or the designer. **Made in Simposter · pending set upgrade** means the creator you follow has no card for that episode yet.
+- **Made in Simposter**: made with a title card design or the designer. **Made in Simposter · pending set upgrade** means the creator you follow has no card for that episode yet.
 - **Server's own**: anything else.
 
 History has one line per import and server (not one per card), for example **Title cards on Plex: 10 title cards from tallinex (6 new, 4 replaced willtong93's)**. Its Source says Manual, MediUX first or MediUX follow. Its picture is the first card; click it to see up to ten of the cards sent. A run of more than ten shows the first ten, and **Open the show** shows every card.
 
-Batch Edit's **Import from MediUX** and the boxset window (TV libraries) have a **Title cards** piece that does the same for many shows, with a **Title card overlays** choice to draw a preset's overlays on the creator's cards. See [MediUX](mediux.md).
+Batch Edit's **Import from MediUX** and the boxset window (TV libraries) have a **Title cards** piece that does the same for many shows, with a **Title card overlays** choice to draw a design's overlays on the creator's cards. See [MediUX](mediux.md).
 
 ### New episodes and upgrades
 
@@ -139,8 +139,8 @@ If a followed card is replaced on a server (by Kometa, another app or by hand), 
 
 Each TV library's [artwork plan](poster-plans.md#the-boxes) (**Settings → Libraries → Edit → Artwork**) has a **Title cards** box that decides what new shows and episodes get:
 
-- **Simposter design** with a title card preset: a new show gets cards for every episode, and later episodes of a show Simposter carded get one too. Older episodes without a card aren't touched.
-- **Keep the server's**, with or without the overlays of a title card preset (**Overlays from**) drawn on each episode's own image.
-- **MediUX** (your ranked creators): each episode gets the best-ranked creator's card, with **Overlays** (a title card preset's overlays, or none) and **If missing** (keep the server's image, or make it with a preset). It works with any poster choice; with a Simposter design poster, turn on **Auto-send** and new shows and episodes get them, checked daily for a better-ranked creator's card.
+- **Simposter design** with a title card design: a new show gets cards for every episode, and later episodes of a show Simposter carded get one too. Older episodes without a card aren't touched.
+- **Keep the server's**, with or without the overlays of a title card design (**Overlays from**) drawn on each episode's own image.
+- **MediUX** (your ranked creators): each episode gets the best-ranked creator's card, with **Overlays** (a title card design's overlays, or none) and **If missing** (keep the server's image, or make it with a design). It works with any poster choice; with a Simposter design poster, turn on **Auto-send** and new shows and episodes get them, checked daily for a better-ranked creator's card.
 
 **Auto-send** in the box's corner makes Simposter send cards on its own when Sonarr adds an episode. A [poster plan rule](poster-plans.md#the-plan-box) can give some shows a different title card choice, for example MediUX cards for shows with a certain Plex label. The setup wizard's **Also for new titles → Title cards** turns this on for new installs.

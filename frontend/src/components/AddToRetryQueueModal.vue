@@ -114,7 +114,7 @@ onMounted(loadPresets)
 
       <div class="modal-body">
         <div class="section-note">
-          When a poster without title text shows up for <strong>{{ title }}</strong>, Simposter makes and sends it with the template and preset below.
+          When a poster without title text shows up for <strong>{{ title }}</strong>, Simposter makes and sends it with the template and design below.
         </div>
 
         <div class="controls-row">
@@ -125,8 +125,8 @@ onMounted(loadPresets)
             </select>
           </div>
           <div class="control">
-            <label>Preset</label>
-            <select aria-label="Preset" v-model="selectedPreset" :disabled="loadingPresets || !availablePresets.length">
+            <label>Design</label>
+            <select aria-label="Design" v-model="selectedPreset" :disabled="loadingPresets || !availablePresets.length">
               <option v-for="p in availablePresets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
             </select>
           </div>

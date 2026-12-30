@@ -23,6 +23,13 @@ export function useHealth() {
   return { items, loaded, refresh, count: computed(() => items.value.length), hasError: computed(() => items.value.some(i => i.level === 'error')) }
 }
 
+/** For a send's confirmation: what happens without a TMDb key ('' with one). */
+export function noTmdbKeyNote() {
+  return items.value.some(i => i.id === 'tmdb-key')
+    ? "No TMDb key is set, so the design goes on top of each title's poster on the server now, title and all. Add a free key in Settings, Sources first for clean art."
+    : ''
+}
+
 /** Started once by the top bar. */
 export function startHealth() {
   if (timer !== null) return

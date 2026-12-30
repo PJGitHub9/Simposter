@@ -108,7 +108,7 @@ const fetchPresets = async () => {
       availablePresets.value = await res.json()
     }
   } catch (e) {
-    console.error('Failed to fetch presets:', e)
+    console.error('Failed to fetch designs:', e)
   }
 }
 
@@ -305,14 +305,14 @@ const webhookInstructions = computed(() => {
           </label>
 
           <label v-if="webhookType !== 'jellyfin'">
-            <span class="label-text">Preset</span>
+            <span class="label-text">Design</span>
             <select v-model="webhookPreset">
-              <option value="">Each library's design preset (recommended)</option>
+              <option value="">Each library's design (recommended)</option>
               <option v-for="preset in webhookPresets" :key="preset.id" :value="preset.id">
                 {{ preset.name }} (only for libraries without one)
               </option>
             </select>
-            <span class="help-text">Each title is drawn with its library's design preset (Settings → Libraries), or a rule's preset for its label or tag. Make one webhook for each library.</span>
+            <span class="help-text">Each title is drawn with its library's design (Settings → Libraries), or a rule's design for its label or tag. Make one webhook for each library.</span>
           </label>
 
           <!-- Radarr/Sonarr only -- Tautulli covers both media types in one
@@ -428,8 +428,8 @@ const webhookInstructions = computed(() => {
       </SettingsRow>
     </SettingsCard>
 
-    <SettingsCard title="Retry queue" description="Try again later when a poster couldn't follow its preset (say, no logo yet). Queued titles: Activity, Failed sends." :unsaved="automationChanged">
-      <SettingsRow label="Retry until the preset can be met" help="A manual send stops retries for that title.">
+    <SettingsCard title="Retry queue" description="Try again later when a poster couldn't follow its design (say, no logo yet). Queued titles: Activity, Failed sends." :unsaved="automationChanged">
+      <SettingsRow label="Retry until the design can be met" help="A manual send stops retries for that title.">
         <template #default="{ id }"><input :id="id" v-model="localRetryUntilTemplateMet" type="checkbox" role="switch" /></template>
       </SettingsRow>
       <template v-if="localRetryUntilTemplateMet">

@@ -60,7 +60,7 @@ function groupName(h: Hook): string {
 }
 // Older webhooks made with one preset keep it; library webhooks use the library's.
 function presetName(h: Hook): string {
-  if (!h.preset_id) return 'library design preset'
+  if (!h.preset_id) return 'library design'
   return presets.value.find(p => p.id === h.preset_id)?.name || h.preset_id
 }
 
@@ -202,14 +202,14 @@ watch(() => [props.unsaved, props.saved], ([u, s]) => { if (!u && s) load() })
       <p v-else-if="!ticked.length" class="scan-hint">No library uses {{ app }} yet: tick one under Libraries to give it a webhook.</p>
       <div v-if="older.length" class="arr-hook-older">
         <span>{{ app }} still has {{ older.length === 1 ? 'an older Simposter webhook' : `${older.length} older Simposter webhooks` }}:
-          {{ older.map(h => `"${h.name}"`).join(', ') }}, not for one of its libraries. With a webhook for each library {{ older.length === 1 ? "it isn't" : "they aren't" }} needed; kept, {{ older.length === 1 ? 'it' : 'they' }} can still make a title's poster with an older preset.</span>
+          {{ older.map(h => `"${h.name}"`).join(', ') }}, not for one of its libraries. With a webhook for each library {{ older.length === 1 ? "it isn't" : "they aren't" }} needed; kept, {{ older.length === 1 ? 'it' : 'they' }} can still make a title's poster with an older design.</span>
         <div class="arr-hook-older-btns">
           <button type="button" class="secondary" :disabled="busy" @click="removeOlder">Remove {{ older.length === 1 ? 'it' : 'them' }}</button>
           <button type="button" class="remove-btn-text keep" :disabled="busy" @click="older = []">Keep</button>
         </div>
       </div>
       <p v-if="adding" class="scan-hint">Waiting for {{ app }}: it tests the Simposter address below before saving. This can take up to two minutes.</p>
-      <p class="scan-hint">A library's webhook draws its titles with the library's design preset (Settings → Libraries), or a rule's preset when its tag matches. Once {{ app }} has webhooks, saving after you tick or untick a library adds or removes its webhook.</p>
+      <p class="scan-hint">A library's webhook draws its titles with the library's design (Settings → Libraries), or a rule's design when its tag matches. Once {{ app }} has webhooks, saving after you tick or untick a library adds or removes its webhook.</p>
       <label class="arr-hook-address">
         <span class="scan-hint">Simposter address, as {{ app }} sees it (in Docker usually the container name, for example http://simposter:8003)</span>
         <input v-model="address" placeholder="http://simposter:8003" @input="onAddressInput" />

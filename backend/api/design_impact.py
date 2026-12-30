@@ -489,8 +489,8 @@ def api_design_impact(req: OverlayConfigSaveRequest):
 def api_design_preset_usage():
     """{preset_id: {libraries: [names], rules: [{name, library}]}} from the
     library groups' settings."""
-    from .overlay_config import _preset_places
-    places = _preset_places((db.get_ui_settings() or {}).get("libraryGroups") or [])
+    from .overlay_config import _design_places
+    places = _design_places()
     out: Dict[str, Any] = {}
     for preset_id, found in places.items():
         out[preset_id] = {

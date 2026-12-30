@@ -453,14 +453,14 @@ onMounted(async () => {
 <template>
   <div class="poster-api-view">
     <div class="view glass">
-      <PageHeader title="Poster API" subtitle="Serve posters rendered with your presets to any app by TMDb id." />
+      <PageHeader title="Poster API" subtitle="Serve posters rendered with your designs to any app by TMDb id." />
 
       <div v-if="loadFailed" class="warn">Could not load settings. Is the backend running?</div>
 
       <h3>Setup</h3>
       <div class="field row">
-        <span v-if="cfg.enabled" class="hint">The Poster API is on. Turn it off in <router-link to="/settings?tab=media-servers">Settings → Media Servers</router-link>.</span>
-        <span v-else class="warn">The Poster API is off. Turn it on in <router-link to="/settings?tab=media-servers">Settings → Media Servers</router-link>.</span>
+        <span v-if="cfg.enabled" class="hint">The Poster API is on. Turn it off in <router-link to="/settings?tab=media-servers">Settings → Media servers</router-link>.</span>
+        <span v-else class="warn">The Poster API is off. Turn it on in <router-link to="/settings?tab=media-servers">Settings → Media servers</router-link>.</span>
       </div>
 
       <div class="field">
@@ -480,21 +480,21 @@ onMounted(async () => {
 
       <div class="grid2">
         <div class="field">
-          <label>Default movie preset</label>
+          <label>Default movie design</label>
           <select class="text-input" v-model="cfg.defaultMoviePreset">
             <option value="">simposter-main (default)</option>
             <option v-for="p in presets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
           </select>
         </div>
         <div class="field">
-          <label>Default TV preset</label>
+          <label>Default TV design</label>
           <select class="text-input" v-model="cfg.defaultTvPreset">
             <option value="">simposter-main (default)</option>
             <option v-for="p in presets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
           </select>
         </div>
       </div>
-      <div v-if="status?.default_preset_missing" class="warn">A default preset no longer exists. Requests without an explicit preset fall back to simposter-main (or the first preset if it's gone) until you pick another.</div>
+      <div v-if="status?.default_preset_missing" class="warn">A default design no longer exists. Requests without an explicit design fall back to simposter-main (or the first design if it's gone) until you pick another.</div>
 
       <div v-if="movieGroups.length > 1 || tvGroups.length > 1" class="grid2">
         <div class="field">

@@ -44,13 +44,13 @@ All three URLs are also generated for you in **Settings → Automation** — you
 | Plan | What all three webhooks do |
 |---|---|
 | **Don't touch** | Skip the title |
-| **Server's poster + overlays** | Draw only the preset's overlays on its current poster, instead of a full render |
+| **Server's poster + overlays** | Draw only the design's overlays on its current poster, instead of a full render |
 
 Set the plan per title (Batch Edit or the editor) or with poster plan rules on each library group in **Settings → Libraries** (a Plex label such as `Custom` can mean Don't touch). The old "Webhook Ignore Labels" setting became Don't touch rules on upgrade, and those titles are now also skipped by Overlay Refresh, retries, Batch Edit and Media Mirror. See [Posters from another app](../guide/poster-plans.md#posters-from-another-app).
 
 ### One webhook for each library
 
-Simposter adds one webhook for each library a Radarr or Sonarr serves, named after the library (e.g. **Simposter (Movies)**), with no preset in the address:
+Simposter adds one webhook for each library a Radarr or Sonarr serves, named after the library (e.g. **Simposter (Movies)**), with no design in the address:
 
 ```
 http://your-server:8003/api/webhook/radarr?group_id=<library id>
@@ -72,26 +72,26 @@ http://your-server:8003/api/webhook/sonarr?include_seasons=true&group_id=<librar
 - **Make a webhook URL** (Settings → Automation) builds the same per-library address (`?group_id=`) and needs a library to build one.
 - **Older addresses** with `?group=<library name>` or `?library_id=<Plex library id>` still work and are treated as that library's webhook. If the name or id no longer matches a library, it acts as an older webhook (below).
 
-#### Which preset draws a title
+#### Which design draws a title
 
-1. The preset of a **Simposter design** rule that matches its Radarr/Sonarr tag or Plex label (Settings → Libraries, the group's **Poster plan rules**).
-2. Its library's **Design preset** (the group's **Library default**).
-3. The preset in the webhook address, for addresses that have one (below).
+1. The design of a **Simposter design** rule that matches its Radarr/Sonarr tag or Plex label (Settings → Libraries, the group's **Poster plan rules**).
+2. Its library's **Design** (the group's **Library default**).
+3. The design in the webhook address, for addresses that have one (below).
 
-With none of these, the title gets no poster and the log says to set a design preset. Settings → Libraries and the v2 tour also mark such a library.
+With none of these, the title gets no poster and the log says to set a design. Settings → Libraries and the v2 tour also mark such a library.
 
 #### Older webhooks
 
-A webhook from before v1.9.140 with no library in its address (the earlier "every library" kind, or one with a preset in its address) keeps working.
+A webhook from before v1.9.140 with no library in its address (the earlier "every library" kind, or one with a design in its address) keeps working.
 
 - **Listed** as older webhooks in the setup wizard and Settings → Media Servers, with an offer to remove them.
 - **While one is kept**, the wizard and a Settings save add no library webhooks to that Radarr/Sonarr (they would send each title twice). Remove it to switch that Radarr/Sonarr to one webhook per library.
-- **Its preset**: each of its libraries with no design preset takes that preset over, whether you add the new webhooks before or after removing it. Only the preset: making posters for new titles a scan finds stays as it was.
+- **Its design**: each of its libraries with no design takes that design over, whether you add the new webhooks before or after removing it. Only the design: making posters for new titles a scan finds stays as it was.
 - **Never draws a title twice** next to the per-library ones:
 
 ```mermaid
 flowchart LR
-  O[Older webhook arrives first] --> OP[Title gets the older<br/>webhook's preset]
+  O[Older webhook arrives first] --> OP[Title gets the older<br/>webhook's design]
   N[A library's webhook arrives first] --> W[Older one waits]
   W -->|no library webhook<br/>finds the title| R[Older one runs]
   W -->|found| X[Older one is skipped]
@@ -120,11 +120,11 @@ http://your-server:8003/api/webhook/radarr?group_id=<group id>
 ```
 One per library (see **Library groups**).
 
-!!! note "A preset in the address"
-    A template and preset can still be put in the path (`.../api/webhook/radarr/{template_id}/{preset_id}?group_id=...`), but are best left out: without them each title uses its library's design preset.
+!!! note "A design in the address"
+    A template and design can still be put in the path (`.../api/webhook/radarr/{template_id}/{preset_id}?group_id=...`), but are best left out: without them each title uses its library's design.
 
-    - With them, the URL's preset is used instead of the library's (a matching rule's preset still wins), so an older one-preset webhook keeps its look.
-    - If that preset was deleted, the library's is used.
+    - With them, the URL's design is used instead of the library's (a matching rule's design still wins), so an older one-design webhook keeps its look.
+    - If that design was deleted, the library's is used.
 
 **Radarr setup:** Settings → Connect → add a Webhook connection.
 - **Trigger on:** On Import, On Upgrade

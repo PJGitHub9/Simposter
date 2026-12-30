@@ -216,7 +216,7 @@ const KIND_LABEL: Record<string, string> = {
               {{ done.files.filter(f => f.kind === 'overlays' && (f.element_count || 0) > 0).length }} overlay(s) saved,
               {{ done.assets_saved }} image(s) added{{ done.assets_reused ? `, ${done.assets_reused} reused` : '' }}{{ done.fonts_saved ? `, ${done.fonts_saved} font(s) added` : '' }}.
             </p>
-            <p class="hint">Turn an overlay on in a preset or in the editor (Extras → Overlays) to use it. Layers marked Hidden stay off until their rule can be checked; open the overlay to see or edit them.</p>
+            <p class="hint">Turn an overlay on in a design or in the editor (Extras → Overlays) to use it. Layers marked Hidden stay off until their rule can be checked; open the overlay to see or edit them.</p>
           </div>
           <div class="ki-foot">
             <button class="btn primary" @click="emit('close')">Done</button>

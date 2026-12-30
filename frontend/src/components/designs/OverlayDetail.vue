@@ -24,7 +24,7 @@ const rules = computed(() => (props.conditions || []).map(c => describeCondition
       <slot name="actions" />
     </div>
     <p v-if="used" class="od-muted" :title="usedTitle">Used by: {{ used }}</p>
-    <p v-else-if="usedKnown" class="od-muted">Not in a preset yet. Tick it in a preset to use it.</p>
+    <p v-else-if="usedKnown" class="od-muted">Not in a design yet. Tick it in a design to use it.</p>
     <div class="od-body">
       <div class="od-preview"><slot name="preview" /></div>
       <div class="od-info">

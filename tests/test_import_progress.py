@@ -37,7 +37,7 @@ def test_now_and_finish_lines():
             "results": [{"status": "ok"}, {"status": "error"}]}
     line = api.batch_finish_line(done)
     assert line.startswith("Done: 2 shows got a set, 1 filled while waiting for a set, 1 skipped")
-    assert "5 pieces sent, 2 filled with a preset" in line and "1 title had errors" in line
+    assert "5 pieces sent, 2 filled with a design" in line and "1 title had errors" in line
     assert api.batch_finish_line({"running": False, "noun": "movie", "summary": {"applied": 1, "skipped": 0},
                                   "results": []}) == "Done: 1 movie got a set"
     assert api.batch_finish_line({"running": False, "summary": {"error": "x"}}) == ""

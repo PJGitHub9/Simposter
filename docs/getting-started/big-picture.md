@@ -15,7 +15,7 @@ flowchart TD
   LIB --> TP{"This title's<br/>poster plan"}
   RULE["Poster plan rules<br/>a Plex label or a<br/>Radarr/Sonarr tag"] -- beat the library --> TP
   HAND["Set by hand<br/>editor or Batch Edit"] -- beats the rules --> TP
-  TP -- Simposter design --> PRE["Preset<br/>the look: art, logo,<br/>text, effects"]
+  TP -- Simposter design --> PRE["Design<br/>the look: art, logo,<br/>text, effects"]
   SRCS["Art sources<br/>TMDb · Fanart.tv · TVDB · MediUX"] --> PRE
   OVL["Overlays<br/>badges, ratings, text"] -- ticked in --> PRE
   TP -- Server's poster + overlays --> OVS["Overlays drawn on<br/>the server's own poster"]
@@ -31,7 +31,7 @@ flowchart TD
   click TP "../guide/poster-plans.html#which-plan-a-title-has" "The poster plan gate"
   click RULE "../guide/poster-plans.html#rules" "Poster plan rules"
   click HAND "../guide/poster-plans.html#the-plan-box" "Poster plans"
-  click PRE "../guide/presets.html" "Presets"
+  click PRE "../guide/presets.html" "Designs"
   click SRCS "../how-it-works/triggers.html#picking-the-art-and-the-fallbacks" "Picking the art"
   click OVL "../overlays/index.html" "Overlays"
   click OVS "../guide/poster-plans.html#posters-from-another-app" "Posters from another app"
@@ -44,8 +44,8 @@ flowchart TD
 
 1. **Connect your servers.** Plex, Jellyfin, Emby and Silo, in any mix. Libraries that hold the same movies or shows become one **library group**, so a title shows once and its poster goes to every server.
 2. **Pick each library's artwork plan.** Where its posters come from (one of the four poster plans below), plus season posters, backdrops, thumb art and title cards.
-3. **Make the exceptions.** A rule turns a Plex label or a Radarr/Sonarr tag into another plan or preset. A plan you set on a title by hand beats every rule.
-4. **Save a look as a preset.** The art filter, logo box, text, fades, grain and the overlays to draw. Starter presets come with Simposter.
+3. **Make the exceptions.** A rule turns a Plex label or a Radarr/Sonarr tag into another plan or design. A plan you set on a title by hand beats every rule.
+4. **Save a look as a design.** The art filter, logo box, text, fades, grain and the overlays to draw. Starter designs come with Simposter.
 
 </div>
 
@@ -124,11 +124,11 @@ sequenceDiagram
   S->>M: Is the movie in the library yet?
   M-->>S: Found (or up to 5 more tries, 15 s apart)
   Note over S: Poster plan gate: the title's<br/>labels and tags are read fresh
-  S->>A: Art that fits the preset, and the logo
+  S->>A: Art that fits the design, and the logo
   A-->>S: Poster art and logo
-  Note over S: Draws the preset,<br/>then its overlays on top
+  Note over S: Draws the design,<br/>then its overlays on top
   S->>M: The poster, to every server in the group
-  Note over S: History row, labels,<br/>and the retry queue if the<br/>preset couldn't be met yet
+  Note over S: History row, labels,<br/>and the retry queue if the<br/>design couldn't be met yet
 ```
 
 - **Didn't arrive?** The [Poster doctor](../reference/troubleshooting.md#poster-doctor) walks you to the cause.
@@ -209,7 +209,7 @@ flowchart LR
   G -- Don't touch --> L[Nothing sent]
   G -- Server's poster + overlays --> O[Overlays drawn on<br/>the clean copy]
   G -- MediUX --> M[MediUX sends its pieces<br/>on its own schedule]
-  G -- Simposter design --> P["3. Make the poster<br/>preset, art, fallbacks"]
+  G -- Simposter design --> P["3. Make the poster<br/>design, art, fallbacks"]
   P --> S["4. Send to every server<br/>in the library group"]
   S --> A["5. Afterwards<br/>labels, extras, History,<br/>retry queue"]
   click T "../how-it-works/triggers.html" "Triggers"
@@ -228,7 +228,7 @@ Each box is a link to its page. **⤢ Enlarge** opens the diagram full screen.
 |---|---|
 | [Triggers](../how-it-works/triggers.md) | What starts a poster, and what each trigger checks first |
 | [The poster plan gate](../guide/poster-plans.md#which-plan-a-title-has) | Which plan a title has, and what each plan does |
-| [Making a Simposter design](../how-it-works/triggers.md#making-a-simposter-design) | Which preset, which art, what happens when art is missing |
+| [Making a Simposter design](../how-it-works/triggers.md#making-a-simposter-design) | Which design, which art, what happens when art is missing |
 | [MediUX paths](../guide/mediux.md#mediux-paths) | Auto pick, followed sets and boxsets |
 | [Retries, upgrades and changes](../how-it-works/triggers.md#retries-upgrades-and-changes) | The retry queue, upgraded files, posters changed on the server |
 | [What's never touched](../guide/poster-plans.md#whats-never-touched) | Collections, hand-made posters and other things left alone |

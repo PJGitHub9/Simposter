@@ -303,7 +303,7 @@ def api_save(req: SaveRequest):
             # Use season_options when rendering a season
             if is_season and isinstance(preset.get("season_options"), dict):
                 preset_season_opts = preset.get("season_options", {})
-                logger.info("[SAVE] Using season_options for preset '%s' (season_text='%s')", req.preset_id, st)
+                logger.info("[SAVE] Using season_options for design '%s' (season_text='%s')", req.preset_id, st)
                 # Merge preset season options with request options (request options take precedence)
                 merged_options = {**preset_season_opts, **render_options}
                 render_options = merged_options

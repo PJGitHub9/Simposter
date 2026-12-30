@@ -107,7 +107,7 @@ const FADES: PresetField[] = [
 const fallbackActions = (continueLabel: string) => [
   { value: 'continue', label: continueLabel },
   { value: 'skip', label: 'Skip (no poster is made)' },
-  { value: 'template', label: 'Use a different preset' },
+  { value: 'template', label: 'Use a different design' },
 ]
 const isTemplate = (key: string) => (v: ValueOf) => v(key) === 'template'
 
@@ -126,10 +126,10 @@ const FALLBACK: PresetField[] = [
     ],
   },
   { key: 'fallbackPosterAction', label: 'If the preferred poster isn’t found', group: 'fallback', section: 'Poster', type: 'select', seriesOnly: true, default: 'continue', options: fallbackActions('Use the first available poster') },
-  { key: 'fallbackPosterPreset', label: 'Fallback preset', group: 'fallback', section: 'Poster', type: 'preset', seriesOnly: true, showIf: isTemplate('fallbackPosterAction') },
+  { key: 'fallbackPosterPreset', label: 'Fallback design', group: 'fallback', section: 'Poster', type: 'preset', seriesOnly: true, showIf: isTemplate('fallbackPosterAction') },
   { key: 'fallbackLogoAction', label: 'If the preferred logo isn’t found', group: 'fallback', section: 'Logo', type: 'select', seriesOnly: true, default: 'continue', options: fallbackActions('Render without a logo') },
-  { key: 'fallbackLogoPreset', label: 'Fallback preset', group: 'fallback', section: 'Logo', type: 'preset', seriesOnly: true, showIf: isTemplate('fallbackLogoAction') },
-  { key: 'fallbackKeepOverlays', label: 'Use current overlays on fallback poster', group: 'fallback', section: 'Overlays', type: 'bool', seriesOnly: true, default: 'true', help: 'Off: the fallback poster gets only the fallback preset’s own overlays', showIf: (v) => v('fallbackPosterAction') === 'template' || v('fallbackLogoAction') === 'template' },
+  { key: 'fallbackLogoPreset', label: 'Fallback design', group: 'fallback', section: 'Logo', type: 'preset', seriesOnly: true, showIf: isTemplate('fallbackLogoAction') },
+  { key: 'fallbackKeepOverlays', label: 'Use current overlays on fallback poster', group: 'fallback', section: 'Overlays', type: 'bool', seriesOnly: true, default: 'true', help: 'Off: the fallback poster gets only the fallback design’s own overlays', showIf: (v) => v('fallbackPosterAction') === 'template' || v('fallbackLogoAction') === 'template' },
 ]
 
 export const UNIFORMLOGO_FIELDS: PresetField[] = [
@@ -243,10 +243,10 @@ const THUMB_FIELDS: PresetField[] = [
     options: [
       { value: 'continue', label: 'Use the first available backdrop' },
       { value: 'skip', label: 'Skip (no thumb art is made)' },
-      { value: 'template', label: 'Use a different thumb art preset' },
+      { value: 'template', label: 'Use a different thumb art design' },
     ],
   },
-  { key: 'fallbackBackdropPreset', label: 'Fallback preset', group: 'fallback', section: 'Backdrop', type: 'preset', seriesOnly: true, showIf: isTemplate('fallbackBackdropAction') },
+  { key: 'fallbackBackdropPreset', label: 'Fallback design', group: 'fallback', section: 'Backdrop', type: 'preset', seriesOnly: true, showIf: isTemplate('fallbackBackdropAction') },
 ]
 
 // Second text box (v1.9.169, title cards only): its own text and look, e.g. the
@@ -313,7 +313,7 @@ const BACKDROP_FIELDS: PresetField[] = THUMB_FIELDS.map(f => {
   if (f.key === 'fallbackBackdropAction') {
     return {
       ...f, options: (f.options || []).map(o => o.value === 'skip' ? { ...o, label: 'Skip (no backdrop is sent)' }
-        : o.value === 'template' ? { ...o, label: 'Use a different backdrop preset' } : o),
+        : o.value === 'template' ? { ...o, label: 'Use a different backdrop design' } : o),
     }
   }
   return f

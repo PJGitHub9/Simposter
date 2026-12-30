@@ -52,7 +52,7 @@ def _inspect(path: Path) -> Dict[str, Any]:
             return {"ok": False, "error": "The file is damaged (SQLite quick check failed)", "version": ""}
         tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         if not {"settings", "presets"} <= tables:
-            return {"ok": False, "error": "This isn't a Simposter database (no settings or presets)", "version": ""}
+            return {"ok": False, "error": "This isn't a Simposter database (no settings or designs)", "version": ""}
         row = conn.execute("SELECT value FROM settings WHERE key = 'app.version'").fetchone()
         return {"ok": True, "error": "", "version": str(row[0]) if row and row[0] else ""}
     except sqlite3.Error as e:

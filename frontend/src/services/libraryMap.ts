@@ -48,7 +48,7 @@ export function buildMap(group: LibraryGroup, plan: ArtPlan, rules: PosterModeRu
   // MediUX "Until then" of the library (design_preset.mediux_fallback).
   const libWaiting = plan.poster.waiting === 'design'
     ? `Make it with ${nameOf(posterPresets, plan.poster.waitingPresetId || plan.poster.presetId,
-      plan.poster.waitingTemplateId || plan.poster.templateId) || 'the design preset'}`
+      plan.poster.waitingTemplateId || plan.poster.templateId) || 'the design'}`
     : "Keep the server's"
   // Title card preset: the library's design preset for cards, or MediUX's "Until then".
   const cardPreset = libMediux || plan.titlecard.source === 'mediux'
@@ -76,7 +76,7 @@ export function buildMap(group: LibraryGroup, plan: ArtPlan, rules: PosterModeRu
       const rp = pr?.presetId ? nameOf(posterPresets, pr.presetId, pr.templateId) : ''
       poster = rp ? { text: `Simposter design: ${rp}`, from: 'rule' }
         : designName ? { text: `Simposter design: ${designName}`, from: 'library' }
-        : { text: 'Simposter design, but no design preset is set', from: 'warn' }
+        : { text: 'Simposter design, but no design is set', from: 'warn' }
     } else if (mediux) {
       poster = { text: mode === 'mediux_overlay' ? 'Top MediUX creator + overlays' : 'Top MediUX creator', from: pr ? 'rule' : 'library' }
     } else {
@@ -90,7 +90,7 @@ export function buildMap(group: LibraryGroup, plan: ArtPlan, rules: PosterModeRu
       const w = pieces.poster
       if (w?.waiting === 'server') until = { text: "Keep the server's", from: 'rule' }
       else if (w?.waiting === 'design') {
-        until = { text: `Make it with ${nameOf(posterPresets, w.presetId, w.templateId) || designName || 'the design preset'}`, from: 'rule' }
+        until = { text: `Make it with ${nameOf(posterPresets, w.presetId, w.templateId) || designName || 'the design'}`, from: 'rule' }
       } else until = { text: libWaiting, from: 'library' }
     }
 
@@ -108,7 +108,7 @@ export function buildMap(group: LibraryGroup, plan: ArtPlan, rules: PosterModeRu
       else {
         const n = nameOf(posterPresets, s.presetId, s.templateId) || (mode === 'full' && pr?.presetId
           ? nameOf(posterPresets, pr.presetId, pr.templateId) : designName)
-        season = n ? { text: `Simposter design: ${n}`, from } : { text: 'Like the poster (no preset to draw with)', from: 'warn' }
+        season = n ? { text: `Simposter design: ${n}`, from } : { text: 'Like the poster (no design to draw with)', from: 'warn' }
       }
       if (season.from !== 'off' && !posterAuto) season = { ...season, note: 'Sent with the poster, whose Auto-send is off' }
     }
@@ -130,7 +130,7 @@ export function buildMap(group: LibraryGroup, plan: ArtPlan, rules: PosterModeRu
 
     // Thumb art
     let thumb: Cell
-    const thumbName = (id?: string | null) => (id ? nameOf(thumbPresets, id) : 'poster preset at 16:9')
+    const thumbName = (id?: string | null) => (id ? nameOf(thumbPresets, id) : 'poster design at 16:9')
     if (pieces.thumb?.send && pieces.thumb.source === 'mediux') {
       thumb = { text: "MediUX creators (Jellyfin and Emby); until then the library's choice", from: 'rule' }
     } else if (pieces.thumb?.send === false && pieces.thumb.overlayPresetId) {
@@ -184,7 +184,7 @@ export function buildMap(group: LibraryGroup, plan: ArtPlan, rules: PosterModeRu
         const on = rc?.send === true || (sameSide ? !!plan.titlecard.auto && plan.titlecard.source === 'design' : !!group.autoSendTitleCards)
         cards = !on ? off()
           : pName ? { text: `Simposter design: ${pName}`, from }
-          : { text: 'On, but no title card preset is set', from: 'warn' }
+          : { text: 'On, but no title card design is set', from: 'warn' }
         if (!sameSide && rc?.send === undefined && rule) cards.note = "Change it in this rule's Other pieces"
       } else cards = off()
     }

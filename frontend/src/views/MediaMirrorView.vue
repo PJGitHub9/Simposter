@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { confirmDialog } from '@/composables/useConfirm'
+import { useNotification } from '@/composables/useNotification'
 import { ref, computed, onMounted, watch, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { getApiBase } from '@/services/apiBase'
@@ -467,6 +469,7 @@ function sendResultLabel(status: string): string {
   return '✗ Error'
 }
 
+const { error: notifyError } = useNotification()
 async function sendItem(entry: MirrorMappingEntry, mediaTypeOverride?: string) {
   const key = entry.source_rating_key
   if (!key) return
@@ -491,8 +494,7 @@ async function sendItem(entry: MirrorMappingEntry, mediaTypeOverride?: string) {
     } else {
       const data = await res.json().catch(() => ({}))
       sendResults.value = { ...sendResults.value, [key]: 'error' }
-      saveMessage.value = data.detail || 'Could not send this item.'
-      setTimeout(() => { saveMessage.value = '' }, 4000)
+      notifyError(/missing a source/.test(data.detail || '') ? 'Save the configuration first, then send.' : data.detail || 'Could not send this item.')
     }
   } catch {
     sendResults.value = { ...sendResults.value, [key]: 'error' }
@@ -533,6 +535,9 @@ async function pollRunStatus() {
 const forceRecopy = ref(false)
 
 async function runNow() {
+  const ok = await confirmDialog({ title: 'Copy the artwork now?',
+    message: 'The artwork types ticked here replace what the target servers have for each matched title, using the saved configuration.', confirmLabel: 'Copy' })
+  if (!ok) return
   starting.value = true
   try {
     const res = await fetch(`${apiBase}/api/media-mirror/run`, {

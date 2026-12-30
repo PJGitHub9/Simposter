@@ -388,7 +388,7 @@ def _render_and_save_poster(
     synced: List[Dict[str, str]] = []
     if skip_send_not_ideal:
         _report_unreported(server_report, _requested_servers(req), "not_sent",
-                           "held back until the render meets the preset")
+                           "held back until the render meets the design")
     if skip_send_not_ideal and not _creator_blocked:
         logger.info("[BATCH] Skipping Plex upload for %s — still needs_retry and send_only_if_ideal is set", display_title)
     elif req.send_to_plex or do_multiserver_send:
@@ -644,6 +644,8 @@ def _render_and_save_poster(
     except Exception as logo_cache_err:
         logger.debug("[BATCH] Failed to cache logo_url for %s [%s]: %s", rating_key, display_title, logo_cache_err)
 
+    batch_runs.record_upload_failures(server_report, rating_key, req.library_id, display_title, year,
+                                      template_id, preset_id, source)
     logger.info("[BATCH] '%s' done in %.1fs (rating_key=%s)", display_title, time.time() - _render_start, rating_key)
 
     result = {

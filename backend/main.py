@@ -39,6 +39,8 @@ async def startup_event():
     from .first_run import recover
     recover()
     init_scheduler()
+    from .api.media_server import resume_initial_scans
+    resume_initial_scans()
     # Pre-warm simposter asset cache so the first render doesn't block on a
     # synchronous GitHub HTTP fetch.
     import threading

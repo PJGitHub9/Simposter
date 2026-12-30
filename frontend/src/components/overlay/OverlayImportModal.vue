@@ -113,7 +113,7 @@ async function runImport() {
               Images: {{ result.images_saved }} saved, {{ result.images_reused }} already here<template v-if="result.images_missing">, {{ result.images_missing }} missing from the file</template>.
               <template v-if="result.fonts_saved">Fonts saved: {{ result.fonts_saved }}.</template>
             </div>
-            <div class="hint">Tick it in a preset (poster editor → Extras → Overlays) to use it.</div>
+            <div class="hint">Tick it in a design (poster editor → Extras → Overlays) to use it.</div>
           </div>
           <div class="oim-foot">
             <button class="btn" @click="emit('close')">{{ result ? 'Done' : 'Cancel' }}</button>

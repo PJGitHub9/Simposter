@@ -50,7 +50,8 @@ export function afterBatchRun(
 // v2.1.12: Batch Edit showed a ticked Plex box on a Jellyfin-only server.
 // Plex is a place to send only when this library's group has a Plex library,
 // or, with no group, when the page is browsing Plex itself.
-export function plexIsSendTarget(groupServerIds: string[] | null | undefined, currentServer: string): boolean {
+export function plexIsSendTarget(groupServerIds: string[] | null | undefined, currentServer: string, plexSetUp = true): boolean {
+  if (!plexSetUp) return false
   if (groupServerIds && groupServerIds.length) return groupServerIds.includes('plex-1')
   return (currentServer || 'plex-1') === 'plex-1'
 }

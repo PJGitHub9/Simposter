@@ -22,12 +22,12 @@
       },
       "r-design": {
         "r": "Simposter design",
-        "d": "In Settings → Libraries → Edit → Artwork, set the Poster box to Simposter design and pick a preset. Turn on Auto-send so new titles get one as soon as Radarr or Sonarr imports them.",
-        "links": [["The Poster box", "guide/poster-plans.md#the-boxes"], ["Presets", "guide/presets.md"], ["Your first poster", "getting-started/setup-wizard.md#your-first-poster"]]
+        "d": "In Settings → Libraries → Edit → Artwork, set the Poster box to Simposter design and pick a design. Turn on Auto-send so new titles get one as soon as Radarr or Sonarr imports them.",
+        "links": [["The Poster box", "guide/poster-plans.md#the-boxes"], ["Designs", "guide/presets.md"], ["Your first poster", "getting-started/setup-wizard.md#your-first-poster"]]
       },
       "r-overlays": {
         "r": "Server's poster + overlays",
-        "d": "Simposter never replaces the poster. It draws only a preset's overlays on the poster the other app chose, and sends that: no logo, text or effects of its own.",
+        "d": "Simposter never replaces the poster. It draws only a design's overlays on the poster the other app chose, and sends that: no logo, text or effects of its own.",
         "links": [["Posters from another app", "guide/poster-plans.md#posters-from-another-app"], ["How Server's poster + overlays works", "guide/poster-plans.md#how-server-poster--overlays-works"]]
       },
       "r-keep": {
@@ -37,12 +37,12 @@
       },
       "r-mediux": {
         "r": "MediUX",
-        "d": "Rank up to 5 creators in Settings → Sources. Each piece comes from the highest-ranked creator that has it, and moves up when a better-ranked one posts it. If missing says what a title gets while none of them has it: keep the server's poster, or make it with a preset.",
+        "d": "Rank up to 5 creators in Settings → Sources. Each piece comes from the highest-ranked creator that has it, and moves up when a better-ranked one posts it. If missing says what a title gets while none of them has it: keep the server's poster, or make it with a design.",
         "links": [["MediUX", "guide/mediux.md"], ["Rank your creators", "guide/mediux.md#turn-it-on-and-rank-your-creators"], ["MediUX paths", "guide/mediux.md#mediux-paths"]]
       },
       "r-rules": {
         "r": "A library default plus poster plan rules",
-        "d": "Pick the plan most titles get as the library default, then add rules for the rest: a Plex label or a Radarr/Sonarr tag gets its own plan, preset or other pieces. A plan you set by hand on a title beats every rule.",
+        "d": "Pick the plan most titles get as the library default, then add rules for the rest: a Plex label or a Radarr/Sonarr tag gets its own plan, design or other pieces. A plan you set by hand on a title beats every rule.",
         "links": [["Rules", "guide/poster-plans.md#rules"], ["When several rules match", "guide/poster-plans.md#when-several-rules-match-a-title"], ["Which plan a title has", "guide/poster-plans.md#which-plan-a-title-has"]]
       }
     }
@@ -76,7 +76,7 @@
       },
       "r-arr": {
         "r": "A Radarr or Sonarr webhook for the library",
-        "d": "One webhook per library, added by the setup wizard or in Settings → Media Servers. Radarr or Sonarr calls it on import and upgrade, and the title gets its library's design preset a moment later. Turn on Auto-send in the library's artwork plan.",
+        "d": "One webhook per library, added by the setup wizard or in Settings → Media Servers. Radarr or Sonarr calls it on import and upgrade, and the title gets its library's design a moment later. Turn on Auto-send in the library's artwork plan.",
         "links": [["Webhooks", "automation/webhooks.md"], ["One webhook for each library", "automation/webhooks.md#one-webhook-for-each-library"], ["What a webhook checks", "how-it-works/triggers.md#radarr-and-sonarr-webhooks"]]
       },
       "r-tautulli": {
@@ -91,7 +91,7 @@
       },
       "r-batch": {
         "r": "Batch Edit",
-        "d": "Tick the titles (or the whole library), pick a preset and send. Titles kept as the server's poster or from MediUX are skipped unless you tick Include titles kept as the server's poster or from MediUX.",
+        "d": "Tick the titles (or the whole library), pick a design and send. Titles kept as the server's poster or from MediUX are skipped unless you tick Include titles kept as the server's poster or from MediUX.",
         "links": [["Batch Edit", "guide/batch-edit.md"], ["Quick start", "guide/batch-edit.md#quick-start-the-whole-library-in-one-look"], ["Batch Edit and poster plans", "how-it-works/triggers.md#batch-edit"]]
       },
       "r-editor": {
@@ -125,32 +125,32 @@
       },
       "r-poster": {
         "r": "Poster",
-        "d": "Drawn from a poster preset, with overlays if the preset has them. Every server gets it.",
-        "links": [["Poster editor", "guide/poster-editor.md"], ["Presets", "guide/presets.md"]]
+        "d": "Drawn from a poster design, with overlays if the design has them. Every server gets it.",
+        "links": [["Poster editor", "guide/poster-editor.md"], ["Designs", "guide/presets.md"]]
       },
       "r-season": {
         "r": "Season posters",
-        "d": "Each season has its own poster and preview in the editor. By default they follow the show poster's choice; the library's Season posters box can give them their own preset or keep the server's.",
+        "d": "Each season has its own poster and preview in the editor. By default they follow the show poster's choice; the library's Season posters box can give them their own design or keep the server's.",
         "links": [["TV shows and seasons", "guide/poster-editor.md#tv-shows-and-seasons"], ["The boxes", "guide/poster-plans.md#the-boxes"]]
       },
       "r-card": {
         "r": "Title cards",
-        "d": "The episode image: Plex's episode thumbnail, Jellyfin and Emby's main image, Silo's still. Make them with a title card preset, follow a MediUX set, or put overlays on the server's own cards.",
+        "d": "The episode image: Plex's episode thumbnail, Jellyfin and Emby's main image, Silo's still. Make them with a title card design, follow a MediUX set, or put overlays on the server's own cards.",
         "links": [["Title cards", "guide/title-cards.md"], ["Overlays on title cards", "overlays/other-artwork.md#overlays-on-title-cards"]]
       },
       "r-backdrop": {
         "r": "Backdrop",
-        "d": "Sent as it is, from TMDb, MediUX or the server, so it has no preset. Auto-send can give each new title one.",
+        "d": "Sent as it is, from TMDb, MediUX or the server, so it has no design. Auto-send can give each new title one.",
         "links": [["Logos, backdrops and thumb art", "guide/artwork.md"]]
       },
       "r-thumb": {
         "r": "Thumb art",
-        "d": "Jellyfin and Emby only, made with a thumb art preset (or a poster preset fitted to 16:9). Silo has no thumb art, but can take it as its backdrop.",
-        "links": [["Thumb art presets", "guide/presets.md#thumb-art-presets"], ["Silo", "servers/index.md#silo"]]
+        "d": "Jellyfin and Emby only, made with a thumb art design (or a poster design fitted to 16:9). Silo has no thumb art, but can take it as its backdrop.",
+        "links": [["Thumb art designs", "guide/presets.md#thumb-art-designs"], ["Silo", "servers/index.md#silo"]]
       },
       "r-square": {
         "r": "Square art",
-        "d": "Plex only: a 1:1 version of the poster, made with a poster preset.",
+        "d": "Plex only: a 1:1 version of the poster, made with a poster design.",
         "links": [["The artwork types", "guide/artwork.md#the-artwork-types"]]
       },
       "r-logo": {
@@ -160,7 +160,7 @@
       },
       "r-collection": {
         "r": "Collection poster",
-        "d": "Plex collections come in two types: Kometa (its own presets) and Simposter (your poster presets). Collections never get overlays, and no automatic path changes them.",
+        "d": "Plex collections come in two types: Kometa (its own designs) and Simposter (your poster designs). Collections never get overlays, and no automatic path changes them.",
         "links": [["Collections", "guide/artwork.md#collections"], ["Pick a collection type", "guide/artwork.md#pick-a-collection-type"]]
       }
     }
@@ -181,23 +181,23 @@
         ]
       },
       "r-preset": {
-        "r": "Tick the overlay in the preset",
-        "d": "An overlay does nothing until a preset uses it: tick it in the poster editor (Extras → Overlays) or on the Presets page, then save the preset. Starter overlays are the quickest start.",
+        "r": "Tick the overlay in the design",
+        "d": "An overlay does nothing until a design uses it: tick it in the poster editor (Extras → Overlays) or on the Designs page, then save the design. Starter overlays are the quickest start.",
         "links": [["How overlays fit in", "overlays/index.md#how-overlays-fit-in"], ["Starter overlay gallery", "overlays/index.md#starter-overlay-gallery"]]
       },
       "r-server": {
         "r": "Server's poster + overlays",
-        "d": "Set the titles' poster plan to Server's poster + overlays (by hand, in Batch Edit, or with a label or tag rule). Simposter draws only the preset's overlays on the other app's poster.",
+        "d": "Set the titles' poster plan to Server's poster + overlays (by hand, in Batch Edit, or with a label or tag rule). Simposter draws only the design's overlays on the other app's poster.",
         "links": [["Posters from another app", "guide/poster-plans.md#posters-from-another-app"]]
       },
       "r-cards": {
         "r": "Title card overlays",
-        "d": "Title card overlays are their own kind, placed for the 16:9 card. A title card preset draws them on its own cards, or on the server's cards.",
+        "d": "Title card overlays are their own kind, placed for the 16:9 card. A title card design draws them on its own cards, or on the server's cards.",
         "links": [["Overlays on title cards", "overlays/other-artwork.md#overlays-on-title-cards"]]
       },
       "r-thumb": {
         "r": "Overlays on thumb art",
-        "d": "Thumb art presets can carry overlays too, and a library can draw them on the server's own thumb art.",
+        "d": "Thumb art designs can carry overlays too, and a library can draw them on the server's own thumb art.",
         "links": [["Overlays on thumb art", "overlays/other-artwork.md#overlays-on-thumb-art"]]
       },
       "r-refresh": {
@@ -223,7 +223,7 @@
           {"t": "A title should have overlays, but has none", "go": "q-noov"},
           {"t": "A title has the wrong poster plan", "go": "r-wrongplan"},
           {"t": "A poster went out with the fallback look", "go": "r-fallback"},
-          {"t": "A title got two posters, or the wrong preset", "go": "r-double"},
+          {"t": "A title got two posters, or the wrong design", "go": "r-double"},
           {"t": "A scan found new titles but made no posters", "go": "r-scan"},
           {"t": "My poster was replaced by another app", "go": "r-kometa"},
           {"t": "Simposter can't reach my media server", "go": "r-connect"},
@@ -243,7 +243,7 @@
         "a": [
           {"t": "A [MODE] line: Don't touch, or Server's poster + overlays", "go": "r-plan"},
           {"t": "It couldn't find the title, or had nowhere to look", "go": "r-notfound"},
-          {"t": "Something about a preset, or nothing at all", "go": "r-preset"}
+          {"t": "Something about a design, or nothing at all", "go": "r-preset"}
         ]
       },
       "r-unreached": {
@@ -267,12 +267,12 @@
       },
       "r-noov-waiting": {
         "r": "None of your ranked creators has this poster yet",
-        "d": "The title keeps what If missing says until a creator posts it. Set If missing to a Simposter design preset to get a poster with overlays meanwhile.",
+        "d": "The title keeps what If missing says until a creator posts it. Set If missing to a Simposter design to get a poster with overlays meanwhile.",
         "links": [["The plan box", "guide/poster-plans.md#the-plan-box"]]
       },
       "r-noov-fix": {
         "r": "The overlays weren't drawn on this poster",
-        "d": "Press Fix to send the title again with the overlays its plan wants. If it says no preset with overlays, first pick one in the Overlays box of the title's plan, its rule or the library, then press Fix.",
+        "d": "Press Fix to send the title again with the overlays its plan wants. If it says no design with overlays, first pick one in the Overlays box of the title's plan, its rule or the library, then press Fix.",
         "links": [["A title that should have overlays but doesn't", "guide/poster-plans.md#missing-overlays"], ["The plan box", "guide/poster-plans.md#the-plan-box"]]
       },
       "r-noov-plan": {
@@ -296,19 +296,19 @@
         "links": [["Radarr and Sonarr webhooks", "how-it-works/triggers.md#radarr-and-sonarr-webhooks"], ["Library groups", "servers/index.md#library-groups"]]
       },
       "r-preset": {
-        "r": "Check the library's design preset",
-        "d": "A library with no design preset has nothing to draw with, and Settings → Libraries marks it. Give the library's Poster box a preset and turn on Auto-send.",
+        "r": "Check the library's design",
+        "d": "A library with no design has nothing to draw with, and Settings → Libraries marks it. Give the library's Poster box a design and turn on Auto-send.",
         "links": [["The boxes", "guide/poster-plans.md#the-boxes"], ["Troubleshooting", "reference/troubleshooting.md#automatic-posters"]]
       },
       "r-fallback": {
-        "r": "The preset couldn't be met yet",
+        "r": "The design couldn't be met yet",
         "d": "No textless poster, or no logo anywhere. The title stays in the retry queue and gets the intended look once the artwork appears.",
         "links": [["Retry queue", "guide/history.md#retry-queue"], ["How a poster and logo are picked", "guide/presets.md#how-a-poster-and-logo-are-picked"]]
       },
       "r-double": {
         "r": "Two webhooks for the same library",
-        "d": "An older webhook (from before v1.9.140, or with a preset in its address) and a per-library webhook may both be in Radarr or Sonarr. Remove the older one in Settings → Media Servers. A matching Simposter design rule's preset always wins over the library's.",
-        "links": [["Older webhooks", "automation/webhooks.md#older-webhooks"], ["Which preset draws a title", "automation/webhooks.md#which-preset-draws-a-title"]]
+        "d": "An older webhook (from before v1.9.140, or with a design in its address) and a per-library webhook may both be in Radarr or Sonarr. Remove the older one in Settings → Media Servers. A matching Simposter design rule's design always wins over the library's.",
+        "links": [["Older webhooks", "automation/webhooks.md#older-webhooks"], ["Which design draws a title", "automation/webhooks.md#which-design-draws-a-title"]]
       },
       "r-scan": {
         "r": "Turn on scans for new titles",

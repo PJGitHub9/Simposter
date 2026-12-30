@@ -1,5 +1,34 @@
 # Changelog
 
+## v2.3.0-beta.3 (2026-12-30)
+
+### Changed
+- **"Preset" is now "design"** in the app, API messages, notifications and docs. It covers posters, title cards, thumb art, backdrops and collections. Nothing saved changes: design names, webhook addresses, the Poster API's `preset=` and the API's field names are the same. "Library group" stays, since one group can hold several libraries.
+- **Batch Edit** asks before it sends, says when a title reached no server, and lists the titles that were done when a restart cuts a run off.
+- **The designer** opens with the design in the title's poster plan.
+- **Run now on Library sync** (System, Tasks) runs the scheduled sync on the server, so closing the page doesn't end it. Tasks also opens with no media server set up.
+- A failed send from the designer or Batch Edit is in Activity with its reason.
+- **Preview and send** sends several titles at once (Settings' Concurrent renders, at most 4) instead of one by one.
+- **MediUX sets from more than one creator**: with a poster from one creator and title cards from another, opening a creator's set no longer ticks the pieces that follow the other one, and the tab lists what follows whom. The Title cards tab has the same set list.
+- Media Mirror's Run Now asks first, and "Used by" on Designs includes Plex libraries.
+
+### Added
+- **No TMDb key**: Home, System and every send dialog say that designs are then drawn on the poster the server has now. Nothing said so before.
+- **Overlays being drawn after a plan change** show in the activity list, with Stop.
+- **Silo's shared images**: Silo keeps one poster per title for all its libraries. The title page and the send preview name the other libraries a send changes.
+
+### Fixed
+- **Jellyfin and Emby: every image upload failed** ("cannot access local variable 'time'"), since v2.2.0-beta.32 (`tests/test_uploads_reach_the_server.py`).
+- **"Send by plan now" and Preview and send said "Sent" when nothing or only a part had arrived.** They now name the servers that got the poster and those that didn't, with the reason (`backend/send_outcome.py`). When Plex can't be reached, the other servers still get theirs.
+- History shows a manual send as Manual for every server, not Webhook for the ones after Plex.
+- Sorting or paging a Jellyfin, Emby or Silo library no longer switches it to Plex, and an address without the server fills it in.
+- First library scans carry on after a restart. Reloading during setup keeps your choices, and setup can go on without waiting for the artwork backup.
+- A collection's Kometa design starts with the collection's name, not "COLLECTION NAME".
+- Send and Save to Disk with no image picked say so instead of doing nothing.
+- The backup box no longer covers the title page's buttons, and can be hidden.
+- Phone: the designer's Save to Disk and Add to Retry Queue labels are readable.
+- Messages name the Settings sections as they are now. Plex-only wording and options are hidden without Plex.
+
 ## v2.3.0-beta.2 (2026-12-30)
 
 The v2.3 redesign: every page is rebuilt around a shorter menu. The backend only gains read-only endpoints; nothing that decides what is sent has changed, and `tests/test_update_sends_nothing.py` checks that the first overlay check after updating from v2.2.0-beta.33 re-sends nothing.

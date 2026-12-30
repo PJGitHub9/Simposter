@@ -223,7 +223,7 @@ def _presets(plan: Dict[str, Any], server_id: str, library_id: Optional[str], me
                 ov = dict(ov, preset_name=overlay_only.preset_name(ov.get("template_id") or "uniformlogo",
                                                                    ov["preset_id"]))
     except Exception as e:
-        logger.debug("[PLAN] Overlay preset lookup failed: %s", e)
+        logger.debug("[PLAN] Overlay design lookup failed: %s", e)
     plan["overlay_preset"] = ov or None
 
 
@@ -324,13 +324,25 @@ def reconcile(server_id: str, rating_key: str, library_id: Optional[str], is_tv:
                 "reason": res.get("reason") or ""}
     preset = plan.get("design_preset")
     if not preset:
-        return {"action": "design", "status": "skipped", "reason": "this library has no auto-generate preset"}
+        return {"action": "design", "status": "skipped", "reason": "this library has no auto-generate design"}
     from .api.webhooks import process_webhook_poster_generation
-    process_webhook_poster_generation(rating_key=str(rating_key), template_id=preset["template_id"] or "uniformlogo",
-                                      preset_id=preset["preset_id"], auto_send=True, auto_labels=[],
-                                      library_id=lib, is_tv=is_tv, server_id=server_id, source="manual",
-                                      mode_checked=True)
-    return {"action": "design", "status": "done", "reason": ""}
+    from . import send_outcome
+    with send_outcome.collect() as sent:
+        process_webhook_poster_generation(rating_key=str(rating_key), template_id=preset["template_id"] or "uniformlogo",
+                                          preset_id=preset["preset_id"], auto_send=True, auto_labels=[],
+                                          library_id=lib, is_tv=is_tv, server_id=server_id, source="manual",
+                                          mode_checked=True)
+        # The other servers get theirs from Plex's render, so when Plex fails they
+        # were never tried. Render for each of them instead.
+        key = str(plan.get("item_key") or "")
+        if server_id == "plex-1" and sent and not any(e["ok"] or e["server_id"] != "plex-1" for e in sent) and ":" in key:
+            from .api.webhooks import _process_webhook_poster_generation as poster_only
+            from .poster_mode import _member_copies
+            for sid, rk, _tmdb, copy_lib in _member_copies(plan["group_id"], media_type, *key.split(":", 1)):
+                if sid != "plex-1":
+                    poster_only(rk, preset["template_id"] or "uniformlogo", preset["preset_id"], True, [], copy_lib,
+                                is_tv=is_tv, server_id=sid, source="manual", mode_checked=True)
+    return {"action": "design", **send_outcome.summary(sent)}
 
 
 # --- Per-title "If it changes on the server" (v1.9.38) ------------------------------
@@ -409,10 +421,10 @@ def put_back(server_id: str, rating_key: str, plan: Dict[str, Any]) -> bool:
 # --- What the plan is doing right now (v1.9.43) ----------------------------------
 
 _RETRY_WHY = {
-    "poster_fallback": "no poster the preset accepts, for example no textless one",
-    "logo_fallback": "no logo the preset accepts",
+    "poster_fallback": "no poster the design accepts, for example no textless one",
+    "logo_fallback": "no logo the design accepts",
     "no_logo": "no logo",
-    "no_logo_and_poster_fallback": "no poster the preset accepts and no logo",
+    "no_logo_and_poster_fallback": "no poster the design accepts and no logo",
     "manual_textless_pending": "no textless poster",
     "no_poster": "no poster art on TMDb or Fanart yet",
 }
@@ -436,7 +448,7 @@ def _now(plan: Dict[str, Any], rating_key: str, group_id: str, media_type: str,
             r = dict(r)
             from . import overlay_only
             name = overlay_only.preset_name(r.get("template_id") or "uniformlogo", r.get("preset_id") or "") \
-                if r.get("preset_id") else "The preset"
+                if r.get("preset_id") else "The design"
             parts = []
             why = _RETRY_WHY.get(r.get("reason") or "")
             if why:
@@ -457,7 +469,7 @@ def _now(plan: Dict[str, Any], rating_key: str, group_id: str, media_type: str,
                                  "AND item_key=? AND season_index=-1", (group_id, media_type, ikey)).fetchone()
             src = r[0] if r else None
             if src == "template":
-                preset = (plan.get("design_preset") or {}).get("preset_name") or "the library's auto-generate preset"
+                preset = (plan.get("design_preset") or {}).get("preset_name") or "the library's auto-generate design"
                 return {"kind": "mediux_fallback",
                         "text": f"None of your ranked MediUX creators has this yet, so {preset} was sent. "
                                 f"It switches to a ranked creator's poster when one posts."}
@@ -573,11 +585,11 @@ def why(plan: Dict[str, Any], server_id: str, rating_key: str) -> str:
             else:
                 from . import overlay_only
                 drawn = overlay_only.has_drawn(server_id, rating_key)
-                name = ov or "no preset"
+                name = ov or "no design"
                 parts.append(f"keeps the server's poster and adds overlays from {name}.")
                 if not drawn:
                     parts.append("Overlays aren't drawn on it yet." if ov
-                                 else "No overlays can be drawn until a design preset is picked in Settings, Libraries.")
+                                 else "No overlays can be drawn until a design is picked in Settings, Libraries.")
         elif poster == "mediux":
             from . import mediux_client
             if not mediux_client.is_enabled():
@@ -589,7 +601,7 @@ def why(plan: Dict[str, Any], server_id: str, rating_key: str) -> str:
                 parts.append("the poster comes from your highest-ranked MediUX creator who has it"
                              + (f", else {design}" if design else ", else the server's poster is kept")
                              + (f", with overlays from {ov}." if overlays and ov else
-                                (", with overlays (no preset with overlays found)." if overlays else ".")))
+                                (", with overlays (no design with overlays found)." if overlays else ".")))
                 now = plan.get("now") or {}
                 if now.get("text"):
                     parts.append(now["text"])
@@ -695,7 +707,7 @@ def choose_overlays(server_id: str, rating_key: str, library_id: Optional[str], 
                                            preset_id, source, include_series=True, include_seasons=is_tv,
                                            tmdb_id=tmdb, tvdb_id=tvdb)
         ok = sum(1 for r in res.get("results", []) if r.get("status") == "ok")
-        logger.info("[PLAN] %s: overlays from preset %s drawn on %d copy(ies)", plan.get("item_key"), preset_id, ok)
+        logger.info("[PLAN] %s: overlays from design %s drawn on %d copy(ies)", plan.get("item_key"), preset_id, ok)
     import threading
     threading.Thread(target=run, daemon=True).start()
     return {"status": "queued", "reason": ""}

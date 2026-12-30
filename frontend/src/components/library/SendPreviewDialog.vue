@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { noTmdbKeyNote } from '@/composables/useHealth'
 // The preview before a bulk action: what will change, what stays, what is
 // skipped and why, and which servers it goes to. The preview comes from
 // POST /api/send-preview (read only). Send then uses the usual endpoints:
@@ -11,6 +12,7 @@ import UiButton from '@/components/ui/UiButton.vue'
 import { getApiBase } from '@/services/apiBase'
 import { MODE_LABELS, setPosterModes } from '@/services/posterModes'
 import { useNotification } from '@/composables/useNotification'
+import { useSettingsStore } from '@/stores/settings'
 import { MAX_SET, type PreviewRequest } from './useLibraryBrowser'
 
 const props = defineProps<{ request: PreviewRequest; groupId: string | null }>()
@@ -19,9 +21,10 @@ const emit = defineEmits<{ (e: 'close'): void; (e: 'done'): void }>()
 type Group = 'change' | 'check' | 'same' | 'skip'
 type Entry = { key: string; title: string; group: Group; reason: string; sends: boolean }
 type Call = Record<string, unknown>
-type Preview = { items: Entry[]; servers: { id: string; name: string }[]; calls: Call[]; keys: string[]; group_id: string | null; sends: boolean }
+type Preview = { items: Entry[]; servers: { id: string; name: string }[]; calls: Call[]; keys: string[]; group_id: string | null; sends: boolean; shared?: { name: string; titles: number }[] }
 
 const apiBase = getApiBase()
+const settings = useSettingsStore()
 const { success, error: notifyError } = useNotification()
 const dialog = ref<HTMLDialogElement | null>(null)
 const data = ref<Preview | null>(null)
@@ -95,6 +98,11 @@ async function load() {
       for (const s of part.servers) if (!out.servers.some(x => x.id === s.id)) out.servers.push(s)
       out.group_id = part.group_id
       out.sends = out.sends || part.sends
+      for (const s of part.shared || []) {
+        const had = (out.shared ||= []).find(x => x.name === s.name)
+        if (had) had.titles += s.titles
+        else out.shared.push({ ...s })
+      }
     }
     data.value = out
   } catch (e) {
@@ -110,16 +118,26 @@ async function send() {
   stop = false
   try {
     if (action.value === 'send') {
-      let failed = 0
       let n = 0
-      for (const call of d.calls) {
-        if (stop) break
-        progress.value = `Sending ${n + 1} of ${d.calls.length}`
-        try { await post('/api/poster-plan/apply', call) } catch (e) { failed++; console.error('[LIBRARY] send failed', call, e) }
-        n++
+      let sent = 0
+      const problems: string[] = []
+      const queue = [...d.calls]
+      progress.value = `Sending 1 of ${d.calls.length}`
+      const worker = async () => {
+        for (let call = queue.shift(); call && !stop; call = queue.shift()) {
+          try {
+            const res = await post<{ status: string; reason?: string }>('/api/poster-plan/apply', call)
+            if (res.status === 'failed' || res.status === 'partial' || res.status === 'skipped') problems.push(res.reason || 'the log has the details')
+            else sent++
+          } catch (e) { problems.push(e instanceof Error ? e.message : 'the log has the details'); console.error('[LIBRARY] send failed', call, e) }
+          n++
+          progress.value = `Sent ${n} of ${d.calls.length}`
+        }
       }
-      if (failed) notifyError(`${failed} of ${n} sends failed. History and the log have the details.`)
-      else success(stop ? `Stopped after ${n} of ${d.calls.length}` : `Started ${n} send${n === 1 ? '' : 's'}. History shows the results.`)
+      // As many at once as Settings allows for renders, like Batch Edit.
+      await Promise.all(Array.from({ length: Math.max(1, Math.min(4, settings.performance.value.concurrentRenders || 1)) }, worker))
+      if (problems.length) notifyError(`${problems.length} of ${n} didn't arrive everywhere. ${problems[0]}${problems.length > 1 ? '. Activity has the rest.' : ''}`)
+      else success(stop ? `Stopped after ${n} of ${d.calls.length}` : `Sent ${sent} title${sent === 1 ? '' : 's'}`)
     } else if (action.value === 'fix-overlays') {
       const todo = wire(new Set(actionable.value.map(i => i.key)))
       let n = 0
@@ -178,6 +196,9 @@ onBeforeUnmount(() => { stop = true; dialog.value?.close() })
           <template v-if="data.sends && data.servers.length">Goes to: <b>{{ data.servers.map(s => s.name).join(', ') }}</b></template>
           <template v-else>Nothing is sent now.</template>
         </p>
+        <p v-if="noTmdbKeyNote()" class="pv-shared">{{ noTmdbKeyNote() }}</p>
+        <p v-if="data.shared?.length" class="pv-shared">Silo keeps one poster per title for all its libraries, so this also changes
+          {{ data.shared.map(s => `${s.titles} ${s.titles === 1 ? 'title' : 'titles'} in ${s.name}`).join(', ') }}.</p>
         <section v-for="s in sections" :key="s.group">
           <h3>{{ HEADINGS[s.group] }} ({{ s.count }})</h3>
           <div v-for="r in s.reasons" :key="r.reason" class="pv-reason">
@@ -211,6 +232,7 @@ h2 { margin: 0; font-size: var(--fs-title); }
 .pv-body { flex: 1; min-height: 0; overflow-y: auto; padding: var(--space-3) var(--space-5); display: flex; flex-direction: column; gap: var(--space-3); }
 .pv-body p { margin: 0; font-size: var(--fs-small); }
 .pv-muted { color: var(--text-secondary); font-size: var(--fs-small); }
+.pv-shared { padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: color-mix(in srgb, var(--warning) 14%, transparent); }
 .pv-error { color: var(--danger); }
 .pv-counts { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .pv-count { padding: 3px 10px; border-radius: 999px; background: var(--surface-soft); }

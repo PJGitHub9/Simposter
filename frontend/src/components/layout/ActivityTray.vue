@@ -13,10 +13,11 @@ const shown = computed(() => jobs.value)
 
 // Stop a running Batch Edit (the batch finishes the titles already started).
 const stopping = ref(false)
-async function stopBatch() {
-  if (stopping.value) return
+const STOP: Record<string, string> = { batch: '/api/batch-cancel', 'overlay-first-draw': '/api/activity/overlay-first-draw/stop' }
+async function stopJob(id: string) {
+  if (stopping.value || !STOP[id]) return
   stopping.value = true
-  try { await fetch(`${getApiBase()}/api/batch-cancel`, { method: 'POST' }) } catch { /* try again */ }
+  try { await fetch(`${getApiBase()}${STOP[id]}`, { method: 'POST' }) } catch { /* try again */ }
   setTimeout(() => { stopping.value = false }, 3000)
 }
 const runningJobs = computed(() => shown.value.filter(j => j.state === 'running'))
@@ -37,6 +38,7 @@ const pillText = computed(() => {
   if (!l) return ''
   if (l.state === 'running') return l.label
   if (l.state === 'done' && / failed$/.test(l.summary || '')) return `${l.label}: ${l.summary}`
+  if (l.state === 'done' && /^Stopped/.test(l.summary || '')) return `${l.label}: stopped`
   return l.state === 'error' ? `${l.label}: failed` : `${l.label}: done`
 })
 
@@ -88,7 +90,7 @@ watch(() => shown.value.filter(j => j.state !== 'running').map(j => `${j.id}:${j
                 <span :style="pct(j) != null ? { width: pct(j) + '%' } : undefined"></span>
               </div>
             </div>
-            <button v-if="j.id === 'batch' && j.state === 'running'" type="button" class="act-stop" :disabled="stopping" @click="stopBatch">
+            <button v-if="STOP[j.id] && j.state === 'running'" type="button" class="act-stop" :disabled="stopping" @click="stopJob(j.id)">
               {{ stopping ? 'Stopping…' : 'Stop' }}
             </button>
             <button v-if="j.state !== 'running'" type="button" class="act-x" title="Dismiss" @click="dismiss(j.id)">✕</button>

@@ -19,11 +19,11 @@ export const MODE_LABELS: Record<PosterMode, string> = {
 
 /** What each mode does, for tooltips on the mode pickers. */
 export const MODE_HELP: Record<PosterMode, string> = {
-  full: "Simposter makes the poster with the library's design preset, and its overlays.",
-  overlay_only: "Keeps the poster that's on the server (another app's, or one you uploaded) and draws overlays on it: the preset picked for the title, else this library's MediUX overlay preset, else its design preset. Drawn as soon as the plan applies.",
+  full: "Simposter makes the poster with the library's design, and its overlays.",
+  overlay_only: "Keeps the poster that's on the server (another app's, or one you uploaded) and draws overlays on it: the design picked for the title, else this library's MediUX overlay design, else its design. Drawn as soon as the plan applies.",
   leave_alone: "Keeps the server's poster. Automatic sends skip it; a poster you send from the editor still replaces it.",
   mediux: "Each piece from your highest-ranked MediUX creator who has it, moving up when a better one posts. A piece none of them has gets the library's choice for that case (usually your design).",
-  mediux_overlay: 'Like MediUX, no overlays, with your overlay preset drawn on top.',
+  mediux_overlay: 'Like MediUX, no overlays, with your overlay design drawn on top.',
 }
 
 export const MEDIUX_MODES: PosterMode[] = ['mediux', 'mediux_overlay']
@@ -38,11 +38,11 @@ export interface OverlayOnlyPreset {
 }
 
 export const OVERLAY_ONLY_SOURCE: Record<OverlayOnlyPreset['source'], string> = {
-  last_drawn: 'the preset last drawn on it',
-  rule: "its tag rule's preset",
-  last_sent: 'the preset it was last sent with',
-  library: "this library's MediUX overlay preset",
-  auto_generate: "this library's design preset",
+  last_drawn: 'the design last drawn on it',
+  rule: "its tag rule's design",
+  last_sent: 'the design it was last sent with',
+  library: "this library's MediUX overlay design",
+  auto_generate: "this library's design",
 }
 
 export async function getOverlayOnlyPreset(q: {

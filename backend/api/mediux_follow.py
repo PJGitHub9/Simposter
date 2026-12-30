@@ -66,12 +66,12 @@ def _overlay_choice(template_id: Optional[str], preset_id: Optional[str]) -> Opt
         return None
     tid = template_id or "uniformlogo"
     if tid not in POSTER_TEMPLATES:
-        raise HTTPException(400, "Overlays come from a poster preset, not a Kometa Creator one")
+        raise HTTPException(400, "Overlays come from a poster design, not a Kometa Creator one")
     found = next((p for p in poster_presets() if p["template_id"] == tid and p["preset_id"] == preset_id), None)
     if not found:
-        raise HTTPException(400, f"No poster preset '{preset_id}'")
+        raise HTTPException(400, f"No poster design '{preset_id}'")
     if not found["has_overlays"]:
-        raise HTTPException(400, f"The {found['preset_name']} preset has no overlays")
+        raise HTTPException(400, f"The {found['preset_name']} design has no overlays")
     return {"template_id": tid, "preset_id": preset_id}
 
 
@@ -154,7 +154,7 @@ def api_title(server_id: str = "plex-1", library_id: str = "", media_type: str =
     try:
         overlay_preset = overlay_preset_for(c0.get("server_id") or server_id, str(c0.get("library_id") or library_id), media_type)
     except Exception as e:
-        logger.debug("[MEDIUX] Overlay preset lookup: %s", e)
+        logger.debug("[MEDIUX] Overlay design lookup: %s", e)
         overlay_preset = None
     return {"pieces": rows, "boxsets": boxsets, "overlay_preset": overlay_preset, "copies": info["copies"],
             "can_take": info["can_take"], "reasons": info["reasons"],
@@ -321,13 +321,13 @@ def _check_fill_gaps(fill: Optional[Dict[str, str]]) -> None:
         if piece == "poster" and v.startswith("preset:"):
             _p, t, p = v.split(":", 2)
             if not design_preset._exists(t, p):
-                raise HTTPException(400, "Fill gaps: that poster preset no longer exists")
+                raise HTTPException(400, "Fill gaps: that poster design no longer exists")
         if piece == "title_card" and v.startswith("preset:"):
             if not db.get_preset(TITLECARD_TEMPLATE, v[7:]):
-                raise HTTPException(400, "Fill gaps: that title card preset no longer exists")
+                raise HTTPException(400, "Fill gaps: that title card design no longer exists")
         if piece == "thumb" and v.startswith("preset:"):
             if not db.get_preset("thumbart", v[7:]):
-                raise HTTPException(400, "Fill gaps: that thumb art preset no longer exists")
+                raise HTTPException(400, "Fill gaps: that thumb art design no longer exists")
 
 
 TITLE_CARD_PIECE = "title_card"
@@ -364,7 +364,7 @@ def _api_batch(req: "BatchRequest"):
     if req.card_overlay_preset_id:
         from .. import title_card_overlays as tco
         if not tco.preset_lists(req.card_overlay_preset_id)[0]:
-            raise HTTPException(400, "That title card preset has no overlays. Pick some in Presets first.")
+            raise HTTPException(400, "That title card design has no overlays. Pick some in Designs first.")
     _check_fill_gaps(req.fill_gaps)
     if req.fill_no_set and req.fill_gaps is None:
         raise HTTPException(400, "Fill titles with no set needs the Fill gaps choices")
@@ -487,7 +487,7 @@ def batch_finish_line(s: dict) -> str:
     if s.get("sent"):
         pieces.append(f"{_plural(int(s['sent']), 'piece')} sent")
     if s.get("filled"):
-        pieces.append(f"{int(s['filled'])} filled with a preset")
+        pieces.append(f"{int(s['filled'])} filled with a design")
     if pieces:
         line += " · " + ", ".join(pieces)
     if errors:
@@ -924,7 +924,7 @@ def api_title_cards_import(req: TitleCardImportRequest):
     if card_overlays:
         from .. import title_card_overlays as tco
         if not tco.preset_lists(card_overlays)[0]:
-            raise HTTPException(400, "That title card preset has no overlays. Pick some in Presets first.")
+            raise HTTPException(400, "That title card design has no overlays. Pick some in Designs first.")
     # One import runs at a time; the rest wait their turn (v1.9.63).
     place = title_cards.start_import(req.server_id, req.library_id, req.tmdb_id, req.tvdb_id, req.set_id, only,
                                      card_overlays=card_overlays)
@@ -1010,7 +1010,7 @@ def _title_card_batch(req: "TitleCardBatchRequest"):
         raise HTTPException(400, "None of the picked shows has a TMDb id")
     if req.action == "design":
         if not req.preset_id or not db.get_preset("titlecard", req.preset_id):
-            raise HTTPException(404, "Title card preset not found")
+            raise HTTPException(404, "Title card design not found")
         places = [title_cards.start_design(req.server_id, req.library_id, int(s.tmdb_id), s.tvdb_id, req.preset_id,
                                            None, skip_followed=req.skip_followed, source="batch")
                   for s in shows]
@@ -1080,7 +1080,7 @@ def api_mediux_first_overlay_preset(req: MediuxFirstOverlay):
         raise HTTPException(400, "This title has no TMDb id")
     ids, _b = overlay_only._overlay_lists(req.template_id, req.preset_id, None, None)
     if not ids and not overlay_only._legacy_overlay(req.template_id, req.preset_id):
-        raise HTTPException(400, "That preset has no overlays. Tick some and save the preset first.")
+        raise HTTPException(400, "That design has no overlays. Tick some and save the design first.")
     if not mx.choose_overlay_preset(req.server_id, req.library_id, req.media_type, req.tmdb_id, req.tvdb_id,
                                     req.template_id, req.preset_id):
         raise HTTPException(409, "This title isn't set to MediUX + overlays")
@@ -1114,7 +1114,7 @@ def api_title_cards_design(req: TitleCardDesignRequest):
     (background, in the same queue as imports; status at GET /title-cards/import)."""
     from .. import title_cards, database as db
     if not db.get_preset("titlecard", req.preset_id):
-        raise HTTPException(404, "Title card preset not found")
+        raise HTTPException(404, "Title card design not found")
     only = None
     if req.episodes is not None:
         try:

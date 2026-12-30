@@ -57,7 +57,7 @@ def _check(media_type: str, mode: Optional[str] = None, preset_id: Optional[str]
         if mode not in cp.MODES:
             raise HTTPException(400, f"mode must be one of {', '.join(cp.MODES)}")
         if mode in ("template", "overlay") and not preset_id:
-            raise HTTPException(400, "Pick a preset")
+            raise HTTPException(400, "Pick a design")
 
 
 @router.post("/poster-import/preview")

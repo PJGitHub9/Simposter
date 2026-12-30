@@ -192,7 +192,7 @@ def _render_preview(req: PreviewRequest):
         template_id = req.template_id
 
         if req.preset_id:
-            logger.debug("[PREVIEW] Loading preset '%s' for template '%s'", req.preset_id, template_id)
+            logger.debug("[PREVIEW] Loading design '%s' for template '%s'", req.preset_id, template_id)
             logger.debug("[PREVIEW] Incoming request options keys: %s", list(render_options.keys()))
             logger.debug("[PREVIEW] season_text in request: %s", render_options.get("season_text"))
             presets = load_presets()
@@ -219,20 +219,20 @@ def _render_preview(req: PreviewRequest):
                     # (only the fields that differ) rather than a full copy.
                     if is_season and isinstance(preset.get("season_options"), dict):
                         preset_options = db.resolve_season_options(preset.get("options", {}), preset.get("season_options", {}))
-                        logger.info("[PREVIEW] Using season_options for preset '%s' (season_text='%s')", req.preset_id, st)
+                        logger.info("[PREVIEW] Using season_options for design '%s' (season_text='%s')", req.preset_id, st)
                         logger.debug("[PREVIEW] season_options from DB: text_overlay_enabled=%s custom_text=%s logo_mode=%s", 
                                     preset_options.get("text_overlay_enabled"), 
                                     preset_options.get("custom_text"), 
                                     preset_options.get("logo_mode"))
                     else:
                         preset_options = preset.get("options", {})
-                        logger.debug("[PREVIEW] Using regular options for preset '%s' (is_season=%s)", req.preset_id, is_season)
+                        logger.debug("[PREVIEW] Using regular options for design '%s' (is_season=%s)", req.preset_id, is_season)
                     
                     # Remove deprecated disableOverlayCache flag from preset options
                     # (overlay cache now respects global settings)
                     if "disableOverlayCache" in preset_options:
                         del preset_options["disableOverlayCache"]
-                        logger.debug("[PREVIEW] Removed deprecated disableOverlayCache flag from preset '%s'", req.preset_id)
+                        logger.debug("[PREVIEW] Removed deprecated disableOverlayCache flag from design '%s'", req.preset_id)
                     
                     # Merge preset options (request options take precedence so sliders work)
                     render_options = {**preset_options, **render_options}
@@ -240,15 +240,15 @@ def _render_preview(req: PreviewRequest):
                     series_poster_filter = (preset.get("options") or {}).get("poster_filter", "all")
                     logo_preference = render_options.get("logo_preference") or render_options.get("logo_mode") or preset_options.get("logo_preference") or preset_options.get("logo_mode") or "first"
                     logo_preference = map_logo_mode_to_preference(logo_preference)
-                    logger.debug("[PREVIEW] Applied preset '%s' options (is_season=%s): %s", req.preset_id, is_season, preset_options)
+                    logger.debug("[PREVIEW] Applied design '%s' options (is_season=%s): %s", req.preset_id, is_season, preset_options)
                     logger.debug("[PREVIEW] Effective opts: text_overlay_enabled=%s custom_text=%s logo_mode=%s", render_options.get("text_overlay_enabled"), render_options.get("custom_text"), render_options.get("logo_mode"))
                     logo_override = render_options.get("logo_url") or render_options.get("logoUrl")
                     if logo_override:
                         logo_url = logo_override
                 else:
-                    logger.warning("[PREVIEW] Preset '%s' not found for template '%s'", req.preset_id, template_id)
+                    logger.warning("[PREVIEW] Design '%s' not found for template '%s'", req.preset_id, template_id)
             else:
-                logger.warning("[PREVIEW] Template '%s' not found in presets", template_id)
+                logger.warning("[PREVIEW] Template '%s' not found in designs", template_id)
 
         # Add movie details to options for template variable substitution
         if req.movie_title:
@@ -337,7 +337,7 @@ def _render_preview(req: PreviewRequest):
                 display_title = None
         _dt = f" [{display_title}]" if display_title else ""
 
-        logger.info("[PREVIEW] %s: %s, preset '%s' (key %s)", "TV show" if is_tv_show else "Movie",
+        logger.info("[PREVIEW] %s: %s, design '%s' (key %s)", "TV show" if is_tv_show else "Movie",
                     display_title or req.movie_title or "unknown title", req.preset_id or "none",
                     rating_key or (f"tmdb {req.tmdb_id}" if req.tmdb_id else None))
 
@@ -431,7 +431,7 @@ def _render_preview(req: PreviewRequest):
                                         logo_source_pref = render_options.get("logoSource") or render_options.get("logo_source")
                                         logos = get_logos_merged(tmdb_id, logo_source_pref, movie_details.get("original_language"), tmdb_imgs=imgs)
                                     else:
-                                        logger.warning("[PREVIEW] Fallback poster preset '%s' not found for template '%s'", fallback_poster_preset, fallback_poster_template)
+                                        logger.warning("[PREVIEW] Fallback poster design '%s' not found for template '%s'", fallback_poster_preset, fallback_poster_template)
                                     # Re-pick poster with updated filter from fallback preset (or same filter if no preset options)
                                     poster = pick_poster(posters, poster_filter)
                                 elif fallback_action == "skip":
@@ -496,9 +496,9 @@ def _render_preview(req: PreviewRequest):
                                     if logo_url is None:
                                         logo = pick_logo(logos, logo_preference, white_logo_fallback, language_pref)
                                     if logo:
-                                        logger.info("[PREVIEW] Fallback logo from template '%s' preset '%s'", fallback_logo_template, fallback_logo_preset)
+                                        logger.info("[PREVIEW] Fallback logo from template '%s' design '%s'", fallback_logo_template, fallback_logo_preset)
                                 else:
-                                    logger.warning("[PREVIEW] Fallback logo preset '%s' not found for template '%s'", fallback_logo_preset, fallback_logo_template)
+                                    logger.warning("[PREVIEW] Fallback logo design '%s' not found for template '%s'", fallback_logo_preset, fallback_logo_template)
                             elif fallback_logo_action == "skip":
                                 logger.info("[PREVIEW] Skipping logo due to fallback action 'skip'")
                             # else: continue without logo
@@ -659,7 +659,7 @@ def _render_preview(req: PreviewRequest):
                                     # resolved against its own base options (season_options may be a sparse diff).
                                     if req.season_index is not None and "season_options" in fpreset:
                                         fp_opts = db.resolve_season_options(fpreset.get("options", {}), fpreset.get("season_options", {}))
-                                        logger.debug("[PREVIEW] Using season_options from fallback preset")
+                                        logger.debug("[PREVIEW] Using season_options from fallback design")
                                     else:
                                         fp_opts = fpreset.get("options", {})
                                     render_options = merge_fallback_options(render_options, fp_opts)
@@ -675,7 +675,7 @@ def _render_preview(req: PreviewRequest):
                                     if poster:
                                         logger.info("[PREVIEW] Using fallback poster from TMDB after template switch")
                                 else:
-                                    logger.warning("[PREVIEW] Fallback poster preset '%s' not found for template '%s'", fallback_poster_preset, fallback_poster_template)
+                                    logger.warning("[PREVIEW] Fallback poster design '%s' not found for template '%s'", fallback_poster_preset, fallback_poster_template)
                             elif fallback_action == "skip":
                                 raise HTTPException(status_code=400, detail="Poster fallback is set to skip (no poster found).")
                             else:  # continue

@@ -120,7 +120,7 @@ def _cached_render_info(template_id, preset_id, source, needs_retry: bool, retry
 def _log_reuse_retry(title: str, reuse: tuple, wanted_preset: Optional[str]) -> None:
     needs, reason, made_with = reuse
     if needs:
-        logger.info("[BATCH] %s: the reused poster was made with preset '%s' (%s), not '%s' as asked; "
+        logger.info("[BATCH] %s: the reused poster was made with design '%s' (%s), not '%s' as asked; "
                     "it still needs a retry", title, made_with[1] or "unknown", reason, wanted_preset)
 
 

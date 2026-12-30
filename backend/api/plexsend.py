@@ -70,9 +70,9 @@ def api_plex_send(req: PlexSendRequest):
                 from .. import database as _db_season
                 preset_options = _db_season.resolve_season_options(preset_options, preset.get("season_options", {}))
             options = {**preset_options, **options}
-            logger.debug("[PLEX] Using preset '%s' options for template '%s'", req.preset_id, req.template_id)
+            logger.debug("[PLEX] Using design '%s' options for template '%s'", req.preset_id, req.template_id)
         else:
-            logger.warning("[PLEX] Preset '%s' not found for template '%s', using provided options", req.preset_id, req.template_id)
+            logger.warning("[PLEX] Design '%s' not found for template '%s', using provided options", req.preset_id, req.template_id)
 
     # Fetch movie details BEFORE rendering so {title} and {year} can be substituted
     import xml.etree.ElementTree as ET
@@ -180,6 +180,16 @@ def api_plex_send(req: PlexSendRequest):
         r.raise_for_status()
     except Exception as e:
         logger.error("[PLEX] Upload failed rating_key=%s [%s] err=%s", req.rating_key, movie_details.get("title") or "?", e)
+        try:
+            from .. import database as db
+            db.record_poster_history(
+                rating_key=req.rating_key,
+                library_id=db.get_library_id_for_rating_key(req.rating_key) or movie_details.get("library_id") or req.library_id,
+                title=movie_details.get("title") or db.get_title_for_rating_key(req.rating_key)[0], year=movie_details.get("year"),
+                template_id=req.template_id, preset_id=req.preset_id, action="failed", source="manual",
+                status="failed", error_message=str(e))
+        except Exception as history_err:
+            logger.debug("[HISTORY] Failed to record a failed send: %s", history_err)
         # A plain re-raise reached the page as "Internal Server Error".
         code = getattr(getattr(e, "response", None), "status_code", None)
         if code:

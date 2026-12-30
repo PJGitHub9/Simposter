@@ -321,7 +321,7 @@ def _run(choices: List[dict], backup: Optional[Dict[str, Any]] = None) -> None:
                 preset_id = c["preset_id"]
                 template_id = _template_of(preset_id)
                 if not template_id:
-                    raise RuntimeError(f"preset {preset_id!r} not found")
+                    raise RuntimeError(f"design {preset_id!r} not found")
                 titles = _titles(group)
                 left = _not_saved(titles, failed) if failed else []
                 if left:
@@ -333,7 +333,7 @@ def _run(choices: List[dict], backup: Optional[Dict[str, Any]] = None) -> None:
                     if not titles:
                         _set(i, state="skipped", error="The backup couldn't save this library's artwork, so nothing "
                                                        "was changed. Check that the server is reachable, make a new "
-                                                       "backup in Settings → Backup & Restore, then run Batch Edit.")
+                                                       "backup in System → Backups, then run Batch Edit.")
                         continue
                 keys = [t["rating_key"] for t in titles if t.get("rating_key")]
                 if not keys:
@@ -341,7 +341,7 @@ def _run(choices: List[dict], backup: Optional[Dict[str, Any]] = None) -> None:
                     continue
                 if mode == "overlay_only":
                     if not _preset_overlay_count(template_id, preset_id):
-                        _set(i, state="skipped", error="The preset has no overlays, so there is nothing to draw.")
+                        _set(i, state="skipped", error="The design has no overlays, so there is nothing to draw.")
                         continue
                     n = poster_mode.set_manual(group["id"], group.get("mediaType") or "movie", titles, "overlay_only",
                                                set_by="wizard")

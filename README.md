@@ -1,6 +1,6 @@
 # <img src=".github/icon-512.png" alt="Simposter logo" width="50" height="50"> Simposter
 
-> **Preset-based poster generation for Plex, Jellyfin, Emby and Silo.** Make clean, consistent posters, title cards and artwork from TMDb, TVDB, Fanart.tv and MediUX, add overlay badges, and let it all run on its own as new titles arrive.
+> **Design-based poster generation for Plex, Jellyfin, Emby and Silo.** Make clean, consistent posters, title cards and artwork from TMDb, TVDB, Fanart.tv and MediUX, add overlay badges, and let it all run on its own as new titles arrive.
 
 **📖 Docs: [pjgithub9.github.io/Simposter](https://pjgithub9.github.io/Simposter/)**
 
@@ -8,7 +8,7 @@
 
 ## What it does
 
-- **Live poster editor** for movies, shows, every season and collections, with presets you save once and use everywhere
+- **Live poster editor** for movies, shows, every season and collections, with designs you save once and use everywhere
 - **Title cards, thumb art, logos and backdrops**, not just posters
 - **Overlays**: resolution, audio, rating and "leaving soon" badges with rules, plus Kometa overlay import
 - **Automatic posters** for new titles from Radarr and Sonarr webhooks, scheduled scans and poster plan rules

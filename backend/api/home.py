@@ -124,8 +124,9 @@ def _with_overlays() -> int:
 
 def _should_have_overlays(libraries: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """Per library, the same check as the library's List view."""
-    from .. import library_list
+    from .. import library_list, overlay_only
     out = []
+    drawing = overlay_only.first_draw_status()["left"]  # being drawn right now, any library
     for lib in libraries:
         table = "tv_cache" if lib["media_type"] == "tv" else "movie_cache"
         items = [{"key": r["rating_key"], "tmdb_id": r["tmdb_id"], "tvdb_id": r["tvdb_id"]}
@@ -137,7 +138,7 @@ def _should_have_overlays(libraries: List[Dict[str, Any]]) -> List[Dict[str, Any
         n = sum(1 for row in res["rows"].values() if row["overlays"]["missing"])
         if n:
             out.append({"name": lib["name"], "media_type": lib["media_type"], "server_id": lib["server_id"],
-                        "library_id": lib["library_id"], "count": n})
+                        "library_id": lib["library_id"], "count": n, "drawing": drawing})
     return out
 
 

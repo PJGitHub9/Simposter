@@ -57,14 +57,14 @@ export function presetsCopiedText(list: CopiedPreset[]): string {
   const byPreset = new Map<string, string[]>()
   for (const c of list) byPreset.set(c.preset_name, [...(byPreset.get(c.preset_name) || []), c.name])
   return [...byPreset].map(([preset, libs]) =>
-    `${listNames(libs)} had no design preset, so ${libs.length === 1 ? 'it now uses' : 'they now use'} the one from the older webhook, "${preset}".`).join(' ')
+    `${listNames(libs)} had no design, so ${libs.length === 1 ? 'it now uses' : 'they now use'} the one from the older webhook, "${preset}".`).join(' ')
 }
 
 /** Libraries whose webhook can't make posters: no design preset (v1.9.165). */
 export function noPresetText(names: string[]): string {
   if (!names.length) return ''
   const one = new Set(names).size === 1
-  return `${listNames(names)} ${one ? 'has' : 'have'} no design preset, so ${one ? "its webhook can't" : "their webhooks can't"} make posters. Pick one in Settings → Libraries.`
+  return `${listNames(names)} ${one ? 'has' : 'have'} no design, so ${one ? "its webhook can't" : "their webhooks can't"} make posters. Pick one in Settings → Libraries.`
 }
 
 /** One line for the result of adding the per-library webhooks. */

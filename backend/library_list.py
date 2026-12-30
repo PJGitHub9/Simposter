@@ -363,7 +363,7 @@ def rows_for(server_id: str, library_id: Optional[str], media_type: str,
             if d.get("preset_id"):
                 lib_design = (d.get("template_id") or "uniformlogo", d["preset_id"])
         except Exception as e:
-            logger.debug("[LIST] Library design preset unavailable: %s", e)
+            logger.debug("[LIST] Library design unavailable: %s", e)
 
     from . import overlay_check
     overlay_check.backfill()

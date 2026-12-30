@@ -186,7 +186,7 @@ def mediux_presets(group: Dict[str, Any]) -> List[str]:
     try:
         out += [str(r["preset_id"]) for r in _choice_rows(str(group.get("id") or "")) if r.get("preset_id")]
     except Exception as e:
-        logger.debug("%s Picked MediUX card presets: %s", LOG, e)
+        logger.debug("%s Picked MediUX card designs: %s", LOG, e)
     return out
 
 
@@ -261,7 +261,7 @@ def preset_lists(preset_id: Optional[str]) -> Tuple[List[str], List[str]]:
     try:
         return _overlay_lists(CARD_TEMPLATE, preset_id, None, None)
     except Exception as e:
-        logger.debug("%s Overlays of title card preset %s: %s", LOG, preset_id, e)
+        logger.debug("%s Overlays of title card design %s: %s", LOG, preset_id, e)
         return [], []
 
 
@@ -300,7 +300,7 @@ def prepare_states(group: Dict[str, Any]) -> List[Dict[str, Any]]:
             if r.get("template_id") == DESIGNED and pid and pid not in pids:
                 pids.append(str(pid))
     except Exception as e:
-        logger.debug("%s Presets of the group's designed cards: %s", LOG, e)
+        logger.debug("%s Designs of the group's designed cards: %s", LOG, e)
     for pid in pids:
         ids, below = preset_lists(pid)
         if ids:
@@ -878,7 +878,7 @@ def process_show(show: Dict[str, Any], group_id: str, preset_id: Optional[str], 
                 mx["pid"] = mediux_card_preset(group, server_id, show_key, show.get("library_id"),
                                                show.get("tmdb_id"), show.get("tvdb_id"), strict=True)
             except Exception as e:
-                logger.debug("%s MediUX card preset of %s: %s", LOG, show.get("title"), e)
+                logger.debug("%s MediUX card design of %s: %s", LOG, show.get("title"), e)
                 mx["pid"] = _UNSET
         return mx["pid"]
     uploaded: List[str] = []
@@ -1137,7 +1137,7 @@ def _designed_step(show: Dict[str, Any], typ: str, ep: Dict[str, Any], row: Dict
             return
         reason = _describe_change(row.get("summary") or [], summary) or ("forced" if force else "overlays changed")
         if preset not in (None, _UNSET) and str(preset) != str(sent_preset):
-            reason = "another overlay preset"
+            reason = "another overlay design"
         if mode == "check":
             counts["changed"] += 1
             emit(_entry(show, key, label, "changed", reason, summary))

@@ -81,7 +81,7 @@ export const majorReleases: MajorRelease[] = [
       {
         icon: '🔳',
         title: 'Square Art library section',
-        description: 'Generate square (1:1) art from your existing templates and presets for movies and TV shows — browse, save, and send straight to Plex.',
+        description: 'Generate square (1:1) art from your existing templates and designs for movies and TV shows — browse, save, and send straight to Plex.',
       },
       {
         icon: '🎞️',
@@ -219,8 +219,8 @@ export const majorReleases: MajorRelease[] = [
       },
       {
         icon: '📦',
-        title: 'Share presets',
-        description: 'Download presets as one file with their overlays, images and fonts included, and import it on another Simposter.',
+        title: 'Share designs',
+        description: 'Download designs as one file with their overlays, images and fonts included, and import it on another Simposter.',
       },
       {
         icon: '🔁',
@@ -234,8 +234,8 @@ export const majorReleases: MajorRelease[] = [
       },
       {
         icon: '🔤',
-        title: 'Starter presets and fonts',
-        description: 'Two new starter presets, a set of free fonts that comes with the Simposter defaults, and Kometa\'s own fonts for imported overlays.',
+        title: 'Starter designs and fonts',
+        description: 'Two new starter designs, a set of free fonts that comes with the Simposter defaults, and Kometa\'s own fonts for imported overlays.',
       },
       {
         icon: '🔔',
@@ -288,8 +288,8 @@ export const majorReleases: MajorRelease[] = [
       },
       {
         icon: '🎨',
-        title: 'Template Manager edits presets',
-        description: 'Change a preset by typing values, pick its overlays and their order, and when the overlays change Simposter offers to refresh the posters already sent with it.',
+        title: 'Template Manager edits designs',
+        description: 'Change a design by typing values, pick its overlays and their order, and when the overlays change Simposter offers to refresh the posters already sent with it.',
       },
       {
         icon: '📱',
@@ -311,7 +311,7 @@ export const majorReleases: MajorRelease[] = [
       {
         icon: '🖼️',
         title: 'Pinned, library, rendered',
-        description: 'A pinned poster wins, then the one already on your server, then a render from your default preset. If a render is slow, the app gets the stock TMDb poster and the finished one next time.',
+        description: 'A pinned poster wins, then the one already on your server, then a render from your default design. If a render is slow, the app gets the stock TMDb poster and the finished one next time.',
       },
       {
         icon: '🔑',
@@ -321,7 +321,7 @@ export const majorReleases: MajorRelease[] = [
       {
         icon: '🧙',
         title: 'No media server needed',
-        description: 'The setup wizard has a "No media server" choice. It asks for your TMDb key, imports starter presets and sets up the Poster API.',
+        description: 'The setup wizard has a "No media server" choice. It asks for your TMDb key, imports starter designs and sets up the Poster API.',
       },
       {
         icon: '📌',
@@ -383,7 +383,7 @@ export const majorReleases: MajorRelease[] = [
       {
         icon: '🧙',
         title: 'A setup wizard that finishes the job',
-        description: 'New installs pick a preset and starter overlays, build library groups, connect Radarr/Sonarr (Simposter adds its own webhook) and turn on Overlay Refresh, all in the wizard.',
+        description: 'New installs pick a design and starter overlays, build library groups, connect Radarr/Sonarr (Simposter adds its own webhook) and turn on Overlay Refresh, all in the wizard.',
       },
     ],
   },
@@ -426,9 +426,9 @@ export const majorReleases: MajorRelease[] = [
     highlights: [
       { icon: '🗂️', title: 'An artwork plan per library', description: 'Settings → Libraries: where each piece comes from (poster, season poster, backdrop, thumb art, title cards) and what is sent on its own, with a Walk me through it guide.' },
       { icon: '⭐', title: 'MediUX (auto pick) and sets', description: 'Posters, backdrops and title cards from your favourite MediUX creators, followed and upgraded when a better one appears. Batch Edit → Import from MediUX brings in whole sets.' },
-      { icon: '🎞️', title: 'Title cards', description: 'Episode title cards from MediUX or your own title card presets, with overlays, for Plex, Jellyfin, Emby and Silo. Batch Edit has a Title cards tab.' },
+      { icon: '🎞️', title: 'Title cards', description: 'Episode title cards from MediUX or your own title card designs, with overlays, for Plex, Jellyfin, Emby and Silo. Batch Edit has a Title cards tab.' },
       { icon: '🖼️', title: 'Thumb art', description: 'A 16:9 thumb art designer with overlays, for Jellyfin and Emby (and Silo as its backdrop).' },
-      { icon: '🔔', title: 'A webhook for each library', description: "Radarr and Sonarr get one webhook per library, and each title is drawn with its library's design preset, or a rule's preset for a Plex label or Radarr/Sonarr tag." },
+      { icon: '🔔', title: 'A webhook for each library', description: "Radarr and Sonarr get one webhook per library, and each title is drawn with its library's design, or a rule's design for a Plex label or Radarr/Sonarr tag." },
       { icon: '🕒', title: 'Schedules', description: 'With a Timezone set in Settings → General, scheduled jobs run on it, and a cron weekday of 0 means Sunday.' },
     ],
   },
@@ -449,7 +449,7 @@ export const majorReleases: MajorRelease[] = [
       { from: 'Logos, Backdrops, Square Art, Thumb Art', to: 'Other art, on the library page' },
       { from: 'Tools: Media Mirror, Poster Import, Local Assets, Backup', to: 'Library tools, at the top of a library' },
       { from: 'Overlay Refresh schedules', to: 'System, Tasks' },
-      { from: 'Presets and Overlays', to: 'Designs' },
+      { from: 'Designs and Overlays', to: 'Designs' },
       { from: 'History and Retry Queue', to: 'Activity' },
       { from: 'Logs and clean-up', to: 'System' },
       { from: 'Help', to: 'The ? button, top right' },

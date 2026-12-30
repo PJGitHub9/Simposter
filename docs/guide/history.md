@@ -6,11 +6,11 @@ The **History** page (under **Workspace** in the sidebar) has three tabs: every 
 
 ![History](../images/history.png)
 
-Every poster Simposter made or sent, one row each: a small picture of the poster (hover or click it to see it bigger), the title and year, **What happened** (with the fallback, error or saved file under it), the library, the preset (with its kind under it), the source (Manual, Batch, Webhook, Auto) and **When**. Filter by title, library, template, action, source or server.
+Every poster Simposter made or sent, one row each: a small picture of the poster (hover or click it to see it bigger), the title and year, **What happened** (with the fallback, error or saved file under it), the library, the design (with its kind under it), the source (Manual, Batch, Webhook, Auto) and **When**. Filter by title, library, template, action, source or server.
 
 ## Retry queue
 
-The **Retry Queue** tab lists titles waiting for better artwork, for example a textless poster or a logo that doesn't exist yet. They're tried again on a schedule and sent once the result matches your preset.
+The **Retry Queue** tab lists titles waiting for better artwork, for example a textless poster or a logo that doesn't exist yet. They're tried again on a schedule and sent once the result matches your design.
 
 ![Retry Queue](../images/retry-queue.png)
 
@@ -56,7 +56,7 @@ Simposter keeps two kinds of backup, and they cover different things:
 | Backup | What it saves | Where |
 |--------|---------------|-------|
 | **Artwork backups** | The posters, logos, backdrops and other art on your **media servers** | A library's **Tools → Backup / Restore** |
-| **Settings backup** | Simposter's **own** settings, presets and database | **Settings → Advanced** |
+| **Settings backup** | Simposter's **own** settings, designs and database | **Settings → Advanced** |
 
 ### Before Simposter: the setup wizard's backup
 
@@ -100,7 +100,7 @@ Restored posters stop being tracked by Overlay Refresh, so a refresh doesn't dra
 
 ### Per-library backups
 
-Below the full backups, **Backup** saves one library group's current artwork, one kind at a time (posters, logos, backdrops, square or thumb art), for example before trying a new preset on the whole library. For a TV library, **Include season posters** adds them. Each kind shows how many files are backed up and their size, and can be deleted on its own.
+Below the full backups, **Backup** saves one library group's current artwork, one kind at a time (posters, logos, backdrops, square or thumb art), for example before trying a new design on the whole library. For a TV library, **Include season posters** adds them. Each kind shows how many files are backed up and their size, and can be deleted on its own.
 
 Unlike full backups, a per-library backup replaces its files every time you run it.
 
@@ -117,14 +117,14 @@ A poster Simposter designed is drawn again from its source art without overlays.
 **Settings → Advanced** has two ways to back up Simposter itself:
 
 - **Settings backup**:
-    - **Export backup** saves your settings, presets and overlays (with their badge images) in one JSON file.
+    - **Export backup** saves your settings, designs and overlays (with their badge images) in one JSON file.
     - **Include API keys and tokens** puts them in the file too. They're saved in plain text, so keep the file safe. Without them, restoring on the same install keeps your current keys, and a new install needs them entered again.
-    - **Restore backup** replaces your current settings, presets and overlays with a backup. Caches, History and the retry queue aren't included: scan your libraries after restoring to rebuild the caches.
+    - **Restore backup** replaces your current settings, designs and overlays with a backup. Caches, History and the retry queue aren't included: scan your libraries after restoring to rebuild the caches.
 - **Full database**: **Download database** gives you a copy of the whole database as it is now (it includes your API keys). You can restore a `.db` or `.db.bak` file you downloaded earlier. **Saved copies** lists the copies Simposter makes by itself before each upgrade and before each restore, each with a **Download** link.
 
 The copies made before an upgrade are also on disk in `config/settings/` as `simposter_<old version>.db.bak`.
 
-To share a few presets instead of everything, use **Export** and **Import** on the [Presets](presets.md#the-presets-page) page.
+To share a few designs instead of everything, use **Export** and **Import** on the [Designs](presets.md#the-designs-page) page.
 
 ## Library tools
 
@@ -156,8 +156,8 @@ Applies posters you've picked elsewhere, from a Kometa-style file with `url_post
 
 ![Poster Import](../images/poster-import.png)
 
-- **Render with a preset**: the poster becomes the background of a normal Simposter render (logo, text, effects, overlays).
-- **Overlays only**: the title is set to Server's poster + overlays and the preset's overlays are drawn on the poster.
+- **Render with a design**: the poster becomes the background of a normal Simposter render (logo, text, effects, overlays).
+- **Overlays only**: the title is set to Server's poster + overlays and the design's overlays are drawn on the poster.
 - **Use as-is and leave alone**: the poster is uploaded unchanged and the title is set to Don't touch.
 
 - **Collections** are always uploaded as-is.

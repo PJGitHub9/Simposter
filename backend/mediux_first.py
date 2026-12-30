@@ -549,10 +549,10 @@ _OV_TABLE = ("CREATE TABLE IF NOT EXISTS mediux_first_overlay (group_id TEXT NOT
 OVERLAY_SOURCES = {
     "chosen": "picked for this title",
     "rule": "this title's MediUX rule",
-    "library": "this library's MediUX overlay preset",
-    "auto_generate": "this library's design preset",
-    "last_drawn": "the preset last drawn on it",
-    "last_sent": "the preset it was last sent with",
+    "library": "this library's MediUX overlay design",
+    "auto_generate": "this library's design",
+    "last_drawn": "the design last drawn on it",
+    "last_sent": "the design it was last sent with",
 }
 
 
@@ -804,13 +804,13 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
                             copies[0].get("rating_key"), tmdb_id)
     if with_overlays and send and not ov:
         if sweep:
-            out["errors"].append("no overlays to draw: pick a preset with overlays in the editor (the auto pick "
-                                 "note) or set a design preset in Settings, Libraries")
+            out["errors"].append("no overlays to draw: pick a design with overlays in the editor (the auto pick "
+                                 "note) or set a design in Settings, Libraries")
             send = {}
         else:
             # v2.2.0: send the MediUX poster all the same, and say why it has no overlays.
             send_overlays = False
-            out["errors"].append("sent without overlays: no preset with overlays (pick one in the editor or in "
+            out["errors"].append("sent without overlays: no design with overlays (pick one in the editor or in "
                                  "Settings, Libraries)")
     # A run takes a while (downloads, overlays, cards). If the title stops
     # being MediUX first meanwhile (Import + follow in the title window, a new
@@ -863,7 +863,7 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
                 out["errors"].append("couldn't draw the overlays on the server's "
                                      + ", ".join(_label(i) for i in need_template if i not in done))
         elif not preset or not preset.get("preset_id"):
-            out["errors"].append("no auto-generate preset for this library, so there's no preset to fall back to")
+            out["errors"].append("no auto-generate design for this library, so there's no design to fall back to")
         else:
             _render_template(copies[0], media_type, preset, need_template)
             for idx in need_template:

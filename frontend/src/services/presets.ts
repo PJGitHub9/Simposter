@@ -62,7 +62,7 @@ export function usePresetService() {
         selectedPreset.value = presets.value[0]?.id || ''
       }
     } catch (e: unknown) {
-      const message = e instanceof Error ? e.message : 'Failed to load presets'
+      const message = e instanceof Error ? e.message : 'Failed to load designs'
       error.value = message
     } finally {
       loading.value = false
@@ -114,7 +114,7 @@ export function usePresetService() {
       if (!res.ok) throw new Error(`API error ${res.status}`)
       await load()
     } catch (e: unknown) {
-      const message = e instanceof Error ? e.message : 'Failed to save preset'
+      const message = e instanceof Error ? e.message : 'Failed to save design'
       error.value = message
     } finally {
       loading.value = false
@@ -159,7 +159,7 @@ export function usePresetService() {
         selectedPreset.value = targetId
       }
     } catch (e: unknown) {
-      const message = e instanceof Error ? e.message : 'Failed to save preset'
+      const message = e instanceof Error ? e.message : 'Failed to save design'
       error.value = message
     } finally {
       loading.value = false

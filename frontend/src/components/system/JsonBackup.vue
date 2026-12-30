@@ -18,7 +18,7 @@ const fileInput = ref<HTMLInputElement | null>(null)
 const summary = computed(() => {
   if (!text.value) return ''
   const d = JSON.parse(text.value)
-  const parts = [`${Object.keys(d.settings).length} settings`, `${d.presets.length} presets`]
+  const parts = [`${Object.keys(d.settings).length} settings`, `${d.presets.length} designs`]
   if (d.overlays) parts.push(`${(d.overlays.configs || []).length} overlays`, `${(d.overlays.assets || []).length} overlay images`)
   const when = d.exported_at ? ` from ${new Date(d.exported_at).toLocaleString()}` : ''
   const version = d.app_version ? ` (${d.app_version})` : ''
@@ -66,14 +66,14 @@ async function importDb() {
   const backup = text.value
   if (!(await confirmDialog({
     title: 'Import this backup?',
-    message: `${summary.value}\n\nThis replaces your current settings, presets and overlays.`,
+    message: `${summary.value}\n\nThis replaces your current settings, designs and overlays.`,
     confirmLabel: 'Replace',
     danger: true,
   }))) return
   busy.value = 'import'
   try {
     const data = await call('/api/database/import', JSON.parse(backup))
-    success(`Restored ${data.presets ?? 0} presets and ${data.overlay_configs ?? 0} overlays. Reloading…`)
+    success(`Restored ${data.presets ?? 0} designs and ${data.overlay_configs ?? 0} overlays. Reloading…`)
     text.value = ''
     setTimeout(() => window.location.reload(), 2000)
   } catch (e) {
@@ -85,7 +85,7 @@ async function importDb() {
 </script>
 
 <template>
-  <SectionCard title="Settings, presets and overlays" description="One JSON file you can also import on another install.">
+  <SectionCard title="Settings, designs and overlays" description="One JSON file you can also import on another install.">
     <div class="row">
       <label class="check"><input v-model="includeSecrets" type="checkbox" /><span>Include API keys and server tokens</span></label>
       <p>{{ includeSecrets ? 'They are saved in plain text: keep the file safe.' : 'Restoring here keeps your current keys; a new install needs them entered again.' }}</p>

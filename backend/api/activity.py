@@ -149,6 +149,12 @@ def _jobs() -> List[Dict[str, Any]]:
         title = getattr(mx, "current_title", "")
         return _job("mediux-first", "mediux", "MediUX", bool(title), current=title or "")
 
+    def overlay_first_draw():
+        from .. import overlay_only
+        s = overlay_only.first_draw_status()
+        return _job("overlay-first-draw", "overlay", "Drawing overlays on your posters", s["running"],
+                    s["done"], s["total"], s["current"], f"{s['done']} done")
+
     def library_scan():
         # The library scan (Plex and Jellyfin/Emby share one status, movies.scan_status).
         from .movies import scan_status
@@ -171,9 +177,16 @@ def _jobs() -> List[Dict[str, Any]]:
                     str(st.get("error") or "") if st.get("state") == "error" else "")
 
     for fn in (library_scan, batch_edit, mediux_batch, title_cards, poster_import, overlay_refresh, mirror, boxset_scan,
-               follow_check, mediux_first):
+               follow_check, mediux_first, overlay_first_draw):
         add(fn)
     return [j for j in out if j]
+
+
+@router.post("/activity/overlay-first-draw/stop")
+def api_stop_first_draw():
+    """Stop drawing overlays on the posters still waiting; they stay as they are."""
+    from .. import overlay_only
+    return {"stopped": overlay_only.stop_first_draw()}
 
 
 @router.get("/activity")

@@ -76,13 +76,13 @@ const libQuery = computed(() =>
   `server_id=${encodeURIComponent(serverId.value)}&library_id=${encodeURIComponent(libraryId.value)}&media_type=${mediaType.value}`)
 
 const MODE_LABELS: Record<Mode, string> = {
-  template: 'Render with a preset',
+  template: 'Render with a design',
   overlay: 'Overlays only',
   as_is: 'Use as-is and leave alone',
 }
 const MODE_HELP: Record<Mode, string> = {
-  template: 'The imported poster becomes the background of a normal render (logo, text, effects and overlays from the preset). Later renders keep using it.',
-  overlay: 'Sets the title to Server\'s poster + overlays: the preset\'s overlays are drawn on the imported poster, and Overlay Refresh keeps them current.',
+  template: 'The imported poster becomes the background of a normal render (logo, text, effects and overlays from the design). Later renders keep using it.',
+  overlay: 'Sets the title to Server\'s poster + overlays: the design\'s overlays are drawn on the imported poster, and Overlay Refresh keeps them current.',
   as_is: 'Uploads the poster unchanged and sets the title to Don\'t touch, so webhooks, scans and refreshes never replace it.',
 }
 
@@ -416,7 +416,7 @@ onUnmounted(stopPoll)
           </select>
         </label>
         <label v-if="needsPreset(mode)">
-          <span>Preset</span>
+          <span>Design</span>
           <select v-model="presetId">
             <option v-for="p in presets" :key="p.id" :value="p.id">{{ p.name }}</option>
           </select>
@@ -541,7 +541,7 @@ onUnmounted(stopPoll)
             </select>
           </label>
           <label v-if="needsPreset(form.mode)">
-            <span>Preset</span>
+            <span>Design</span>
             <select v-model="form.preset_id">
               <option v-for="p in presets" :key="p.id" :value="p.id">{{ p.name }}</option>
             </select>
