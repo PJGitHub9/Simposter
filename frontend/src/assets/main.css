@@ -1,9 +1,10 @@
+@import '@fontsource-variable/inter';
 @import './base.css';
 
 /* Type system (same for every theme). One sans for the whole UI, one mono for
    code, ids and logs, and a fixed size scale with roughly 1.15 steps. */
 :root {
-  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-sans: 'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
   --fs-caption: 11px;
   --fs-meta: 12px;
@@ -14,6 +15,25 @@
   --fs-heading: 20px;
   --fs-page: 24px;
   --accent-contrast: #06120f;
+
+  /* v2.3 tokens. Spacing in 4 px steps, three radii, state colours. New code
+     uses these; the breakpoints are 640, 900 and 1200 px (media queries can't
+     read variables, so they're written out). */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --success: #3dd68c;
+  --warning: #fbbf24;
+  --danger: #f87171;
+  --info: #60a5fa;
+  --z-dialog: 11000;
 }
 
 /* Form controls use the browser's own font unless told otherwise (Arial on
@@ -34,7 +54,7 @@ button, input, select, textarea, optgroup {
   --accent-2: #5b8dee;
   --muted: #9aa4bf;
   --border: #1c2233;
-  --radius: 10px;
+  --radius: var(--radius-lg);
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
   --bg: #070910;
   --text-primary: #e4e7ee;
@@ -124,6 +144,10 @@ button, input, select, textarea, optgroup {
   --text-tertiary: #5f6b7d;
   --text-muted: #5c6475;
   --bg-primary: #eef1f7;
+  --success: #15803d;
+  --warning: #a16207;
+  --danger: #dc2626;
+  --info: #2563eb;
   /* Used by components with a dark fallback; defined for light only so dark themes keep it. */
   --surface-alt: #eef1f7;
   --input-bg: #ffffff;

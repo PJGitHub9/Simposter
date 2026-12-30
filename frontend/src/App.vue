@@ -11,6 +11,7 @@ import TvShowEditorPane from './components/editor/TvShowEditorPane.vue'
 const KometaCreatorPane = defineAsyncComponent(() => import('./components/editor/KometaCreatorPane.vue'))
 import ActivityTray from './components/layout/ActivityTray.vue'
 import NotificationContainer from './components/NotificationContainer.vue'
+import ConfirmDialog from './components/ui/ConfirmDialog.vue'
 const UpdateAnnouncementModal = defineAsyncComponent(() => import('./components/UpdateAnnouncementModal.vue'))
 import { markVersionSeen } from '@/services/lastSeenVersion'
 const ChangelogModal = defineAsyncComponent(() => import('./components/ChangelogModal.vue'))
@@ -1290,6 +1291,7 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
 <template>
   <div class="shell">
     <NotificationContainer />
+    <ConfirmDialog />
     <ActivityTray />
     <div v-if="settingsLoadFailed && !settings.loaded.value" class="settings-load-error" role="alert">
       Simposter couldn't load its settings (the server may be busy or restarting).

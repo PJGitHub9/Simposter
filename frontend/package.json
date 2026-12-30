@@ -18,6 +18,7 @@
     "dev:full": "npm-run-all -p api dev"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^6.0.1",
     "vue": "^3.5.46",
     "vue-router": "^5.7.6"
   },
