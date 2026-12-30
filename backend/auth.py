@@ -185,7 +185,9 @@ def _conn() -> sqlite3.Connection:
     p = _db_path()
     p.parent.mkdir(parents=True, exist_ok=True)
     new = not p.exists()
-    c = sqlite3.connect(str(p), timeout=10)
+    # v2.2.0-beta.33: wait up to 30 s for a lock, set before the first statement.
+    c = sqlite3.connect(str(p), timeout=30)
+    c.execute("PRAGMA busy_timeout=30000")
     if new:
         try:
             os.chmod(p, 0o600)

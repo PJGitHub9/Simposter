@@ -1154,7 +1154,8 @@ def api_save_season_options(req: dict = Body(...)):
                 "UPDATE presets SET season_options_json = ?, updated_at = CURRENT_TIMESTAMP WHERE template_id = ? AND id = ?",
                 (json.dumps(season_diff), template_id, preset_id)
             )
-        
+        db._run_cache.invalidate()  # v2.2.0-beta.33: a running Overlay Refresh reads the preset again
+
         logger.info(f"[PRESETS] Saved season options for preset {preset_id}")
         from ..overlay_cache import refresh_preset
         refresh_preset(template_id, preset_id)

@@ -65,6 +65,7 @@ from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 from . import database as db
 from .config import logger
+from .db_compact import fp_from_db, fp_to_db
 
 CANVAS = (2000, 1125)  # templates/canvas.py CANVAS_SIZES["thumb"]
 KEY_PREFIX = "card:"
@@ -368,6 +369,7 @@ def _rows(server_id: str, show_key: Optional[str] = None, group_id: Optional[str
         out = {}
         for r in conn.execute(sql, args).fetchall():
             row = dict(r)
+            row["fingerprint"] = fp_from_db(row.get("fingerprint"))  # bytes since v2.2.0-beta.33
             row["summary"] = _loads(row.get("summary"), [])
             row["drawn"] = _loads(row.get("drawn"), None)
             row["facts"] = _loads(row.get("facts"), None)
@@ -382,6 +384,8 @@ def group_rows(group_id: str) -> List[Dict[str, Any]]:
             "SELECT server_id, item_id, show_key, label, fingerprint, preset_id, template_id FROM title_card_overlays "
             "WHERE group_id = ?",
             (group_id,)).fetchall()]
+    for row in rows:
+        row["fingerprint"] = fp_from_db(row.get("fingerprint"))
     return rows
 
 
@@ -407,7 +411,7 @@ def _save(row: Dict[str, Any]) -> None:
             (row["server_id"], str(row["item_id"]), row.get("group_id"), str(row.get("show_key") or ""),
              row.get("tmdb_id"), row.get("season"), row.get("episode"), row.get("label"), row.get("template_id"),
              row.get("preset_id"), json.dumps(row.get("summary") or []), row.get("signature"),
-             row.get("fingerprint"), row.get("stamp"), _dumps(row.get("drawn")), _dumps(row.get("facts")),
+             fp_to_db(row.get("fingerprint")), row.get("stamp"), _dumps(row.get("drawn")), _dumps(row.get("facts")),
              row.get("sent_hash")))
         conn.commit()
 
@@ -861,7 +865,8 @@ def process_show(show: Dict[str, Any], group_id: str, preset_id: Optional[str], 
 
     eps = tc.episodes(server_id, show_key, refresh=True)
     rows = _rows(server_id, show_key)
-    own = tc._sent_rows(server_id)
+    # v2.2.0-beta.33: the server's sent rows, read once per run (not per show copy) while nothing writes them.
+    own = tc.sent_rows_for_run(server_id)
     seasons: Dict[Any, Dict[str, Any]] = {}
     mx: Dict[str, Any] = {}
 
@@ -1247,7 +1252,19 @@ def run_for_group(group: Dict[str, Any], mode: str = "apply", force: bool = Fals
                   only: Optional[Dict[Tuple[str, str], Set[str]]] = None) -> Dict[str, int]:
     """Every title card of the group (or of the shows in `tmdb_ids`, or only
     the episodes in `only`, {(server, show): {episode keys}}). mode: "check",
-    "apply" or "remove". Never raises. Returns counts."""
+    "apply" or "remove". Never raises. Returns counts.
+    v2.2.0-beta.33: presets, overlays, settings, plans and sent-card rows are
+    read once per run (backend/run_cache.py); progress is logged."""
+    from . import run_cache
+    with run_cache.active():
+        return _run_for_group(group, mode, force, progress, report, tmdb_ids, only)
+
+
+def _run_for_group(group: Dict[str, Any], mode: str = "apply", force: bool = False,
+                   progress: Optional[Callable[[str], None]] = None,
+                   report: Optional[Callable[[Dict[str, Any]], None]] = None,
+                   tmdb_ids: Optional[Set[int]] = None,
+                   only: Optional[Dict[Tuple[str, str], Set[str]]] = None) -> Dict[str, int]:
     total = {"checked": 0, "changed": 0, "updated": 0, "unchanged": 0, "failed": 0, "removed": 0}
     group_id = str(group.get("id") or "")
     setting = group_setting(group)
@@ -1269,7 +1286,13 @@ def run_for_group(group: Dict[str, Any], mode: str = "apply", force: bool = Fals
                 listed = {(sh["server_id"], sh["rating_key"]) for sh in shows}
                 _forget_unlisted([r for r in group_rows(group_id)
                                   if (r["server_id"], str(r.get("show_key") or "")) not in listed])
-            for show in shows:
+            from .overlay_refresh import RunProgress
+            name = group.get("name") or group_id
+            if whole and shows:
+                logger.info("%s %s: checking the title cards of %s show copies", LOG, name, f"{len(shows):,}")
+            run_progress = RunProgress(f"{name} title cards", len(shows), "show copies checked")
+            for done, show in enumerate(shows):
+                run_progress.step(done, total["changed"] + total["updated"] + total["removed"])
                 if progress:
                     progress(f"Title cards: {show.get('title') or show['rating_key']}")
                 try:

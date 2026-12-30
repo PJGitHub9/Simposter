@@ -412,7 +412,11 @@ def _media_server_secrets() -> list:
         db_path = Path(settings.SETTINGS_DIR) / "simposter.db"
         if not db_path.exists():
             return []
+        # A short wait on purpose: this runs inside log formatting (redact_secrets,
+        # once a minute), where a long wait would hold up every log line.
+        # v2.2.0-beta.33: busy_timeout set explicitly, before the first statement.
         conn = sqlite3.connect(str(db_path), timeout=2)
+        conn.execute("PRAGMA busy_timeout=2000")
         try:
             row = conn.execute("SELECT value FROM settings WHERE key = 'mediaServers' LIMIT 1").fetchone()
             arr_row = conn.execute("SELECT value FROM settings WHERE key = 'arrInstances' LIMIT 1").fetchone()
@@ -591,7 +595,9 @@ def _saved_log_level() -> Optional[str]:
         db_path = Path(settings.SETTINGS_DIR) / "simposter.db"
         if not db_path.exists():
             return None
-        conn = sqlite3.connect(str(db_path), timeout=5)
+        # v2.2.0-beta.33: wait up to 30 s for a lock (was 5 s), set before the first statement.
+        conn = sqlite3.connect(str(db_path), timeout=30)
+        conn.execute("PRAGMA busy_timeout=30000")
         try:
             row = conn.execute("SELECT value FROM settings WHERE key = 'logs.level' LIMIT 1").fetchone()
         finally:
@@ -621,7 +627,9 @@ def _get_log_max_backups() -> int:
         if not db_path.exists():
             return 7  # Default if DB doesn't exist yet
 
-        conn = sqlite3.connect(str(db_path), timeout=5)
+        # v2.2.0-beta.33: wait up to 30 s for a lock (was 5 s), set before the first statement.
+        conn = sqlite3.connect(str(db_path), timeout=30)
+        conn.execute("PRAGMA busy_timeout=30000")
         cursor = conn.cursor()
         # Try both key formats (with and without logs. prefix)
         cursor.execute(
@@ -2063,16 +2071,23 @@ def get_library_group_for(server_id: str, library_id: str, media_type: str) -> O
     below -- both just pick a different field off the same group, so this is
     the one place that actually reads `libraryGroups`."""
     try:
-        from . import database as db
-        ui = db.get_ui_settings() or {}
-        groups = ui.get("libraryGroups") or []
-        for group in groups:
-            if group.get("mediaType") != media_type:
-                continue
-            members = group.get("members") or []
-            if any(m.get("serverId") == server_id and m.get("libraryId") == str(library_id) for m in members):
-                return group
-        return None
+        from . import database as db, run_cache
+
+        def _find() -> Optional[dict]:
+            ui = db.get_ui_settings() or {}
+            groups = ui.get("libraryGroups") or []
+            for group in groups:
+                if group.get("mediaType") != media_type:
+                    continue
+                members = group.get("members") or []
+                if any(m.get("serverId") == server_id and m.get("libraryId") == str(library_id) for m in members):
+                    return group
+            return None
+
+        # v2.2.0-beta.33: once per Overlay Refresh run (run_cache); a copy each
+        # time, since callers may change the group they get.
+        return run_cache.get_or_load(("library_group_for", server_id, str(library_id), media_type), _find,
+                                     copy=True)
     except Exception as e:
         logger.debug("[LIBRARY_GROUP] Failed to resolve group for %s/%s (%s): %s", server_id, library_id, media_type, e)
         return None

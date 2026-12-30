@@ -16,6 +16,7 @@ row per poster. Each import writes one log line.
 from __future__ import annotations
 
 import hashlib
+from base64 import b64encode as _b64encode
 import io
 import logging
 import sqlite3
@@ -267,10 +268,46 @@ def _forget_thumb(server_id: str, item_id: str) -> None:
 # re-encoded isn't reported. What happens then follows the "Changed outside
 # Simposter" setting (poster_drift.get_action()).
 
+# v2.2.0-beta.33: every write to title_card_sent moves this on, so an Overlay
+# Refresh run can keep one copy of a server's rows (~8,000 on pj's Plex, read
+# once per show copy before) and still never use one older than the table.
+_sent_version = 0
+_sent_version_lock = threading.Lock()
+
+
+def _sent_changed() -> None:
+    global _sent_version
+    with _sent_version_lock:
+        _sent_version += 1
+
+
+def _writes_sent(fn):
+    """Marks a function that writes title_card_sent (see _sent_version)."""
+    import functools
+
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        try:
+            return fn(*args, **kwargs)
+        finally:
+            _sent_changed()
+    return wrapper
+
+
+def sent_rows_for_run(server_id: str) -> Dict[str, Dict[str, Any]]:
+    """_sent_rows(server_id), read once per Overlay Refresh run while nothing
+    writes the table (backend/run_cache.py); a fresh read outside a run. The
+    dict is shared: read it, don't change it."""
+    from . import run_cache
+    return run_cache.get_or_load(("title_card_sent", server_id), lambda: _sent_rows(server_id),
+                                 version=_sent_version)
+
+
 _SENT_TABLE = ("CREATE TABLE IF NOT EXISTS title_card_sent (server_id TEXT NOT NULL, item_id TEXT NOT NULL, "
                "fingerprint TEXT, stamp TEXT, changed_at TIMESTAMP, PRIMARY KEY (server_id, item_id))")
 
 
+@_writes_sent
 def _remember_sent(server_id: str, item_id: str, data: bytes, origin: Optional[str] = None,
                    keep_overlays: bool = False) -> None:
     """origin (v1.9.120): "set" for a MediUX set's card, "made" for one made
@@ -289,15 +326,17 @@ def _remember_sent(server_id: str, item_id: str, data: bytes, origin: Optional[s
         fp = poster_drift.fingerprint(data)
         with db.get_db() as conn:
             _ensure_sent_table(conn)
+            # v2.2.0-beta.33: the fingerprint is stored as raw bytes (fp_to_db).
             conn.execute("INSERT INTO title_card_sent (server_id, item_id, fingerprint, stamp, changed_at, origin) "
                          "VALUES (?, ?, ?, NULL, NULL, ?) ON CONFLICT(server_id, item_id) DO UPDATE SET "
                          "fingerprint = excluded.fingerprint, stamp = NULL, changed_at = NULL, "
                          "origin = excluded.origin",
-                         (server_id, str(item_id), fp, origin))
+                         (server_id, str(item_id), poster_drift.fp_to_db(fp), origin))
     except Exception as e:
         logger.debug("[TITLE_CARDS] Couldn't remember the card sent to %s %s: %s", server_id, item_id, e)
 
 
+@_writes_sent
 def forget_sent(server_id: str, item_id: str) -> None:
     """The episode shows the server's own image again, not a card Simposter sent."""
     from . import database as db
@@ -311,9 +350,20 @@ def _sent_rows(server_id: str) -> Dict[str, Dict[str, Any]]:
     from . import database as db
     with db.get_db() as conn:
         _ensure_sent_table(conn)
-        return {r["item_id"]: dict(r) for r in conn.execute(
+        rows = conn.execute(
             "SELECT item_id, fingerprint, stamp, changed_at, label, origin, still FROM title_card_sent WHERE server_id = ?",
-            (server_id,))}
+            (server_id,)).fetchall()
+    return {r["item_id"]: _sent_dict(r) for r in rows}
+
+
+def _sent_dict(r) -> Dict[str, Any]:
+    """A title_card_sent row with its fingerprint as base64 text, whichever way
+    it's stored (raw bytes since v2.2.0-beta.33)."""
+    d = dict(r)
+    fp = d.get("fingerprint")
+    if isinstance(fp, bytes):
+        d["fingerprint"] = _b64encode(fp).decode("ascii")  # = db_compact.fp_from_db
+    return d
 
 
 # v1.9.69: what a changed card is, so History's Changed Outside Simposter tab
@@ -338,6 +388,7 @@ def _ensure_sent_table(conn) -> None:
                     raise
 
 
+@_writes_sent
 def _set_meta(server_id: str, item_id: str, label: str, tmdb_id: int, season: int, episode: int,
               show_key: str, library_id: Optional[str]) -> None:
     from . import database as db
@@ -373,7 +424,7 @@ def _changed_row(server_id: str, item_id: str) -> Optional[Dict[str, Any]]:
         _ensure_sent_table(conn)
         r = conn.execute("SELECT * FROM title_card_sent WHERE server_id = ? AND item_id = ?",
                          (server_id, str(item_id))).fetchone()
-    return dict(r) if r else None
+    return _sent_dict(r) if r else None
 
 
 def _followed_entry(row: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], Optional[Dict[str, Any]]]:
@@ -423,6 +474,7 @@ def resend_changed(server_id: str, item_id: str) -> bool:
     return ok
 
 
+@_writes_sent
 def dismiss_changed(server_id: str, item_id: str) -> None:
     """Keep the server's card: adopt it as the baseline and stop reporting it."""
     from . import database as db, poster_drift
@@ -436,12 +488,13 @@ def dismiss_changed(server_id: str, item_id: str) -> None:
         _ensure_sent_table(conn)
         if fp:
             conn.execute("UPDATE title_card_sent SET fingerprint = ?, changed_at = NULL WHERE server_id = ? AND item_id = ?",
-                         (fp, server_id, str(item_id)))
+                         (poster_drift.fp_to_db(fp), server_id, str(item_id)))
         else:
             conn.execute("UPDATE title_card_sent SET changed_at = NULL WHERE server_id = ? AND item_id = ?",
                          (server_id, str(item_id)))
 
 
+@_writes_sent
 def _set_stamp(server_id: str, item_id: str, stamp: Optional[str], changed: Optional[bool] = None) -> None:
     from . import database as db
     sql = "UPDATE title_card_sent SET stamp = ?"
@@ -1135,6 +1188,7 @@ def server_still(targets: List[Tuple[Dict[str, Any], Dict[str, Any]]],
     return None, ""
 
 
+@_writes_sent
 def _keep_still(server_id: str, item_id: str, url: Optional[str]) -> None:
     """Remember the server's own picture a sent card was drawn on."""
     if not str(url or "").startswith("/api/render-source/"):
@@ -1604,6 +1658,11 @@ def refresh_one(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optional
                 out.update(action="reread", text="This card was made in the designer without a saved preset, "
                                                  "so I only read it again.")
                 return out
+            # v2.2.0-beta.33: "the episode's newest picture and name": TMDb is asked
+            # again, not the show details and season kept for up to a day.
+            from .tmdb_client import forget_cached
+            if str(tmdb_id or "").isdigit():
+                forget_cached([f"/tv/{tmdb_id}", f"/tv/{tmdb_id}/season/{sn}"])
             res = render_cards(server_id, library_id, tmdb_id, tvdb_id, preset, only={(sn, en)})
             if res["sent"]:
                 out.update(action="made", text="Made this card again with your preset and the episode's newest "

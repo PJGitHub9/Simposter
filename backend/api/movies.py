@@ -541,6 +541,9 @@ def api_clear_cache():
         db.clear_movie_cache()
         db.clear_tv_cache()
         db.clear_collection_cache()
+        # v2.2.0-beta.33: and the TMDb answers kept for up to a day.
+        from ..tmdb_client import forget_cached
+        forget_cached()
 
         # Clear poster cache on disk
         poster_dir = Path(POSTER_CACHE_DIR)

@@ -276,6 +276,7 @@ def api_import_database(data: Dict[str, Any]):
                    VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)""",
                 preset_rows,
             )
+        db._run_cache.invalidate()  # v2.2.0-beta.33: a running Overlay Refresh reads settings/presets again
 
         pinned_restored = _import_pinned_posters(data.get("poster_api_pinned"))
         if pinned_restored:

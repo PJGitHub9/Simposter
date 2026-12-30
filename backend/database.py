@@ -12,6 +12,22 @@ from pathlib import Path
 from typing import Dict, List, Optional, Any, Tuple
 from contextlib import contextmanager
 
+from . import run_cache as _run_cache  # v2.2.0-beta.33: lookups memoized during an Overlay Refresh run
+
+
+def _invalidates_run_cache(fn):
+    """v2.2.0-beta.33: a write to settings, presets or overlays; a running
+    Overlay Refresh reads them again (backend/run_cache.py)."""
+    import functools
+
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        try:
+            return fn(*args, **kwargs)
+        finally:
+            _run_cache.invalidate()
+    return wrapper
+
 # Get logger without importing from config to avoid circular imports
 logger = logging.getLogger("simposter")
 
@@ -40,15 +56,177 @@ def _get_db_path():
 DB_PATH = _get_db_path()
 
 
+# v2.2.0-beta.33: how long a connection waits for another one's lock. Used as
+# sqlite3.connect(timeout=...), which sets SQLite's busy handler as the file is
+# opened, so even the first statement waits this long (it was 10 s, and the log's
+# "database is locked" failures came exactly 10 s apart).
+DB_TIMEOUT_SECONDS = 30.0
+
+
 def _configure_conn(conn: sqlite3.Connection):
     """Set safe defaults for concurrency on SQLite."""
-    conn.execute("PRAGMA journal_mode=WAL;")
-    conn.execute("PRAGMA synchronous=NORMAL;")
+    # v2.2.0-beta.33: busy_timeout first, so nothing below runs without it.
+    # journal_mode=WAL is no longer set here: it is stored in the database file
+    # itself, so init_database() sets it once (_enable_wal). Running it on every
+    # connection needed the file's lock and could fail with "database is locked".
     conn.execute("PRAGMA busy_timeout=30000;")  # 30s wait if locked
+    conn.execute("PRAGMA synchronous=NORMAL;")
     # v2.2.0: the -wal file shrinks back to at most 64 MB after a checkpoint, instead
     # of staying at its biggest size after a large scan or refresh.
     conn.execute("PRAGMA journal_size_limit=67108864;")
     conn.row_factory = sqlite3.Row
+
+
+def connect_other(path: Any, timeout: float = DB_TIMEOUT_SECONDS, **kwargs) -> sqlite3.Connection:
+    """v2.2.0-beta.33: sqlite3.connect() for the modules that open their own
+    connection (list_sources, config, auth, cleanup): the same 30 s wait as
+    get_db(), set before their first statement."""
+    conn = sqlite3.connect(str(path), timeout=timeout, **kwargs)
+    conn.execute(f"PRAGMA busy_timeout={int(timeout * 1000)};")
+    return conn
+
+
+def _enable_wal(conn: sqlite3.Connection) -> None:
+    """v2.2.0-beta.33: WAL is a setting of the database file and stays on once
+    set, so it is set here once at startup (and after a restore) instead of on
+    every connection."""
+    try:
+        mode = conn.execute("PRAGMA journal_mode=WAL;").fetchone()
+        if mode and str(mode[0]).lower() != "wal":
+            logger.warning("[DB] Couldn't switch the database to WAL mode (it is %s)", mode[0])
+    except sqlite3.Error as e:
+        logger.warning("[DB] Couldn't switch the database to WAL mode: %s", e)
+
+
+# v2.2.0-beta.33: one idle connection kept open for the life of the process. Queries
+# still open their own connection each time (no connection reuse); this one only
+# keeps the WAL open. Without it, every time the last connection closed SQLite
+# checkpointed and reset the WAL, and the next connection had to rebuild the
+# shared index under an exclusive lock, which collided with other threads.
+_wal_keeper: Optional[sqlite3.Connection] = None
+_wal_keeper_lock = threading.Lock()
+
+
+def _close_wal_keeper() -> None:
+    global _wal_keeper
+    with _wal_keeper_lock:
+        if _wal_keeper is not None:
+            try:
+                _wal_keeper.close()
+            except sqlite3.Error:
+                pass
+            _wal_keeper = None
+
+
+def _open_wal_keeper() -> None:
+    """Open (or reopen, for the current DB_PATH) the idle connection. It runs
+    one read so the WAL is open, then sits idle in autocommit mode: it holds no
+    lock and never blocks a checkpoint."""
+    global _wal_keeper
+    _close_wal_keeper()
+    try:
+        conn = sqlite3.connect(str(DB_PATH), timeout=DB_TIMEOUT_SECONDS, check_same_thread=False,
+                               isolation_level=None)
+        conn.execute("PRAGMA busy_timeout=30000;")
+        conn.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchall()
+    except sqlite3.Error as e:
+        logger.debug("[DB] Couldn't keep an idle connection open: %s", e)
+        return
+    with _wal_keeper_lock:
+        _wal_keeper = conn
+
+
+# v2.2.0-beta.33: a get_db() block that keeps a write transaction open longer
+# than this logs a WARNING naming its caller. While it is open every other write
+# waits; at 30 s they fail with "database is locked" (seen at 11:05 in pj's log,
+# with nothing saying which code held it).
+SLOW_WRITE_SECONDS = 2.0
+
+
+def _caller_summary(limit: int = 3) -> str:
+    """'file.py:123 func < file.py:45 func' for the code that holds the
+    connection: this module's connection plumbing and contextlib are skipped.
+    Only called when a write was slow, so its cost doesn't matter."""
+    import sys
+    plumbing = {"get_db", "commit", "rollback", "close", "_note_write", "_end_write", "execute",
+                "executemany", "executescript", "__exit__", "__enter__"}
+    out = []
+    f = sys._getframe(1)
+    while f is not None and len(out) < limit:
+        name = f.f_code.co_filename
+        if not (name.endswith("contextlib.py")
+                or (name == __file__ and f.f_code.co_name in plumbing)):
+            out.append(f"{Path(name).name}:{f.f_lineno} {f.f_code.co_name}")
+        f = f.f_back
+    return " < ".join(out) or "unknown"
+
+
+class _TimedCursor(sqlite3.Cursor):
+    """A cursor that tells its connection when a statement started a write."""
+
+    def execute(self, *args, **kwargs):
+        cur = super().execute(*args, **kwargs)
+        self.connection._note_write()
+        return cur
+
+    def executemany(self, *args, **kwargs):
+        cur = super().executemany(*args, **kwargs)
+        self.connection._note_write()
+        return cur
+
+    def executescript(self, *args, **kwargs):
+        cur = super().executescript(*args, **kwargs)
+        self.connection._note_write()
+        return cur
+
+
+class _TimedConnection(sqlite3.Connection):
+    """get_db()'s connection (v2.2.0-beta.33). Works exactly like a normal one;
+    it also notes when a write transaction starts (Python's sqlite3 begins one
+    before the first INSERT/UPDATE/DELETE) and, when the transaction ends, logs
+    a WARNING if it was open longer than SLOW_WRITE_SECONDS."""
+
+    _write_started: Optional[float] = None
+
+    def cursor(self, factory=_TimedCursor):
+        return super().cursor(factory)
+
+    def execute(self, *args, **kwargs):
+        return self.cursor().execute(*args, **kwargs)
+
+    def executemany(self, *args, **kwargs):
+        return self.cursor().executemany(*args, **kwargs)
+
+    def executescript(self, *args, **kwargs):
+        return self.cursor().executescript(*args, **kwargs)
+
+    def _note_write(self) -> None:
+        if self.in_transaction:
+            if self._write_started is None:
+                self._write_started = time.monotonic()
+        elif self._write_started is not None:
+            self._end_write()  # ended by a COMMIT/ROLLBACK statement
+
+    def _end_write(self) -> None:
+        started, self._write_started = self._write_started, None
+        if started is None:
+            return
+        held = time.monotonic() - started
+        if held > SLOW_WRITE_SECONDS:
+            logger.warning("[DB] A write transaction was held open for %.1fs, blocking other writes: %s",
+                           held, _caller_summary())
+
+    def commit(self):
+        try:
+            super().commit()
+        finally:
+            self._end_write()
+
+    def rollback(self):
+        try:
+            super().rollback()
+        finally:
+            self._end_write()
 
 
 def get_performance_int(key: str, default: int) -> int:
@@ -363,8 +541,12 @@ def init_database():
     
     for attempt in range(max_retries):
         try:
-            conn = sqlite3.connect(DB_PATH, timeout=30.0, check_same_thread=False)
+            # v2.2.0-beta.33: the old idle connection (an earlier call, or a
+            # restore) is closed first so the WAL switch below has the file to itself.
+            _close_wal_keeper()
+            conn = sqlite3.connect(DB_PATH, timeout=DB_TIMEOUT_SECONDS, check_same_thread=False)
             _configure_conn(conn)
+            _enable_wal(conn)
             cursor = conn.cursor()
             break
         except sqlite3.OperationalError as e:
@@ -1565,6 +1747,19 @@ def init_database():
                 fetched_at REAL NOT NULL
             )
         """)
+        # v2.2.0-beta.33: TMDb answers kept across runs and restarts (tmdb_client):
+        # show details and settled seasons for up to a day, and "TMDb has no such
+        # season/show" (status 404, body NULL) so it isn't asked again on every
+        # card. body is zlib-compressed JSON. See tmdb_client._db_ttl.
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS tmdb_cache (
+                path TEXT PRIMARY KEY,
+                status INTEGER NOT NULL,
+                body BLOB,
+                fetched_at REAL NOT NULL,
+                expires_at REAL NOT NULL
+            )
+        """)
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS list_cache (
                 list_url TEXT PRIMARY KEY,
@@ -1974,6 +2169,7 @@ def init_database():
     # Check and update database version
     check_and_update_version()
     _add_lookup_indexes()
+    _open_wal_keeper()  # v2.2.0-beta.33
 
 
 # v2.2.0: indexes for lookups that read a whole table (found with EXPLAIN QUERY PLAN).
@@ -1985,6 +2181,8 @@ _LOOKUP_INDEXES = [
     ("overlay_state", "idx_overlay_state_rk", ["rating_key"]),
     ("title_card_sent", "idx_title_card_sent_tmdb", ["tmdb_id"]),
     ("title_card_overlays", "idx_title_card_overlays_tmdb", ["tmdb_id"]),
+    # v2.2.0-beta.33: a title card run reads each show copy's rows by (server_id, show_key).
+    ("title_card_overlays", "idx_title_card_overlays_show", ["server_id", "show_key"]),
     ("poster_api_cache", "idx_poster_api_cache_path", ["file_path"]),
     ("poster_retry_queue", "idx_poster_retry_library", ["library_id"]),
     ("mediux_follows", "idx_mediux_follows_item", ["media_type", "piece", "item_key"]),
@@ -2008,8 +2206,13 @@ def _add_lookup_indexes() -> None:
 
 @contextmanager
 def get_db():
-    """Context manager for database connections."""
-    conn = sqlite3.connect(DB_PATH, timeout=10.0, check_same_thread=False)
+    """Context manager for database connections.
+
+    v2.2.0-beta.33: waits up to 30 s for a lock (was 10 s), and the connection
+    logs a WARNING naming the caller when it holds a write open over 2 s
+    (_TimedConnection). Each call still opens its own connection."""
+    conn = sqlite3.connect(DB_PATH, timeout=DB_TIMEOUT_SECONDS, check_same_thread=False,
+                           factory=_TimedConnection)
     _configure_conn(conn)
     try:
         yield conn
@@ -2037,6 +2240,7 @@ def get_setting(key: str) -> Optional[str]:
         return None
 
 
+@_invalidates_run_cache
 def set_setting(key: str, value: str, category: Optional[str] = None) -> None:
     """Set a single setting value."""
     with get_db() as conn:
@@ -2103,15 +2307,27 @@ _STRING_ONLY_SETTINGS_KEYS = {
 }
 
 
+def _ui_settings_for_write() -> Dict[str, Any]:
+    """get_ui_settings() read fresh, never from a run's memo (v2.2.0-beta.33):
+    for read-change-save, which writes every setting back."""
+    with _run_cache.fresh():
+        return get_ui_settings() or {}
+
+
 def get_ui_settings() -> Optional[Dict[str, Any]]:
     """
     Get UI settings organized in the legacy JSON structure.
     This maintains compatibility with existing code.
     """
-    with get_db() as conn:
-        cursor = conn.cursor()
-        cursor.execute("SELECT key, value, category FROM settings")
-        rows = cursor.fetchall()
+    def _load() -> List[tuple]:
+        with get_db() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT key, value, category FROM settings")
+            return [(r["key"], r["value"], r["category"]) for r in cursor.fetchall()]
+
+    # v2.2.0-beta.33: read once per Overlay Refresh run (run_cache); the rows
+    # are kept, so every call still builds its own dict.
+    rows = _run_cache.get_or_load(("settings",), _load)
 
     if not rows:
         return None
@@ -2119,10 +2335,7 @@ def get_ui_settings() -> Optional[Dict[str, Any]]:
     # Build nested structure
     result: Dict[str, Any] = {}
 
-    for row in rows:
-        key = row["key"]
-        value = row["value"]
-        category = row["category"]
+    for key, value, category in rows:
 
         if key in _STRING_ONLY_SETTINGS_KEYS:
             parsed_value = value
@@ -2172,6 +2385,7 @@ def _flat_setting_keys(settings_data: Dict[str, Any]) -> List[str]:
     return out
 
 
+@_invalidates_run_cache
 def save_ui_settings(settings_data: Dict[str, Any]) -> None:
     """
     Save UI settings from the legacy JSON structure.
@@ -2251,6 +2465,7 @@ def get_log_config() -> Optional[Dict[str, Any]]:
     }
 
 
+@_invalidates_run_cache
 def save_log_config(config: Dict[str, Any]) -> None:
     """Persist log configuration in the database."""
     normalized = {
@@ -2436,13 +2651,19 @@ def get_all_presets() -> Dict[str, Dict[str, Any]]:
 
 def get_preset(template_id: str, preset_id: str) -> Optional[Dict[str, Any]]:
     """Get a specific preset by template_id and preset_id."""
-    with get_db() as conn:
-        cursor = conn.cursor()
-        cursor.execute("""
-            SELECT id, name, options_json, season_options_json FROM presets
-            WHERE template_id = ? AND id = ?
-        """, (template_id, preset_id))
-        row = cursor.fetchone()
+    def _load() -> Optional[Dict[str, Any]]:
+        with get_db() as conn:
+            cursor = conn.cursor()
+            cursor.execute("""
+                SELECT id, name, options_json, season_options_json FROM presets
+                WHERE template_id = ? AND id = ?
+            """, (template_id, preset_id))
+            r = cursor.fetchone()
+        return {k: r[k] for k in r.keys()} if r else None
+
+    # v2.2.0-beta.33: the row is read once per Overlay Refresh run (run_cache);
+    # each call still parses its own copy, so callers can change what they get.
+    row = _run_cache.get_or_load(("preset", template_id, preset_id), _load)
 
     if row:
         row_keys = row.keys()
@@ -2470,6 +2691,7 @@ def get_all_preset_ids() -> set:
         return {r[0] for r in conn.execute("SELECT id FROM presets").fetchall()}
 
 
+@_invalidates_run_cache
 def save_preset(template_id: str, preset_id: str, name: str, options: Dict[str, Any], season_options: Optional[Dict[str, Any]] = None) -> bool:
     """Save or update a preset. Returns False, and changes nothing, when the id
     already belongs to a preset of another template.
@@ -2517,6 +2739,7 @@ def save_preset(template_id: str, preset_id: str, name: str, options: Dict[str, 
     return True
 
 
+@_invalidates_run_cache
 def delete_preset(template_id: str, preset_id: str) -> bool:
     """Delete a preset. Returns True if deleted, False if not found."""
     with get_db() as conn:
@@ -2658,14 +2881,21 @@ def get_overlay_config(config_id: str) -> Optional[Dict[str, Any]]:
     overrides = _CONFIG_OVERRIDES.get()
     if overrides and config_id in overrides:
         return overrides[config_id]
-    with get_db() as conn:
-        cursor = conn.cursor()
-        cursor.execute("""
-            SELECT id, name, elements_json, streaming_region, conditions_json, notes, shape, created_at, updated_at
-            FROM overlay_configs
-            WHERE id = ?
-        """, (config_id,))
-        row = cursor.fetchone()
+
+    def _load() -> Optional[Dict[str, Any]]:
+        with get_db() as conn:
+            cursor = conn.cursor()
+            cursor.execute("""
+                SELECT id, name, elements_json, streaming_region, conditions_json, notes, shape, created_at, updated_at
+                FROM overlay_configs
+                WHERE id = ?
+            """, (config_id,))
+            r = cursor.fetchone()
+        return {k: r[k] for k in r.keys()} if r else None
+
+    # v2.2.0-beta.33: the row is read once per Overlay Refresh run (run_cache);
+    # each call still parses its own copy (same objects as before: fresh ones).
+    row = _run_cache.get_or_load(("overlay_config", config_id), _load)
 
     if row:
         return {
@@ -2688,6 +2918,7 @@ def overlay_shape(value: Any) -> str:
     return value if value in ("card", "thumb") else "poster"
 
 
+@_invalidates_run_cache
 def save_overlay_config(config_id: str, name: str, elements: List[Dict[str, Any]], streaming_region: str = "US",
                         conditions: Optional[List[Dict[str, Any]]] = None, notes: Optional[str] = None,
                         shape: Optional[str] = None) -> None:
@@ -2715,6 +2946,7 @@ def save_overlay_config(config_id: str, name: str, elements: List[Dict[str, Any]
     logger.info(f"[DB] Saved overlay config {config_id} ({name})")
 
 
+@_invalidates_run_cache
 def delete_overlay_config(config_id: str) -> bool:
     """Delete an overlay configuration. Returns True if deleted, False if not found."""
     with get_db() as conn:
@@ -2862,6 +3094,7 @@ def delete_overlay_asset(asset_id: str) -> bool:
     return deleted
 
 
+@_invalidates_run_cache
 def replace_all_presets(preset_data: Dict[str, Dict[str, Any]]) -> None:
     """
     Replace all presets in the database with the provided structure.
@@ -2893,6 +3126,7 @@ def _slugify(text: str) -> str:
     return re.sub(r'[^a-z0-9]+', '_', text.lower()).strip('_') or 'preset'
 
 
+@_invalidates_run_cache
 def merge_presets(preset_data: Dict[str, Dict[str, Any]], keep_existing: bool = False) -> None:
     """
     Merge imported presets with existing presets.
@@ -3117,6 +3351,105 @@ def _season_db(season_index: Optional[int]) -> int:
     return -1 if season_index is None else int(season_index)
 
 
+# v2.2.0-beta.33: the layer looks ("_designs") a tracked poster was drawn with
+# are stored once in overlay_designs; the row's options keep "ref:<hash>" in
+# their place (pj's 2,743 rows held about 60 different looks, 4.8 MB of copies).
+# overlay_designs_in() puts the very same dict back in the same place, so every
+# reader sees what it saw before. The hash is of the JSON text itself, so a
+# look stored once is never changed afterwards.
+_DESIGNS_REF = "ref:"
+_designs_cache: Dict[str, Any] = {}
+_designs_ready: set = set()
+
+
+def _ensure_designs_table(conn) -> None:
+    where = str(DB_PATH)
+    if where in _designs_ready:
+        return
+    conn.execute("CREATE TABLE IF NOT EXISTS overlay_designs (ref TEXT PRIMARY KEY, look_json TEXT NOT NULL, "
+                 "created_at REAL)")
+    _designs_ready.add(where)
+
+
+def overlay_designs_out(conn, options: Dict[str, Any]) -> Dict[str, Any]:
+    """`options` to store: a non-empty "_designs" dict is saved in
+    overlay_designs (in the caller's transaction) and replaced by its
+    reference. The caller's dict isn't changed."""
+    looks = options.get("_designs") if isinstance(options, dict) else None
+    if not isinstance(looks, dict) or not looks:
+        return options
+    import hashlib
+    text = json.dumps(looks)
+    ref = _DESIGNS_REF + hashlib.sha256(text.encode("utf-8")).hexdigest()[:32]
+    _ensure_designs_table(conn)
+    conn.execute("INSERT OR IGNORE INTO overlay_designs (ref, look_json, created_at) VALUES (?, ?, ?)",
+                 (ref, text, time.time()))
+    if len(_designs_cache) > 5000:
+        _designs_cache.clear()
+    _designs_cache.setdefault(ref, text)
+    return {k: (ref if k == "_designs" else v) for k, v in options.items()}
+
+
+def overlay_designs_in(options: Any, conn=None) -> Any:
+    """Stored options with a "_designs" reference replaced by the looks it
+    stands for (rows stored before v2.2.0-beta.33 hold the looks themselves).
+    A reference whose looks are missing reads as {} (only the wording of a
+    change reason uses them)."""
+    if not isinstance(options, dict):
+        return options
+    ref = options.get("_designs")
+    if not isinstance(ref, str) or not ref.startswith(_DESIGNS_REF):
+        return options
+    text = _designs_cache.get(ref)
+    if text is None:
+        try:
+            if conn is not None:
+                row = conn.execute("SELECT look_json FROM overlay_designs WHERE ref = ?", (ref,)).fetchone()
+            else:
+                with get_db() as c:
+                    row = c.execute("SELECT look_json FROM overlay_designs WHERE ref = ?", (ref,)).fetchone()
+        except sqlite3.Error:
+            row = None
+        if row:
+            text = row[0]
+            if len(_designs_cache) > 5000:
+                _designs_cache.clear()
+            _designs_cache[ref] = text
+    try:
+        looks = json.loads(text) if text else {}
+    except ValueError:
+        looks = {}
+    options["_designs"] = looks  # same key, same place in the dict
+    return options
+
+
+def prune_overlay_designs(min_age_seconds: float = 86400) -> int:
+    """Drop stored looks no tracked poster refers to any more. Looks stored in
+    the last day are kept, and the check and delete are one write transaction,
+    so a poster saved at the same time can't lose its looks."""
+    with get_db() as conn:
+        if not conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='overlay_designs'").fetchone():
+            return 0
+        conn.execute("BEGIN IMMEDIATE")
+        used = set()
+        for (raw,) in conn.execute("SELECT options_json FROM overlay_state WHERE options_json LIKE '%\"_designs\": \"ref:%'"):
+            try:
+                ref = (json.loads(raw) or {}).get("_designs")
+            except (ValueError, AttributeError):
+                continue
+            if isinstance(ref, str):
+                used.add(ref)
+        old = [r[0] for r in conn.execute("SELECT ref FROM overlay_designs WHERE COALESCE(created_at, 0) < ?",
+                                          (time.time() - min_age_seconds,))]
+        gone = [r for r in old if r not in used]
+        for i in range(0, len(gone), 500):
+            part = gone[i:i + 500]
+            conn.execute(f"DELETE FROM overlay_designs WHERE ref IN ({','.join('?' * len(part))})", part)
+    for r in gone:
+        _designs_cache.pop(r, None)
+    return len(gone)
+
+
 def upsert_overlay_state(row: Dict[str, Any]) -> None:
     """Insert/replace one sent poster's overlay inputs. `row` keys match the
     overlay_state columns; options/summary are passed as Python objects."""
@@ -3141,7 +3474,7 @@ def upsert_overlay_state(row: Dict[str, Any]) -> None:
             row.get("tmdb_id"), row.get("title"), row.get("year"),
             str(row.get("meta_rating_key") or row["rating_key"]), row["template_id"], row.get("preset_id"),
             row.get("background_url"), row.get("logo_url"),
-            json.dumps(row.get("options") or {}), json.dumps(row.get("summary") or []),
+            json.dumps(overlay_designs_out(conn, row.get("options") or {})), json.dumps(row.get("summary") or []),
             row["signature"], 1 if row.get("is_collection") else 0,
         ))
 
@@ -3192,7 +3525,7 @@ def _overlay_state_row(r) -> Dict[str, Any]:
     d = dict(r)
     d["season_index"] = None if d.get("season_index") in (None, -1) else d["season_index"]
     try:
-        d["options"] = json.loads(d.pop("options_json") or "{}")
+        d["options"] = overlay_designs_in(json.loads(d.pop("options_json") or "{}"))
     except Exception:
         d["options"] = {}
     try:
@@ -3354,7 +3687,7 @@ def get_overlay_refresh_log(group_id: Optional[str], limit: int = 300) -> List[D
 def set_library_group_overlay_refresh(group_id: str, config: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     """Replace one Library Group's `overlayRefresh` config (by group id) and
     save immediately, like set_library_group_mirror_config()."""
-    settings_row = get_ui_settings() or {}
+    settings_row = _ui_settings_for_write()
     groups = settings_row.get("libraryGroups") or []
     for group in groups:
         if group.get("id") == group_id:
@@ -4415,7 +4748,7 @@ def set_library_group_collection_overrides(group_id: str, overrides: Dict[str, s
     immediately (the Collections page's matching window saves on its own,
     like the grid's other live controls). Returns the updated group, or None
     if no group has that id."""
-    settings_row = get_ui_settings() or {}
+    settings_row = _ui_settings_for_write()
     groups = settings_row.get("libraryGroups") or []
     for group in groups:
         if group.get("id") == group_id:
@@ -4434,7 +4767,7 @@ def set_library_group_preferred_server(server_id: str, library_id: str, media_ty
     labels), which is only edited via Settings -> Libraries and saved on that
     page's own Save button. Returns the updated group dict, or None if no
     group matches the given (server_id, library_id, media_type)."""
-    settings_row = get_ui_settings() or {}
+    settings_row = _ui_settings_for_write()
     groups = settings_row.get("libraryGroups") or []
     updated_group = None
     for group in groups:
@@ -4463,7 +4796,7 @@ def set_library_group_merge_items(server_id: str, library_id: str, media_type: s
     like its sibling "Show posters from" control. Returns the updated group
     dict, or None if no group matches the given (server_id, library_id,
     media_type)."""
-    settings_row = get_ui_settings() or {}
+    settings_row = _ui_settings_for_write()
     groups = settings_row.get("libraryGroups") or []
     updated_group = None
     for group in groups:
@@ -4494,7 +4827,7 @@ def set_library_group_mirror_config(server_id: str, library_id: str, media_type:
     #84's own round-trip test caught a bare-partial-payload bug from
     assuming otherwise). Returns the updated group dict, or None if no group
     matches."""
-    settings_row = get_ui_settings() or {}
+    settings_row = _ui_settings_for_write()
     groups = settings_row.get("libraryGroups") or []
     updated_group = None
     for group in groups:
@@ -4991,6 +5324,16 @@ def is_collection_key(rating_key: Any) -> bool:
     """True when `rating_key` is a cached collection (any server)."""
     if rating_key in (None, ""):
         return False
+    if _run_cache.is_active():
+        # v2.2.0-beta.33: an Overlay Refresh run asks this 3 times per poster
+        # copy; it reads the (small) list of collection keys once instead.
+        try:
+            def _keys() -> frozenset:
+                with get_db() as conn:
+                    return frozenset(str(r[0]) for r in conn.execute("SELECT rating_key FROM collection_cache"))
+            return str(rating_key) in _run_cache.get_or_load(("collection_keys",), _keys)
+        except Exception:
+            return False
     try:
         with get_db() as conn:
             row = conn.execute("SELECT 1 FROM collection_cache WHERE rating_key = ? LIMIT 1", (str(rating_key),)).fetchone()
@@ -5032,6 +5375,7 @@ def clear_collection_cache(library_id: Optional[str] = None) -> None:
             logger.info("[DB] Cleared collection_cache")
 
 
+@_invalidates_run_cache
 def copy_env_to_ui_settings():
     """
     Copy environment variables to UI settings in the database on container startup.
@@ -5079,7 +5423,7 @@ def copy_env_to_ui_settings():
     ]
     
     updates_made = []
-    conn = sqlite3.connect(DB_PATH, timeout=10.0, check_same_thread=False)
+    conn = sqlite3.connect(DB_PATH, timeout=DB_TIMEOUT_SECONDS, check_same_thread=False)
     _configure_conn(conn)
     cursor = conn.cursor()
     
@@ -5273,17 +5617,22 @@ def get_ids_for_rating_key(rating_key: str) -> tuple:
     tmdb_id comes back null). The tmdb_id/tvdb_id are already known from
     whatever scan/merge cached this row in the first place -- no live fetch
     needed for a non-Plex item."""
-    with get_db() as conn:
-        row = conn.execute(
-            "SELECT tmdb_id, NULL as tvdb_id FROM movie_cache WHERE rating_key = ? LIMIT 1", (rating_key,)
-        ).fetchone()
-        if not row:
+    def _load() -> tuple:
+        with get_db() as conn:
             row = conn.execute(
-                "SELECT tmdb_id, tvdb_id FROM tv_cache WHERE rating_key = ? LIMIT 1", (rating_key,)
+                "SELECT tmdb_id, NULL as tvdb_id FROM movie_cache WHERE rating_key = ? LIMIT 1", (rating_key,)
             ).fetchone()
-    if row:
-        return row["tmdb_id"], row["tvdb_id"]
-    return None, None
+            if not row:
+                row = conn.execute(
+                    "SELECT tmdb_id, tvdb_id FROM tv_cache WHERE rating_key = ? LIMIT 1", (rating_key,)
+                ).fetchone()
+        if row:
+            return row["tmdb_id"], row["tvdb_id"]
+        return None, None
+
+    # v2.2.0-beta.33: an Overlay Refresh run looks a copy's ids up 3-4 times
+    # (its plan, MediUX follow, boxset); read once per run (run_cache).
+    return _run_cache.get_or_load(("ids_for_rating_key", rating_key), _load)
 
 
 def find_rating_key_by_tmdb_id(media_type: str, tmdb_id: int,
@@ -6407,6 +6756,7 @@ def _media_server_id(server_type: str, url: str) -> str:
     return f"{server_type}-{h:x}"
 
 
+@_invalidates_run_cache
 def seed_jellyfin_from_env():
     """JELLYFIN_URL + JELLYFIN_API_KEY (e.g. from an Unraid template) add a
     Jellyfin server to Settings > Media Servers, once. After that the server
@@ -6492,6 +6842,60 @@ def save_item_ratings_many(rows) -> None:
             "ON CONFLICT(cache_key) DO UPDATE SET data_json = excluded.data_json, fetched_at = excluded.fetched_at",
             rows,
         )
+
+
+# --------------------------------------------------------------------------
+# TMDb answers (v2.2.0-beta.33, tmdb_client._cached_tmdb_get)
+# --------------------------------------------------------------------------
+
+def tmdb_cache_get(path: str) -> Optional[Tuple[int, Optional[Any], float]]:
+    """(status, decoded JSON body or None, expires_at) for a stored TMDb answer
+    that hasn't expired, else None."""
+    import zlib
+    with get_db() as conn:
+        row = conn.execute("SELECT status, body, expires_at FROM tmdb_cache WHERE path = ? AND expires_at > ?",
+                           (path, time.time())).fetchone()
+    if not row:
+        return None
+    body = None
+    if row["body"] is not None:
+        try:
+            body = json.loads(zlib.decompress(row["body"]).decode("utf-8"))
+        except (zlib.error, ValueError, UnicodeDecodeError):
+            return None
+    return int(row["status"]), body, float(row["expires_at"])
+
+
+_tmdb_cache_pruned_at = 0.0
+
+
+def tmdb_cache_put(path: str, status: int, body: Optional[Any], expires_at: float) -> None:
+    """Store a TMDb answer (body None for a 404). Expired rows are deleted at
+    most once an hour, on a write."""
+    global _tmdb_cache_pruned_at
+    import zlib
+    now = time.time()
+    blob = None if body is None else zlib.compress(json.dumps(body, separators=(",", ":")).encode("utf-8"), 6)
+    with get_db() as conn:
+        conn.execute(
+            "INSERT INTO tmdb_cache (path, status, body, fetched_at, expires_at) VALUES (?, ?, ?, ?, ?) "
+            "ON CONFLICT(path) DO UPDATE SET status = excluded.status, body = excluded.body, "
+            "fetched_at = excluded.fetched_at, expires_at = excluded.expires_at",
+            (path, int(status), blob, now, float(expires_at)))
+        if now - _tmdb_cache_pruned_at > 3600:
+            _tmdb_cache_pruned_at = now
+            conn.execute("DELETE FROM tmdb_cache WHERE expires_at <= ?", (now,))
+
+
+def tmdb_cache_forget(paths: Optional[List[str]] = None) -> int:
+    """Delete the stored answers for these paths, or every one (paths None)."""
+    with get_db() as conn:
+        if paths is None:
+            return max(conn.execute("DELETE FROM tmdb_cache").rowcount, 0)
+        if not paths:
+            return 0
+        cur = conn.executemany("DELETE FROM tmdb_cache WHERE path = ?", [(p,) for p in paths])
+        return max(cur.rowcount, 0)
 
 
 def get_list_cache(list_url: str) -> Optional[Dict[str, Any]]:

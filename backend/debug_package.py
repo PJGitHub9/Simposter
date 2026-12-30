@@ -373,11 +373,16 @@ def known_values(conn: sqlite3.Connection) -> Tuple[Set[str], Set[str], Set[str]
 # (table, column): left empty to keep the package small (public or bulky data).
 EMPTIED = {
     ("mediux_etags", "body"): None,
+    # v2.2.0-beta.33: kept TMDb answers, compressed (the cleaner can't read them).
+    ("tmdb_cache", "body"): None,
     ("title_card_sent", "fingerprint"): "",
     ("title_card_overlays", "fingerprint"): "",
     ("poster_fingerprints", "fingerprint"): "",
     ("thumb_overlays", "fingerprint"): "",
 }
+# (table, column): stored zlib-compressed since v2.2.0-beta.33. Unpacked to text
+# in the copy first, so the cleaning and the leak check below can read them.
+COMPRESSED = {("mediux_sets", "sets_json")}
 # (table, column): a person's name or picture.
 PEOPLE = {("seerr_requests", "requested_by"), ("seerr_requests", "approved_by"), ("seerr_requests", "avatar")}
 # Columns that only hold hashes or times: nothing to clean.
@@ -414,6 +419,12 @@ def clean_database(path: Path, cleaner: Cleaner, progress=None) -> Dict[str, int
             return out
 
         conn.create_function("debug_clean", 1, scrub, deterministic=True)
+
+        def inflate(v):
+            from .db_compact import unpack_text
+            return unpack_text(v) if isinstance(v, bytes) else v
+
+        conn.create_function("debug_inflate", 1, inflate, deterministic=True)
         tables = _tables(conn)
         for i, table in enumerate(tables):
             if progress:
@@ -429,6 +440,8 @@ def clean_database(path: Path, cleaner: Cleaner, progress=None) -> Dict[str, int
                 continue
             for col in cols:
                 q = f'"{table}"', f'"{col}"'
+                if (table, col) in COMPRESSED:
+                    conn.execute(f"UPDATE {q[0]} SET {q[1]} = debug_inflate({q[1]}) WHERE typeof({q[1]}) = 'blob'")
                 if (table, col) in EMPTIED:
                     conn.execute(f"UPDATE {q[0]} SET {q[1]} = ? WHERE {q[1]} IS NOT NULL", (EMPTIED[(table, col)],))
                     continue

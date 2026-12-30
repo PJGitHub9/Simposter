@@ -1,5 +1,6 @@
 # backend/tmdb_client.py
 from typing import Dict, Any, List, Optional
+import re
 import time
 import threading
 
@@ -38,26 +39,215 @@ _RETRY_DELAYS = (2, 5)  # seconds before the 2nd and 3rd attempt
 # self-inflicted rate-limit stalls, with no risk of meaningfully stale data
 # (nobody expects a movie's TMDb art to change minute-to-minute).
 _response_cache_lock = threading.Lock()
-_response_cache: Dict[tuple, tuple] = {}  # (path, frozenset(params)) -> (expires_at, data)
+_response_cache: Dict[tuple, tuple] = {}  # (path, frozenset(params)) -> (expires_at, data or _NotFound)
 _RESPONSE_CACHE_TTL = 300  # seconds
 
 
-def _cached_tmdb_get(path: str, params: Dict[str, Any]) -> Dict[str, Any]:
-    key = (path, frozenset((k, v) for k, v in params.items() if k != "api_key"))
+# ---------------------------------------------------------------------------
+# Longer cache in the database (v2.2.0-beta.33)
+# ---------------------------------------------------------------------------
+# The 5-minute memory cache above only kept successful answers. pj's log showed
+# 3,616 requests a day for 49 seasons TMDb doesn't have (one asked 1,200 times:
+# every title card in the season asked again), and 3,310 show-detail lookups
+# for 259 shows, because a TV run lasts longer than 5 minutes and each show's
+# copies on three servers are reached minutes apart. So show details
+# (/tv/{id}) and seasons (/tv/{id}/season/{n}) are also kept in the tmdb_cache
+# table, and so is "not found" (404). 429/5xx and connection errors are never
+# kept. The first lookup after an update still asks TMDb, as before.
+_DAY = 86400
+_ON_AIR_TTL = 6 * 3600       # a show still airing: its details, or a season TMDb doesn't have yet
+_SETTLED_DAYS = 14           # a season whose last episode aired this long ago is kept a day
+_ENDED = ("Ended", "Canceled")
+_TV_SHOW_RE = re.compile(r"^/tv/(\d+)$")
+_TV_SEASON_RE = re.compile(r"^/tv/(\d+)/season/(\d+)$")
+
+
+class _NotFound:
+    """A remembered 404 in the memory cache."""
+    __slots__ = ("path",)
+
+    def __init__(self, path: str):
+        self.path = path
+
+
+def _not_found_error(path: str) -> "TMDBError":
+    """The TMDBError a 404 raises, for a remembered one: status_code 404 and a
+    requests.HTTPError with a 404 response as its cause (tmdb_render checks it),
+    like _tmdb_get's own."""
+    resp = requests.Response()
+    resp.status_code = 404
+    resp.url = f"{TMDB_API_BASE}{path}"
+    cause = requests.HTTPError(f"404 Client Error: Not Found for url: {TMDB_API_BASE}{path}", response=resp)
+    err = TMDBError(f"TMDb request failed: {cause}")
+    err.status_code = 404
+    err.__cause__ = cause
+    return err
+
+
+def _db_cacheable(path: str, params: Dict[str, Any]) -> bool:
+    """Only show details and seasons, asked without extra parameters."""
+    return not params and bool(_TV_SHOW_RE.match(path) or _TV_SEASON_RE.match(path))
+
+
+def _local_midnight(day: str) -> Optional[float]:
+    """Epoch seconds of 00:00 local time on a YYYY-MM-DD date, or None."""
+    import datetime as _dt
+    try:
+        d = _dt.date.fromisoformat(str(day)[:10])
+    except ValueError:
+        return None
+    return _dt.datetime(d.year, d.month, d.day).timestamp()
+
+
+def _season_settled(data: Dict[str, Any]) -> bool:
+    """True when every episode of the season has an air date and the last one
+    aired _SETTLED_DAYS ago or more: its episodes, names and stills won't change
+    within a day. A season on air isn't kept (a new episode's title card needs
+    TMDb's newest still and name), as before."""
+    import datetime as _dt
+    eps = [e for e in data.get("episodes") or [] if isinstance(e, dict)]
+    if not eps:
+        return False
+    try:
+        last = max(_dt.date.fromisoformat(str(e.get("air_date") or "")[:10]) for e in eps)
+    except ValueError:
+        return False  # an episode without an air date: not settled
+    return (_dt.date.today() - last).days >= _SETTLED_DAYS
+
+
+def _show_status_known(tmdb_id: str) -> Optional[str]:
+    """The show's TMDb status from what is already kept (memory, then the
+    database), without asking TMDb. None when not known."""
+    path = f"/tv/{tmdb_id}"
+    with _response_cache_lock:
+        cached = _response_cache.get((path, frozenset()))
+    data = cached[1] if cached and not isinstance(cached[1], _NotFound) else None
+    if data is None:
+        try:
+            row = db.tmdb_cache_get(path)
+        except Exception:
+            row = None
+        data = row[1] if row and row[0] == 200 else None
+    return str((data or {}).get("status") or "") or None
+
+
+def _db_ttl(path: str, status: int, data: Optional[Dict[str, Any]], now: float) -> float:
+    """When a stored answer expires (epoch seconds); <= now means don't store it."""
+    show, season = _TV_SHOW_RE.match(path), _TV_SEASON_RE.match(path)
+    if status == 404:
+        if season and _show_status_known(season.group(1)) not in _ENDED + (None,):
+            return now + _ON_AIR_TTL  # a new season of a show on air may appear sooner
+        return now + _DAY
+    if season:
+        return now + _DAY if _season_settled(data or {}) else 0.0
+    if show:
+        if str((data or {}).get("status") or "") in _ENDED:
+            return now + _DAY
+        # On air: 6 hours, and never past the next episode's air date (the
+        # "next episode" and "new season" values move then).
+        expires = now + _ON_AIR_TTL
+        nxt = _local_midnight(((data or {}).get("next_episode_to_air") or {}).get("air_date") or "")
+        if nxt is not None:
+            expires = min(expires, nxt)
+        return expires
+    return 0.0
+
+
+def _trim(path: str, data: Dict[str, Any]) -> Dict[str, Any]:
+    """A season's answer without each episode's crew and guest stars (most of
+    its size; nothing reads them). Both readers (get_tv_season_episodes and
+    item_facts._tmdb_season) use only the episode number, name, still, air
+    date, type and votes. Add a key back here if a new reader needs it."""
+    if not _TV_SEASON_RE.match(path) or not isinstance(data, dict):
+        return data
+    eps = data.get("episodes")
+    if not isinstance(eps, list):
+        return data
+    out = dict(data)
+    out["episodes"] = [{k: v for k, v in e.items() if k not in ("crew", "guest_stars")} if isinstance(e, dict) else e
+                       for e in eps]
+    return out
+
+
+def _remember(key: tuple, value: Any, expires_at: float) -> None:
     now = time.time()
     with _response_cache_lock:
-        cached = _response_cache.get(key)
-        if cached and cached[0] > now:
-            return cached[1]
-    data = _tmdb_get(path, params)
-    with _response_cache_lock:
-        _response_cache[key] = (now + _RESPONSE_CACHE_TTL, data)
+        _response_cache[key] = (expires_at, value)
         # Opportunistic cleanup so this doesn't grow unbounded over a long-running process
         if len(_response_cache) > 500:
             expired = [k for k, v in _response_cache.items() if v[0] <= now]
             for k in expired:
                 del _response_cache[k]
+
+
+def _cached_tmdb_get(path: str, params: Dict[str, Any], force: bool = False) -> Dict[str, Any]:
+    """_tmdb_get() with the caches above. force=True asks TMDb whatever is kept
+    (and keeps the new answer)."""
+    key = (path, frozenset((k, v) for k, v in params.items() if k != "api_key"))
+    now = time.time()
+    if not settings.TMDB_API_KEY:
+        return _tmdb_get(path, params)  # raises, as before
+    in_db = _db_cacheable(path, params)
+    if not force:
+        with _response_cache_lock:
+            cached = _response_cache.get(key)
+        if cached and cached[0] > now:
+            if isinstance(cached[1], _NotFound):
+                raise _not_found_error(path)
+            return cached[1]
+        if in_db:
+            try:
+                row = db.tmdb_cache_get(path)
+            except Exception as e:
+                logger.debug("[TMDB] Couldn't read the stored answer for %s: %s", path, e)
+                row = None
+            if row:
+                status, body, expires_at = row
+                if status == 404:
+                    _remember(key, _NotFound(path), expires_at)
+                    raise _not_found_error(path)
+                if isinstance(body, dict):
+                    _remember(key, body, min(now + _RESPONSE_CACHE_TTL, expires_at))
+                    return body
+    try:
+        data = _tmdb_get(path, params)
+    except TMDBError as e:
+        if getattr(e, "status_code", None) != 404:
+            raise  # 429/5xx/connection errors and the like: never kept
+        expires_at = _db_ttl(path, 404, None, now) if in_db else now + _RESPONSE_CACHE_TTL
+        _remember(key, _NotFound(path), expires_at)
+        if in_db:
+            try:
+                db.tmdb_cache_put(path, 404, None, expires_at)
+            except Exception as err:
+                logger.debug("[TMDB] Couldn't store the 404 for %s: %s", path, err)
+        raise
+    data = _trim(path, data)
+    expires_at = _db_ttl(path, 200, data, now) if in_db and isinstance(data, dict) else 0.0
+    _remember(key, data, min(now + _RESPONSE_CACHE_TTL, expires_at) if expires_at > now else now + _RESPONSE_CACHE_TTL)
+    if expires_at > now:
+        try:
+            db.tmdb_cache_put(path, 200, data, expires_at)
+        except Exception as err:
+            logger.debug("[TMDB] Couldn't store the answer for %s: %s", path, err)
     return data
+
+
+def forget_cached(paths: Optional[List[str]] = None) -> int:
+    """Drop kept TMDb answers for these paths (every one when None), so the
+    next lookup asks TMDb: for "Refresh now" and "Clear cache"."""
+    with _response_cache_lock:
+        if paths is None:
+            _response_cache.clear()
+        else:
+            wanted = set(paths)
+            for k in [k for k in _response_cache if k[0] in wanted]:
+                del _response_cache[k]
+    try:
+        return db.tmdb_cache_forget(None if paths is None else list(paths))
+    except Exception as e:
+        logger.debug("[TMDB] Couldn't drop the stored answers: %s", e)
+        return 0
 
 
 # Rate limiting: Track requests in a sliding window

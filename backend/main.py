@@ -51,6 +51,9 @@ async def startup_event():
     # Shrink image caches written before cached images were stored downscaled (once).
     from .cache_images import start_shrink_existing
     start_shrink_existing()
+    # v2.2.0-beta.33, once: rows moved to the smaller database forms, then one VACUUM.
+    from .db_compact import start as start_db_compact
+    start_db_compact()
     # Once: logo/backdrop drift fingerprints that ignore the colour under transparent pixels.
     from .poster_drift import recheck_art_fingerprints
     threading.Thread(target=recheck_art_fingerprints, daemon=True, name="drift-fp-recheck").start()

@@ -141,6 +141,7 @@ def init_scheduler(restore_from_settings: bool = True):
     # their branch. First check 5 minutes after start-up.
     schedule_update_check()
     schedule_boxset_rescan()
+    schedule_db_housekeeping()
 
     return _scheduler
 
@@ -189,6 +190,33 @@ def schedule_boxset_rescan() -> bool:
         return True
     except Exception as e:
         logger.debug("[SCHEDULER] Could not schedule the boxset rescan: %s", e)
+        return False
+
+
+def schedule_db_housekeeping() -> bool:
+    """v2.2.0-beta.33: once a day, the database's time limits (overlay refresh
+    History lines and the refresh log after 30 days, old MediUX answers) and
+    free pages given back (backend/db_compact.py). First run an hour after
+    start-up, then every 24 hours."""
+    if _scheduler is None:
+        return False
+    try:
+        from datetime import datetime, timedelta
+        from apscheduler.triggers.interval import IntervalTrigger
+        from .db_compact import housekeeping
+        _scheduler.add_job(
+            housekeeping,
+            trigger=IntervalTrigger(hours=24),
+            id="db_housekeeping",
+            name="Daily database tidy",
+            replace_existing=True,
+            next_run_time=datetime.now() + timedelta(hours=1),
+            max_instances=1,
+            coalesce=True,
+        )
+        return True
+    except Exception as e:
+        logger.debug("[SCHEDULER] Could not schedule the database tidy: %s", e)
         return False
 
 

@@ -858,8 +858,7 @@ def api_cleanup_media_server_run_task(server_id: str, task_key: str):
 
 @router.get("/cleanup/database/stats")
 def api_cleanup_database_stats():
-    import sqlite3
-    conn = sqlite3.connect(str(db.DB_PATH), timeout=10)
+    conn = db.connect_other(db.DB_PATH)  # v2.2.0-beta.33: 30 s wait, like get_db()
     try:
         page_count = conn.execute("PRAGMA page_count;").fetchone()[0]
         freelist_count = conn.execute("PRAGMA freelist_count;").fetchone()[0]

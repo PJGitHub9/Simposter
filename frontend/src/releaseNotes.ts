@@ -10,6 +10,30 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.2.0-beta.33',
+    date: '2026-12-30',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Faster Overlay Refresh: presets, overlays and settings are read once per run instead of once per poster copy, a title\'s poster plan is decided once instead of once per server, and copies that look the same on Plex, Jellyfin and Silo share one render.',
+          'Title cards: each server\'s sent-card records are read once per run, with a new index for each show\'s cards.',
+          'TMDb answers are kept: missing seasons are asked about once a day instead of hundreds of times, and show details survive a restart.',
+          'Maintainerr and Seerr data is fetched when it\'s over an hour old instead of on every run (Force and Refresh now still fetch it).',
+          'The log shows each run\'s step and a progress line about every minute.',
+          'Smaller database: MediUX answers are compressed, image fingerprints are stored as bytes, and overlay looks are kept once. Older rows are moved in the background after start-up, then the file is compacted once (201 MB to about 112 MB on a large library). History lines from overlay refreshes are kept 30 days.',
+        ],
+      },
+      {
+        title: 'Fixed',
+        items: [
+          'Fewer "database is locked" errors when several jobs run at once: the database waits up to 30 s for a lock instead of 10 s.',
+          'Don\'t go back to v2.1.x with this database: restore the upgrade backup instead.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.2.0-beta.32',
     date: '2026-12-29',
     sections: [

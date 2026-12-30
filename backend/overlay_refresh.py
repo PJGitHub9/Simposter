@@ -24,6 +24,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from .config import logger
 from . import database as db
+from . import run_cache
 
 DEFAULT_LABEL = "Simposter-Overlay"
 # overlay_state options["_source_kind"] for an overlay-only send (poster modes):
@@ -582,6 +583,16 @@ _RENDER_MEMO: "OrderedDict[str, Dict[Any, Any]]" = OrderedDict()
 _RENDER_MEMO_LOCK = threading.Lock()
 _RENDER_MEMO_SIZE = 2  # a drawn poster is ~25 MB in memory; copies of one title come one after another
 
+# v2.2.0-beta.33: metadata that differs between a title's copies on Plex,
+# Jellyfin and Silo without changing the picture by itself: the copy's own key
+# and file paths, and the stream facts its server reports (Plex "en-us" where
+# Silo says "en"). Anything an overlay draws or decides from them (a badge's
+# value, filled-in text, which layers a rule keeps) is in the overlay
+# signature, so with the signature in the memo key they are left out of it and
+# the copies share one render. Without a signature they stay in the key.
+_PER_COPY_META = ("rating_key", "file_paths", "video_resolution", "video_codec", "audio_codec", "audio_channels",
+                  "audio_language", "edition")
+
 
 def _render_shared(state: Dict[str, Any], opts: Dict[str, Any], for_plex: bool,
                    signature: Optional[str] = None) -> Tuple[bytes, str]:
@@ -590,34 +601,38 @@ def _render_shared(state: Dict[str, Any], opts: Dict[str, Any], for_plex: bool,
     key: Optional[str] = None
     try:
         from .overlay_engine import overlay_elements_for_options
-        key_opts = opts
         elements = overlay_elements_for_options(dict(state.get("options") or {}), state.get("template_id"))
+        meta = dict(opts.get("metadata") or {})
         if not any(str(c.get("field") or "").lower() == "media_server"
                    for e in elements for c in (e.get("conditions") or []) if isinstance(c, dict)):
             # No overlay looks at the server, so its name doesn't change the picture.
-            meta = dict(opts.get("metadata") or {})
             meta.pop("media_server", None)
-            key_opts = {**opts, "metadata": meta}
+        if signature:
+            for k in _PER_COPY_META:
+                meta.pop(k, None)
+        key_opts = {**opts, "metadata": meta}
         # v2.1.15: with the overlay signature too, since some of what the overlays
         # draw isn't in the options (a Seerr requester and their picture). Without
         # it a second refresh of the same title reused the first render.
-        key = json.dumps([state.get("template_id"), state.get("background_url"), state.get("logo_url"), key_opts,
-                          signature], sort_keys=True, default=str)
+        key = json.dumps([state.get("template_id"), state.get("preset_id"), state.get("background_url"),
+                          state.get("logo_url"), key_opts, signature], sort_keys=True, default=str)
     except Exception:
         key = None
     entry: Optional[Dict[Any, Any]] = None
     if key is not None:
         with _RENDER_MEMO_LOCK:
             entry = _RENDER_MEMO.get(key)
-            if entry is not None and for_plex in entry:
-                return entry[for_plex]
+            if entry is not None and "encoded" in entry:
+                return entry["encoded"]
     img = entry["img"] if entry is not None else render_poster_image(
         state["template_id"], state["background_url"], state.get("logo_url"), opts)
     out = encode_poster_for_plex(img, for_plex=for_plex)
     if key is not None:
         with _RENDER_MEMO_LOCK:
             slot = _RENDER_MEMO.setdefault(key, {"img": img})
-            slot[for_plex] = out
+            # v2.2.0-beta.33: one encode for every server. encode_poster_for_plex()
+            # makes the same bytes either way; for_plex only changes its log line.
+            slot["encoded"] = out
             _RENDER_MEMO.move_to_end(key)
             while len(_RENDER_MEMO) > _RENDER_MEMO_SIZE:
                 _RENDER_MEMO.popitem(last=False)
@@ -975,7 +990,10 @@ def _poster_fingerprint(server_id: str, rating_key: str) -> Optional[str]:
                 "SELECT fingerprint FROM poster_fingerprints WHERE server_id = ? AND rating_key = ? AND asset_type = 'poster'",
                 (server_id, str(rating_key)),
             ).fetchone()
-        return row["fingerprint"] if row else None
+        if not row:
+            return None
+        from .db_compact import fp_from_db
+        return fp_from_db(row["fingerprint"])  # stored as bytes since v2.2.0-beta.33
     except Exception:
         return None
 
@@ -1099,10 +1117,28 @@ def prune_without_overlays(pairs: Optional[List[tuple]] = None) -> int:
     return removed
 
 
-def prepare_data(states: List[Dict[str, Any]]) -> Dict[str, int]:
+def _synced_now(data_module, force: bool) -> bool:
+    """maintainerr_data / seerr_data .sync(); True only when a fetch was made
+    (a fresh snapshot without one is no news for the run's log line)."""
+    try:
+        before = (data_module.status() or {}).get("fetched_at")
+    except Exception:
+        before = None
+    if not data_module.sync(force=force):
+        return False
+    try:
+        return (data_module.status() or {}).get("fetched_at") != before
+    except Exception:
+        return True
+
+
+def prepare_data(states: List[Dict[str, Any]], force_sync: bool = False) -> Dict[str, int]:
     """Before a run checks posters: fetch the lists and ratings its overlays use
     that are past their refresh time (Overlay Manager > Scheduler), so the run
-    sees them. Everything still fresh comes from the cache with no API call."""
+    sees them. Everything still fresh comes from the cache with no API call.
+    v2.2.0-beta.33: Maintainerr and Seerr too (their snapshot is fetched again
+    when it's over an hour old); `force_sync` (a run started with Force)
+    fetches them every time, as every run did before."""
     out = {"lists": 0, "ratings": 0}
     try:
         from . import list_sources, overlay_engine
@@ -1122,11 +1158,11 @@ def prepare_data(states: List[Dict[str, Any]]) -> Dict[str, int]:
         needs = overlay_engine.needed_data(elements)
         if needs.get("maintainerr"):
             from . import maintainerr_client, maintainerr_data
-            if maintainerr_client.is_configured() and maintainerr_data.sync(force=True):
+            if maintainerr_client.is_configured() and _synced_now(maintainerr_data, force_sync):
                 out["maintainerr"] = 1
         if needs.get("seerr"):
             from . import seerr_client, seerr_data
-            if seerr_client.is_configured() and seerr_data.sync(force=True):
+            if seerr_client.is_configured() and _synced_now(seerr_data, force_sync):
                 out["seerr"] = 1
             # v2.1.15: download each requester's picture again in this run, so a
             # changed picture is drawn (and counts as a change).
@@ -1219,6 +1255,10 @@ def refresh_all_data() -> Dict[str, Any]:
             if ids:
                 # TMDb scores are read again on each poster's next render.
                 server_ratings.forget_tmdb_scores(media, ids)
+                if media == "tv":
+                    # v2.2.0-beta.33: a show's score comes from its details, kept up to a day.
+                    from . import tmdb_client
+                    tmdb_client.forget_cached([f"/tv/{t}" for t in ids if str(t).isdigit()])
                 if mdb.has_key():
                     out["ratings"] += mdb.prefetch_ratings(kind, ids, force=True)
                 data_refresh_status["ratings"] = out["ratings"]
@@ -1240,6 +1280,29 @@ def start_data_refresh() -> bool:
     return True
 
 
+class RunProgress:
+    """v2.2.0-beta.33: a run's long loops logged nothing until the end. One
+    INFO line about every 60 s or every 10%, whichever comes first
+    ("Movies: 600 of 1,921 checked, 0 changed"), for loops of SMALL or more."""
+    EVERY_SECONDS = 60.0
+    SMALL = 50
+
+    def __init__(self, name: str, total: int, noun: str = "checked") -> None:
+        self.name, self.total, self.noun = name, int(total), noun
+        self.last_at = time.monotonic()
+        self.last_tenth = 0
+
+    def step(self, done: int, changed: int) -> None:
+        if self.total < self.SMALL or done <= 0 or done >= self.total:
+            return
+        tenth = done * 10 // self.total
+        now = time.monotonic()
+        if tenth > self.last_tenth or now - self.last_at >= self.EVERY_SECONDS:
+            self.last_tenth, self.last_at = max(tenth, self.last_tenth), now
+            logger.info("[OVERLAY_REFRESH] %s: %s of %s %s, %s changed", self.name, f"{done:,}", f"{self.total:,}",
+                        self.noun, f"{changed:,}")
+
+
 def run_group(group_id: str, apply: bool, only_keys: Optional[List[str]] = None,
               force: bool = False, scheduled: bool = False, remove: bool = False,
               scope: str = "all") -> Dict[str, Any]:
@@ -1247,7 +1310,16 @@ def run_group(group_id: str, apply: bool, only_keys: Optional[List[str]] = None,
     poster in one group, or with remove=True re-send them without overlays.
     scope (v1.9.128): "all", "posters" (no title cards) or "cards" (the
     group's title cards only); v1.9.137 adds "thumbs" (the overlays on the
-    server's own thumb art only). Progress goes to run_status[group_id]."""
+    server's own thumb art only). Progress goes to run_status[group_id].
+    v2.2.0-beta.33: presets, overlays, settings and poster plans are read once
+    per run (backend/run_cache.py) instead of once per poster copy."""
+    with run_cache.active():
+        return _run_group(group_id, apply, only_keys, force, scheduled, remove, scope)
+
+
+def _run_group(group_id: str, apply: bool, only_keys: Optional[List[str]] = None,
+               force: bool = False, scheduled: bool = False, remove: bool = False,
+               scope: str = "all") -> Dict[str, Any]:
     if scope not in ("all", "posters", "cards", "thumbs"):
         scope = "all"
     run_id = uuid.uuid4().hex[:12]
@@ -1264,6 +1336,8 @@ def run_group(group_id: str, apply: bool, only_keys: Optional[List[str]] = None,
         group = find_group(group_id)
         if not group:
             raise ValueError("Library group not found")
+        name = group.get("name") or group_id
+        whole_run = only_keys is None  # phase lines only for a whole group's run, not a webhook's few titles
         restored = {}
         do_posters = scope in ("all", "posters")
         if only_keys is not None and not any(not str(k).startswith(("card:", "thumb:")) for k in only_keys):
@@ -1286,6 +1360,8 @@ def run_group(group_id: str, apply: bool, only_keys: Optional[List[str]] = None,
         from . import poster_mode
         kept_states = []
         overlay_only_keys = set()
+        if whole_run and states:
+            logger.info("[OVERLAY_REFRESH] %s: checking the poster plans of %s poster(s)", name, f"{len(states):,}")
         for st in states:
             if _is_collection_state(st):
                 # v1.9.162: collection posters are never refreshed; stop tracking them.
@@ -1311,12 +1387,18 @@ def run_group(group_id: str, apply: bool, only_keys: Optional[List[str]] = None,
         do_thumbs = scope in ("all", "thumbs") and (only_keys is None or bool(thumb_only))
         if not remove:
             _update_status(group_id, {"current": "Updating lists and ratings"})
+            if whole_run:
+                logger.info("[OVERLAY_REFRESH] %s: updating the lists, ratings and other data the overlays use", name)
             prepare_data(states + (title_card_overlays.prepare_states(group) if do_cards else [])
-                         + (thumb_overlays.prepare_states(group) if do_thumbs else []))
+                         + (thumb_overlays.prepare_states(group) if do_thumbs else []), force_sync=force)
         _update_status(group_id, {"total": len(states)})
         items: List[Dict[str, Any]] = []
         counts = {"changed": 0, "updated": 0, "unchanged": 0, "failed": 0, "removed": 0, "gone": 0}
+        if whole_run and states:
+            logger.info("[OVERLAY_REFRESH] %s: checking %s poster(s)", name, f"{len(states):,}")
+        progress = RunProgress(name, len(states))
         for i, state in enumerate(states):
+            progress.step(i, counts["changed"])
             title = _display_title(state)
             _update_status(group_id, {"processed": i, "current": title})
             entry = {

@@ -13,6 +13,7 @@ import logging
 from typing import Any, Dict, List, Optional, Tuple
 
 from . import database as db
+from . import run_cache
 
 logger = logging.getLogger("simposter")
 
@@ -151,8 +152,14 @@ def effective_for_item(server_id: str, rating_key: str, library_id: Optional[str
         if not res:
             return ("full", "")
         group_id, media_type, key = res
-        with db.get_db() as conn:
-            return _eff_d(_row(conn, group_id, media_type, key), group_id)
+
+        def _load() -> Tuple[str, str]:
+            with db.get_db() as conn:
+                return _eff_d(_row(conn, group_id, media_type, key), group_id)
+
+        # v2.2.0-beta.33: a title's copies on Plex, Jellyfin and Silo resolve to
+        # the same row; read it once per Overlay Refresh run (run_cache).
+        return run_cache.get_or_load(("poster_mode.effective", group_id, media_type, key), _load)
     except Exception as e:
         if strict:
             raise
@@ -185,6 +192,51 @@ def gate(server_id: Optional[str], rating_key: str, library_id: Optional[str], i
     is nudged as part of a sweep (Overlay Refresh, drift, retries, batches).
     Logs once at INFO for a non-full title. Never raises."""
     server_id = server_id or "plex-1"
+    memo_key = None
+    if (run_cache.is_active() and labels is None and not fresh_tags and not allow_followed and library_id
+            and tmdb_id is None and tvdb_id is None):
+        memo_key = _gate_memo_key(server_id, str(rating_key), str(library_id), is_tv, targeted)
+    if memo_key is not None:
+        # v2.2.0-beta.33: decided once per title per Overlay Refresh run, not
+        # once per server copy. Each copy still logs (only when it changes).
+        mode, reason = run_cache.get_or_load(memo_key, lambda: _gate_decide(
+            server_id, rating_key, library_id, is_tv, labels, tmdb_id, tvdb_id, fresh_tags, allow_followed, targeted))
+    else:
+        mode, reason = _gate_decide(server_id, rating_key, library_id, is_tv, labels, tmdb_id, tvdb_id,
+                                    fresh_tags, allow_followed, targeted)
+    if mode != "full":
+        _log_mode(server_id, rating_key, mode, reason)
+    return mode
+
+
+def _gate_memo_key(server_id: str, rating_key: str, library_id: str, is_tv: bool, targeted: bool):
+    """What gate() decides a title's mode from, without the server's own key:
+    its group (the server and library only count through it), media type and
+    TMDb/TVDB ids (as _resolve() and _followed_mode() find them: the item's,
+    else its show's for a season). Copies on other servers with the same values
+    get the same answer (the MediUX nudge and boxset claim are queued by these
+    values too). None: not memoized."""
+    try:
+        media_type = "tv" if is_tv else "movie"
+        tmdb, tvdb = db.get_ids_for_rating_key(rating_key)
+        if not tmdb and not tvdb and is_tv:
+            with db.get_db() as conn:
+                r = conn.execute("SELECT show_rating_key FROM season_media_info WHERE rating_key=?",
+                                 (rating_key,)).fetchone()
+            if r and r["show_rating_key"]:
+                tmdb, tvdb = db.get_ids_for_rating_key(r["show_rating_key"])
+        if not tmdb and not tvdb:
+            return None
+        return ("poster_mode.gate", group_id_for(server_id, library_id, media_type), media_type,
+                str(tmdb or ""), str(tvdb or ""), bool(targeted))
+    except Exception:
+        return None
+
+
+def _gate_decide(server_id: str, rating_key: str, library_id: Optional[str], is_tv: bool,
+                 labels: Optional[List[str]], tmdb_id, tvdb_id, fresh_tags: bool,
+                 allow_followed: bool, targeted: bool) -> Tuple[str, str]:
+    """gate()'s (mode, reason), without its log line."""
     if (labels is not None and server_id == "plex-1") or fresh_tags:
         mode, reason = evaluate_item(server_id, rating_key, library_id, is_tv,
                                      labels=labels if server_id == "plex-1" else None,
@@ -207,9 +259,7 @@ def gate(server_id: Optional[str], rating_key: str, library_id: Optional[str], i
         box = _boxset_claim(server_id, rating_key, library_id, is_tv, tmdb_id, tvdb_id)
         if box:
             mode, reason = "leave_alone", f"{_boxset_name(box)} sends its poster"
-    if mode != "full":
-        _log_mode(server_id, rating_key, mode, reason)
-    return mode
+    return mode, reason
 
 
 # v2.2.0-beta.32: a title's plan was logged every time it was looked up (every
@@ -221,10 +271,12 @@ _MODE_LOGGED: Dict[Tuple[str, str], Tuple[str, str]] = {}
 def _log_mode(server_id, rating_key, mode, reason) -> None:
     key = (str(server_id or ""), str(rating_key))
     value = (str(mode), str(reason or ""))
-    line = ("[MODE] %s: %s (%s)", _log_title(rating_key), mode, reason or "set")
     if _MODE_LOGGED.get(key) == value:
-        logger.debug(*line)
+        # v2.2.0-beta.33: the title is only looked up when the line is written.
+        if logger.isEnabledFor(logging.DEBUG):
+            logger.debug("[MODE] %s: %s (%s)", _log_title(rating_key), mode, reason or "set")
         return
+    line = ("[MODE] %s: %s (%s)", _log_title(rating_key), mode, reason or "set")
     if len(_MODE_LOGGED) > 20000:
         _MODE_LOGGED.clear()
     _MODE_LOGGED[key] = value
@@ -930,6 +982,7 @@ def _poster_follows(server_id: str, library_id: Optional[str], media_type: str) 
         return {}
 
 
+@db._invalidates_run_cache  # v2.2.0-beta.33: a running Overlay Refresh reads plans again
 def set_manual(group_id: str, media_type: str, items: List[Dict[str, Any]], mode: Optional[str],
                draw_overlays: bool = False, set_by: Optional[str] = None) -> int:
     """Set (mode None: clear) the plan by hand. draw_overlays (v2.1.19, the
@@ -1061,6 +1114,7 @@ def _apply_rule(conn, group_id: str, media_type: str, key: Tuple[str, str], row,
         conn.execute(f"DELETE FROM poster_modes WHERE {_WHERE}", args)
 
 
+@db._invalidates_run_cache  # v2.2.0-beta.33: a running Overlay Refresh reads plans again
 def set_rule_modes(group_id: str, media_type: str,
                    matches: Dict[Tuple[str, str], Tuple[str, str]],
                    tag_modes: Optional[Dict[Tuple[str, str], Tuple[str, str]]] = None) -> List[Tuple[str, str]]:

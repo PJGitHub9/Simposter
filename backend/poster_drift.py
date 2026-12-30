@@ -35,6 +35,9 @@ from PIL import Image
 
 from . import database as db
 from .config import logger
+# v2.2.0-beta.33: fingerprints are stored as raw bytes; everything outside the
+# database still works with the same base64 text (backend/db_compact.py).
+from .db_compact import fp_from_db, fp_raw, fp_to_db
 
 ACTIONS = ("off", "list", "notify", "resend")
 ASSET_TYPES = ("poster", "logo", "backdrop")
@@ -166,6 +169,7 @@ def recheck_art_fingerprints(force: bool = False) -> Dict[str, int]:
             ).fetchall()
         from .api import movies as m
         for server_id, rating_key, asset_type, old_fp, drifted in rows:
+            old_fp = fp_from_db(old_fp)
             fp = old_fp
             sent = sent_copy_path(server_id, rating_key, asset_type)
             if sent.exists():
@@ -184,12 +188,12 @@ def recheck_art_fingerprints(force: bool = False) -> Dict[str, int]:
                         conn.cursor().execute(
                             """UPDATE poster_fingerprints SET fingerprint = ?, drift_detected_at = NULL, drift_score = NULL,
                                  drift_action = NULL WHERE server_id = ? AND rating_key = ? AND asset_type = ?""",
-                            (fp, server_id, rating_key, asset_type))
+                            (fp_to_db(fp), server_id, rating_key, asset_type))
                         out["cleared"] += 1
                     else:
                         conn.cursor().execute(
                             "UPDATE poster_fingerprints SET fingerprint = ? WHERE server_id = ? AND rating_key = ? AND asset_type = ?",
-                            (fp, server_id, rating_key, asset_type))
+                            (fp_to_db(fp), server_id, rating_key, asset_type))
         with db.get_db() as conn:
             conn.cursor().execute("INSERT OR IGNORE INTO applied_migrations (name) VALUES (?)", (marker,))
         if out["recomputed"] or out["cleared"]:
@@ -200,10 +204,11 @@ def recheck_art_fingerprints(force: bool = False) -> Dict[str, int]:
     return out
 
 
-def compare(a: str, b: str) -> Dict[str, Any]:
-    """{"drift": bool, "score": mean difference, "changed_cells": n}."""
-    pa = base64.b64decode(a)
-    pb = base64.b64decode(b)
+def compare(a: Any, b: Any) -> Dict[str, Any]:
+    """{"drift": bool, "score": mean difference, "changed_cells": n}.
+    a and b: base64 text, or the raw bytes the database stores (v2.2.0-beta.33)."""
+    pa = fp_raw(a)
+    pb = fp_raw(b)
     if len(pa) != len(pb) or not pa:
         return {"drift": True, "score": 255.0, "changed_cells": -1}
     changed = 0
@@ -278,7 +283,7 @@ def record_sent(server_id: Optional[str], rating_key: Optional[str], image: Any,
                    ON CONFLICT(server_id, rating_key, asset_type) DO UPDATE SET
                      fingerprint = excluded.fingerprint, sent_at = CURRENT_TIMESTAMP,
                      drift_detected_at = NULL, drift_score = NULL, drift_action = NULL""",
-                (server_id, str(rating_key), asset_type, fp),
+                (server_id, str(rating_key), asset_type, fp_to_db(fp)),
             )
         if asset_type != "poster" and isinstance(image, (bytes, bytearray)):
             # Shrunk: it only has to go back onto the server, and full-size
@@ -573,7 +578,7 @@ def dismiss(server_id: str, rating_key: str, poster_path: Any = None, asset_type
             conn.cursor().execute(
                 """UPDATE poster_fingerprints SET fingerprint = ?, drift_detected_at = NULL, drift_score = NULL,
                      drift_action = NULL WHERE server_id = ? AND rating_key = ? AND asset_type = ?""",
-                (fp, server_id, rating_key, asset_type),
+                (fp_to_db(fp), server_id, rating_key, asset_type),
             )
         else:
             conn.cursor().execute(

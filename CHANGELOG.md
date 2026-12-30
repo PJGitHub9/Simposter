@@ -1,5 +1,28 @@
 # Changelog
 
+## v2.2.0-beta.33 (2026-12-30)
+
+Speed and database size, from pj's Dec 29 log and database. Nothing that decides whether a poster or title card changed was touched, so the first Overlay Refresh after updating sends nothing new.
+
+### Changed
+- **Faster Overlay Refresh** (`backend/run_cache.py`): inside a run, presets, overlays, settings, library groups, title ids and collection keys are read once instead of once per poster copy. Each read opened its own database connection: about 190 ms per unchanged movie in pj's log, where 1,921 movie copies (637 movies on Plex, Jellyfin and Silo) were checked every 2 hours in 7-12 minutes and none changed. In a test run, 240 unchanged posters used 1,091 connections instead of 4,810. The UI and webhooks still read fresh values, and a preset, overlay or setting saved during a run is seen by that run straight away.
+- **A title's poster plan is decided once per run**, not once for each server's copy. Checking plans was the silent first ~100 s of every movie run.
+- **Title cards**: a server's sent-card records (~8,000 rows on Plex) are read once per run instead of once per show copy (~70 ms × 1,203 show copies). New index `idx_title_card_overlays_show` makes each show's card lookup about 60× faster.
+- **One render and one encode for all servers**: copies of a title whose overlays draw the same thing share one render (Plex, Jellyfin and Silo were each drawn, 3-4 s apart). A copy that draws something different (another language badge, a Media server rule) is still drawn on its own.
+- **Maintainerr and Seerr data is fetched when it's over an hour old**, not on every run. A run started with Force, and Overlays → Scheduler → Refresh now, still fetch it.
+- **Progress in the log**: a whole-group run says which step it's on (poster plans, updating data, checking posters, checking title cards) and writes a line about every minute or 10%, e.g. `Movies: 193 of 1,921 checked, 0 changed`.
+- **TMDb answers are kept** (new `tmdb_cache` table): "not found" for a season or show is remembered for a day, or 6 hours for a show still on air (pj's log: 3,616 requests in a day for 49 seasons TMDb doesn't have, one asked 1,200 times). Show details are kept up to a day for ended shows and 6 hours for shows on air (never past the next episode's air date), and survive a restart (~3,300 lookups a day for 259 shows before). Finished seasons are kept a day without crew and guest-star lists; seasons on air are read fresh, so new episodes' title cards still get TMDb's newest picture and name. Refresh now, Clear cache and a title card's refresh button ask TMDb again straight away. 429, 5xx and connection errors are never kept.
+- **Smaller database** (`backend/db_compact.py`): MediUX answers and sets are stored compressed (pj's 62 MB of answers → about 16 MB; 13 MB of sets → 1.6 MB). Image fingerprints are stored as raw bytes instead of base64 text and compare exactly as before. A tracked poster's layer looks are kept once in `overlay_designs` instead of in every record (about 60 different looks across 2,743 records). Older rows are moved once in the background after start-up, in small batches, and read the same while that runs; then the file is compacted once with VACUUM and switched to incremental auto-vacuum. On a copy of pj's database: 201.6 MB → 112.1 MB in about 5 s. The upgrade backups shrink with it.
+- **Daily database tidy**: History lines from overlay refreshes are kept 30 days, always keeping the newest 3 per title on each server (their thumbnails go when nothing else uses them). The Overlay Refresh log is kept 30 days. Stored MediUX answers older than 30 days are pruned once a day (before, on about 2% of MediUX requests). Other History is never touched.
+
+### Fixed
+- **"Database is locked"**: the database now waits up to 30 s for a lock (it was 10 s, and pj's 04:00 failures came exactly 10 s apart); WAL is set once at start instead of on every connection; one idle connection stays open so SQLite doesn't rebuild its write-ahead log hundreds of times a minute (queries still open their own connections). Other modules' own connections wait 30 s too.
+- A database write held open longer than 2 s logs a warning naming the code that held it, to find what froze every page for 30 s.
+- Debug packages leave out the kept TMDb answers and unpack the compressed MediUX sets before cleaning them.
+
+### Note
+- **Don't go back to dev (v2.1.x) with this database.** Older versions can't read the compressed MediUX answers, byte fingerprints or shared looks. To go back, restore the upgrade backup Simposter makes before this version runs.
+
 ## v2.2.0-beta.32 (2026-12-29)
 
 ### Added

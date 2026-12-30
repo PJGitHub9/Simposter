@@ -274,6 +274,7 @@ def restore_bundle(bundle: Optional[Dict[str, Any]], replace: bool = False) -> D
         with db.get_db() as conn:
             conn.execute("DELETE FROM overlay_configs")
             conn.execute("DELETE FROM overlay_assets")
+        db._run_cache.invalidate()  # v2.2.0-beta.33: a running Overlay Refresh reads overlays again
 
     restore_assets(assets, replace=replace)
 
