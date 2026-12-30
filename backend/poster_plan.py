@@ -339,7 +339,8 @@ def reconcile(server_id: str, rating_key: str, library_id: Optional[str], is_tv:
             from .api.webhooks import _process_webhook_poster_generation as poster_only
             from .poster_mode import _member_copies
             for sid, rk, _tmdb, copy_lib in _member_copies(plan["group_id"], media_type, *key.split(":", 1)):
-                if sid != "plex-1":
+                # One render can already have gone to several linked servers.
+                if sid not in {e["server_id"] for e in sent}:
                     poster_only(rk, preset["template_id"] or "uniformlogo", preset["preset_id"], True, [], copy_lib,
                                 is_tv=is_tv, server_id=sid, source="manual", mode_checked=True)
     return {"action": "design", **send_outcome.summary(sent)}

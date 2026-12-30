@@ -134,7 +134,7 @@ def test_upload_names_unique_in_one_millisecond():
 def test_plex_send_failure_is_a_plain_error():
     src = (Path(__file__).resolve().parents[1] / "backend/api/plexsend.py").read_text()
     i = src.index('logger.error("[PLEX] Upload failed rating_key')
-    block = src[i:i + 600]
+    block = src[i:src.index("\n@router", i)][:1400]
     assert "HTTPException(502" in block and "\n        raise\n" not in block
 
 

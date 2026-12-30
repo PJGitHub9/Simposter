@@ -99,6 +99,18 @@ export const releaseNotes: ReleaseNote[] = [
     ],
   },
   {
+    version: 'v2.2.0-beta.34',
+    date: '2026-12-30',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'Jellyfin and Emby: sending posters, logos, backdrops and title cards works again. Every send had failed since v2.2.0-beta.32. Plex and Silo weren\'t affected.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.2.0-beta.33',
     date: '2026-12-30',
     sections: [

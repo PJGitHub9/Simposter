@@ -68,6 +68,11 @@ First step of the v2.3 redesign, built on v2.2.0-beta.33. Frontend only: no back
 - **One page title style**: every page uses `PageHeader` and has exactly one main heading. Movies and TV Shows had none.
 - The Inter font is bundled (`@fontsource-variable/inter`) instead of using each device's own font. Nothing is loaded from the internet.
 
+## v2.2.0-beta.34 (2026-12-30)
+
+### Fixed
+- **Jellyfin and Emby: every image upload failed** ("cannot access local variable 'time'") since v2.2.0-beta.32, so posters, logos, backdrops and title cards never reached those servers (`backend/media_server/jellyfin_client.py`, `tests/test_uploads_reach_the_server.py`). Plex and Silo weren't affected.
+
 ## v2.2.0-beta.33 (2026-12-30)
 
 Speed and database size, from pj's Dec 29 log and database. Nothing that decides whether a poster or title card changed was touched, so the first Overlay Refresh after updating sends nothing new.

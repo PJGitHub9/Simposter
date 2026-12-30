@@ -86,12 +86,12 @@ def recover() -> None:
             if names:
                 text += f" {names}: nothing was changed."
             if cut:
-                text += " The artwork backup stopped early too: make a new one in Backup & Restore, then run Batch Edit."
+                text += " The artwork backup stopped early too: make a new one in System → Backups, then run Batch Edit."
             else:
                 text += " Run Batch Edit to finish."
         else:
             text = ("Simposter restarted during the setup's artwork backup, so the backup stopped early and none of your "
-                    "existing titles were changed. Make a new one in Backup & Restore, then run Batch Edit if you "
+                    "existing titles were changed. Make a new one in System → Backups, then run Batch Edit if you "
                     "wanted posters for them.")
         db.set_setting(_NOTICE, text)
         db.set_setting(_PENDING, "")

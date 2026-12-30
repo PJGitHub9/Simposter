@@ -1,4 +1,4 @@
-"""v2.3.0-beta.3: since v2.2.0-beta.32 every Jellyfin/Emby image upload crashed
+"""v2.2.0-beta.34: since v2.2.0-beta.32 every Jellyfin/Emby image upload crashed
 (a name used before a local import of it). Each client's upload is called for
 real here with the network replaced, and the mistake is searched for in all code."""
 import ast

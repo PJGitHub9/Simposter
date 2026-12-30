@@ -187,7 +187,7 @@ def test_wizard_scans_once_the_tmdb_key_is_saved():
     step = src[i:i + 700]
     assert step.index("s.applyKeys()") < step.index("await saveStore()") < step.index("startInitialScans()")
     skip = src[src.index("const skip = async"):]
-    assert "startInitialScans()" in skip[:500], "Skip setup after picking libraries still scans them"
+    assert "startInitialScans()" in skip[:skip.index("\n}\n")], "Skip setup after picking libraries still scans them"
 
 
 def test_failed_show_and_season_posters_are_in_history():

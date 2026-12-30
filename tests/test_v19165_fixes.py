@@ -75,7 +75,7 @@ def test_wizard_run_needs_the_backup_it_asked_for():
     finish = src[src.index("const finish = async"):src.index("const finishServerless")]
     assert finish.index("await runBackup(!!later)") < finish.index("await commit()")
     backup = src[src.index("const runBackup = async"):src.index("const send = async")]
-    assert "if (state.state === 'error') throw" in backup and "if (!res.ok || !d.copy_id) throw" in backup
+    assert "if (state.state === 'error') throw" in backup and "(!res.ok || !d.copy_id)) throw" in backup  # 409: one is already running, and is waited for
 
 
 def test_discard_puts_back_an_empty_label_list():
