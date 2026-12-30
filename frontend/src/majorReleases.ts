@@ -11,7 +11,7 @@
 // milestones worth calling out with their own moment, not every release.
 
 export interface MajorHighlight {
-  icon: string
+  icon?: string
   title: string
   description: string
 }
@@ -21,6 +21,8 @@ export interface MajorRelease {
   title: string
   intro: string
   highlights: MajorHighlight[]
+  /** Where things went: old place, new place. Shown as a table under the highlights. */
+  moved?: { from: string; to: string }[]
 }
 
 export const majorReleases: MajorRelease[] = [
@@ -428,6 +430,29 @@ export const majorReleases: MajorRelease[] = [
       { icon: '🖼️', title: 'Thumb art', description: 'A 16:9 thumb art designer with overlays, for Jellyfin and Emby (and Silo as its backdrop).' },
       { icon: '🔔', title: 'A webhook for each library', description: "Radarr and Sonarr get one webhook per library, and each title is drawn with its library's design preset, or a rule's preset for a Plex label or Radarr/Sonarr tag." },
       { icon: '🕒', title: 'Schedules', description: 'With a Timezone set in Settings → General, scheduled jobs run on it, and a cron weekday of 0 means Sunday.' },
+    ],
+  },
+  {
+    version: 'v2.3.0-beta.2',
+    title: 'A simpler Simposter',
+    intro: 'The menu is one short list now, and every page has been redrawn. Your settings, designs, overlays and posters are as you left them, and updating sent nothing to your servers. Old bookmarks still open the right page.',
+    highlights: [
+      { title: 'Home', description: 'Recently sent posters, your numbers, what needs you and what runs next.' },
+      { title: 'A page for each title', description: 'Click a title for its poster plan, why it has this poster, and what each server shows. MediUX import is a tab there.' },
+      { title: 'Select, then act', description: 'On Movies and TV Shows, press Select to change many titles. You see what will change before anything is sent.' },
+      { title: 'All schedules in one place', description: 'System, Tasks has one row per job and library, so TV Shows 4K can run on its own times.' },
+    ],
+    moved: [
+      { from: 'Each library in the menu', to: 'Movies or TV Shows, then pick the library at the top' },
+      { from: 'Batch Edit', to: 'Select on the library page. The full page is in Library tools' },
+      { from: 'Boxsets', to: 'Import from MediUX, at the top of a library' },
+      { from: 'Logos, Backdrops, Square Art, Thumb Art', to: 'Other art, on the library page' },
+      { from: 'Tools: Media Mirror, Poster Import, Local Assets, Backup', to: 'Library tools, at the top of a library' },
+      { from: 'Overlay Refresh schedules', to: 'System, Tasks' },
+      { from: 'Presets and Overlays', to: 'Designs' },
+      { from: 'History and Retry Queue', to: 'Activity' },
+      { from: 'Logs and clean-up', to: 'System' },
+      { from: 'Help', to: 'The ? button, top right' },
     ],
   },
 ]

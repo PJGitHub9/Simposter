@@ -92,11 +92,17 @@ function viewFullChangelog() {
             <p class="major-intro">{{ m.intro }}</p>
             <div class="highlight-grid">
               <div v-for="h in m.highlights" :key="h.title" class="highlight-card">
-                <div class="highlight-icon">{{ h.icon }}</div>
+                <div v-if="h.icon" class="highlight-icon">{{ h.icon }}</div>
                 <div class="highlight-title">{{ h.title }}</div>
                 <div class="highlight-desc">{{ h.description }}</div>
               </div>
             </div>
+            <template v-if="m.moved?.length">
+              <h3 class="moved-title">Where did it go?</h3>
+              <dl class="moved">
+                <template v-for="x in m.moved" :key="x.from"><dt>{{ x.from }}</dt><dd>{{ x.to }}</dd></template>
+              </dl>
+            </template>
           </template>
         </div>
         <div class="announcement-footer">
@@ -415,6 +421,13 @@ function viewFullChangelog() {
 .major-section-title:first-child {
   margin-top: 0;
 }
+
+.moved-title { margin: var(--space-5) 0 var(--space-2); font-size: var(--fs-body); font-weight: 600; color: var(--text-primary); }
+.moved { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); margin: 0; font-size: var(--fs-small); }
+.moved dt, .moved dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--border); }
+.moved dt { padding-right: var(--space-3); color: var(--text-secondary); }
+.moved dd { color: var(--text-primary); }
+@media (max-width: 480px) { .moved { grid-template-columns: 1fr; } .moved dt { padding: 8px 0 0; } .moved dd { padding: 2px 0 8px; border-top: 0; } }
 </style>
 
 <style scoped>
