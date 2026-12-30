@@ -449,7 +449,6 @@ class JellyfinClient(MediaServerClient):
                     raise
                 logger.info("[JELLYFIN_CLIENT:%s] %s upload for item=%s didn't finish (%s); retrying in 3s",
                             self.server_id, jellyfin_image_type, item_id, e)
-                import time
                 time.sleep(3)
         r.raise_for_status()
         # A 2xx here only proves Jellyfin ACCEPTED the request -- it's never

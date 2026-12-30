@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.2.0-beta.34 (2026-12-30)
+
+### Fixed
+- **Jellyfin and Emby: every image upload failed** ("cannot access local variable 'time'") since v2.2.0-beta.32, so posters, logos, backdrops and title cards never reached those servers (`backend/media_server/jellyfin_client.py`, `tests/test_uploads_reach_the_server.py`). Plex and Silo weren't affected.
+
 ## v2.2.0-beta.33 (2026-12-30)
 
 Speed and database size, from pj's Dec 29 log and database. Nothing that decides whether a poster or title card changed was touched, so the first Overlay Refresh after updating sends nothing new.
