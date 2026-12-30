@@ -6,7 +6,7 @@ import { ref } from 'vue'
 
 const KEY = 'simposter-overlay-guide-hidden'
 const readHidden = () => {
-  try { return localStorage.getItem(KEY) === '1' } catch { return false }
+  try { return localStorage.getItem(KEY) !== '0' } catch { return true }
 }
 const hidden = ref(readHidden())
 const toggle = () => {
@@ -39,8 +39,8 @@ const emit = defineEmits<{ openScheduler: []; openAdvanced: [] }>()
       </li>
       <li>
         <span class="num">4</span>
-        <p><strong>Keep them current:</strong> Overlay Refresh (each library's Tools page) re-sends posters whose overlay would now look different. The
-          <button type="button" class="btn-link" @click="emit('openScheduler')">Scheduler</button> sets how often ratings and lists are re-checked.</p>
+        <p><strong>Keep them current:</strong> Overlay Refresh (System, Tasks) re-sends posters whose overlay would now look different. The
+          <button type="button" class="btn-link" @click="emit('openScheduler')">Scheduler</button> (under System, Tasks) sets how often ratings and lists are re-checked.</p>
       </li>
     </ol>
   </div>

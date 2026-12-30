@@ -1,0 +1,196 @@
+<script setup lang="ts">
+// Step 3: the poster plan for the libraries, its design and overlays.
+import { computed, onMounted, ref, watch } from 'vue'
+import SectionCard from '@/components/ui/SectionCard.vue'
+import UiButton from '@/components/ui/UiButton.vue'
+import PlanPreview from './PlanPreview.vue'
+import { PLAN_OPTIONS, planTouchesExisting, type PlanState, type SetupTitle } from './planModel'
+import type { SetupState } from './setupState'
+
+const props = defineProps<{ s: SetupState; st: PlanState; titles: SetupTitle[]; reading: boolean; mediuxWasOn: boolean; designOnly?: boolean }>()
+const s = props.s
+const st = props.st
+
+interface Starter { id: string; name: string; description: string; installed: boolean; needs_version?: string | null; credit?: { author?: string } }
+const presets = ref<{ id: string; name?: string; options?: Record<string, any> }[]>([])
+const starters = ref<Starter[]>([])
+const startersError = ref('')
+const startersLoading = ref(true)
+const installing = ref('')
+
+const options = computed(() => [
+  ...(st.initialPlan === 'keep_current' ? [{ value: 'keep_current' as const, title: "Keep each library's current plan", desc: 'Your libraries use different plans. Nothing about them changes.' }] : []),
+  ...PLAN_OPTIONS,
+])
+
+onMounted(async () => {
+  try {
+    presets.value = (await (await fetch(`${s.apiBase}/api/presets`)).json())?.uniformlogo?.presets || []
+    if (!presets.value.some(p => p.id === st.presetId)) {
+      st.presetId = (presets.value.find(p => p.id === 'simposter-main') || presets.value[0])?.id || ''
+    }
+  } catch { /* the design can be picked later in Settings, Libraries */ }
+  try {
+    const res = await fetch(`${s.apiBase}/api/overlay-starters`)
+    if (!res.ok) throw new Error()
+    starters.value = (await res.json())?.starters || []
+  } catch {
+    startersError.value = "Couldn't load the overlay starters. You can add them later in Designs."
+  }
+  startersLoading.value = false
+})
+
+// A new install adds a ticked starter right away, so the preview can show it.
+// A re-run adds it when you finish (Cancel changes nothing).
+const toggleStarter = async (x: Starter, on: boolean) => {
+  if (!on) {
+    st.overlayIds = st.overlayIds.filter(i => i !== x.id)
+    return
+  }
+  if (!s.isRerun && !x.installed) {
+    installing.value = x.id
+    try {
+      const res = await fetch(`${s.apiBase}/api/overlay-starters/${encodeURIComponent(x.id)}/install`, { method: 'POST' })
+      if (!res.ok) throw new Error()
+      x.installed = true
+    } catch {
+      startersError.value = `Couldn't add "${x.name}". You can add it later in Designs, Starters.`
+      installing.value = ''
+      return
+    }
+    installing.value = ''
+  }
+  st.overlayIds = [...st.overlayIds, x.id]
+}
+
+// The previewed title stays put while the scan keeps adding newer ones.
+const sampleKey = ref('')
+const sample = computed(() => props.titles.find(t => t.key === sampleKey.value)
+  || props.titles.find(t => !t.ownMode && !t.isTv) || props.titles[0])
+watch(() => sample.value?.key, k => { sampleKey.value = k || '' }, { immediate: true })
+
+// The AURA tag the Aura app puts on posters it made, if the scan has seen it.
+const aura = computed(() => {
+  let label = ''
+  let n = 0
+  for (const t of props.titles) {
+    const hit = t.serverId === 'plex-1' && t.labels.find(l => l.toLowerCase() === 'aura')
+    if (hit) { label = hit; n++ }
+  }
+  return { label, n }
+})
+const auraOn = computed({
+  get: () => !!st.auraLabel,
+  set: v => { st.auraLabel = v ? aura.value.label : '' },
+})
+
+const noOverlays = computed(() => {
+  const o = presets.value.find(p => p.id === st.presetId)?.options || {}
+  return (st.plan === 'server_overlay' || st.plan === 'mediux_overlay') && !st.overlayIds.length
+    && !o.overlay_config_ids?.length && !o.overlay_config_ids_below?.length
+})
+const newCreator = ref('')
+const addCreator = () => {
+  const name = newCreator.value.trim()
+  newCreator.value = ''
+  if (name && st.creators.length < 5 && !st.creators.some(c => c.toLowerCase() === name.toLowerCase())) st.creators = [...st.creators, name]
+}
+const usesMediux = computed(() => st.plan === 'mediux' || st.plan === 'mediux_overlay')
+
+// A new install needs MediUX switched on for a preview (that sends nothing);
+// switched back off when another plan is picked.
+const wasOn = props.mediuxWasOn
+const mediuxReady = ref(wasOn)
+watch(usesMediux, async on => {
+  if (s.isRerun || wasOn) return
+  mediuxReady.value = false
+  s.settings.mediux.value = { ...s.settings.mediux.value, enabled: on }
+  await s.settings.save()
+  mediuxReady.value = on
+}, { immediate: true })
+</script>
+
+<template>
+  <div class="ps">
+    <div class="ps-main ob-form">
+      <fieldset v-if="!designOnly" class="ps-set">
+        <legend class="ps-sr">Poster plan</legend>
+        <label v-for="o in options" :key="o.value" class="ob-choice" :class="{ selected: st.plan === o.value }">
+          <input type="radio" name="ob-plan" :value="o.value" v-model="st.plan" />
+          <span>{{ o.title }}<span class="ob-choice-desc">{{ o.desc }}</span></span>
+        </label>
+      </fieldset>
+
+      <template v-if="!designOnly">
+      <p v-if="planTouchesExisting(st.plan)" class="ob-info-box">
+        This plan also applies to the titles you already have. They get it after setup, at the next library scan.
+        You're asked to confirm before that's saved.
+      </p>
+      <p v-else-if="st.plan === 'design'" class="ob-hint-text">New titles get a poster by themselves. The posters you have now are left alone.</p>
+
+      <label v-if="aura.n && st.plan !== 'server_overlay' && st.plan !== 'keep_current'" class="ob-choice">
+        <input type="checkbox" v-model="auraOn" />
+        <span>We found the label {{ aura.label }} on {{ aura.n }} {{ aura.n === 1 ? 'title' : 'titles' }} in Plex. Leave those posters as they are and only add overlays.
+          <span class="ob-choice-desc">Saved as a label rule in Settings, Libraries. It also applies at the next library scan.</span>
+        </span>
+      </label>
+
+      </template>
+
+      <div>
+        <label class="ob-label" for="ob-design">{{ designOnly ? 'Design' : 'Design (also fills MediUX gaps)' }}</label>
+        <select id="ob-design" v-model="st.presetId" class="ob-input ps-select">
+          <option v-for="p in presets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
+          <option v-if="!presets.length" value="">No designs yet</option>
+        </select>
+        <p v-if="s.presetsError.value" class="ob-error">{{ s.presetsError.value }}</p>
+      </div>
+
+      <p v-if="noOverlays && !designOnly" class="ob-info-box" role="status">This design has no overlays yet. Tick one below, or your posters get none.</p>
+
+      <div v-if="st.plan !== 'mediux'">
+        <div class="ob-label">Overlay starters (none ticked: no new overlays)</div>
+        <p v-if="startersLoading" class="ob-hint-text" role="status">Getting the overlay starters…</p>
+        <div class="ps-starters">
+          <label v-for="x in starters" :key="x.id" class="ob-choice">
+            <input type="checkbox" :checked="st.overlayIds.includes(x.id)" :disabled="!!x.needs_version || installing === x.id"
+              @change="toggleStarter(x, ($event.target as HTMLInputElement).checked)" />
+            <span>{{ x.name }}
+              <span class="ob-choice-desc">{{ x.description }}<template v-if="x.credit?.author"> By {{ x.credit.author }}.</template><template v-if="x.needs_version"> Needs {{ x.needs_version }}.</template><template v-else-if="installing === x.id"> Adding…</template></span>
+            </span>
+          </label>
+        </div>
+        <p v-if="startersError" class="ob-hint-text" role="alert">{{ startersError }}</p>
+        <p class="ob-hint-text">Ticked overlays are added to the design for movies and shows, not season posters.<template v-if="s.isRerun"> They're added when you finish, so the preview doesn't show new ones.</template></p>
+      </div>
+
+      <div v-if="usesMediux">
+        <label class="ob-label" for="ob-creator">MediUX creators you like, best first (optional, up to 5)</label>
+        <div v-if="st.creators.length" class="ps-chips">
+          <UiButton v-for="(c, i) in st.creators" :key="c" size="sm" :aria-label="`Remove ${c}`" @click="st.creators = st.creators.filter((_, j) => j !== i)">{{ i + 1 }}. {{ c }} ×</UiButton>
+        </div>
+        <div v-if="st.creators.length < 5" class="ob-key-input-row">
+          <input id="ob-creator" v-model="newCreator" class="ob-input" placeholder="MediUX user name" @keydown.enter.prevent="addCreator" />
+          <UiButton :disabled="!newCreator.trim()" @click="addCreator">Add</UiButton>
+        </div>
+      </div>
+    </div>
+
+    <SectionCard v-if="!designOnly" class="ps-side" title="Preview on one of your titles">
+      <PlanPreview v-if="sample && (!usesMediux || mediuxReady || s.isRerun)" :key="`${usesMediux}`" :s="s" :st="st" :title="sample" />
+      <p v-else class="ob-hint-text" role="status">{{ reading ? 'Reading your libraries. A preview shows here when the first titles are in.' : 'No titles to preview yet.' }}</p>
+    </SectionCard>
+  </div>
+</template>
+
+<style scoped src="./onboardingForm.css"></style>
+<style scoped>
+.ps { display: flex; flex-wrap: wrap; gap: var(--space-6); align-items: flex-start; }
+.ps-main { flex: 3 1 360px; min-width: 0; }
+.ps-side { flex: 2 1 260px; min-width: 0; }
+.ps-set { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.ps-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.ps-select { appearance: auto; background: var(--surface-soft); }
+.ps-starters { display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto; padding: 2px; }
+.ps-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+</style>

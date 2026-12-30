@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import SettingsCard from '@/components/settings/SettingsCard.vue'
+import SettingsRow from '@/components/settings/SettingsRow.vue'
 import { templateLabel } from '@/services/templateNames'
 import { computed, onMounted, ref, watch } from 'vue'
 import { getApiBase } from '@/services/apiBase'
@@ -257,52 +259,25 @@ const webhookInstructions = computed(() => {
 
 <template>
   <div class="tab-content">
-    <h2>Automation</h2>
-
-    <!-- Webhooks -->
-    <div class="section" :class="{ 'unsaved-changes': automationChanged }">
-      <h3>Webhooks</h3>
-      <p class="section-description">Radarr, Sonarr and Tautulli tell Simposter when something is added, and it makes the poster.
-        Connect Radarr and Sonarr, and pick each library's, on their card in
-        <router-link to="/settings?tab=media-servers">Settings → Media Servers</router-link>. That card sets up their webhooks for you.</p>
-      <label class="checkbox-label">
-        <input type="checkbox" v-model="localWebhookAutoSend" />
-        <span>Send webhook posters to your media servers</span>
-      </label>
-      <p class="help-text" style="margin: -8px 0 12px 0;">Off: the poster is only made and saved.</p>
-      <label class="checkbox-label">
-        <input type="checkbox" v-model="localWebhookAlwaysRegenerateSeason" />
-        <span>Always regenerate season posters</span>
-      </label>
-      <p class="help-text" style="margin: -8px 0 12px 0;">Off: seasons that already have a Simposter poster are skipped.</p>
-      <details class="fold">
-        <summary>
-          <span class="fold-name">Webhook secret</span>
-          <span class="fold-what">Reject webhook calls that don't carry it</span>
-          <span :class="['fold-status', { on: !!localWebhookSecret }]">{{ localWebhookSecret ? 'Set' : 'Off' }}</span>
-        </summary>
-        <div class="fold-body">
-          <label>
-            <span class="label-text">Webhook Secret (optional)</span>
-            <input
-              type="password"
-              v-model="localWebhookSecret"
-              placeholder="Blank: accept any request"
-              autocomplete="new-password"
-            />
-            <span class="help-text">
-              Add it to each app's webhook URL: <code>?secret=your-secret</code>, or <code>&amp;secret=your-secret</code> if the URL
-              already has a <code>?</code>. An <code>X-Webhook-Secret</code> header also works.
-            </span>
-          </label>
-        </div>
-      </details>
-      <details class="fold">
-        <summary>
-          <span class="fold-name">Advanced: make a webhook URL by hand</span>
-          <span class="fold-what">For Tautulli, Jellyfin, or a Radarr or Sonarr you set up yourself</span>
-        </summary>
-        <div class="fold-body">
+    <SettingsCard title="Webhooks" :unsaved="automationChanged">
+      <template #default>
+        <p class="card-note">Radarr, Sonarr and Tautulli tell Simposter when something is added, and it makes the poster.
+          Connect Radarr and Sonarr, and pick each library's, on their card in
+          <router-link to="/settings?tab=media-servers">Settings → Media servers</router-link>. That card sets up their webhooks for you.</p>
+        <SettingsRow label="Send webhook posters to your media servers" help="Off: the poster is only made and saved.">
+          <template #default="{ id }"><input :id="id" v-model="localWebhookAutoSend" type="checkbox" role="switch" /></template>
+        </SettingsRow>
+        <SettingsRow label="Always regenerate season posters" help="Off: seasons that already have a Simposter poster are skipped.">
+          <template #default="{ id }"><input :id="id" v-model="localWebhookAlwaysRegenerateSeason" type="checkbox" role="switch" /></template>
+        </SettingsRow>
+        <SettingsRow label="Webhook secret" advanced :changed="!!localWebhookSecret" help="Optional. Rejects webhook calls that don't carry it."
+          more="Add it to each app's webhook URL: ?secret=your-secret, or &amp;secret=your-secret if the URL already has a ?. An X-Webhook-Secret header also works.">
+          <template #default="{ id }"><input :id="id" v-model="localWebhookSecret" type="password" placeholder="Blank: accept any request" autocomplete="new-password" /></template>
+        </SettingsRow>
+        <SettingsRow label="Make a webhook URL by hand" group wide advanced help="For Tautulli, Jellyfin, or a Radarr or Sonarr you set up yourself.">
+          <details class="fold">
+            <summary><span class="fold-name">Webhook URL builder</span></summary>
+            <div class="fold-body">
       <div class="webhook-generator">
         <div class="webhook-config-grid">
           <label>
@@ -383,7 +358,7 @@ const webhookInstructions = computed(() => {
                 readonly
                 class="webhook-url-input"
               />
-              <button @click="copyWebhookUrl" class="copy-btn" type="button" :disabled="!generatedWebhookUrl">
+              <button @click="copyWebhookUrl" class="btn" type="button" :disabled="!generatedWebhookUrl">
                 {{ copiedWebhook ? '✓ Copied!' : 'Copy' }}
               </button>
             </div>
@@ -431,186 +406,58 @@ const webhookInstructions = computed(() => {
           </div>
         </div>
       </div>
-        </div>
-      </details>
-    </div>
+            </div>
+          </details>
+        </SettingsRow>
+      </template>
+    </SettingsCard>
 
-    <!-- Items that already have a poster -->
-    <div class="section" :class="{ 'unsaved-changes': automationChanged }">
-      <h3>Items that already have a poster</h3>
+    <SettingsCard title="Items that already have a poster" :unsaved="automationChanged">
+      <SettingsRow label="When an item already has a Simposter poster" help="For webhooks and scans. Resend keeps a poster you tuned by hand.">
+        <template #default="{ id }">
+          <select :id="id" v-model="localExistingContentMode">
+            <option value="regenerate">Regenerate — always create a new poster</option>
+            <option value="resend">Resend — reuse the last sent poster if available</option>
+          </select>
+        </template>
+      </SettingsRow>
+      <SettingsRow label="Reuse a recent poster for (days, 0 = off)" advanced :changed="localReuseCachedPosterDays !== 0"
+        help='A "new" title that got a poster this recently gets that poster again, not a fresh one.'
+        more="Radarr/Sonarr re-grabbing a file can make the server re-add a title under a new id, which looks like a new item. Manual sends always render fresh.">
+        <template #default="{ id }"><input :id="id" v-model.number="localReuseCachedPosterDays" type="number" min="0" max="365" step="1" /></template>
+      </SettingsRow>
+    </SettingsCard>
 
-      <label>
-        <span class="label-text">When an item already has a Simposter poster</span>
-        <select v-model="localExistingContentMode">
-          <option value="regenerate">Regenerate — always create a new poster</option>
-          <option value="resend">Resend — reuse the last sent poster if available</option>
-        </select>
-        <span class="help-text">For webhooks and scans. Resend keeps a poster you tuned by hand.</span>
-      </label>
-      <label>
-        <span class="label-text">Reuse a recent poster for (days, 0 = off)</span>
-        <input type="number" v-model.number="localReuseCachedPosterDays" min="0" max="365" step="1" style="width:100px" />
-        <span class="help-text" title="Radarr/Sonarr re-grabbing a file can make the server re-add a title under a new id, which looks like a new item. Manual sends always render fresh.">A "new" title that got a poster this recently gets that poster again, not a fresh one.</span>
-      </label>
-    </div>
+    <SettingsCard title="Retry queue" description="Try again later when a poster couldn't follow its preset (say, no logo yet). Queued titles: Activity, Failed sends." :unsaved="automationChanged">
+      <SettingsRow label="Retry until the preset can be met" help="A manual send stops retries for that title.">
+        <template #default="{ id }"><input :id="id" v-model="localRetryUntilTemplateMet" type="checkbox" role="switch" /></template>
+      </SettingsRow>
+      <template v-if="localRetryUntilTemplateMet">
+        <SettingsRow label="Retry interval (hours)" advanced :changed="localRetryIntervalHours !== 24">
+          <template #default="{ id }"><input :id="id" v-model.number="localRetryIntervalHours" type="number" min="1" max="720" step="1" /></template>
+        </SettingsRow>
+        <SettingsRow label="Max retry attempts (0 = unlimited)" advanced :changed="localRetryMaxAttempts !== 0">
+          <template #default="{ id }"><input :id="id" v-model.number="localRetryMaxAttempts" type="number" min="0" max="9999" step="1" /></template>
+        </SettingsRow>
+      </template>
+    </SettingsCard>
 
-    <!-- Retry queue -->
-    <div class="section" :class="{ 'unsaved-changes': automationChanged }">
-      <h3>Retry queue</h3>
-      <p class="section-description">Try again later when a poster couldn't follow its preset (say, no logo yet). Queued titles: History → Retry Queue.</p>
-      <label class="checkbox-label">
-        <input type="checkbox" v-model="localRetryUntilTemplateMet" />
-        <span>Retry until the preset can be met</span>
-      </label>
-      <p class="help-text" style="margin: -8px 0 12px 0;">A manual send stops retries for that title.</p>
-
-      <div v-if="localRetryUntilTemplateMet" class="settings-sub">
-        <label>
-          <span class="label-text">Retry interval (hours)</span>
-          <input type="number" v-model.number="localRetryIntervalHours" min="1" max="720" step="1" style="width:100px" />
-          
-        </label>
-
-        <label>
-          <span class="label-text">Max retry attempts (0 = unlimited)</span>
-          <input type="number" v-model.number="localRetryMaxAttempts" min="0" max="9999" step="1" style="width:100px" />
-          
-        </label>
-      </div>
-    </div>
-
-    <!-- When sending: logos default + Plex label (two one-setting sections merged, v1.9.10) -->
-    <div class="section" :class="{ 'unsaved-changes': logoDefaultsChanged || automationChanged }">
-      <h3>When sending</h3>
-      <label class="checkbox-label">
-        <input
-          type="checkbox"
-          :checked="sendLogosToPlex"
-          @change="emit('update:sendLogosToPlex', ($event.target as HTMLInputElement).checked)"
-        />
-        <span>Send the logo with each poster</span>
-      </label>
-      <p class="help-text" style="margin: -8px 0 12px 0;">From the editor and Batch Edit (which has its own box starting from this).</p>
-      <label v-if="settingsStore.plexActive.value">
-        <span class="label-text">Plex label to add <span class="plex-only-tag">Plex only</span></span>
-        <input
-          type="text"
-          v-model="localLabelToAdd"
-          placeholder="e.g. Simposter"
-        />
-        <span class="help-text" title="Applies to every send: manual, batch, webhook, auto-generate and resend. Labels to remove are set per library in Settings → Libraries.">Tags each title Simposter sends a poster for. Blank: off.</span>
-      </label>
-    </div>
-
-    <div class="actions">
-      <button @click="emit('save')" class="primary" :disabled="!unsavedChanges">
-        {{ unsavedChanges ? 'Save Changes' : 'No Changes' }}
-      </button>
-    </div>
+    <SettingsCard title="When sending" :unsaved="logoDefaultsChanged || automationChanged">
+      <SettingsRow label="Send the logo with each poster" help="From the editor and Batch Edit (which has its own box starting from this).">
+        <template #default="{ id }">
+          <input :id="id" type="checkbox" role="switch" :checked="sendLogosToPlex" @change="emit('update:sendLogosToPlex', ($event.target as HTMLInputElement).checked)" />
+        </template>
+      </SettingsRow>
+      <SettingsRow v-if="settingsStore.plexActive.value" label="Plex label to add" help="Plex only. Tags each title Simposter sends a poster for. Blank: off."
+        more="Applies to every send: manual, batch, webhook, auto-generate and resend. Labels to remove are set per library in Settings → Libraries.">
+        <template #default="{ id }"><input :id="id" v-model="localLabelToAdd" type="text" placeholder="e.g. Simposter" /></template>
+      </SettingsRow>
+    </SettingsCard>
   </div>
 </template>
 
 <style scoped>
-.tab-content {
-  padding: 20px;
-  max-width: 1600px;
-}
-
-h2 {
-  margin-top: 0;
-  margin-bottom: 24px;
-  color: var(--text-primary);
-  font-size: var(--fs-page);
-}
-
-h3 {
-  margin-top: 0;
-  margin-bottom: 16px;
-  color: var(--text-secondary);
-  font-size: var(--fs-title);
-}
-
-.section {
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 20px;
-  margin-bottom: 20px;
-  transition: background-color 0.3s ease, border-color 0.3s ease;
-}
-
-.section.unsaved-changes {
-  background: rgba(255, 200, 0, 0.08);
-  border-color: rgba(255, 200, 0, 0.4);
-}
-
-.section-description {
-  color: var(--text-muted);
-  font-size: var(--fs-small);
-  margin: -8px 0 16px 0;
-  line-height: 1.5;
-}
-
-label {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-bottom: 16px;
-}
-
-.label-text {
-  font-weight: 500;
-  color: var(--text-primary);
-  font-size: var(--fs-body);
-}
-
-.help-text {
-  font-size: var(--fs-meta);
-  color: var(--text-muted);
-  margin-top: -4px;
-}
-
-.help-text code {
-  background: rgba(255, 255, 255, 0.1);
-  padding: 2px 6px;
-  border-radius: 4px;
-  font-family: var(--font-mono);
-  font-size: var(--fs-caption);
-  color: var(--accent);
-}
-
-.checkbox-label {
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 4px;
-  cursor: pointer;
-}
-
-.checkbox-label input[type="checkbox"] {
-  width: auto;
-  cursor: pointer;
-}
-
-.checkbox-label span {
-  font-weight: 500;
-  color: var(--text-primary);
-}
-
-select,
-input[type="text"],
-input[type="password"],
-input[type="number"] {
-  width: 100%;
-  max-width: 400px;
-  padding: 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--text-primary);
-  font-size: var(--fs-body);
-}
-
+.card-note { margin: 0 0 var(--space-2); font-size: var(--fs-small); color: var(--text-secondary); }
 .webhook-static-field {
   width: 100%;
   max-width: 400px;
@@ -622,26 +469,16 @@ input[type="number"] {
   font-size: var(--fs-body);
   box-sizing: border-box;
 }
-
-select:focus,
-input:focus {
-  outline: none;
-  border-color: var(--accent);
-  background: rgba(255, 255, 255, 0.06);
-}
-
 .webhook-generator {
   display: flex;
   flex-direction: column;
   gap: 20px;
 }
-
 .webhook-config-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 16px;
 }
-
 .webhook-cross-server-note {
   grid-column: 1 / -1;
   font-size: var(--fs-meta);
@@ -652,25 +489,21 @@ input:focus {
   padding: 8px 12px;
   line-height: 1.5;
 }
-
 .webhook-cross-server-note strong {
   color: var(--text-secondary);
   font-weight: 600;
   margin-right: 6px;
 }
-
 .webhook-url-output {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
-
 .url-with-copy {
   display: flex;
   gap: 8px;
   align-items: center;
 }
-
 .webhook-url-input {
   flex: 1;
   max-width: none;
@@ -682,19 +515,6 @@ input:focus {
   border-radius: 8px;
   color: var(--text-primary);
 }
-
-.copy-btn {
-  white-space: nowrap;
-  padding: 10px 16px;
-  background: var(--accent);
-  border-color: var(--accent);
-  color: white;
-}
-
-.copy-btn:hover:not(:disabled) {
-  opacity: 0.9;
-}
-
 .webhook-instructions {
   padding: 12px;
   background: rgba(255, 193, 7, 0.1);
@@ -703,37 +523,31 @@ input:focus {
   font-size: var(--fs-small);
   color: var(--text-secondary);
 }
-
 .webhook-instructions strong {
   color: var(--text-primary);
   display: block;
   margin-bottom: 6px;
 }
-
 .webhook-instructions p {
   margin: 0;
   line-height: 1.5;
 }
-
 .tautulli-config {
   margin-top: 12px;
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
-
 .config-block {
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
-
 .config-label {
   font-size: var(--fs-meta);
   font-weight: 600;
   color: var(--accent-2);
 }
-
 .config-value {
   font-size: var(--fs-small);
   color: var(--text-primary);
@@ -742,7 +556,6 @@ input:focus {
   border: 1px solid var(--border);
   border-radius: 6px;
 }
-
 .config-code {
   margin: 0;
   padding: 10px 12px;
@@ -756,60 +569,6 @@ input:focus {
   overflow-x: auto;
   line-height: 1.5;
 }
-
-.actions {
-  display: flex;
-  gap: 12px;
-  padding-top: 20px;
-  border-top: 1px solid var(--border);
-}
-
-button {
-  padding: 10px 20px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--text-primary);
-  font-size: var(--fs-body);
-  cursor: pointer;
-  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
-}
-
-button:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: var(--accent);
-}
-
-button.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: white;
-}
-
-button.primary:hover:not(:disabled) {
-  opacity: 0.9;
-}
-
-button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.plex-only-tag {
-  margin-left: 8px;
-  padding: 2px 8px;
-  border-radius: 6px;
-  font-size: var(--fs-caption);
-  font-weight: 600;
-  vertical-align: middle;
-  background: rgba(229, 160, 13, 0.15);
-  color: #e5a00d;
-}
-</style>
-
-<style scoped>
-/* light theme: generated overrides (simposter-v2 UI polish) */
-:root[data-theme='light'] .help-text code { color: color-mix(in srgb, var(--accent) 75%, black); }
-:root[data-theme='light'] .config-code { color: var(--text-primary); }
-:root[data-theme='light'] .plex-only-tag { color: color-mix(in srgb, #e5a00d 55%, black); }
+.webhook-generator { width: 100%; }
+.webhook-generator label { display: flex; flex-direction: column; gap: 4px; }
 </style>

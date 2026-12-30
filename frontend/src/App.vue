@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, watch, defineAsyncComponent } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch, nextTick, defineAsyncComponent } from 'vue'
 // v2.2.0: windows that only open now and then (and the 300 KB of release notes the
 // changelog carries) load when first opened, not with the first page.
 import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import Sidebar, { type MenuItem } from './components/layout/Sidebar.vue'
-import { extraArtFor, thumbSlot } from '@/services/thumbTargets'
+import { thumbSlot } from '@/services/thumbTargets'
 import TopNav from './components/layout/TopNav.vue'
 import EditorPane from './components/editor/EditorPane.vue'
 import TvShowEditorPane from './components/editor/TvShowEditorPane.vue'
@@ -19,12 +19,7 @@ const OnboardingModal = defineAsyncComponent(() => import('./components/Onboardi
 const PosterSetupGuide = defineAsyncComponent(() => import('./components/settings/PosterSetupGuide.vue'))
 const QuickStartGuide = defineAsyncComponent(() => import('./components/QuickStartGuide.vue'))
 import SectionTabs, { type SectionBar, type SectionTab } from './components/layout/SectionTabs.vue'
-import SearchEditChoiceModal, { type SearchEditChoice } from './components/SearchEditChoiceModal.vue'
-const LogoEditorModal = defineAsyncComponent(() => import('./components/LogoEditorModal.vue'))
-const BackdropEditorModal = defineAsyncComponent(() => import('./components/BackdropEditorModal.vue'))
-const ThumbArtModal = defineAsyncComponent(() => import('./components/ThumbArtModal.vue'))
-const SquareArtModal = defineAsyncComponent(() => import('./components/SquareArtModal.vue'))
-import { useUiStore, type TabKey } from './stores/ui'
+import { useUiStore, titleToOpen, type TabKey } from './stores/ui'
 import { useMovies } from './composables/useMovies'
 import { useTvShows } from './composables/useTvShows'
 import { useSettingsStore } from './stores/settings'
@@ -169,7 +164,9 @@ function onV2TourClose() {
 }
 
 const POSTER_GUIDE_PENDING = 'simposter-poster-guide-pending'
-function onOnboardingDone() {
+function onOnboardingDone(info?: { cancelled?: boolean }) {
+  // Opened again from Settings and cancelled: nothing changed.
+  if (info?.cancelled) { showOnboarding.value = false; return }
   // The wizard was the introduction; don't follow it with this version's notes.
   void markVersionSeen(APP_VERSION)
   showOnboarding.value = false
@@ -760,27 +757,45 @@ watch(serverless, (v, old) => {
   if (old && !v) startLibraryLoading()
 })
 
-const tryOpenEditItem = () => {
-  const editId = route.query.edit
-  if (!editId || ui.selectedMovie.value) return
-  const mediaType = route.name === 'tv-shows' ? 'tv-show' : 'movie'
+/** A loaded title by an id from a link: a server's own item id, else its TMDb/TVDB id. */
+const findTitle = (id: string, mediaType: 'movie' | 'tv-show') => {
   const allItems = mediaType === 'tv-show' ? tvShows.value : movies.value
-  const id = String(editId)
   // History links pass the server's own item id (a Plex rating key or a
   // Jellyfin/Emby id); the grid's own links pass the TMDb/TVDB id. Try the
   // item id first, including a merged card's other server copies, then the
   // TMDb/TVDB id.
-  const item = allItems.find((m: any) => String(m.key) === id
+  return allItems.find((m: any) => String(m.key) === id
       || (m.other_servers || []).some((o: any) => String(o.rating_key) === id))
     || (() => {
       // The same title can be in two libraries (4K and regular): the open one's first.
       const same = allItems.filter((m: any) => String((mediaType === 'tv-show' ? m.tvdb_id : m.tmdb_id) || m.key) === id)
       return same.find((m: any) => inLibrary(m, String(route.query.library || ''))) || same[0]
     })()
+}
+
+const tryOpenEditItem = () => {
+  const editId = route.query.edit
+  if (!editId || ui.selectedMovie.value) return
+  const mediaType = route.name === 'tv-shows' ? 'tv-show' : 'movie'
+  const item = findTitle(String(editId), mediaType)
   if (item) {
     ui.setSelectedMovie({ ...item, mediaType })
   }
 }
+
+// ?title=<id> (search, Home, Activity) opens the title's page once its library is
+// loaded. The parameter goes first, so closing the page doesn't open it again.
+watch([() => route.query.title, movies, tvShows], async () => {
+  const id = route.query.title
+  if (!id || (route.name !== 'movies' && route.name !== 'tv-shows')) return
+  const mediaType = route.name === 'tv-shows' ? 'tv-show' : 'movie'
+  const item = findTitle(String(id), mediaType)
+  if (!item) return
+  const { title: _title, ...query } = route.query
+  await router.replace({ query })
+  await nextTick()
+  titleToOpen.value = { ...(item as any), mediaType }
+}, { immediate: true })
 
 // Watch for URL edit parameter changes (browser back/forward)
 watch(() => route.query.edit, (editId) => {
@@ -1057,24 +1072,6 @@ type SearchResultItem = {
   other_servers?: { server_id: string; rating_key: string; library_id?: string | number | null }[]
 }
 
-// Search results already carry logo_url/art_url/square_art_url (GET /api/movies|tv-shows
-// already returns all four asset URLs for every item — see backend/api/movies.py's
-// api_movies()), so no extra fetch is needed to open any of the four choice modals below.
-const pendingSearchItem = ref<SearchResultItem | null>(null)
-// Loosely typed -- each modal declares its own item shape (LogoItem/BackdropItem/
-// SquareArtItem) and the object built below is structurally compatible with all
-// three, same as the existing `as any` bridging pattern SquareArtView.vue's own
-// openModal() already uses for this identical kind of "adapt a list item" step.
-const activeSearchLogoItem = ref<any>(null)
-const activeSearchBackdropItem = ref<any>(null)
-const activeSearchSquareArtItem = ref<any>(null)
-const activeSearchThumbArtItem = ref<any>(null)
-// Square art and thumb art only for a title on a server that takes them.
-const searchItemArt = computed(() => {
-  const i = pendingSearchItem.value
-  return extraArtFor([i?.server_id || 'plex-1', ...(i?.other_servers || []).map(s => s.server_id)], settings.mediaServers.value)
-})
-
 /** Is this title (or a copy of it on another server) in that library? */
 const inLibrary = (item: { library_id?: string | number | null; other_servers?: { library_id?: string | number | null }[] }, library: string) =>
   !!library && [item.library_id, ...(item.other_servers || []).map(o => o.library_id)].some(l => l != null && String(l) === library)
@@ -1090,50 +1087,13 @@ const titleLibraryQuery = (item: SearchResultItem): Record<string, string> => {
   return { library: String(m.libraryId), ...(m.serverId === 'plex-1' ? {} : { server: m.serverId }) }
 }
 
-const openPosterEditorFor = (item: SearchResultItem) => {
-  const mediaType = item.mediaType || 'movie'
-  const routeName = mediaType === 'tv-show' ? 'tv-shows' : 'movies'
-  const itemId = mediaType === 'tv-show' ? (item.tvdb_id || item.key) : (item.tmdb_id || item.key)
-  ui.setSelectedMovie({ ...item, mediaType })
-  // Must carry the same `edit` query param handleSelect() sets — the route.query.edit
-  // watcher below treats a missing edit param as "user closed the editor" and clears
-  // the selection, which is what caused search-select to bounce back to the library grid.
-  // On the title's own library page that page's sort and filters stay; from any
-  // other page, closing the editor shows the title's library (v2.2.0-beta.12).
-  const here = route.name === routeName && inLibrary(item, String(route.query.library || ''))
-  router.push({ name: routeName, query: { ...(here ? route.query : titleLibraryQuery(item)), edit: String(itemId) } })
-}
-
-// Search used to jump straight to the poster editor -- now it asks what to edit first
-// (Poster/Logo/Backdrop/Square Art), so a search result can open any of the same
-// per-item editors Logos/Backdrops/Square Art's own grids already offer.
+// A search result opens the title's page, over its library's list. On the title's
+// own library page that page's sort and filters stay.
 const handleSearchSelect = (item: SearchResultItem) => {
-  pendingSearchItem.value = item
-}
-
-const handleSearchChoice = (choice: SearchEditChoice) => {
-  const item = pendingSearchItem.value
-  pendingSearchItem.value = null
-  if (!item) return
-  const isTv = item.mediaType === 'tv-show'
-  if (choice === 'poster') {
-    openPosterEditorFor(item)
-  } else if (choice === 'logo') {
-    activeSearchLogoItem.value = { ...item, is_tv: isTv }
-  } else if (choice === 'backdrop') {
-    activeSearchBackdropItem.value = { ...item, is_tv: isTv }
-  } else if (choice === 'square-art') {
-    // Square art goes to the Plex copy, whichever server's copy the search shows.
-    const plex = (item.server_id || 'plex-1') === 'plex-1' ? null : (item.other_servers || []).find(s => s.server_id === 'plex-1')
-    activeSearchSquareArtItem.value = {
-      ...item, mediaType: item.mediaType || 'movie',
-      ...(plex ? { key: plex.rating_key, server_id: 'plex-1', library_id: plex.library_id ?? null } : {}),
-    }
-  } else if (choice === 'thumb-art') {
-    activeSearchThumbArtItem.value = {
-      ...item, mediaType: item.mediaType || 'movie', server_id: item.server_id || 'plex-1', other_servers: item.other_servers || [],
-    }
-  }
+  const name = item.mediaType === 'tv-show' ? 'tv-shows' : 'movies'
+  const here = route.name === name && inLibrary(item, String(route.query.library || ''))
+  const { edit: _edit, ...query } = here ? route.query : titleLibraryQuery(item)
+  router.push({ name, query: { ...query, title: item.key } })
 }
 
 </script>
@@ -1157,35 +1117,6 @@ const handleSearchChoice = (choice: SearchEditChoice) => {
     <div v-if="sidebarOpen" class="sidebar-overlay" @click="closeSidebar"></div>
 
     <ChangelogModal v-if="changelogMounted" :visible="showChangelog" @close="showChangelog = false" />
-
-    <SearchEditChoiceModal
-      v-if="pendingSearchItem"
-      :item="pendingSearchItem"
-      :square-art="searchItemArt.squareArt"
-      :thumb-art="searchItemArt.thumbArt"
-      @close="pendingSearchItem = null"
-      @choose="handleSearchChoice"
-    />
-    <LogoEditorModal
-      v-if="activeSearchLogoItem"
-      :item="activeSearchLogoItem"
-      @close="activeSearchLogoItem = null"
-    />
-    <BackdropEditorModal
-      v-if="activeSearchBackdropItem"
-      :item="activeSearchBackdropItem"
-      @close="activeSearchBackdropItem = null"
-    />
-    <ThumbArtModal
-      v-if="activeSearchThumbArtItem"
-      :item="activeSearchThumbArtItem"
-      @close="activeSearchThumbArtItem = null"
-    />
-    <SquareArtModal
-      v-if="activeSearchSquareArtItem"
-      :item="activeSearchSquareArtItem"
-      @close="activeSearchSquareArtItem = null"
-    />
 
     <TopNav
       :search="searchQuery"

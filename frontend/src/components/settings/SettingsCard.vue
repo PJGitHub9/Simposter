@@ -1,0 +1,29 @@
+<script setup lang="ts">
+// One card of settings rows. Says how many advanced rows it is hiding.
+import { computed, provide, reactive } from 'vue'
+import SectionCard from '@/components/ui/SectionCard.vue'
+import { CARD_KEY, showAdvanced } from './rows'
+
+const props = defineProps<{ title?: string; description?: string; unsaved?: boolean }>()
+
+const hidden = reactive<Record<string, boolean>>({})
+provide(CARD_KEY, { set: (id, h) => { if (h) hidden[id] = true; else delete hidden[id] } })
+const count = computed(() => Object.keys(hidden).length)
+</script>
+
+<template>
+  <SectionCard class="sc" :class="{ 'sc-unsaved': unsaved }" :data-card="props.title" :title="title" :description="description">
+    <template v-if="$slots.actions" #actions><slot name="actions" /></template>
+    <slot />
+    <p v-if="count" class="sc-hidden">
+      {{ count }} advanced setting{{ count === 1 ? '' : 's' }} hidden
+      <button type="button" class="link-btn" @click="showAdvanced = true">Show</button>
+    </p>
+  </SectionCard>
+</template>
+
+<style scoped>
+.sc { margin-bottom: var(--space-4); }
+.sc-unsaved { border-color: color-mix(in srgb, var(--warning) 55%, transparent); }
+.sc-hidden { margin: var(--space-3) 0 0; font-size: var(--fs-small); color: var(--text-tertiary); }
+</style>

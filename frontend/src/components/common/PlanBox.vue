@@ -32,6 +32,15 @@ const props = defineProps<{
   inheritDesignLabel?: string
   // The editor: If missing isn't set per title; this says what applies.
   missingReadOnly?: string
+  // The title page: one row per question, each with a line of explanation.
+  rows?: boolean
+  hints?: { from?: string; overlays?: string; missing?: string }
+  // A title following a MediUX set: its own From entry (value 'set').
+  setLabel?: string
+  // A title's design preset is picked in the designer; this says which applies.
+  designReadOnly?: string
+  // "If missing" can offer more presets than Overlays (ones without overlays).
+  missingPresets?: { id: string; name?: string }[]
   disabled?: boolean
   ariaPrefix?: string
 }>()
@@ -39,7 +48,9 @@ const emit = defineEmits<{ (e: 'change', value: PlanValue): void }>()
 
 const v = computed(() => props.value)
 const name = (id: string) => props.presets.find(p => p.id === id)?.name || id.split(':').pop() || id
-const showOverlays = computed(() => v.value.from === 'mediux' || v.value.from === 'server')
+const followsSet = computed(() => (v.value.from as string) === 'set')
+const showOverlays = computed(() => v.value.from === 'mediux' || v.value.from === 'server' || (followsSet.value && !!v.value.overlay))
+const missingList = computed(() => props.missingPresets || props.presets)
 const showMissing = computed(() => v.value.from === 'mediux')
 const label = (s: string) => `${props.ariaPrefix ? props.ariaPrefix + ' ' : ''}${s}`
 
@@ -60,34 +71,38 @@ const overlayTitle = computed(() => v.value.overlay === 'inherit' ? props.inheri
 const missingTitle = computed(() => !v.value.missing ? props.inheritMissingLabel || ''
   : v.value.missing === 'server' ? "Keep the server's"
   : v.value.missing === 'design' ? `Simposter design: ${props.inheritDesignLabel || ''}`
-  : `Simposter design: ${name(v.value.missing)}`)
+  : `Simposter design: ${missingList.value.find(p => p.id === v.value.missing)?.name || name(v.value.missing)}`)
 </script>
 
 <template>
-  <div class="plan-box" :class="{ dim: disabled }">
+  <div class="plan-box" :class="{ dim: disabled, 'pb-rows': rows }">
     <div class="pb-row">
       <label class="pb-pair">
         <span class="pb-label">From</span>
         <select class="pb-select" :value="value.from" :disabled="disabled" :aria-label="label('From')" @change="onFrom">
           <option v-if="inheritFromLabel" value="">{{ inheritFromLabel }}</option>
           <option value="mediux" title="Your highest-ranked MediUX creator who has it, upgraded when a better one posts it">MediUX</option>
+          <option v-if="setLabel" value="set">{{ setLabel }}</option>
           <option value="design" title="Simposter makes it with a poster preset, overlays included">Simposter design</option>
           <option value="server" title="Keep the poster that's on the server (another app's, or one you uploaded) and draw overlays on it">Server's poster</option>
           <option value="leave" title="Keep the server's poster. Simposter doesn't change it on its own">Don't touch</option>
         </select>
+        <span v-if="hints?.from" class="pb-note">{{ hints.from }}</span>
       </label>
       <label v-if="showOverlays" class="pb-pair pb-grow">
         <span class="pb-label">Overlays</span>
-        <select class="pb-select" :value="value.overlay" :disabled="disabled" :aria-label="label('Overlays')"
+        <select class="pb-select" :value="value.overlay" :disabled="disabled || followsSet" :aria-label="label('Overlays')"
           :title="overlayTitle" @change="pick({ overlay: sel($event) })">
           <option v-if="value.from === 'mediux'" value="">None</option>
           <option v-if="inheritOverlayLabel" value="inherit">{{ inheritOverlayLabel }}</option>
           <option v-for="p in presets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
         </select>
+        <span v-if="hints?.overlays" class="pb-note">{{ hints.overlays }}</span>
       </label>
       <label v-else-if="value.from === 'design'" class="pb-pair pb-grow">
         <span class="pb-label">Preset</span>
-        <select class="pb-select" :value="value.design" :disabled="disabled" :aria-label="label('Design preset')"
+        <span v-if="designReadOnly" class="pb-text">{{ designReadOnly }}</span>
+        <select v-else class="pb-select" :value="value.design" :disabled="disabled" :aria-label="label('Design preset')"
           :title="value.design ? name(value.design) : inheritDesignLabel" @change="pick({ design: sel($event) })">
           <option v-if="inheritDesignLabel" value="">{{ inheritDesignLabel }}</option>
           <option v-else value="" disabled>Pick a preset</option>
@@ -103,11 +118,12 @@ const missingTitle = computed(() => !v.value.missing ? props.inheritMissingLabel
         <option v-if="inheritMissingLabel" value="">{{ inheritMissingLabel }}</option>
         <option value="server">Keep the server's</option>
         <option v-if="inheritDesignLabel" value="design">Simposter design: {{ inheritDesignLabel }}</option>
-        <option v-for="p in presets" :key="p.id" :value="p.id">Simposter design: {{ p.name || p.id }}</option>
+        <option v-for="p in missingList" :key="p.id" :value="p.id">Simposter design: {{ p.name || p.id }}</option>
       </select>
+      <span v-if="hints?.missing" class="pb-note">{{ hints.missing }}</span>
     </div>
     <p v-if="value.from === 'leave'" class="pb-hint">Simposter leaves this poster as it is. A poster you send from the editor still replaces it.</p>
-    <p v-else-if="value.from === 'server' && value.overlay" class="pb-hint">Overlays from {{ value.overlay === 'inherit' ? inheritOverlayLabel : name(value.overlay) }} are drawn on the server's poster, and again whenever another app changes it.</p>
+    <p v-else-if="value.from === 'server' && value.overlay && !rows" class="pb-hint">Overlays from {{ value.overlay === 'inherit' ? inheritOverlayLabel : name(value.overlay) }} are drawn on the server's poster, and again whenever another app changes it.</p>
   </div>
 </template>
 
@@ -130,10 +146,21 @@ const missingTitle = computed(() => !v.value.missing ? props.inheritMissingLabel
 }
 .pb-text { font-size: var(--fs-small); }
 .pb-hint { margin: 0; font-size: var(--fs-small); color: var(--text-secondary, inherit); }
+/* Rows (the title page): label column, then the box with its explanation under it. */
+.pb-note { font-size: var(--fs-meta); color: var(--text-secondary); }
+.pb-rows { gap: 0; }
+.pb-rows .pb-row { flex-direction: column; align-items: stretch; gap: 0; }
+.pb-rows .pb-pair, .pb-rows .pb-sub { display: grid; grid-template-columns: 110px minmax(0, 1fr); align-items: center; gap: 4px 12px; padding: var(--space-3) 0; border: 0; border-bottom: 1px solid var(--border); margin: 0; flex: none; }
+.pb-rows .pb-select { width: 100%; max-width: 420px; min-width: 0; min-height: 36px; }
+.pb-rows .pb-note { grid-column: 2; }
+.pb-rows .pb-hint { padding-top: var(--space-3); }
 /* Phones: each pair on its own line, Overlays (or Preset) under From. */
 @media (max-width: 640px) {
   .pb-pair, .pb-grow { flex: 1 1 100%; }
   .pb-pair .pb-select { flex: 1 1 auto; min-width: 0; }
   .pb-sub { flex-wrap: wrap; }
+  .pb-rows .pb-pair, .pb-rows .pb-sub { grid-template-columns: minmax(0, 1fr); }
+  .pb-rows .pb-note { grid-column: 1; }
+  .pb-rows .pb-select { max-width: none; min-height: 44px; }
 }
 </style>

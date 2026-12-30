@@ -1,107 +1,90 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 
 // serverless: no media server is connected, so only the pages that exist in
-// that mode are shown (no libraries, Batch Edit or Local Assets).
+// that mode are shown (no libraries or library tools).
 const props = defineProps<{ serverless?: boolean }>()
 const emit = defineEmits<{ (e: 'done'): void }>()
 
 const SERVERLESS_FEATURES = [
   {
-    icon: '🔌',
     name: 'Poster API',
-    desc: 'Copy a poster URL into apps like Ether. They ask for a poster by TMDb id and Simposter renders it with your preset.',
+    desc: 'Copy a poster URL into apps like Ether. They ask for a poster by TMDb id and Simposter renders it with your design.',
     nav: 'Poster API',
   },
   {
-    icon: '📌',
     name: 'Hand-tune a poster',
     desc: 'Search any movie or show, open it in the editor, adjust it, then Pin to Poster API so that version is always served.',
-    nav: 'Poster API → Add poster',
+    nav: 'Poster API, Add poster',
   },
   {
-    icon: '🎨',
-    name: 'Presets',
-    desc: 'Create and customize presets: logo position, poster effects, text overlays, and fallback behaviour.',
-    nav: 'Presets',
+    name: 'Designs',
+    desc: 'Poster designs and overlays: logo position, effects, text and badges.',
+    nav: 'Designs',
   },
   {
-    icon: '📐',
-    name: 'Overlays',
-    desc: 'Add badges and overlays on top of posters, like ratings, studios and streaming services.',
-    nav: 'Overlays',
+    name: 'Backups',
+    desc: 'Keep a copy of your designs, overlays, settings and pinned posters.',
+    nav: 'System, Backups',
   },
   {
-    icon: '💾',
-    name: 'Backup & Restore',
-    desc: 'Export your presets, overlays, settings and pinned posters so you can restore or share them easily.',
-    nav: 'Settings → Advanced',
-  },
-  {
-    icon: '🖥️',
     name: 'Add a media server later',
     desc: 'Connect Plex, Jellyfin, Emby or Silo any time to unlock libraries, Batch Edit and sending posters to your server.',
-    nav: 'Settings → Media Servers',
+    nav: 'Settings, Media servers',
   },
 ] as const
 
 const SERVER_FEATURES = [
   {
-    icon: '🎬',
-    name: 'Movie & TV Libraries',
-    desc: 'Your poster grid. Click any title to open the editor, pick artwork, adjust the logo, and send it to your server.',
-    nav: 'Movies / TV Shows',
+    name: 'Home',
+    desc: 'What needs you, what was sent lately, what runs next, and the rest of your setup.',
+    nav: 'Home',
   },
   {
-    icon: '✏️',
-    name: 'Batch Edit',
-    desc: 'Make posters or title cards for a whole library at once, or import whole sets from MediUX creators.',
-    nav: 'Batch Edit',
+    name: 'Movies and TV shows',
+    desc: 'Your libraries. Open a title to see its artwork, try a design and send it to your server.',
+    nav: 'Movies, TV Shows',
   },
   {
-    icon: '🎨',
-    name: 'Presets',
-    desc: 'Create and customize presets: logo position, poster effects, text overlays, and fallback behaviour.',
-    nav: 'Presets',
+    name: 'Library tools',
+    desc: 'Batch Edit for a whole library, MediUX imports, Local Assets and Backup and restore.',
+    nav: 'Movies or TV Shows, Library tools',
   },
   {
-    icon: '📐',
-    name: 'Overlays',
-    desc: 'Add metadata badges on top of posters: resolution, codec, audio format, edition, and more.',
-    nav: 'Overlays',
+    name: 'Designs',
+    desc: 'Poster designs, title card designs, overlays and ready-made starters.',
+    nav: 'Designs',
   },
   {
-    icon: '🗂️',
-    name: 'Local Assets',
-    desc: 'Browse every poster Simposter has saved to disk. Send any saved poster to your server again any time.',
-    nav: 'Local Assets',
+    name: 'Activity',
+    desc: 'What was sent, what is waiting to be tried again and what changed outside Simposter.',
+    nav: 'Activity',
   },
   {
-    icon: '💾',
-    name: 'Backup & Restore',
-    desc: 'Export your presets and settings to a JSON file so you can restore or share them easily.',
-    nav: 'Settings → Advanced',
+    name: 'System',
+    desc: 'Scheduled tasks, storage, logs, backups and updates.',
+    nav: 'System',
   },
 ] as const
 
+const doneBtn = ref<HTMLButtonElement | null>(null)
+onMounted(() => doneBtn.value?.focus())
 const features = computed(() => (props.serverless ? SERVERLESS_FEATURES : SERVER_FEATURES))
 </script>
 
 <template>
   <Teleport to="body">
     <div class="modal-overlay qs-backdrop">
-      <div class="qs-modal">
+      <div class="qs-modal" role="dialog" aria-modal="true" aria-labelledby="qs-title">
         <div class="qs-header">
-          <div class="qs-icon">🗺️</div>
           <div>
-            <h2 class="qs-title">Quick start guide</h2>
-            <p class="qs-sub">Here's a quick overview of what Simposter can do.</p>
+            <h2 id="qs-title" class="qs-title">Quick start guide</h2>
+            <p class="qs-sub">Where things are.</p>
           </div>
         </div>
 
         <div class="qs-grid">
           <div v-for="f in features" :key="f.name" class="qs-card">
-            <div class="qs-card-icon">{{ f.icon }}</div>
             <div class="qs-card-name">{{ f.name }}</div>
             <div class="qs-card-desc">{{ f.desc }}</div>
             <div class="qs-card-nav">{{ f.nav }}</div>
@@ -109,7 +92,7 @@ const features = computed(() => (props.serverless ? SERVERLESS_FEATURES : SERVER
         </div>
 
         <div class="qs-actions">
-          <button type="button" class="btn-plex qs-btn-primary" @click="emit('done')">Let's go!</button>
+          <button ref="doneBtn" type="button" class="btn-plex qs-btn-primary" @click="emit('done')">Done</button>
         </div>
       </div>
     </div>
@@ -150,7 +133,6 @@ const features = computed(() => (props.serverless ? SERVERLESS_FEATURES : SERVER
   gap: 14px;
 }
 
-.qs-icon { font-size: 32px; flex-shrink: 0; }
 .qs-title { margin: 0 0 2px; font-size: var(--fs-heading); font-weight: 700; color: var(--text-primary); }
 .qs-sub { margin: 0; font-size: var(--fs-small); color: var(--text-secondary); }
 
@@ -175,7 +157,6 @@ const features = computed(() => (props.serverless ? SERVERLESS_FEATURES : SERVER
   background: color-mix(in srgb, var(--accent) 4%, transparent);
 }
 
-.qs-card-icon { font-size: var(--fs-heading); line-height: 1; }
 .qs-card-name { font-size: var(--fs-small); font-weight: 700; color: var(--text-primary); }
 .qs-card-desc { font-size: var(--fs-meta); color: var(--text-secondary); line-height: 1.45; flex: 1; }
 .qs-card-nav {

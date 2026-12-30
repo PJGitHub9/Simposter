@@ -8,6 +8,9 @@ type SelectedMovie = { key: string; title: string; year?: number | string; poste
 
 const selectedMovie = ref<SelectedMovie>(null)
 
+/** A title whose page the open library page should show (App.vue sets it from ?title=). */
+export const titleToOpen = ref<(Record<string, unknown> & { key: string; mediaType: 'movie' | 'tv-show' }) | null>(null)
+
 export function useUiStore() {
   return {
     selectedMovie,

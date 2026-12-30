@@ -179,11 +179,11 @@ const saveSilo = async () => {
 }
 const MORE = [
   { title: 'Title window', text: 'Click any movie or show: your server\'s artwork on the left, MediUX sets on the right, with Import + follow.' },
-  { title: 'Boxsets page', text: 'Under each movie library in the sidebar: every MediUX boxset your titles are in.' },
+  { title: 'MediUX boxsets', text: 'Import from MediUX, at the top of a library: every MediUX boxset your titles are in.' },
   { title: 'Thumb Art page', text: 'Under each library: every title\'s thumb, with a Missing filter.' },
   { title: 'Activity tray', text: 'A pill at the bottom right while scans, batches and imports run.' },
-  { title: 'Help page', text: 'In the sidebar: the poster setup guide, the page tour and What\'s new, any time.' },
-  { title: 'Full database backup', text: 'Settings → Advanced: download or restore everything in one file.' },
+  { title: 'Help page', text: 'The ? button, top right: the poster setup guide, the page tour and What\'s new, any time.' },
+  { title: 'Full database backup', text: 'System, Backups: download or restore everything in one file.' },
 ]
 
 // ── Navigation ─────────────────────────────────────────────────────────────

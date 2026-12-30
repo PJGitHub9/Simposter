@@ -44,10 +44,10 @@ async function copyDetails() {
 interface Tip { title: string; how: string; where: string }
 const POSTER_TIPS = computed<Tip[]>(() => [
   { title: 'Same poster plan for a whole library',
-    how: 'Run the poster setup guide, or set the Poster plan in the library\'s Library default. New titles get it too.',
-    where: 'Settings → Libraries → the library\'s Edit' },
+    how: 'Run the poster setup guide, or set the library\'s default poster plan. New titles get it too.',
+    where: 'Settings, Libraries, pick the library, Library default poster plan' },
   { title: 'One title done differently',
-    how: 'Open the title and change Poster from in the Poster plan card. A plan set by hand always wins over the library\'s.',
+    how: 'Open the title and change From in the Poster plan card. A plan set by hand always wins over tag rules and the library\'s default.',
     where: 'Click a poster, Poster plan card' },
   { title: 'Follow a MediUX set for one title',
     how: 'Open the title window, pick the set and press Import + follow. When the creator updates the set, the new posters come in on their own.',
@@ -57,12 +57,12 @@ const POSTER_TIPS = computed<Tip[]>(() => [
     where: 'Click a poster, MediUX sets, After import' },
   { title: settings.plexActive.value ? 'A group of titles by label or tag' : 'A group of titles by tag',
     how: 'Add a rule: titles with a ' + (settings.plexActive.value ? 'Plex label or a ' : '') + 'Radarr/Sonarr tag get another plan, for example Don\'t touch.',
-    where: 'Settings → Libraries → the library\'s Edit → Rules' },
+    where: 'Settings, Libraries, pick the library, Tag rules' },
   { title: 'Many titles at once',
-    how: 'Tick the titles, then Set poster plan. Or generate posters for all of them with one preset.',
-    where: 'Batch Edit' },
+    how: 'Tick the titles, then Set poster plan. Or make posters for all of them with one design.',
+    where: 'Movies or TV Shows, Library tools, Batch Edit' },
   { title: 'See which plan each title has',
-    how: 'Use the Mode filter above the grid. The badge on each poster shows its plan; hover for details.',
+    how: 'Use the Poster plan filter above the grid. The badge on each poster shows its plan; hover for details.',
     where: 'Movies or TV Shows grid' },
 ])
 interface Example { name: string; want: string; guide: string[]; settings: string; note?: string }
@@ -72,7 +72,7 @@ const EXAMPLES: Example[] = [
     guide: ['Automatic posters: tick the library and pick your preset (this is the fallback)',
       'Use MediUX: Yes, and list your creators, best first',
       'Priority: MediUX'],
-    settings: 'Settings → Libraries: Poster plan set to MediUX, Design preset set to your preset. Creators in Settings → Sources → MediUX.',
+    settings: 'Settings, Libraries: the library default\'s From set to MediUX, with your design as the fallback. Creators in Settings, Sources, MediUX.',
     note: 'A title moves up to a better-ranked creator\'s poster when one posts it.' },
   { name: 'Your design first, MediUX before TMDb, TVDB and Fanart',
     want: 'Every title gets your design. When it can\'t be made (no textless poster or logo), the poster with text comes from your MediUX creators first.',
@@ -80,28 +80,31 @@ const EXAMPLES: Example[] = [
       'Use MediUX: Yes, and list your creators',
       'Priority: your preset first, and tick "take the artwork from your MediUX creators first"',
       'When your preset can\'t be made: Use a poster with text'],
-    settings: 'Settings → Libraries: Poster plan set to Simposter design. Settings → Advanced → API Source Priority: MediUX at the top.',
-    note: 'MediUX posters have text, so your design still takes its textless poster from TMDb, TVDB or Fanart. To switch to your design once it can be made, turn on Retry until the preset can be met in Settings → Automation.' },
+    settings: 'Settings, Libraries: the library default\'s From set to Simposter design. Settings, Sources, API source priority (advanced): MediUX at the top.',
+    note: 'MediUX posters have text, so your design still takes its textless poster from TMDb, TVDB or Fanart. To switch to your design once it can be made, turn on Retry until the preset can be met in Settings, Automation.' },
   { name: 'A TV library with MediUX sets only',
     want: 'Shows and their seasons only ever get posters from MediUX sets. A show none of your creators has keeps the poster it has.',
     guide: ['Automatic posters: leave the TV library unticked',
       'Use MediUX: Yes, and list your creators',
       'Priority: MediUX',
       'Webhooks: set up Sonarr so new shows get theirs straight away'],
-    settings: 'Settings → Libraries: the TV library\'s Poster plan set to MediUX, Also check for new titles when a library scan runs unticked.',
+    settings: 'Settings, Libraries: the TV library default\'s From set to MediUX, Check for new titles when a library scan runs unticked.',
     note: 'To have one show follow a set you picked yourself, open it and press Import + follow.' },
 ]
 
 const MORE_TIPS: Tip[] = [
-  { title: 'A preset that can\'t be made yet',
-    how: 'Titles with no textless poster or logo wait in the retry queue and switch to your preset once one exists. Set what they get meanwhile in the preset\'s Fallback tab.',
-    where: 'History, Retry Queue' },
+  { title: 'A design that can\'t be made yet',
+    how: 'Titles with no textless poster or logo wait to be tried again and switch to your design once one exists. Set what they get meanwhile in the design\'s fallback settings.',
+    where: 'Activity, Failed sends' },
   { title: 'Someone changed a poster on the server',
     how: 'Choose per library or per title: put our poster back, draw the overlays again, or leave it. Changes are listed so you can review them.',
-    where: 'History, Changed Outside Simposter' },
+    where: 'Activity, Changed on server' },
   { title: 'Overlays on any poster',
     how: 'Ratings, resolution and other badges can go on your design, a MediUX poster or the server\'s own poster.',
-    where: 'Overlays, then a preset' },
+    where: 'Designs, overlays' },
+  { title: 'Overlays that stay current',
+    how: 'Ratings and other badges can be redrawn on a schedule, so they follow what your servers report.',
+    where: 'System, Tasks' },
 ]
 </script>
 
@@ -185,26 +188,26 @@ const MORE_TIPS: Tip[] = [
 </template>
 
 <style scoped>
-.help-page { max-width: 1000px; margin: 0 auto; padding: 24px 20px 48px; display: flex; flex-direction: column; gap: 16px; }
-.help-card { background: var(--surface, rgba(255,255,255,0.03)); border: 1px solid var(--border, rgba(255,255,255,0.08)); border-radius: 12px; padding: 16px 18px; }
+.help-page { display: flex; flex-direction: column; gap: 16px; }
+.help-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; }
 .help-card h2 { margin: 0 0 8px; font-size: 1.05rem; }
-.help-card > p { margin: 0 0 10px; color: var(--text-secondary, #9aa4b2); }
+.help-card > p { margin: 0 0 10px; color: var(--text-secondary); }
 .help-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.help-btn { display: inline-flex; align-items: center; padding: 7px 14px; border-radius: 8px; border: 1px solid var(--border, rgba(255,255,255,0.15));
+.help-btn { display: inline-flex; align-items: center; padding: 7px 14px; border-radius: 8px; border: 1px solid var(--border);
   background: transparent; color: inherit; font: inherit; cursor: pointer; text-decoration: none; }
-.help-btn:hover { border-color: var(--accent, #3ddbb0); }
-.help-btn.primary { background: var(--accent, #3ddbb0); border-color: var(--accent, #3ddbb0); color: #04110d; font-weight: 600; }
-.help-note { margin: 10px 0 0; font-size: 0.85em; color: var(--text-secondary, #9aa4b2); }
+.help-btn:hover { border-color: var(--accent); }
+.help-btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); font-weight: 600; }
+.help-note { margin: 10px 0 0; font-size: 0.85em; color: var(--text-secondary); }
 .help-card > .help-note:first-of-type { margin-top: 0; margin-bottom: 10px; }
 .tips { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
-.tip { border: 1px solid var(--border, rgba(255,255,255,0.08)); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
-.tip p { margin: 0; font-size: 0.9em; color: var(--text-secondary, #9aa4b2); }
-.tip-where { margin-top: auto; font-size: 0.8em; color: var(--accent, #3ddbb0); }
+.tip { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
+.tip p { margin: 0; font-size: 0.9em; color: var(--text-secondary); }
+.tip-where { margin-top: auto; font-size: 0.8em; color: var(--accent); }
 .examples { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; }
-.example { border: 1px solid var(--border, rgba(255,255,255,0.08)); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
-.example p { margin: 0; font-size: 0.9em; color: var(--text-secondary, #9aa4b2); }
+.example { border: 1px solid var(--border); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+.example p { margin: 0; font-size: 0.9em; color: var(--text-secondary); }
 .example ol { margin: 0; padding-left: 18px; font-size: 0.9em; display: flex; flex-direction: column; gap: 2px; }
-.ex-tag { align-self: flex-start; font-size: 0.75em; padding: 2px 8px; border-radius: 999px; background: rgba(61,219,176,0.12); color: var(--accent, #3ddbb0); }
-.ex-label { margin-top: 4px; font-size: 0.75em; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-secondary, #9aa4b2); }
+.ex-tag { align-self: flex-start; font-size: 0.75em; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
+.ex-label { margin-top: 4px; font-size: 0.75em; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-secondary); }
 .example .ex-note { font-size: 0.82em; font-style: italic; }
 </style>

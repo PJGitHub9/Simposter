@@ -6,7 +6,8 @@ import { useArtLibraryCache } from '@/composables/useArtLibraryCache'
 import { usePagedItems } from '@/composables/usePagedItems'
 import { useLibraryGroupPreference } from '@/composables/useLibraryGroupPreference'
 import { compareTitles } from '@/services/sortTitle'
-import PageHeader from '@/components/ui/PageHeader.vue'
+import LibraryHeader from '@/components/library/LibraryHeader.vue'
+import UiButton from '@/components/ui/UiButton.vue'
 
 type SquareArtItem = {
   key: string
@@ -157,62 +158,55 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="square-art-view">
-    <PageHeader flush title="Square Art">
-      <template #title>Square Art<img v-if="showPlexIcon" src="/icons/plex.svg" class="header-server-icon" alt="Plex" title="Square Art is Plex-only" /></template>
-      <template #actions>
-        <div class="stats">
-          <span class="stat-cached">{{ withSquareArt.length }} in Plex</span>
-          <span class="stat-sep">/</span>
-          <span class="stat-total">{{ items.length }} total</span>
-          <span v-if="withoutSquareArt.length > 0" class="stat-missing">
-            ({{ withoutSquareArt.length }} missing)
-          </span>
-        </div>
-        <input aria-label="Search"
-          v-model="search"
-          class="search-input"
-          type="text"
-          placeholder="Search..."
-        />
-        <select aria-label="Which titles" v-model="filter" class="toolbar-select">
-          <option value="all">All</option>
-          <option value="has_square_art">In Plex</option>
-          <option value="missing">Missing</option>
+  <div class="square-art-view lib-art">
+    <LibraryHeader title="Square art" :media-type="isTV ? 'tv' : 'movie'" :count="loading ? null : items.length"
+                   :noun="isTV ? 'TV shows' : 'movies'" :noun-one="isTV ? 'TV show' : 'movie'"
+                   :note="loading ? '' : `${withSquareArt.length.toLocaleString()} have square art in Plex, ${withoutSquareArt.length.toLocaleString()} ${withoutSquareArt.length === 1 ? 'is' : 'are'} missing one.`">
+      <template #title>Square art<img v-if="showPlexIcon" src="/icons/plex.svg" class="header-server-icon" alt="Plex" title="Square art is Plex-only" /></template>
+    </LibraryHeader>
+
+    <div class="lib-toolbar-row">
+      <input aria-label="Search"
+        v-model="search"
+        class="search-input"
+        type="text"
+        placeholder="Search titles"
+      />
+      <select aria-label="Which titles" v-model="filter" class="toolbar-select">
+        <option value="all">All</option>
+        <option value="has_square_art">In Plex</option>
+        <option value="missing">Missing</option>
+      </select>
+      <select aria-label="Label" v-model="filterLabel" class="toolbar-select">
+        <option value="">All labels</option>
+        <option v-for="label in allLabels" :key="label" :value="label">{{ label }}</option>
+      </select>
+      <select aria-label="Sort" v-model="sortBy" class="toolbar-select">
+        <option value="title_asc">Title A to Z</option>
+        <option value="title_desc">Title Z to A</option>
+        <option value="year_desc">Year, newest</option>
+        <option value="year_asc">Year, oldest</option>
+        <option value="added_desc">Recently added</option>
+        <option value="added_asc">Oldest added</option>
+      </select>
+      <!-- Only shown for a library actually linked to another server via a
+           Library Group (Quirk #62/#64) -- same live "prefer" control
+           Movies/TV Shows already have (Quirk #85). -->
+      <div v-if="libraryGroupPref.hasChoice.value" class="prefer-group">
+        <label class="toolbar-label">Show from</label>
+        <select
+          :value="libraryGroupPref.preferredServerId.value"
+          class="toolbar-select"
+          :disabled="libraryGroupPref.saving.value"
+          @change="onPreferredServerChange(($event.target as HTMLSelectElement).value)"
+        >
+          <option v-for="opt in libraryGroupPref.options.value" :key="opt.id" :value="opt.id">{{ opt.label }}</option>
         </select>
-        <select aria-label="Label" v-model="filterLabel" class="toolbar-select">
-          <option value="">All Labels</option>
-          <option v-for="label in allLabels" :key="label" :value="label">{{ label }}</option>
-        </select>
-        <select aria-label="Sort" v-model="sortBy" class="toolbar-select">
-          <option value="title_asc">Title (A–Z)</option>
-          <option value="title_desc">Title (Z–A)</option>
-          <option value="year_desc">Year (Newest)</option>
-          <option value="year_asc">Year (Oldest)</option>
-          <option value="added_desc">Date Added (Newest)</option>
-          <option value="added_asc">Date Added (Oldest)</option>
-        </select>
-        <!-- Only shown for a library actually linked to another server via a
-             Library Group (Quirk #62/#64) -- same live "prefer" control
-             Movies/TV Shows already have (Quirk #85). -->
-        <div v-if="libraryGroupPref.hasChoice.value" class="prefer-group">
-          <label class="toolbar-label">Show from:</label>
-          <select
-            :value="libraryGroupPref.preferredServerId.value"
-            class="toolbar-select"
-            :disabled="libraryGroupPref.saving.value"
-            @change="onPreferredServerChange(($event.target as HTMLSelectElement).value)"
-          >
-            <option v-for="opt in libraryGroupPref.options.value" :key="opt.id" :value="opt.id">{{ opt.label }}</option>
-          </select>
-        </div>
-        <button class="btn-refresh" @click="refresh" :disabled="loading">
-          <svg v-if="loading" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="spin"><path d="M21 12a9 9 0 11-6.219-8.56"/></svg>
-          <svg v-else width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
-          {{ loading ? 'Loading...' : 'Refresh' }}
-        </button>
-      </template>
-    </PageHeader>
+      </div>
+      <div class="toolbar-end">
+        <UiButton size="sm" :busy="loading" @click="refresh">Refresh</UiButton>
+      </div>
+    </div>
 
     <div v-if="nonPlexSelected" class="state-msg plex-only-note">
       Square art only available in Plex.
@@ -223,7 +217,7 @@ onMounted(() => {
         Square art for Plex. Click a title to make or replace it with its preset, then send it or save it to disk.
       </div>
 
-      <div v-if="loading" class="state-msg">Loading...</div>
+      <div v-if="loading" class="state-msg">Loading…</div>
 
       <div v-else-if="displayItems.length === 0" class="state-msg">
         <template v-if="search">No results for "{{ search }}".</template>
@@ -277,121 +271,9 @@ onMounted(() => {
   />
 </template>
 
+<style src="@/components/library/libraryPage.css"></style>
+
 <style scoped>
-.header-server-icon {
-  width: 20px;
-  height: 20px;
-  margin-left: 8px;
-  vertical-align: -3px;
-}
-.square-art-view {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.stats {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-size: var(--fs-small);
-}
-
-.stat-cached {
-  color: var(--accent, #3dd6b7);
-  font-weight: 600;
-}
-
-.stat-sep {
-  color: rgba(255, 255, 255, 0.25);
-}
-
-.stat-total {
-  color: #a8b3cf;
-}
-
-.stat-missing {
-  color: rgba(255, 180, 100, 0.7);
-  font-size: var(--fs-meta);
-}
-
-.search-input {
-  padding: 5px 10px;
-  font-size: var(--fs-small);
-  border-radius: 7px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.05);
-  color: #c9d1e0;
-  outline: none;
-  width: 160px;
-  transition: border-color 0.15s;
-}
-
-.search-input::placeholder {
-  color: rgba(255, 255, 255, 0.3);
-}
-
-.search-input:focus {
-  border-color: rgba(61, 214, 183, 0.4);
-}
-
-.toolbar-select {
-  padding: 5px 10px;
-  font-size: var(--fs-small);
-  border-radius: 7px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.05);
-  color: #c9d1e0;
-  cursor: pointer;
-  outline: none;
-  transition: border-color 0.15s;
-}
-
-.toolbar-select:hover {
-  border-color: rgba(61, 214, 183, 0.35);
-}
-
-.toolbar-select option {
-  background: #1a1d2e;
-  color: #c9d1e0;
-}
-
-.prefer-group {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.toolbar-label {
-  font-size: var(--fs-meta);
-  color: #a8b3cf;
-  white-space: nowrap;
-}
-
-.btn-refresh {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 12px;
-  font-size: var(--fs-small);
-  border-radius: 7px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.05);
-  color: #c9d1e0;
-  cursor: pointer;
-  transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
-}
-
-.btn-refresh:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.09);
-  border-color: rgba(61, 214, 183, 0.35);
-  color: #eef2ff;
-}
-
-.btn-refresh:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
 
 .spin {
   animation: spin 0.9s linear infinite;
@@ -552,17 +434,6 @@ onMounted(() => {
 
 <style scoped>
 /* light theme: generated overrides (simposter-v2 UI polish) */
-:root[data-theme='light'] .stat-cached { color: color-mix(in srgb, var(--accent) 75%, black); }
-:root[data-theme='light'] .stat-sep { color: var(--text-tertiary); }
-:root[data-theme='light'] .stat-total { color: var(--text-secondary); }
-:root[data-theme='light'] .stat-missing { color: color-mix(in srgb, rgba(255, 180, 100, 0.7) 55%, black); }
-:root[data-theme='light'] .search-input { color: var(--text-primary); }
-:root[data-theme='light'] .search-input::placeholder { color: var(--text-tertiary); }
-:root[data-theme='light'] .toolbar-select { color: var(--text-primary); }
-:root[data-theme='light'] .toolbar-select option { background: var(--surface-soft); color: var(--text-primary); }
-:root[data-theme='light'] .toolbar-label { color: var(--text-secondary); }
-:root[data-theme='light'] .btn-refresh { color: var(--text-primary); }
-:root[data-theme='light'] .btn-refresh:hover:not(:disabled) { color: var(--text-primary); }
 :root[data-theme='light'] .section-note { color: var(--text-secondary); }
 :root[data-theme='light'] .state-msg { color: var(--text-secondary); }
 :root[data-theme='light'] .plex-only-note { color: var(--text-secondary); }

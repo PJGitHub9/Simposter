@@ -4,6 +4,10 @@ import { useSettingsStore } from '@/stores/settings'
 import { useServerless } from '@/composables/useServerless'
 import { getApiBase } from '@/services/apiBase'
 import { confirmDialog } from '@/composables/useConfirm'
+import SettingsCard from '@/components/settings/SettingsCard.vue'
+import SettingsRow from '@/components/settings/SettingsRow.vue'
+import UiButton from '@/components/ui/UiButton.vue'
+import StatusBadge from '@/components/ui/StatusBadge.vue'
 
 const props = defineProps<{
   theme: string
@@ -22,7 +26,7 @@ const props = defineProps<{
   // Which tab this instance is: General (appearance, display, API keys) or
   // Ratings & Lists (rating sources and list services). One component so the
   // key test / sign-in logic isn't duplicated.
-  part?: 'general' | 'ratings'
+  part?: 'general' | 'sources' | 'servers'
   // The page's staged API Priority Order (unsaved edits included), for the
   // MediUX creator note.
   apiOrder?: string[]
@@ -249,8 +253,6 @@ const switchHandPicked = computed({
   get: () => !!settingsStore.mediux.value.switchHandPicked,
   set: (v: boolean) => { settingsStore.mediux.value = { ...settingsStore.mediux.value, switchHandPicked: v } },
 })
-// v2.2.0 release 3: the Advanced fold starts open when one of its options is on.
-const mdxAdvOpen = retryUnranked.value || switchToRanked.value
 const mdxTest = ref<{ ok: boolean; message: string } | null>(null)
 async function testMediux() {
   mdxTesting.value = true
@@ -502,272 +504,181 @@ const timezones = computed(() => {
 
 <template>
   <div class="tab-content">
-    <h2>{{ part === 'ratings' ? 'Sources' : 'General' }}</h2>
-    <p v-if="part === 'ratings'" class="section-description">Where artwork, metadata, ratings and lists come from.</p>
+    <template v-if="!part || part === 'general'">
+      <SettingsCard title="Appearance" :unsaved="changed?.appearance">
+        <SettingsRow label="Theme">
+          <template #default="{ id }">
+            <select :id="id" v-model="localTheme">
+              <option value="neon">Neon</option>
+              <option value="slate">Slate</option>
+              <option value="dracula">Dracula</option>
+              <option value="nord">Nord</option>
+              <option value="oled">OLED</option>
+              <option value="light">Light</option>
+            </select>
+          </template>
+        </SettingsRow>
+        <SettingsRow label="Items per page" help="Posters per page in the library grid.">
+          <template #default="{ id }">
+            <input :id="id" v-model.number="localPosterDensity" type="range" min="10" max="100" step="1" />
+            <output>{{ localPosterDensity }}</output>
+          </template>
+        </SettingsRow>
+        <SettingsRow label="Timezone" help="For schedules and History times.">
+          <template #default="{ id }">
+            <select :id="id" v-model="localTimezone">
+              <option v-for="tz in timezones" :key="tz.value" :value="tz.value">{{ tz.label }}</option>
+            </select>
+          </template>
+        </SettingsRow>
+      </SettingsCard>
 
-    <template v-if="part !== 'ratings'">
-    <div :class="['section', { 'section-unsaved': changed?.appearance }]">
-      <h3>Appearance</h3>
-
-      <label>
-        <span class="label-text">Theme</span>
-        <select v-model="localTheme">
-          <option value="neon">Neon</option>
-          <option value="slate">Slate</option>
-          <option value="dracula">Dracula</option>
-          <option value="nord">Nord</option>
-          <option value="oled">OLED</option>
-          <option value="light">Light</option>
-        </select>
-      </label>
-
-      <label>
-        <span class="label-text">Items per page: {{ localPosterDensity }}</span>
-        <input
-          type="range"
-          v-model.number="localPosterDensity"
-          min="10"
-          max="100"
-          step="1"
-        />
-        <span class="help-text">Posters per page in the library grid.</span>
-      </label>
-
-      <label>
-        <span class="label-text">Timezone</span>
-        <select v-model="localTimezone">
-          <option v-for="tz in timezones" :key="tz.value" :value="tz.value">
-            {{ tz.label }}
-          </option>
-        </select>
-        <span class="help-text">For schedules and History times.</span>
-      </label>
-    </div>
-
-    <div :class="['section', { 'section-unsaved': changed?.libraryDisplay }]">
-      <h3>Library Display</h3>
-
-      <div class="display-options">
-        <label class="checkbox-option">
-          <input type="checkbox" v-model="localDeduplicateMovies" />
-          <div class="checkbox-content">
-            <span class="checkbox-label-text">Hide duplicate movies (multiple editions)</span>
-            <span class="checkbox-description">
-              Show only the newest edition (Extended, Director's Cut…).
-            </span>
-          </div>
-        </label>
-
-        <label>
-          <span class="label-text">Default Sort Order</span>
-          <select v-model="localDefaultSort">
-            <option value="title-asc">Title (A-Z)</option>
-            <option value="title-desc">Title (Z-A)</option>
-            <option value="year-desc">Year (Newest First)</option>
-            <option value="year-asc">Year (Oldest First)</option>
-            <option value="added-desc">Recently Added</option>
-            <option value="added-asc">Oldest Added</option>
-          </select>
-          <span class="help-text">For the library and Batch Edit.</span>
-        </label>
-      </div>
-    </div>
-
+      <SettingsCard title="Library display" :unsaved="changed?.libraryDisplay">
+        <SettingsRow label="Hide duplicate movies (multiple editions)" help="Show only the newest edition (Extended, Director's Cut…).">
+          <template #default="{ id }">
+            <input :id="id" v-model="localDeduplicateMovies" type="checkbox" role="switch" />
+          </template>
+        </SettingsRow>
+        <SettingsRow label="Default sort order" help="For the library and Batch Edit.">
+          <template #default="{ id }">
+            <select :id="id" v-model="localDefaultSort">
+              <option value="title-asc">Title (A-Z)</option>
+              <option value="title-desc">Title (Z-A)</option>
+              <option value="year-desc">Year (Newest First)</option>
+              <option value="year-asc">Year (Oldest First)</option>
+              <option value="added-desc">Recently Added</option>
+              <option value="added-asc">Oldest Added</option>
+            </select>
+          </template>
+        </SettingsRow>
+      </SettingsCard>
     </template>
 
-    <template v-else>
-    <div :class="['section', { 'section-unsaved': changed?.apiKeys }]">
-      <h3>Artwork and metadata</h3>
-      <div class="api-keys-grid">
-        <label>
-          <span class="label-text">TMDb API Key <span class="required">*</span></span>
-          <div class="input-with-button">
-            <input
-              v-model="localTmdbApiKey"
-              type="password"
-              placeholder="Enter your TMDb API key"
-            />
-            <button
-              @click="emit('test-api-key', 'tmdb', localTmdbApiKey)"
-              class="secondary"
-              :disabled="!localTmdbApiKey || testingKeys?.tmdb"
-              type="button"
-            >
-              {{ testingKeys?.tmdb ? 'Testing...' : 'Test' }}
-            </button>
-          </div>
-          <span v-if="apiKeyTestResults?.tmdb" :class="['api-test-result', apiKeyTestResults.tmdb.includes('error') || apiKeyTestResults.tmdb.includes('Error') ? 'error' : 'success']">
-            {{ apiKeyTestResults.tmdb }}
-          </span>
-          <span class="help-text">Required: posters and metadata. Key from <a href="https://www.themoviedb.org/settings/api" target="_blank">tmdb.org</a>.</span>
-        </label>
+    <template v-if="part === 'sources'">
+      <SettingsCard title="Artwork and metadata" :unsaved="changed?.apiKeys">
+        <SettingsRow label="TMDb API key" help="Required: posters and metadata. Key from themoviedb.org/settings/api.">
+          <template #default="{ id }">
+            <input :id="id" v-model="localTmdbApiKey" type="password" placeholder="Enter your TMDb API key" />
+            <UiButton :disabled="!localTmdbApiKey || testingKeys?.tmdb" @click="emit('test-api-key', 'tmdb', localTmdbApiKey)">{{ testingKeys?.tmdb ? 'Testing...' : 'Test' }}</UiButton>
+          </template>
+          <template v-if="apiKeyTestResults?.tmdb" #below>
+            <span :class="['api-test-result', apiKeyTestResults.tmdb.includes('error') || apiKeyTestResults.tmdb.includes('Error') ? 'error' : 'success']">{{ apiKeyTestResults.tmdb }}</span>
+          </template>
+        </SettingsRow>
+        <SettingsRow label="TVDB API key" help="TV artwork. Key from thetvdb.com/api.">
+          <template #default="{ id }">
+            <input :id="id" v-model="localTvdbApiKey" type="password" placeholder="Enter your TVDB API key" />
+            <UiButton :disabled="!localTvdbApiKey || testingKeys?.tvdb" @click="emit('test-api-key', 'tvdb', localTvdbApiKey)">{{ testingKeys?.tvdb ? 'Testing...' : 'Test' }}</UiButton>
+          </template>
+          <template v-if="apiKeyTestResults?.tvdb" #below>
+            <span :class="['api-test-result', apiKeyTestResults.tvdb.includes('error') || apiKeyTestResults.tvdb.includes('Error') ? 'error' : 'success']">{{ apiKeyTestResults.tvdb }}</span>
+          </template>
+        </SettingsRow>
+        <SettingsRow label="Fanart.tv API key" help="Logos, and the only source of collection logos. Key from fanart.tv/api." more="TMDb has no artwork for collections, so without Fanart.tv collection posters can't find a logo on their own.">
+          <template #default="{ id }">
+            <input :id="id" v-model="localFanartApiKey" type="password" placeholder="Enter your Fanart.tv API key" />
+            <UiButton :disabled="!localFanartApiKey || testingKeys?.fanart" @click="emit('test-api-key', 'fanart', localFanartApiKey)">{{ testingKeys?.fanart ? 'Testing...' : 'Test' }}</UiButton>
+          </template>
+          <template v-if="apiKeyTestResults?.fanart" #below>
+            <span :class="['api-test-result', apiKeyTestResults.fanart.includes('error') || apiKeyTestResults.fanart.includes('Error') ? 'error' : 'success']">{{ apiKeyTestResults.fanart }}</span>
+          </template>
+        </SettingsRow>
+        <SettingsRow label="Use MediUX poster sets" help="Poster sets, no key needed. Its place among sources: API source priority, below (advanced).">
+          <template #default="{ id }">
+            <input :id="id" v-model="settingsStore.mediux.value.enabled" type="checkbox" role="switch" />
+            <UiButton :busy="mdxTesting" @click="testMediux">{{ mdxTesting ? 'Testing...' : 'Test' }}</UiButton>
+          </template>
+          <template v-if="mdxTest" #below>
+            <span :class="['api-test-result', mdxTest.ok ? 'success' : 'error']">{{ mdxTest.message }}</span>
+          </template>
+        </SettingsRow>
 
-        <label>
-          <span class="label-text">TVDB API Key</span>
-          <div class="input-with-button">
-            <input
-              v-model="localTvdbApiKey"
-              type="password"
-              placeholder="Enter your TVDB API key"
-            />
-            <button
-              @click="emit('test-api-key', 'tvdb', localTvdbApiKey)"
-              class="secondary"
-              :disabled="!localTvdbApiKey || testingKeys?.tvdb"
-              type="button"
-            >
-              {{ testingKeys?.tvdb ? 'Testing...' : 'Test' }}
-            </button>
-          </div>
-          <span v-if="apiKeyTestResults?.tvdb" :class="['api-test-result', apiKeyTestResults.tvdb.includes('error') || apiKeyTestResults.tvdb.includes('Error') ? 'error' : 'success']">
-            {{ apiKeyTestResults.tvdb }}
-          </span>
-          <span class="help-text">TV artwork. Key from <a href="https://www.thetvdb.com/api" target="_blank">thetvdb.com</a>.</span>
-        </label>
-
-        <label>
-          <span class="label-text">Fanart.tv API Key</span>
-          <div class="input-with-button">
-            <input
-              v-model="localFanartApiKey"
-              type="password"
-              placeholder="Enter your Fanart.tv API key"
-            />
-            <button
-              @click="emit('test-api-key', 'fanart', localFanartApiKey)"
-              class="secondary"
-              :disabled="!localFanartApiKey || testingKeys?.fanart"
-              type="button"
-            >
-              {{ testingKeys?.fanart ? 'Testing...' : 'Test' }}
-            </button>
-          </div>
-          <span v-if="apiKeyTestResults?.fanart" :class="['api-test-result', apiKeyTestResults.fanart.includes('error') || apiKeyTestResults.fanart.includes('Error') ? 'error' : 'success']">
-            {{ apiKeyTestResults.fanart }}
-          </span>
-          <span class="help-text" title="TMDb has no artwork for collections, so without Fanart.tv collection posters can't find a logo on their own.">Logos, and the only source of collection logos. Key from <a href="https://fanart.tv/api/" target="_blank">fanart.tv</a>.</span>
-        </label>
-
-        <div class="mdx-block">
-          <span class="label-text">MediUX</span>
-          <div class="input-with-button">
-            <label class="mdx-toggle">
-              <input v-model="settingsStore.mediux.value.enabled" type="checkbox" />
-              Use MediUX poster sets
-            </label>
-            <button
-              @click="testMediux"
-              class="secondary"
-              :disabled="mdxTesting"
-              type="button"
-            >
-              {{ mdxTesting ? 'Testing...' : 'Test' }}
-            </button>
-          </div>
-          <span v-if="mdxTest" :class="['api-test-result', mdxTest.ok ? 'success' : 'error']">
-            {{ mdxTest.message }}
-          </span>
-          <span class="help-text">Poster sets, no key needed. Its place among sources: Advanced → API Source Priority.</span>
-        </div>
-
-        <div v-if="settingsStore.mediux.value.enabled" class="mdx-ranking">
-          <span class="label-text">Preferred MediUX creators</span>
-          <ol v-if="mdxRanking.length" class="mdx-ranking-list">
-            <li v-for="(c, i) in mdxRanking" :key="c" class="mdx-ranking-item">
-              <span class="mdx-rank">#{{ i + 1 }}</span>
-              <span class="mdx-name">{{ c }}</span>
-              <button type="button" class="mdx-btn" :disabled="i === 0" title="Move up" @click="moveCreator(i, -1)">↑</button>
-              <button type="button" class="mdx-btn" :disabled="i === mdxRanking.length - 1" title="Move down" @click="moveCreator(i, 1)">↓</button>
-              <button type="button" class="mdx-btn" title="Remove" @click="removeCreator(i)">✕</button>
-            </li>
-          </ol>
-          <div v-if="mdxRanking.length < MAX_CREATORS" class="input-with-button">
-            <input v-model="newCreator" type="text" placeholder="MediUX username" @keydown.enter.prevent="addCreator" />
-            <button type="button" class="secondary" :disabled="!newCreator.trim()" @click="addCreator">Add</button>
-          </div>
-          <span class="help-text" title="Titles keep retrying until they get the highest-ranked creator available. Retrying needs &quot;Retry until the preset can be met&quot; on (Settings → Automation).">Up to 5, best first. Their sets are tried first. With none listed, MediUX takes each title's most popular set.</span>
-          <span v-if="mdxRanking.length && mediuxNotFirst" class="help-text mdx-warning">MediUX has to come before the other sources for these to be used (Advanced → API Source Priority).</span>
-          <!-- v2.2.0 release 3: folded under Advanced; open when one is on. -->
-          <details class="fold adv-fold" :open="mdxAdvOpen">
-            <summary>
-              <span class="fold-name">Advanced: retrying and switching sets</span>
-              <span class="fold-what">Keep retrying titles without a ranked creator, and move followed sets to a better-ranked creator</span>
-            </summary>
-            <div class="fold-body">
-          <label class="mdx-unranked">
-            <input v-model="retryUnranked" type="checkbox" />
-            Also keep retrying titles that don't have a ranked creator's poster yet, for
-            <input v-model.number="retryUnrankedDays" type="number" min="1" max="365" class="mdx-days" :disabled="!retryUnranked" />
-            days
-          </label>
-          <label class="mdx-unranked mdx-switch">
-            <input v-model="switchToRanked" type="checkbox" />
-            <span>
-              Switch followed sets to a higher-ranked creator
-              <span class="help-text">When a creator higher in this list than the one a title follows posts a set for it, the nightly check imports that set and follows it instead, and you get a notification. Creators not in this list are never switched to. Pieces you stopped or changed by hand and title cards you picked by hand stay as they are. Anything the new set doesn't have stays on the old set, or gets the show's Batch Edit fill, until the new creator adds it. MediUX titles already work this way.</span>
-            </span>
-          </label>
-          <label class="mdx-unranked mdx-switch mdx-switch-sub" :class="{ 'mdx-off': !switchToRanked }">
-            <input v-model="switchHandPicked" type="checkbox" :disabled="!switchToRanked" />
-            <span>
-              Sets I picked myself too
-              <span class="help-text">Off: a set you import in a title's window, or with Batch Edit's One creator, stays. Simposter knows a set was picked this way only from this version on.</span>
-            </span>
-          </label>
+        <template v-if="settingsStore.mediux.value.enabled">
+          <SettingsRow label="Preferred MediUX creators" group wide
+            help="Up to 5, best first. Their sets are tried first. With none listed, MediUX takes each title's most popular set."
+            more="Titles keep retrying until they get the highest-ranked creator available. Retrying needs &quot;Retry until the preset can be met&quot; on (Settings → Automation).">
+            <div class="mdx-ranking">
+              <ol v-if="mdxRanking.length" class="mdx-ranking-list">
+                <li v-for="(c, i) in mdxRanking" :key="c" class="mdx-ranking-item">
+                  <span class="mdx-rank">#{{ i + 1 }}</span>
+                  <span class="mdx-name">{{ c }}</span>
+                  <UiButton size="sm" :disabled="i === 0" :aria-label="`Move ${c} up`" @click="moveCreator(i, -1)">↑</UiButton>
+                  <UiButton size="sm" :disabled="i === mdxRanking.length - 1" :aria-label="`Move ${c} down`" @click="moveCreator(i, 1)">↓</UiButton>
+                  <UiButton size="sm" :aria-label="`Remove ${c}`" @click="removeCreator(i)">✕</UiButton>
+                </li>
+              </ol>
+              <div v-if="mdxRanking.length < MAX_CREATORS" class="inline">
+                <input v-model="newCreator" type="text" aria-label="MediUX username" placeholder="MediUX username" @keydown.enter.prevent="addCreator" />
+                <UiButton :disabled="!newCreator.trim()" @click="addCreator">Add</UiButton>
+              </div>
+              <span v-if="mdxRanking.length && mediuxNotFirst" class="help-text warn">MediUX has to come before the other sources for these to be used (API source priority, below).</span>
             </div>
-          </details>
-          <div class="input-with-button mdx-check">
-            <span class="help-text">Followed sets and MediUX titles are checked every night around 4 AM.</span>
-            <button type="button" class="secondary" :disabled="mdxChecking" @click="checkMediuxNow">
-              {{ mdxChecking ? 'Starting...' : 'Check now' }}
-            </button>
-          </div>
-          <span v-if="mdxCheck" :class="['api-test-result', mdxCheck.ok ? 'success' : 'error']">{{ mdxCheck.message }}</span>
-        </div>
-      </div>
-    </div>
+          </SettingsRow>
+          <SettingsRow label="Keep retrying titles without a ranked creator" advanced :changed="retryUnranked"
+            help="Also titles that don't have a ranked creator's poster yet.">
+            <template #default="{ id }"><input :id="id" v-model="retryUnranked" type="checkbox" role="switch" /></template>
+          </SettingsRow>
+          <SettingsRow label="Retry unranked titles for (days)" advanced :changed="retryUnrankedDays !== 90">
+            <template #default="{ id }"><input :id="id" v-model.number="retryUnrankedDays" type="number" min="1" max="365" :disabled="!retryUnranked" /></template>
+          </SettingsRow>
+          <SettingsRow label="Switch followed sets to a higher-ranked creator" advanced :changed="switchToRanked"
+            help="The nightly check imports a better-ranked creator's set and follows it instead, and you get a notification."
+            more="Creators not in this list are never switched to. Pieces you stopped or changed by hand and title cards you picked by hand stay as they are. Anything the new set doesn't have stays on the old set, or gets the show's Batch Edit fill, until the new creator adds it. MediUX titles already work this way.">
+            <template #default="{ id }"><input :id="id" v-model="switchToRanked" type="checkbox" role="switch" /></template>
+          </SettingsRow>
+          <SettingsRow label="Switch sets I picked myself too" advanced :changed="switchHandPicked"
+            help="Off: a set you import in a title's window, or with Batch Edit's One creator, stays."
+            more="Simposter knows a set was picked this way only from this version on.">
+            <template #default="{ id }"><input :id="id" v-model="switchHandPicked" type="checkbox" role="switch" :disabled="!switchToRanked" /></template>
+          </SettingsRow>
+          <SettingsRow label="Check MediUX now" group help="Followed sets and MediUX titles are checked every night around 4 AM.">
+            <UiButton :busy="mdxChecking" @click="checkMediuxNow">{{ mdxChecking ? 'Starting...' : 'Check now' }}</UiButton>
+            <template v-if="mdxCheck" #below><span :class="['api-test-result', mdxCheck.ok ? 'success' : 'error']">{{ mdxCheck.message }}</span></template>
+          </SettingsRow>
+        </template>
+      </SettingsCard>
 
-    <div :class="['section', { 'section-unsaved': changed?.ratings }]">
-      <h3>Overlay ratings</h3>
-      <p class="section-description">Where the <code>audience_rating</code> and <code>critic_rating</code> overlay values come from (0–10).</p>
-      <div class="api-keys-grid">
-        <label>
-          <span class="label-text">Audience rating</span>
-          <select v-model="audienceSource">
-            <optgroup label="No extra key needed">
-              <template v-if="!serverless">
-                <option v-for="s in shownServerSources(audienceSource)" :key="s.value" :value="s.value">{{ s.label }}</option>
-              </template>
-              <option value="tmdb">TMDb (user score)</option>
-            </optgroup>
-            <optgroup label="MDBList (needs the key below)">
-              <option v-for="s in ratingSources" :key="s.value" :value="s.value">{{ s.label }}</option>
-            </optgroup>
-          </select>
-          <span v-if="serverless" class="help-text">TMDb needs no extra key. MDBList sources fall back to TMDb without the MDBList key.</span>
-          <span v-else class="help-text" :title="`${ratingNote} An MDBList source without the MDBList key falls back to your servers, then TMDb.`">Default: the first media server (in Media Servers order) with a rating, else TMDb.</span>
-        </label>
-        <label>
-          <span class="label-text">Critic rating</span>
-          <select v-model="criticSource">
-            <optgroup v-if="!serverless" label="Your media server (no key needed)">
-              <option v-for="s in shownServerSources(criticSource)" :key="s.value" :value="s.value">{{ s.label.replace(', else TMDb', '') }}</option>
-            </optgroup>
-            <option v-if="criticIsServerless" :value="settingsStore.mdblist.value.criticRatingSource" disabled>None (needs a media server or MDBList)</option>
-            <optgroup label="MDBList (needs the key below)">
-              <option v-for="s in ratingSources" :key="s.value" :value="s.value">{{ s.label }}</option>
-            </optgroup>
-          </select>
-          <span v-if="serverless" class="help-text">TMDb has no critic score: pick an MDBList source and add the MDBList key.</span>
-          <span v-else class="help-text">Your server's critic rating, or MDBList. TMDb has none.</span>
-        </label>
-      </div>
-    </div>
+      <SettingsCard title="Overlay ratings" description="Where the audience_rating and critic_rating overlay values come from (0 to 10)." :unsaved="changed?.ratings">
+        <SettingsRow label="Audience rating">
+          <template #help>
+            <template v-if="serverless">TMDb needs no extra key. MDBList sources fall back to TMDb without the MDBList key.</template>
+            <template v-else>Default: the first media server (in Media servers order) with a rating, else TMDb.</template>
+          </template>
+          <template v-if="!serverless" #more>{{ ratingNote }} An MDBList source without the MDBList key falls back to your servers, then TMDb.</template>
+          <template #default="{ id }">
+            <select :id="id" v-model="audienceSource">
+              <optgroup label="No extra key needed">
+                <template v-if="!serverless">
+                  <option v-for="s in shownServerSources(audienceSource)" :key="s.value" :value="s.value">{{ s.label }}</option>
+                </template>
+                <option value="tmdb">TMDb (user score)</option>
+              </optgroup>
+              <optgroup label="MDBList (needs the key below)">
+                <option v-for="s in ratingSources" :key="s.value" :value="s.value">{{ s.label }}</option>
+              </optgroup>
+            </select>
+          </template>
+        </SettingsRow>
+        <SettingsRow label="Critic rating">
+          <template #help>
+            <template v-if="serverless">TMDb has no critic score: pick an MDBList source and add the MDBList key.</template>
+            <template v-else>Your server's critic rating, or MDBList. TMDb has none.</template>
+          </template>
+          <template #default="{ id }">
+            <select :id="id" v-model="criticSource">
+              <optgroup v-if="!serverless" label="Your media server (no key needed)">
+                <option v-for="s in shownServerSources(criticSource)" :key="s.value" :value="s.value">{{ s.label.replace(', else TMDb', '') }}</option>
+              </optgroup>
+              <option v-if="criticIsServerless" :value="settingsStore.mdblist.value.criticRatingSource" disabled>None (needs a media server or MDBList)</option>
+              <optgroup label="MDBList (needs the key below)">
+                <option v-for="s in ratingSources" :key="s.value" :value="s.value">{{ s.label }}</option>
+              </optgroup>
+            </select>
+          </template>
+        </SettingsRow>
+      </SettingsCard>
 
-    <div :class="['section', { 'section-unsaved': changed?.ratings }]">
-      <h3>Lists and other services</h3>
-      <p class="section-description">Optional. They let overlays show more ratings, or appear only on titles in a list.</p>
-
+      <SettingsCard title="Lists and other services" description="Optional. They let overlays show more ratings, or appear only on titles in a list." :unsaved="changed?.ratings">
       <details class="fold">
         <summary>
           <span class="fold-name">MDBList</span>
@@ -775,24 +686,29 @@ const timezones = computed(() => {
           <span :class="['fold-status', { on: !!settingsStore.mdblist.value.apiKey }]">{{ settingsStore.mdblist.value.apiKey ? 'Key set' : 'Not set' }}</span>
         </summary>
         <div class="fold-body api-keys-grid">
-          <label>
-            <span class="label-text">MDBList API Key</span>
-          <div class="input-with-button">
-            <input v-model="settingsStore.mdblist.value.apiKey" type="password" placeholder="Enter your MDBList API key" />
+          <SettingsRow label="MDBList API Key">
+            <template #help>Free key at <a href="https://mdblist.com/preferences/" target="_blank">mdblist.com/preferences</a> (daily limit).</template>
+            <template #more>Kometa overlay files that use mdblist_list need it. Results are stored; how often they're fetched again is set in Overlays → Scheduler.</template>
+            <template #default="{ id }">
+            
+          
+            <input :id="id" v-model="settingsStore.mdblist.value.apiKey" type="password" placeholder="Enter your MDBList API key" />
             <button
               @click="testMdblist"
-              class="secondary"
+              class="btn"
               :disabled="!settingsStore.mdblist.value.apiKey || mdblistTesting"
               type="button"
             >
               {{ mdblistTesting ? 'Testing...' : 'Test' }}
             </button>
-          </div>
-          <span v-if="mdblistResult" :class="['api-test-result', mdblistResult.ok ? 'success' : 'error']">
+          
+            </template>
+            <template #below>
+              <span v-if="mdblistResult" :class="['api-test-result', mdblistResult.ok ? 'success' : 'error']">
             {{ mdblistResult.message }}
           </span>
-            <span class="help-text" title="Kometa overlay files that use mdblist_list need it. Results are stored; how often they're fetched again is set in Overlays → Scheduler.">Free key at <a href="https://mdblist.com/preferences/" target="_blank">mdblist.com/preferences</a> (daily limit).</span>
-          </label>
+            </template>
+          </SettingsRow>
         </div>
       </details>
 
@@ -803,17 +719,21 @@ const timezones = computed(() => {
           <span :class="['fold-status', { on: !!settingsStore.omdb.value.apiKey }]">{{ settingsStore.omdb.value.apiKey ? 'Key set' : 'Not set' }}</span>
         </summary>
         <div class="fold-body api-keys-grid">
-          <label>
-            <span class="label-text">OMDb API Key</span>
-            <div class="input-with-button">
-              <input v-model="settingsStore.omdb.value.apiKey" type="password" placeholder="Enter your OMDb API key" />
-              <button @click="testOmdb" class="secondary" :disabled="!settingsStore.omdb.value.apiKey || omdbTesting" type="button">
+          <SettingsRow label="OMDb API Key">
+            <template #help>For the Awards pill and award rules when you don't use MDBList (MDBList is used first when both keys are set). Free key at <a href="https://www.omdbapi.com/apikey.aspx" target="_blank" rel="noopener">omdbapi.com</a> (1,000 lookups a day; results are stored).</template>
+            <template #default="{ id }">
+            
+            
+              <input :id="id" v-model="settingsStore.omdb.value.apiKey" type="password" placeholder="Enter your OMDb API key" />
+              <button @click="testOmdb" class="btn" :disabled="!settingsStore.omdb.value.apiKey || omdbTesting" type="button">
                 {{ omdbTesting ? 'Testing...' : 'Test' }}
               </button>
-            </div>
-            <span v-if="omdbResult" :class="['api-test-result', omdbResult.ok ? 'success' : 'error']">{{ omdbResult.message }}</span>
-            <span class="help-text">For the Awards pill and award rules when you don't use MDBList (MDBList is used first when both keys are set). Free key at <a href="https://www.omdbapi.com/apikey.aspx" target="_blank" rel="noopener">omdbapi.com</a> (1,000 lookups a day; results are stored).</span>
-          </label>
+          
+            </template>
+            <template #below>
+              <span v-if="omdbResult" :class="['api-test-result', omdbResult.ok ? 'success' : 'error']">{{ omdbResult.message }}</span>
+            </template>
+          </SettingsRow>
         </div>
       </details>
 
@@ -824,30 +744,35 @@ const timezones = computed(() => {
           <span :class="['fold-status', { on: listStatus('wetrakr', settingsStore.wetrakr.value.clientId).on }]">{{ listStatus('wetrakr', settingsStore.wetrakr.value.clientId).text }}</span>
         </summary>
         <div class="fold-body api-keys-grid">
-          <label>
-            <span class="label-text">WeTrakr Client ID</span>
-          <div class="input-with-button">
-            <input v-model="settingsStore.wetrakr.value.clientId" type="password" placeholder="Paste the Client ID (not the secret)" />
-            <button class="secondary" type="button" :disabled="!settingsStore.wetrakr.value.clientId || sourceTesting.wetrakr" @click="testSource('wetrakr')">
+          <SettingsRow label="WeTrakr Client ID">
+            <template #help>Create an app at <a href="https://wetrakr.com/profile/settings/api" target="_blank">wetrakr.com → Settings → API</a> and copy its Client ID. Public lists need only this.</template>
+            <template #more>Simposter doesn't need the client secret or the redirect URL (any value works there). Free for personal use.</template>
+            <template #default="{ id }">
+            
+          
+            <input :id="id" v-model="settingsStore.wetrakr.value.clientId" type="password" placeholder="Paste the Client ID (not the secret)" />
+            <button class="btn" type="button" :disabled="!settingsStore.wetrakr.value.clientId || sourceTesting.wetrakr" @click="testSource('wetrakr')">
               {{ sourceTesting.wetrakr ? 'Testing...' : 'Test' }}
             </button>
-          </div>
-          <span v-if="sourceTest.wetrakr" :class="['api-test-result', sourceTest.wetrakr.ok ? 'success' : 'error']">{{ sourceTest.wetrakr.message }}</span>
-            <span class="help-text" title="Simposter doesn't need the client secret or the redirect URL (any value works there). Free for personal use.">Create an app at <a href="https://wetrakr.com/profile/settings/api" target="_blank">wetrakr.com → Settings → API</a> and copy its Client ID. Public lists need only this.</span>
-          </label>
+          
+            </template>
+            <template #below>
+              <span v-if="sourceTest.wetrakr" :class="['api-test-result', sourceTest.wetrakr.ok ? 'success' : 'error']">{{ sourceTest.wetrakr.message }}</span>
+            </template>
+          </SettingsRow>
         <div class="connect-box">
           <span class="label-text">Your account</span>
           <template v-if="connectState.wetrakr">
             <p class="connect-code">Go to <a :href="connectState.wetrakr.url" target="_blank">{{ connectState.wetrakr.url }}</a> and enter <strong>{{ connectState.wetrakr.userCode }}</strong></p>
             <span class="help-text">Waiting for you to approve it on WeTrakr…</span>
-            <button class="secondary" type="button" @click="cancelConnect('wetrakr')">Cancel</button>
+            <button class="btn" type="button" @click="cancelConnect('wetrakr')">Cancel</button>
           </template>
           <template v-else-if="sourceStatus.wetrakr?.connected">
             <p class="connect-ok">✓ Connected{{ sourceStatus.wetrakr.username ? ' as ' + sourceStatus.wetrakr.username : '' }}</p>
-            <button class="secondary" type="button" @click="disconnectSource('wetrakr')">Disconnect</button>
+            <button class="btn" type="button" @click="disconnectSource('wetrakr')">Disconnect</button>
           </template>
           <template v-else>
-            <button class="secondary" type="button" :disabled="!sourceStatus.wetrakr?.configured || unsavedChanges" @click="connectSource('wetrakr')">Connect account</button>
+            <button class="btn" type="button" :disabled="!sourceStatus.wetrakr?.configured || unsavedChanges" @click="connectSource('wetrakr')">Connect account</button>
             <span class="help-text">{{ !sourceStatus.wetrakr?.configured || unsavedChanges ? 'Save the Client ID first.' : 'Only for your private and tracking lists.' }}</span>
           </template>
           <span v-if="connectError.wetrakr" class="api-test-result error">{{ connectError.wetrakr }}</span>
@@ -862,17 +787,22 @@ const timezones = computed(() => {
           <span :class="['fold-status', { on: listStatus('simkl', settingsStore.simkl.value.clientId).on }]">{{ listStatus('simkl', settingsStore.simkl.value.clientId).text }}</span>
         </summary>
         <div class="fold-body api-keys-grid">
-          <label>
-            <span class="label-text">SIMKL Client ID</span>
-          <div class="input-with-button">
-            <input v-model="settingsStore.simkl.value.clientId" type="password" placeholder="Enter your SIMKL client ID" />
-            <button class="secondary" type="button" :disabled="!settingsStore.simkl.value.clientId || sourceTesting.simkl" @click="testSource('simkl')">
+          <SettingsRow label="SIMKL Client ID">
+            <template #help>New app at <a href="https://simkl.com/settings/developer/" target="_blank">simkl.com/settings/developer</a>, type "TV, devices &amp; command line". Copy its Client ID.</template>
+            <template #more>That app type has no secret and supports the code sign-in; Client IDs of older SIMKL apps don't work. Custom lists need SIMKL PRO or VIP.</template>
+            <template #default="{ id }">
+            
+          
+            <input :id="id" v-model="settingsStore.simkl.value.clientId" type="password" placeholder="Enter your SIMKL client ID" />
+            <button class="btn" type="button" :disabled="!settingsStore.simkl.value.clientId || sourceTesting.simkl" @click="testSource('simkl')">
               {{ sourceTesting.simkl ? 'Testing...' : 'Test' }}
             </button>
-          </div>
-          <span v-if="sourceTest.simkl" :class="['api-test-result', sourceTest.simkl.ok ? 'success' : 'error']">{{ sourceTest.simkl.message }}</span>
-            <span class="help-text" title="That app type has no secret and supports the code sign-in; Client IDs of older SIMKL apps don't work. Custom lists need SIMKL PRO or VIP.">New app at <a href="https://simkl.com/settings/developer/" target="_blank">simkl.com/settings/developer</a>, type "TV, devices &amp; command line". Copy its Client ID.</span>
-          </label>
+          
+            </template>
+            <template #below>
+              <span v-if="sourceTest.simkl" :class="['api-test-result', sourceTest.simkl.ok ? 'success' : 'error']">{{ sourceTest.simkl.message }}</span>
+            </template>
+          </SettingsRow>
         <div class="connect-box">
           <span class="label-text">Your account</span>
           <template v-if="connectState.simkl">
@@ -881,14 +811,14 @@ const timezones = computed(() => {
               and approve code <strong>{{ connectState.simkl.userCode }}</strong>
             </p>
             <span class="help-text">Waiting for you to approve it on SIMKL…</span>
-            <button class="secondary" type="button" @click="cancelConnect('simkl')">Cancel</button>
+            <button class="btn" type="button" @click="cancelConnect('simkl')">Cancel</button>
           </template>
           <template v-else-if="sourceStatus.simkl?.connected">
             <p class="connect-ok">✓ Connected{{ sourceStatus.simkl.username ? ' as ' + sourceStatus.simkl.username : '' }}</p>
-            <button class="secondary" type="button" @click="disconnectSource('simkl')">Disconnect</button>
+            <button class="btn" type="button" @click="disconnectSource('simkl')">Disconnect</button>
           </template>
           <template v-else>
-            <button class="secondary" type="button" :disabled="!sourceStatus.simkl?.configured || unsavedChanges" @click="connectSource('simkl')">Connect account</button>
+            <button class="btn" type="button" :disabled="!sourceStatus.simkl?.configured || unsavedChanges" @click="connectSource('simkl')">Connect account</button>
             <span class="help-text">{{ !sourceStatus.simkl?.configured || unsavedChanges ? 'Save the client ID first.' : 'Every SIMKL list needs it.' }}</span>
           </template>
           <span v-if="connectError.simkl" class="api-test-result error">{{ connectError.simkl }}</span>
@@ -903,22 +833,29 @@ const timezones = computed(() => {
           <span :class="['fold-status', { on: !!(settingsStore.floppy.value.url && settingsStore.floppy.value.token) }]">{{ settingsStore.floppy.value.url && settingsStore.floppy.value.token ? 'Set' : 'Not set' }}</span>
         </summary>
         <div class="fold-body api-keys-grid">
-          <label>
-            <span class="label-text">Floppy server address</span>
-            <input v-model="settingsStore.floppy.value.url" type="text" placeholder="http://192.168.1.10:8000" />
-            <span class="help-text">Including the port. Changing it needs the token again.</span>
-          </label>
-          <label>
-            <span class="label-text">Floppy App Token</span>
-          <div class="input-with-button">
-            <input v-model="settingsStore.floppy.value.token" type="password" placeholder="flp_..." />
-            <button class="secondary" type="button" :disabled="!settingsStore.floppy.value.url || !settingsStore.floppy.value.token || sourceTesting.floppy" @click="testSource('floppy')">
+          <SettingsRow label="Floppy server address">
+            <template #help>Including the port. Changing it needs the token again.</template>
+            <template #default="{ id }">
+            
+            <input :id="id" v-model="settingsStore.floppy.value.url" type="text" placeholder="http://192.168.1.10:8000" />
+          
+            </template>
+          </SettingsRow>
+          <SettingsRow label="Floppy App Token">
+            <template #help>Floppy: Settings → Integrations → App tokens, scope <code>lists:read</code>.</template>
+            <template #default="{ id }">
+            
+          
+            <input :id="id" v-model="settingsStore.floppy.value.token" type="password" placeholder="flp_..." />
+            <button class="btn" type="button" :disabled="!settingsStore.floppy.value.url || !settingsStore.floppy.value.token || sourceTesting.floppy" @click="testSource('floppy')">
               {{ sourceTesting.floppy ? 'Testing...' : 'Test' }}
             </button>
-          </div>
-          <span v-if="sourceTest.floppy" :class="['api-test-result', sourceTest.floppy.ok ? 'success' : 'error']">{{ sourceTest.floppy.message }}</span>
-            <span class="help-text">Floppy: Settings → Integrations → App tokens, scope <code>lists:read</code>.</span>
-          </label>
+          
+            </template>
+            <template #below>
+              <span v-if="sourceTest.floppy" :class="['api-test-result', sourceTest.floppy.ok ? 'success' : 'error']">{{ sourceTest.floppy.message }}</span>
+            </template>
+          </SettingsRow>
         </div>
       </details>
 
@@ -932,22 +869,29 @@ const timezones = computed(() => {
           <p class="help-text" title="Values: {leaving}, {leaving_date}, {leaving_day}, {leaving_days}. Turn off Maintainerr's own overlays for these items.">Adds <code>{leaving}</code>-style values and "Show when" rules on the removal date. Maintainerr 3.20 or newer.</p>
           <p v-if="serverless" class="help-text">Needs a media server: Maintainerr's items are matched to scanned libraries.</p>
           <div class="api-keys-grid">
-            <label>
-              <span class="label-text">Maintainerr address</span>
-              <input v-model="settingsStore.maintainerr.value.url" type="text" placeholder="http://192.168.1.10:6246" />
-              <span class="help-text">Including the port. Changing it needs the key again.</span>
-            </label>
-            <label>
-              <span class="label-text">API key (optional)</span>
-          <div class="input-with-button">
-            <input v-model="settingsStore.maintainerr.value.apiKey" type="password" placeholder="Only if a proxy needs it" />
-            <button class="secondary" type="button" :disabled="!settingsStore.maintainerr.value.url || mtrTesting" @click="testMaintainerr">
+            <SettingsRow label="Maintainerr address">
+            <template #help>Including the port. Changing it needs the key again.</template>
+            <template #default="{ id }">
+              
+              <input :id="id" v-model="settingsStore.maintainerr.value.url" type="text" placeholder="http://192.168.1.10:6246" />
+            
+            </template>
+          </SettingsRow>
+            <SettingsRow label="API key (optional)">
+            <template #help>Only if a proxy in front of it needs one (sent as <code>X-Api-Key</code>).</template>
+            <template #default="{ id }">
+              
+          
+            <input :id="id" v-model="settingsStore.maintainerr.value.apiKey" type="password" placeholder="Only if a proxy needs it" />
+            <button class="btn" type="button" :disabled="!settingsStore.maintainerr.value.url || mtrTesting" @click="testMaintainerr">
               {{ mtrTesting ? 'Testing...' : 'Test' }}
             </button>
-          </div>
-          <span v-if="mtrTest" :class="['api-test-result', mtrTest.ok ? 'success' : 'error']">{{ mtrTest.message }}</span>
-              <span class="help-text">Only if a proxy in front of it needs one (sent as <code>X-Api-Key</code>).</span>
-            </label>
+            
+            </template>
+            <template #below>
+              <span v-if="mtrTest" :class="['api-test-result', mtrTest.ok ? 'success' : 'error']">{{ mtrTest.message }}</span>
+            </template>
+          </SettingsRow>
           </div>
         </div>
       </details>
@@ -960,487 +904,65 @@ const timezones = computed(() => {
         <div class="fold-body">
           <p class="help-text" title="Values: {requested_by}, {requested_by_all}, {requested_date}, {request_count}, {days_since_request}, {approved_by}, {seerr_status}. Declined requests are ignored.">Adds <code>{requested_by}</code>-style values, "Show when" rules and the requester's avatar. Also works with Overseerr and Jellyseerr.</p>
           <div class="api-keys-grid">
-            <label>
-              <span class="label-text">Seerr address</span>
-              <input v-model="settingsStore.seerr.value.url" type="text" placeholder="http://192.168.1.10:5055" />
-              <span class="help-text">Including the port. Changing it needs the key again.</span>
-            </label>
-            <label>
-              <span class="label-text">API key</span>
-          <div class="input-with-button">
-            <input v-model="settingsStore.seerr.value.apiKey" type="password" placeholder="Seerr API key" />
-            <button class="secondary" type="button" :disabled="!settingsStore.seerr.value.url || !settingsStore.seerr.value.apiKey || srrTesting" @click="testSeerr">
+            <SettingsRow label="Seerr address">
+            <template #help>Including the port. Changing it needs the key again.</template>
+            <template #default="{ id }">
+              
+              <input :id="id" v-model="settingsStore.seerr.value.url" type="text" placeholder="http://192.168.1.10:5055" />
+            
+            </template>
+          </SettingsRow>
+            <SettingsRow label="API key">
+            <template #help>In Seerr: Settings → General → API Key.</template>
+            <template #default="{ id }">
+              
+          
+            <input :id="id" v-model="settingsStore.seerr.value.apiKey" type="password" placeholder="Seerr API key" />
+            <button class="btn" type="button" :disabled="!settingsStore.seerr.value.url || !settingsStore.seerr.value.apiKey || srrTesting" @click="testSeerr">
               {{ srrTesting ? 'Testing...' : 'Test' }}
             </button>
-          </div>
-          <span v-if="srrTest" :class="['api-test-result', srrTest.ok ? 'success' : 'error']">{{ srrTest.message }}</span>
-              <span class="help-text">In Seerr: Settings → General → API Key.</span>
-            </label>
+            
+            </template>
+            <template #below>
+              <span v-if="srrTest" :class="['api-test-result', srrTest.ok ? 'success' : 'error']">{{ srrTest.message }}</span>
+            </template>
+          </SettingsRow>
           </div>
         </div>
       </details>
-    </div>
-
-    <details :class="['fold', 'poster-api-fold', { 'section-unsaved': changed?.posterApi }]" :open="!!changed?.posterApi">
-      <summary>
-        <span class="fold-name">Poster API</span>
-        <span class="fold-what">Lets other apps ask Simposter for a poster by TMDb id</span>
-        <span :class="['fold-status', { on: posterApiEnabled }]">{{ posterApiEnabled ? 'On' : 'Off' }}</span>
-      </summary>
-      <div class="fold-body">
-      <label class="poster-api-toggle">
-        <input type="checkbox" :checked="posterApiEnabled" @change="togglePosterApi(($event.target as HTMLInputElement).checked)" />
-        Enable Poster API
-      </label>
-      <router-link v-if="posterApiEnabled && settingsStore.posterApiEnabledSaved.value" to="/poster-api" class="poster-api-link">Open the Poster API page</router-link>
-        <p class="help-text">Turning it on adds its page to the sidebar, where you set the key and default presets.</p>
-        <p v-if="posterApiEnabled && posterApiNeedsKey" class="help-text poster-api-warn">The login is on, so the Poster API refuses every request until you set a key on its page.</p>
-      </div>
-    </details>
+      </SettingsCard>
     </template>
 
-    <div class="actions">
-      <button @click="emit('save')" class="primary" :disabled="!unsavedChanges">
-        {{ unsavedChanges ? 'Save Changes' : 'No Changes' }}
-      </button>
-    </div>
+    <template v-if="part === 'servers'">
+      <SettingsCard title="Poster API" :unsaved="changed?.posterApi">
+        <SettingsRow label="Enable Poster API" help="Lets other apps ask Simposter for a poster by TMDb id. Turning it on adds its page under System, where you set the key and default presets.">
+          <template #default="{ id }">
+            <input :id="id" type="checkbox" role="switch" :checked="posterApiEnabled" @change="togglePosterApi(($event.target as HTMLInputElement).checked)" />
+          </template>
+          <template v-if="posterApiEnabled" #below>
+            <router-link v-if="settingsStore.posterApiEnabledSaved.value" to="/poster-api">Open the Poster API page</router-link>
+            <span v-if="posterApiNeedsKey" class="help-text warn">The login is on, so the Poster API refuses every request until you set a key on its page.</span>
+          </template>
+        </SettingsRow>
+      </SettingsCard>
+    </template>
   </div>
 </template>
 
 <style scoped>
-.adv-fold { margin-top: 10px; }
-.connect-box {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-}
-
-.connect-code {
-  margin: 0;
-  color: var(--text-primary);
-}
-
-.connect-code strong {
-  font-family: var(--font-mono);
-  font-size: 1.1em;
-  letter-spacing: 1px;
-}
-
-.connect-ok {
-  margin: 0;
-  color: #3dd6b7;
-}
-
-.section-coming-soon {
-  opacity: 0.5;
-  pointer-events: none;
-  user-select: none;
-}
-
-.coming-soon-badge {
-  margin-left: 8px;
-  padding: 2px 8px;
-  border-radius: 6px;
-  font-size: var(--fs-caption);
-  font-weight: 600;
-  vertical-align: middle;
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--text-secondary, #9aa4b2);
-}
-
-.source-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 10px;
-}
-
-.source-card {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 12px 14px;
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.02);
-}
-
-.source-name {
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.section-description code,
-.help-text code {
-  font-size: 0.85em;
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.06);
-}
-
-.tab-content {
-  padding: 20px;
-  max-width: 1600px;
-}
-
-h2 {
-  margin-top: 0;
-  margin-bottom: 24px;
-  color: var(--text-primary);
-  font-size: var(--fs-page);
-}
-
-h3 {
-  margin-top: 0;
-  margin-bottom: 16px;
-  color: var(--text-secondary);
-  font-size: var(--fs-title);
-}
-
-.section {
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 20px;
-  margin-bottom: 20px;
-}
-
-label {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-bottom: 16px;
-}
-
-.label-text {
-  font-weight: 500;
-  color: var(--text-primary);
-  font-size: var(--fs-body);
-}
-
-.help-text {
-  font-size: var(--fs-meta);
-  color: var(--text-muted);
-  margin-top: -4px;
-}
-
-.help-text a {
-  color: var(--accent);
-  text-decoration: none;
-}
-
-.help-text a:hover {
-  text-decoration: underline;
-}
-
-.api-keys-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 20px;
-}
-
-@media (max-width: 1200px) {
-  .api-keys-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
-@media (max-width: 768px) {
-  .api-keys-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-.api-test-section {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid var(--border);
-}
-
-.api-test-result {
-  font-size: var(--fs-small);
-  padding: 6px 12px;
-  border-radius: 6px;
-  font-weight: 500;
-}
-
-.api-test-result.success {
-  background: rgba(76, 175, 80, 0.15);
-  color: #4caf50;
-  border: 1px solid rgba(76, 175, 80, 0.3);
-}
-
-.api-test-result.error {
-  background: rgba(255, 71, 87, 0.15);
-  color: #ff4757;
-  border: 1px solid rgba(255, 71, 87, 0.3);
-}
-
-select,
-input[type="range"] {
-  width: 100%;
-  max-width: 400px;
-}
-
-input[type="text"],
-input[type="password"] {
-  width: 100%;
-  max-width: 400px;
-  padding: 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--text-primary);
-  font-size: var(--fs-body);
-}
-
-input[type="text"]:focus,
-input[type="password"]:focus {
-  outline: none;
-  border-color: var(--accent);
-  background: rgba(255, 255, 255, 0.06);
-}
-
-.input-with-button {
-  display: flex;
-  gap: 8px;
-  align-items: flex-start;
-}
-
-.input-with-button input {
-  flex: 1;
-  margin: 0;
-}
-
-.input-with-button button {
-  padding: 10px 16px;
-  white-space: nowrap;
-  margin-top: 0;
-  height: 40px;
-}
-
-.required {
-  color: #ff6b6b;
-}
-
-.section-description {
-  margin: -8px 0 16px 0;
-  color: var(--text-muted);
-  font-size: var(--fs-small);
-}
-
-select,
-input[type="range"] {
-  width: 100%;
-  max-width: 400px;
-}
-
-select {
-  padding: 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--text-primary);
-  font-size: var(--fs-body);
-}
-
-input[type="range"] {
-  height: 6px;
-  background: rgba(255, 255, 255, 0.1);
-  border-radius: 3px;
-  outline: none;
-}
-
-input[type="range"]::-webkit-slider-thumb {
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: var(--accent);
-  cursor: pointer;
-}
-
-.actions {
-  display: flex;
-  gap: 12px;
-  padding-top: 20px;
-  border-top: 1px solid var(--border);
-}
-
-button {
-  padding: 10px 20px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--text-primary);
-  font-size: var(--fs-body);
-  cursor: pointer;
-  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
-}
-
-button:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: var(--accent);
-}
-
-button.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: white;
-}
-
-button.primary:hover:not(:disabled) {
-  opacity: 0.9;
-}
-
-button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.display-options {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.checkbox-option {
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-  padding: 16px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  cursor: pointer;
-  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
-  margin-bottom: 0;
-}
-
-.checkbox-option:hover {
-  background: rgba(255, 255, 255, 0.05);
-  border-color: var(--accent);
-}
-
-.checkbox-option input[type="checkbox"] {
-  margin-top: 2px;
-  width: 18px;
-  height: 18px;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
-.checkbox-content {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.checkbox-label-text {
-  font-weight: 500;
-  color: var(--text-primary);
-  font-size: var(--fs-body);
-}
-
-.checkbox-description {
-  font-size: var(--fs-meta);
-  color: var(--text-muted);
-  line-height: 1.4;
-}
-
-/* Yellow highlight for a section with unsaved changes (flags from SettingsView.vue). */
-.section.section-unsaved {
-  background: rgba(255, 200, 0, 0.08);
-  border-color: rgba(255, 200, 0, 0.4);
-}
-
-/* MediUX creator ranking (Quirk #250) */
-.mdx-block { display: flex; flex-direction: column; gap: 6px; }
-.mdx-toggle { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; flex: 1; margin: 0; }
-.mdx-toggle input, .poster-api-toggle input { flex: 0 0 auto; }
-.mdx-toggle input, .poster-api-toggle input, .mdx-unranked input[type="checkbox"] { width: auto; margin: 0; }
-.mdx-ranking {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-bottom: 16px;
-}
-.mdx-ranking-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.mdx-ranking-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-}
-.mdx-rank {
-  color: var(--accent);
-  font-weight: 600;
-  min-width: 24px;
-}
-.mdx-name {
-  flex: 1;
-  color: var(--text-primary);
-}
-.mdx-btn {
-  padding: 2px 8px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: transparent;
-  color: var(--text-primary);
-  cursor: pointer;
-}
-.mdx-btn:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-.mdx-warning {
-  color: #e5a00d;
-}
-.mdx-unranked {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  font-size: var(--fs-small);
-  color: var(--text-primary);
-  margin-bottom: 0;
-}
-.mdx-switch { align-items: flex-start; flex-wrap: nowrap; }
-.mdx-switch > span { display: flex; flex-direction: column; gap: 2px; }
-.mdx-switch-sub { margin-left: 24px; }
-.mdx-off { opacity: 0.55; }
-.mdx-days {
-  width: 64px;
-}
-
-.poster-api-warn { color: var(--warning, #f59e0b); }
-.poster-api-toggle { display: flex; flex-direction: row; align-items: center; gap: 8px; margin: 4px 0 0; }
-.poster-api-link { display: inline-block; margin-top: 8px; color: var(--accent); }
-.poster-api-fold { margin-bottom: 12px; }
-.poster-api-fold.section-unsaved { border-color: rgba(255, 200, 0, 0.4); background: rgba(255, 200, 0, 0.08); }
-@media (min-width: 1100px) { .mdx-ranking { grid-column: span 2; } }
-</style>
-
-<style scoped>
-/* light theme: generated overrides (simposter-v2 UI polish) */
-:root[data-theme='light'] .connect-ok { color: color-mix(in srgb, #3dd6b7 55%, black); }
-:root[data-theme='light'] .help-text a { color: color-mix(in srgb, var(--accent) 75%, black); }
-:root[data-theme='light'] .api-test-result.success { color: var(--text-secondary); }
-:root[data-theme='light'] .api-test-result.error { color: color-mix(in srgb, #ff4757 55%, black); }
-:root[data-theme='light'] .required { color: color-mix(in srgb, #ff6b6b 55%, black); }
-:root[data-theme='light'] .mdx-rank { color: color-mix(in srgb, var(--accent) 75%, black); }
-:root[data-theme='light'] .mdx-warning { color: color-mix(in srgb, #e5a00d 55%, black); }
-:root[data-theme='light'] .poster-api-link { color: color-mix(in srgb, var(--accent) 75%, black); }
+.api-test-result { font-size: var(--fs-small); }
+.api-test-result.success, .connect-ok { color: var(--success); }
+.api-test-result.error { color: var(--danger); }
+.warn { color: var(--warning); }
+.inline { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.inline input { flex: 1 1 200px; }
+.mdx-ranking { display: flex; flex-direction: column; gap: var(--space-2); width: 100%; max-width: 420px; }
+.mdx-ranking-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.mdx-ranking-item { display: flex; align-items: center; gap: var(--space-2); }
+.mdx-rank { color: var(--text-tertiary); font-size: var(--fs-small); }
+.mdx-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.fold-body { display: flex; flex-direction: column; }
+.connect-box { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); padding: var(--space-3) 0; border-top: 1px solid var(--border); }
+.connect-code, .connect-ok { margin: 0; }
+.label-text { font-weight: 500; }
 </style>

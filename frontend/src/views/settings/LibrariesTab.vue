@@ -3,6 +3,9 @@ import { computed, ref, onMounted, watch } from 'vue'
 import { getApiBase } from '@/services/apiBase'
 import { useSettingsStore, type LibraryGroup } from '@/stores/settings'
 import LibraryGroupCard from '@/components/settings/LibraryGroupCard.vue'
+import SettingsCard from '@/components/settings/SettingsCard.vue'
+import SettingsRow from '@/components/settings/SettingsRow.vue'
+import UiButton from '@/components/ui/UiButton.vue'
 import PosterSetupGuide from '@/components/settings/PosterSetupGuide.vue'
 import { confirmDialog } from '@/composables/useConfirm'
 
@@ -694,78 +697,50 @@ function onPosterGuideClose(saved: boolean) {
   showPosterGuide.value = false
   if (saved) window.location.reload()
 }
+
+// One library at a time; the pick survives Discard (which remounts the page).
+const selected = ref(sessionStorage.getItem('simposter-settings-library') || '')
+const listKinds = computed(() => [
+  { type: 'movie' as const, label: 'Movies', cards: movieUnifiedCards.value },
+  { type: 'tv' as const, label: 'TV shows', cards: tvUnifiedCards.value },
+])
+watch(() => [...movieUnifiedCards.value, ...tvUnifiedCards.value].map(c => c.group.id), ids => {
+  if (ids.length && !ids.includes(selected.value)) selected.value = ids[0]!
+}, { immediate: true })
+watch(selected, v => sessionStorage.setItem('simposter-settings-library', v))
+function addAndSelect(type: 'movie' | 'tv') {
+  addNewGroup(type)
+  selected.value = settingsStore.libraryGroups.value[settingsStore.libraryGroups.value.length - 1]?.id || selected.value
+}
+function isGroupDirty(group: LibraryGroup): boolean {
+  const saved = (props.initialLibraryGroups || []).find(g => g && g.id === group.id)
+  return !saved || JSON.stringify(saved) !== JSON.stringify(group)
+}
 </script>
 
 <template>
   <div class="tab-content">
-    <h2>Libraries</h2>
-
-    <p class="plex-connection-hint">
-      Manage your media servers in <router-link to="/settings?tab=media-servers">Settings → Media Servers</router-link>.
+    <p class="note">
+      Manage your media servers in <router-link to="/settings?tab=media-servers">Settings → Media servers</router-link>.
     </p>
 
-    <!-- v2.2.0 release 3: each library's "Walk me through it" is the guide; this older one folds under Advanced. -->
-    <details v-if="groupsWithMembers" class="fold adv-fold">
-      <summary>
-        <span class="fold-name">Advanced: poster setup guide for every library</span>
-        <span class="fold-what">Each library's Walk me through it, under Artwork, asks the same questions for one library</span>
-      </summary>
-      <div class="fold-body">
-        <div class="guide-row">
-          <div>
-            <strong>Poster setup guide</strong>
-            <span>A few questions per library: new titles, Radarr/Sonarr webhooks, MediUX or your own design first, overlays.</span>
-          </div>
-          <button type="button" class="guide-btn" @click="showPosterGuide = true">Open guide</button>
+    <!-- The library list first, then the picked library's settings. -->
+    <SettingsCard title="Your libraries" :unsaved="movieLibrariesChanged || tvLibrariesChanged">
+      <div data-setting="Libraries" data-help="Pick a library, or add a movie or TV library group">
+        <div v-for="kind in listKinds" :key="kind.type" class="lib-list">
+          <span class="lib-kind">{{ kind.label }}</span>
+          <button v-for="card in kind.cards" :key="card.key" type="button" class="lib-chip" :aria-pressed="selected === card.group.id" @click="selected = card.group.id">
+            {{ card.group.name || 'New group' }}<span v-if="isGroupDirty(card.group)" class="lib-dot" title="Not saved yet"> ●</span>
+          </button>
+          <span v-if="!kind.cards.length" class="note">None yet.</span>
+          <UiButton size="sm" variant="ghost" @click="addAndSelect(kind.type)">New group</UiButton>
         </div>
       </div>
-    </details>
-    <PosterSetupGuide v-if="showPosterGuide" @close="onPosterGuideClose" />
+    </SettingsCard>
 
-    <div v-if="plexConfigured" :class="['kometa-row', { 'section-unsaved': changed?.labels }]">
-      <label class="checkbox-label">
-        <input type="checkbox" v-model="localKometaCompatibility" />
-        <span>Kometa compatibility</span> <span class="plex-only-tag">Plex only</span>
-      </label>
-      <p class="section-description">Removes Kometa's "Overlay" label when a poster is sent to Plex. Other labels to remove: Edit on a group below.</p>
-    </div>
-
-    <div v-if="plexConfigured" class="scan-all-row">
-      <button
-        @click="emit('scan-library')"
-        :disabled="scanCooldown"
-        class="secondary"
-      >
-        {{ scanCooldown ? 'Scanning...' : 'Scan All Libraries' }}
-      </button>
-      <button
-        @click="emit('scan-library', undefined, true)"
-        :disabled="scanCooldown"
-        class="secondary-small"
-        title="Scans skip art that's already cached. Use this after changing posters directly in Plex, to download everything again."
-      >
-        {{ scanCooldown ? 'Scanning...' : 'Scan and re-download all art' }}
-      </button>
-    </div>
-
-    <!-- Libraries Grid -- two main groups, Movies and TV Shows. Each one lists
-         Library Groups: a group can contain any combination of Plex/Jellyfin/
-         Emby libraries -- one of any of them, several, or (mid-setup) none
-         yet. There's no separate "Jellyfin/Emby-only" section anymore; a
-         group with no Plex member is just a group like any other. -->
-    <div class="libraries-grid">
-      <!-- Movie Libraries -->
-      <div :class="['section', { 'section-unsaved': movieLibrariesChanged || changed?.labels }]">
-        <div class="section-header-inline">
-          <h3>Movie Libraries</h3>
-          <button @click="addNewGroup('movie')" class="secondary-small">
-            + New Group
-          </button>
-        </div>
-
-        <LibraryGroupCard
-          v-for="card in movieUnifiedCards"
-          :key="card.key"
+    <div class="lib-detail">
+      <div v-for="card in movieUnifiedCards" v-show="selected === card.group.id" :key="card.key" @settings-reveal="selected = card.group.id">
+  <LibraryGroupCard
           :group="card.group"
           :initial-group="(props.initialLibraryGroups || []).find(g => g && g.id === card.group.id) || null"
           media-type="movie"
@@ -781,7 +756,6 @@ function onPosterGuideClose(saved: boolean) {
           :labels-loading="labelsLoading"
           @toggle-label="label => card.mappingIdx !== null && toggleLibraryLabel(String(localLibraries[card.mappingIdx]!.id), label, false)"
           :saved-remove-labels="card.mappingIdx !== null ? savedLabelsForLibrary(String(localLibraries[card.mappingIdx]!.id)) : undefined"
-          @reset-labels="card.mappingIdx !== null && resetLibraryLabels(String(localLibraries[card.mappingIdx]!.id))"
           @refresh-labels="fetchLibraryLabels"
           :scan-cooldown="scanCooldown"
           :scanning-library-id="scanningLibraryId"
@@ -790,27 +764,11 @@ function onPosterGuideClose(saved: boolean) {
           @unlink-plex="onUnlinkPlex('movie', card.group)"
           @update:mapping="patch => card.mappingIdx !== null && onUpdateMapping('movie', card.mappingIdx, patch)"
           @scan-plex="card.mappingIdx !== null && onScanPlex('movie', card.mappingIdx)"
-          :can-save="unsavedChanges"
-          @save="emit('save')"
           @remove-group="onRemoveGroup('movie', card.group)"
-        />
-        <p v-if="!movieUnifiedCards.length" class="no-labels-hint">
-          No movie library groups yet — click "+ New Group" to add one.
-        </p>
+          />
       </div>
-
-      <!-- TV Show Libraries -->
-      <div :class="['section', { 'section-unsaved': tvLibrariesChanged || changed?.labels }]">
-        <div class="section-header-inline">
-          <h3>TV Show Libraries</h3>
-          <button @click="addNewGroup('tv')" class="secondary-small">
-            + New Group
-          </button>
-        </div>
-
-        <LibraryGroupCard
-          v-for="card in tvUnifiedCards"
-          :key="card.key"
+      <div v-for="card in tvUnifiedCards" v-show="selected === card.group.id" :key="card.key" @settings-reveal="selected = card.group.id">
+  <LibraryGroupCard
           :group="card.group"
           :initial-group="(props.initialLibraryGroups || []).find(g => g && g.id === card.group.id) || null"
           media-type="tv"
@@ -826,7 +784,6 @@ function onPosterGuideClose(saved: boolean) {
           :labels-loading="labelsLoading"
           @toggle-label="label => card.mappingIdx !== null && toggleLibraryLabel(String(localTvShowLibraries[card.mappingIdx]!.id), label, true)"
           :saved-remove-labels="card.mappingIdx !== null ? savedLabelsForLibrary(String(localTvShowLibraries[card.mappingIdx]!.id)) : undefined"
-          @reset-labels="card.mappingIdx !== null && resetLibraryLabels(String(localTvShowLibraries[card.mappingIdx]!.id))"
           @refresh-labels="fetchLibraryLabels"
           :scan-cooldown="scanCooldown"
           :scanning-library-id="scanningLibraryId"
@@ -835,62 +792,39 @@ function onPosterGuideClose(saved: boolean) {
           @unlink-plex="onUnlinkPlex('tv', card.group)"
           @update:mapping="patch => card.mappingIdx !== null && onUpdateMapping('tv', card.mappingIdx, patch)"
           @scan-plex="card.mappingIdx !== null && onScanPlex('tv', card.mappingIdx)"
-          :can-save="unsavedChanges"
-          @save="emit('save')"
           @remove-group="onRemoveGroup('tv', card.group)"
-        />
-        <p v-if="!tvUnifiedCards.length" class="no-labels-hint">
-          No TV show library groups yet — click "+ New Group" to add one.
-        </p>
+          />
       </div>
     </div>
 
-    <!-- Scheduled Scans -- covers Plex and/or Jellyfin and/or Emby (the
-         scheduler scans configured Plex libraries by the checklist below,
-         PLUS every linked and standalone Jellyfin/Emby library group
-         automatically, same as the manual "Scan" button already does per
-         group -- backend/scheduler.py's _scan_linked_libraries_for_
-         scheduled_scan()/_scan_standalone_nonplex_groups()). Only hidden
-         when nothing at all is configured yet, matching this page's own
-         established "state the real limitation, don't just show nothing"
-         convention for the genuine no-server case. -->
-    <div v-if="!anyServerConfigured" class="section">
-      <h3>Scheduled Scans</h3>
-      <p class="section-description" style="margin: 0;">
-        Connect a media server above (or in Settings → Media Servers) before setting up a scan schedule.
-      </p>
-    </div>
-    <div v-else :class="['section', { 'section-unsaved': schedulerChanged }]">
-      <h3>Scheduled scans</h3>
+    <SettingsCard title="All libraries" :unsaved="changed?.labels">
+      <SettingsRow v-if="plexConfigured" label="Kometa compatibility" help="Plex only. Removes Kometa's &quot;Overlay&quot; label when a poster is sent to Plex. Other labels to remove: each library, under Advanced.">
+        <template #default="{ id }"><input :id="id" v-model="localKometaCompatibility" type="checkbox" role="switch" /></template>
+      </SettingsRow>
+      <SettingsRow v-if="plexConfigured" label="Scan all libraries" group help="Scans skip art that's already cached. Re-download all art after changing posters directly in Plex.">
+        <UiButton :disabled="scanCooldown" @click="emit('scan-library')">{{ scanCooldown ? 'Scanning...' : 'Scan all libraries' }}</UiButton>
+        <UiButton :disabled="scanCooldown" @click="emit('scan-library', undefined, true)">{{ scanCooldown ? 'Scanning...' : 'Scan and re-download all art' }}</UiButton>
+      </SettingsRow>
+      <SettingsRow v-if="groupsWithMembers" label="Poster setup guide for every library" group advanced help="A few questions per library: new titles, Radarr/Sonarr webhooks, MediUX or your own design first, overlays.">
+        <UiButton @click="showPosterGuide = true">Open guide</UiButton>
+      </SettingsRow>
+    </SettingsCard>
+    <PosterSetupGuide v-if="showPosterGuide" @close="onPosterGuideClose" />
 
-      <div class="scheduler-header">
-        <label class="checkbox-label">
-          <input type="checkbox" v-model="localSchedulerEnabled" />
-          <span>Scan on a schedule</span>
-        </label>
-
-        <div v-if="localSchedulerEnabled" class="cron-input-inline">
-          <label>
-            <span class="label-text">Cron expression</span>
-            <input
-              v-model="localSchedulerCronExpression"
-              type="text"
-              placeholder="0 2 * * *"
-            />
-            <span class="help-text">
-              "0 2 * * *" is daily at 2 AM.
-            </span>
-          </label>
-        </div>
-      </div>
-
-      <div v-if="localSchedulerEnabled" class="scheduler-config settings-sub">
+    <SettingsCard title="Scheduled scans" :unsaved="schedulerChanged">
+      <p class="note"><router-link to="/system/tasks">Schedules are in System &gt; Tasks</router-link></p>
+      <p v-if="!anyServerConfigured" class="note">Connect a media server (Settings → Media servers) before setting up a scan schedule.</p>
+      <template v-else>
+        <SettingsRow label="Scan on a schedule" advanced :changed="localSchedulerEnabled">
+          <template #default="{ id }"><input :id="id" v-model="localSchedulerEnabled" type="checkbox" role="switch" /></template>
+        </SettingsRow>
+        <template v-if="localSchedulerEnabled">
+          <SettingsRow label="Scan schedule (cron expression)" advanced :changed="localSchedulerCronExpression !== '0 1 * * *'" help='"0 2 * * *" is daily at 2 AM.'>
+            <template #default="{ id }"><input :id="id" v-model="localSchedulerCronExpression" type="text" placeholder="0 2 * * *" /></template>
+          </SettingsRow>
+          <SettingsRow label="Libraries to scan on the schedule" group wide advanced :changed="localSchedulerLibraryIds.length > 0" help="None ticked: every library. A group is scanned on every server in it.">
         <div class="library-selection">
-          <span class="label-text">Libraries to Scan</span>
-          <span class="help-text">
-            None ticked: every library. A group is scanned on every server in it.
-          </span>
-
+          
           <div class="library-checkboxes-horizontal">
             <label
               v-for="lib in availableLibrariesForScheduler"
@@ -907,537 +841,26 @@ function onPosterGuideClose(saved: boolean) {
           </div>
         </div>
 
-        <div v-if="schedulerNextRun" class="next-run">
-          <strong>Next Run:</strong> {{ formatNextRunTime(schedulerNextRun) }}
-        </div>
-      </div>
-    </div>
-
-    <div class="actions">
-      <button @click="emit('save')" class="primary" :disabled="!unsavedChanges">
-        {{ unsavedChanges ? 'Save Changes' : 'No Changes' }}
-      </button>
-    </div>
+            <span v-if="schedulerNextRun" class="note">Next run: {{ formatNextRunTime(schedulerNextRun) }}</span>
+          </SettingsRow>
+        </template>
+      </template>
+    </SettingsCard>
   </div>
 </template>
 
 <style scoped>
-.guide-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; }
-.guide-row div { display: flex; flex-direction: column; gap: 2px; }
-.guide-row span { font-size: var(--fs-caption); color: var(--text-secondary); }
-.guide-btn { padding: 7px 14px; border-radius: 8px; border: 1px solid var(--accent); background: transparent; color: var(--accent); cursor: pointer; white-space: nowrap; }
-.kometa-row {
-  margin-bottom: 14px;
-  padding: 12px 16px;
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.02);
-}
-.kometa-row .section-description { margin: 4px 0 0; }
-.tab-content {
-  padding: 20px;
-  max-width: 1600px;
-}
-
-h2 {
-  margin-top: 0;
-  margin-bottom: 24px;
-  color: var(--text-primary);
-  font-size: var(--fs-page);
-}
-
-h3 {
-  margin-top: 0;
-  margin-bottom: 16px;
-  color: var(--text-secondary);
-  font-size: var(--fs-title);
-}
-
-h4 {
-  margin-top: 0;
-  margin-bottom: 12px;
-  color: var(--text-secondary);
-  font-size: var(--fs-lead);
-}
-
-.section {
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 20px;
-  margin-bottom: 24px;
-  transition: border-color 0.2s, background 0.2s;
-}
-
-.section-unsaved {
-  border-color: rgba(255, 193, 7, 0.5);
-  background: rgba(255, 193, 7, 0.05);
-}
-
-/* Used by the "Default Labels to Remove" section's descriptive paragraphs but
-   never actually defined here -- borrowed from CleanupTab.vue's own
-   identically-named class, which (being scoped) never applied across the
-   component boundary. Left as plain unstyled <p> text until now. */
-.section-description {
-  color: var(--text-muted);
-  font-size: var(--fs-body);
-  margin-bottom: 20px;
-  line-height: 1.5;
-}
-
-.section-description:last-child {
-  margin-bottom: 0;
-}
-
-/* Small honest-disclosure tag for settings that genuinely only affect Plex --
-   matches this app's established "state the real limitation plainly" style
-   (see Media Servers' own multi-Plex-send disclosure) rather than a fancier
-   badge component. */
-.plex-only-tag {
-  display: inline-block;
-  font-size: var(--fs-caption);
-  font-weight: 600;
-  padding: 1px 7px;
-  border-radius: 5px;
-  background: rgba(229, 160, 13, 0.12);
-  color: #e5a00d;
-  vertical-align: middle;
-  margin-left: 4px;
-}
-
-.plex-connection-hint {
-  color: var(--text-secondary);
-  font-size: var(--fs-small);
-  margin: -8px 0 20px 0;
-}
-
-.plex-connection-hint a {
-  color: var(--accent);
-}
-
-.scan-all-row {
-  display: flex;
-  gap: 10px;
-  margin-bottom: 16px;
-}
-
-.scheduler-header {
-  display: flex;
-  gap: 24px;
-  align-items: flex-start;
-  margin-bottom: 16px;
-}
-
-.cron-input-inline {
-  flex: 1;
-  max-width: 400px;
-}
-
-.cron-input-inline label {
-  margin-bottom: 0;
-}
-
-.cron-input-inline input {
-  width: 100%;
-}
-
-.libraries-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 20px;
-  margin-bottom: 24px;
-}
-
-.libraries-grid .section {
-  margin-bottom: 0;
-}
-
-/* Phones and narrow windows: Movie and TV libraries one above the other. */
-@media (max-width: 900px) {
-  .libraries-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-}
-
-.section-header-inline {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 16px;
-}
-
-.section-header-inline h3 {
-  margin: 0;
-}
-
-label {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-bottom: 0;
-}
-
-.label-text {
-  font-weight: 500;
-  color: var(--text-primary);
-  font-size: var(--fs-small);
-}
-
-.help-text {
-  font-size: var(--fs-caption);
-  color: var(--text-muted);
-  margin-top: -2px;
-  line-height: 1.3;
-}
-
-input[type="text"],
-input[type="password"],
-select {
-  width: 100%;
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--text-primary);
-  font-size: var(--fs-small);
-}
-
-input[type="text"]:disabled,
-input[type="password"]:disabled,
-select:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.checkbox-label {
-  flex-direction: row;
-  align-items: center;
-  gap: 10px;
-  cursor: pointer;
-}
-
-.checkbox-label input[type="checkbox"] {
-  width: auto;
-  cursor: pointer;
-}
-
-.checkbox-label span {
-  font-weight: 500;
-  color: var(--text-primary);
-}
-
-.no-labels-hint {
-  font-size: var(--fs-meta);
-  color: var(--text-muted);
-  font-style: italic;
-  margin: 0;
-}
-
-button.secondary-small {
-  padding: 6px 12px;
-  font-size: var(--fs-meta);
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--text-primary);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  cursor: pointer;
-  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
-}
-
-button.secondary-small:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: var(--accent);
-}
-
-button.secondary-small:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.scan-buttons {
-  display: flex;
-  gap: 12px;
-  margin-bottom: 16px;
-}
-
-.scheduler-config {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.next-run {
-  padding: 14px;
-  background: rgba(61, 214, 183, 0.05);
-  border: 1px solid rgba(61, 214, 183, 0.2);
-  border-radius: 8px;
-  font-size: var(--fs-body);
-  color: var(--text-secondary);
-}
-
-.next-run strong {
-  color: var(--accent);
-}
-
-.library-selection {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.library-checkboxes {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 16px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 8px;
-}
-
-.library-checkboxes .checkbox-label {
-  margin-bottom: 0;
-}
-
-.library-checkboxes-horizontal {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 12px;
-  padding: 16px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 8px;
-}
-
-.library-checkboxes-horizontal .checkbox-label {
-  margin-bottom: 0;
-}
-
-.lib-type {
-  color: var(--text-muted);
-  font-size: var(--fs-meta);
-}
-
-.status-message {
-  padding: 12px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  font-size: var(--fs-body);
-  color: var(--text-secondary);
-  margin-top: 12px;
-}
-
-.actions {
-  display: flex;
-  gap: 12px;
-  padding-top: 20px;
-  border-top: 1px solid var(--border);
-}
-
-button {
-  padding: 10px 20px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--text-primary);
-  font-size: var(--fs-body);
-  cursor: pointer;
-  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
-}
-
-button:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: var(--accent);
-}
-
-button.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: white;
-}
-
-button.primary:hover:not(:disabled) {
-  opacity: 0.9;
-}
-
-button.secondary {
-  background: rgba(255, 255, 255, 0.06);
-}
-
-button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-/* Labels Styles */
-.labels-loading {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 20px;
-  background: rgba(61, 214, 183, 0.05);
-  border-radius: 10px;
-  margin: 16px 0;
-  color: var(--text-secondary);
-  font-size: var(--fs-body);
-}
-
-.labels-loading .spinner {
-  animation: spin 1s linear infinite;
-  color: var(--accent);
-}
-
-@keyframes spin {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
-}
-
-.no-labels {
-  padding: 20px;
-  text-align: center;
-}
-
-.no-labels p {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: var(--fs-body);
-}
-
-.refresh-labels-btn {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 16px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  color: var(--text-primary);
-  font-size: var(--fs-small);
-  font-weight: 500;
-  cursor: pointer;
-  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, opacity 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
-  white-space: nowrap;
-}
-
-.refresh-labels-btn:hover:not(:disabled) {
-  background: rgba(61, 214, 183, 0.1);
-  border-color: var(--accent);
-}
-
-.refresh-labels-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.refresh-labels-btn svg {
-  color: var(--accent);
-  flex-shrink: 0;
-}
-
-.library-labels-section {
-  margin-bottom: 24px;
-  padding-bottom: 20px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-}
-
-.library-labels-section:last-child {
-  border-bottom: none;
-  margin-bottom: 0;
-  padding-bottom: 0;
-}
-
-.library-labels-title {
-  margin: 0 0 12px 0;
-  font-size: var(--fs-body);
-  font-weight: 600;
-  color: #eef2ff;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.library-type-badge {
-  font-size: var(--fs-caption);
-  padding: 2px 8px;
-  border-radius: 6px;
-  font-weight: 600;
-  margin-left: auto;
-}
-
-.library-type-badge.movie {
-  background: rgba(91, 141, 238, 0.15);
-  color: #7b9bff;
-  border: 1px solid rgba(91, 141, 238, 0.3);
-}
-
-.library-type-badge.show {
-  background: rgba(255, 152, 0, 0.15);
-  color: #ffb74d;
-  border: 1px solid rgba(255, 152, 0, 0.3);
-}
-
-.no-labels-message {
-  margin: 0;
-  padding: 12px;
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  border-radius: 8px;
-  color: var(--text-muted);
-  font-size: var(--fs-small);
-  font-style: italic;
-}
-
-.labels-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 10px;
-}
-
-.label-checkbox {
-  flex-direction: row;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.02);
-  cursor: pointer;
-  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
-}
-
-.label-checkbox:hover {
-  background: rgba(61, 214, 183, 0.08);
-  border-color: rgba(61, 214, 183, 0.3);
-}
-
-.label-checkbox input[type="checkbox"] {
-  width: 16px;
-  height: 16px;
-  cursor: pointer;
-  margin: 0;
-}
-
-.label-checkbox span {
-  font-size: var(--fs-small);
-  color: var(--text-primary);
-  user-select: none;
-}
-
-
-/* Yellow highlight for a section with unsaved changes (flags from SettingsView.vue). */
-.section.section-unsaved {
-  background: rgba(255, 200, 0, 0.08);
-  border-color: rgba(255, 200, 0, 0.4);
-}
-</style>
-
-<style scoped>
-/* light theme: generated overrides (simposter-v2 UI polish) */
-:root[data-theme='light'] .plex-only-tag { color: color-mix(in srgb, #e5a00d 55%, black); }
-:root[data-theme='light'] .plex-connection-hint a { color: color-mix(in srgb, var(--accent) 75%, black); }
-:root[data-theme='light'] .next-run strong { color: color-mix(in srgb, var(--accent) 75%, black); }
-:root[data-theme='light'] .labels-loading .spinner { color: color-mix(in srgb, var(--accent) 75%, black); }
-:root[data-theme='light'] .refresh-labels-btn svg { color: color-mix(in srgb, var(--accent) 75%, black); }
-:root[data-theme='light'] .library-labels-title { color: var(--text-primary); }
-:root[data-theme='light'] .library-type-badge.movie { color: color-mix(in srgb, #7b9bff 55%, black); }
-:root[data-theme='light'] .library-type-badge.show { color: color-mix(in srgb, #ffb74d 55%, black); }
+.note a { color: var(--accent); }
+.note { margin: 0 0 var(--space-3); font-size: var(--fs-small); color: var(--text-secondary); }
+.lib-list { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: 4px 0; }
+.lib-list .note { margin: 0; }
+.lib-kind { min-width: 72px; font-size: var(--fs-small); color: var(--text-tertiary); }
+.lib-chip { padding: 6px 14px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--text-secondary); cursor: pointer; font-size: var(--fs-small); }
+.lib-chip[aria-pressed='true'] { border-color: var(--accent); color: var(--text-primary); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.lib-dot { color: var(--warning); }
+.lib-detail { margin-bottom: var(--space-4); }
+.library-selection { width: 100%; }
+.library-checkboxes-horizontal { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
+.library-checkboxes-horizontal .checkbox-label { display: flex; align-items: center; gap: var(--space-2); }
+.lib-type { color: var(--text-tertiary); }
 </style>

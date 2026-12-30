@@ -1,0 +1,15 @@
+/* Shared by Collections and the Other art pages (scoped by their .lib-art root). */
+.lib-art { display: flex; flex-direction: column; gap: var(--space-4); }
+.lib-art .lib-toolbar-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.lib-art .lib-toolbar-row .search-input,
+.lib-art .lib-toolbar-row .toolbar-select {
+  height: 32px; padding: 0 var(--space-2); border-radius: var(--radius-sm); border: 1px solid var(--border);
+  background: var(--surface-soft); color: var(--text-primary); font: inherit; font-size: var(--fs-small); max-width: 100%;
+}
+.lib-art .lib-toolbar-row .search-input { width: 200px; }
+.lib-art .lib-toolbar-row .search-input::placeholder { color: var(--text-secondary); }
+.lib-art .lib-toolbar-row .prefer-group { display: flex; align-items: center; gap: 6px; }
+.lib-art .lib-toolbar-row .toolbar-label { font-size: var(--fs-meta); color: var(--text-secondary); white-space: nowrap; }
+.lib-art .lib-toolbar-row > .toolbar-end { margin-left: auto; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.lib-art .header-server-icon { width: 20px; height: 20px; margin-left: 8px; vertical-align: -3px; }
+@media (max-width: 640px) { .lib-art .lib-toolbar-row .search-input { width: 100%; } }

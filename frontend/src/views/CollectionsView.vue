@@ -7,7 +7,8 @@ import { getApiBase } from '@/services/apiBase'
 import { useSettingsStore } from '@/stores/settings'
 import { mediaServerLabel } from '@/services/mediaServerLabel'
 import { compareTitles } from '@/services/sortTitle'
-import PageHeader from '@/components/ui/PageHeader.vue'
+import LibraryHeader from '@/components/library/LibraryHeader.vue'
+import UiButton from '@/components/ui/UiButton.vue'
 
 type Collection = {
   key: string
@@ -122,18 +123,6 @@ const currentLibrary = computed(() => (route.query.library as string) || default
 // so every existing URL/caller is byte-identical to before this existed; only
 // a Jellyfin/Emby-only group's "Collections" submenu entry ever sets this.
 const currentServer = computed(() => (route.query.server as string) || 'plex-1')
-
-const libraryLabel = computed(() => {
-  const lib = movieLibraries.value.find((l) => (l.id || '').toString() === currentLibrary.value)
-  if (lib) return lib.displayName || lib.title || ''
-  // Not a Plex library mapping -- check libraryGroups for a Jellyfin/Emby-only
-  // group's own display name instead (mirrors notifications.py's identical
-  // fallback, backend/api/notifications.py's _get_library_name()).
-  const group = (settings.libraryGroups.value || []).find((g) =>
-    (g.members || []).some((m) => m.libraryId === currentLibrary.value)
-  )
-  return group?.name || ''
-})
 
 // "Show posters from" (Quirk #85/#121's own dropdown, now wired up for
 // Collections too) -- deliberately NOT useLibraryGroupPreference(), which
@@ -307,62 +296,56 @@ watch(defaultLibraryId, (val, oldVal) => {
 </script>
 
 <template>
-  <div class="view glass">
-    <PageHeader flush title="Collections" :subtitle="libraryLabel">
-      <template #actions>
-        <input aria-label="Search"
-          v-model="search"
-          class="search-input"
-          type="text"
-          placeholder="Search..."
-        />
-        <!-- Plain client-side display filter, shown once more than one server
-             is actually present in the fetched list -- independent of the
-             "Show from" merge-winner dropdown below, which only filters when
-             the group's own mergeItems setting is off (Quirk #121). -->
-        <select v-if="serverFilterOptions.length > 1" v-model="serverFilter" class="toolbar-select">
-          <option value="">All Servers</option>
-          <option v-for="opt in serverFilterOptions" :key="opt.id" :value="opt.id">{{ opt.label }}</option>
-        </select>
-        <select aria-label="Sort" v-model="sortBy" class="toolbar-select">
-          <option value="title_asc">Title (A–Z)</option>
-          <option value="title_desc">Title (Z–A)</option>
-        </select>
-        <!-- Only shown once this library is actually linked to another server via a
-             Library Group (Quirk #62/#64) -- same live "prefer" control Movies/TV
-             Shows already have (Quirk #85), now wired up for Collections too. -->
-        <div v-if="hasServerChoice" class="prefer-group">
-          <label class="toolbar-label">Show from:</label>
-          <select
-            :value="preferredServerId"
-            class="toolbar-select"
-            :disabled="serverChangeSaving"
-            @change="onPreferredServerChange(($event.target as HTMLSelectElement).value)"
-          >
-            <option v-for="opt in serverOptions" :key="opt.id" :value="opt.id">{{ opt.label }}</option>
-          </select>
-        </div>
-        <button
-          v-if="canMatchCollections"
-          class="refresh-btn"
-          title="Link collections with different names across servers, or split a wrong match"
-          @click="showMatching = true"
+  <div class="view lib-art">
+    <LibraryHeader title="Collections" :media-type="isTV ? 'tv' : 'movie'" :count="loading ? null : collections.length" noun="collections" noun-one="collection" no-servers />
+    <div class="lib-toolbar-row">
+      <input aria-label="Search"
+        v-model="search"
+        class="search-input"
+        type="text"
+        placeholder="Search collections"
+      />
+      <!-- Plain client-side display filter, shown once more than one server
+           is actually present in the fetched list -- independent of the
+           "Show from" merge-winner dropdown below, which only filters when
+           the group's own mergeItems setting is off (Quirk #121). -->
+      <select v-if="serverFilterOptions.length > 1" v-model="serverFilter" class="toolbar-select">
+        <option value="">All servers</option>
+        <option v-for="opt in serverFilterOptions" :key="opt.id" :value="opt.id">{{ opt.label }}</option>
+      </select>
+      <select aria-label="Sort" v-model="sortBy" class="toolbar-select">
+        <option value="title_asc">Title A to Z</option>
+        <option value="title_desc">Title Z to A</option>
+      </select>
+      <!-- Only shown once this library is actually linked to another server via a
+           Library Group (Quirk #62/#64) -- same live "prefer" control Movies/TV
+           Shows already have (Quirk #85), now wired up for Collections too. -->
+      <div v-if="hasServerChoice" class="prefer-group">
+        <label class="toolbar-label">Show from</label>
+        <select
+          :value="preferredServerId"
+          class="toolbar-select"
+          :disabled="serverChangeSaving"
+          @change="onPreferredServerChange(($event.target as HTMLSelectElement).value)"
         >
+          <option v-for="opt in serverOptions" :key="opt.id" :value="opt.id">{{ opt.label }}</option>
+        </select>
+      </div>
+      <div class="toolbar-end">
+        <UiButton v-if="canMatchCollections" size="sm" title="Link collections with different names across servers, or split a wrong match" @click="showMatching = true">
           Collection matching
-        </button>
-        <button @click="refreshCollections" class="refresh-btn" :disabled="loading">
-          {{ loading ? 'Refreshing...' : 'Refresh Cache' }}
-        </button>
-      </template>
-    </PageHeader>
+        </UiButton>
+        <UiButton size="sm" :busy="loading" title="Read the collections from the server again" @click="refreshCollections">Refresh</UiButton>
+      </div>
+    </div>
 
-    <div v-if="loading" class="state muted">Loading collections...</div>
+    <div v-if="loading" class="state muted">Loading collections…</div>
     <div v-else-if="error" class="state error">{{ error }}</div>
     <div v-else-if="collections.length === 0" class="state muted">No collections found in this library.</div>
     <div v-else-if="displayCollections.length === 0" class="state muted">No collections match your search/filter.</div>
     <MovieGrid
       v-else
-      heading="Collections"
+      hide-heading
       :items="displayCollections"
       @select="handleSelect"
       @refresh="handleRefreshPoster"
@@ -406,89 +389,9 @@ watch(defaultLibraryId, (val, oldVal) => {
   </div>
 </template>
 
+<style src="@/components/library/libraryPage.css"></style>
+
 <style scoped>
-.view {
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.prefer-group {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.toolbar-label {
-  font-size: var(--fs-meta);
-  color: var(--muted);
-  white-space: nowrap;
-}
-
-.search-input {
-  padding: 5px 10px;
-  font-size: var(--fs-small);
-  border-radius: 7px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.05);
-  color: #c9d1e0;
-  outline: none;
-  width: 160px;
-  transition: border-color 0.15s;
-}
-
-.search-input::placeholder {
-  color: rgba(255, 255, 255, 0.3);
-}
-
-.search-input:focus {
-  border-color: rgba(61, 214, 183, 0.4);
-}
-
-.toolbar-select {
-  padding: 5px 10px;
-  font-size: var(--fs-small);
-  border-radius: 7px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.05);
-  color: #c9d1e0;
-  cursor: pointer;
-  outline: none;
-  transition: border-color 0.15s;
-}
-
-.toolbar-select:hover {
-  border-color: rgba(61, 214, 183, 0.35);
-}
-
-.toolbar-select option {
-  background: #1a1d2e;
-  color: #c9d1e0;
-}
-
-.refresh-btn {
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 7px 14px;
-  background: rgba(61, 214, 183, 0.15);
-  color: #3dd6b7;
-  font-size: var(--fs-small);
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
-  margin: 0;
-}
-
-.refresh-btn:hover:not(:disabled) {
-  background: rgba(61, 214, 183, 0.25);
-  border-color: rgba(61, 214, 183, 0.5);
-}
-
-.refresh-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
 
 .label {
   font-size: var(--fs-meta);

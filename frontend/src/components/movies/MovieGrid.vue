@@ -28,6 +28,11 @@ const props = defineProps<{
   isTV?: boolean
   // All titles, when `items` is one page of them.
   total?: number
+  // The page's header already counts the titles.
+  hideHeading?: boolean
+  // Select mode: a click ticks the card instead of opening it.
+  selecting?: boolean
+  picked?: Set<string>
 }>()
 
 // A card's own `.key` is whichever server currently "wins" the merged-grid
@@ -66,12 +71,13 @@ const emit = defineEmits<{
   (e: 'select', movie: Entry): void
   (e: 'refresh', key: string): void
   (e: 'resend-done', key: string): void
+  (e: 'toggle', key: string, shift: boolean): void
 }>()
 </script>
 
 <template>
   <section class="grid-block">
-    <div class="heading-row">
+    <div v-if="!hideHeading" class="heading-row">
       <h2 v-if="heading">{{ heading }}</h2>
       <p class="count">{{ total ?? items.length }} items</p>
     </div>
@@ -97,7 +103,9 @@ const emit = defineEmits<{
         :posterModeReason="item.poster_mode_reason"
         :posterFollowing="item.poster_following"
         :posterModeWarning="item.poster_mode_warning"
-        @select="emit('select', item)"
+        :selecting="selecting"
+        :selected="picked?.has(item.key)"
+        @select="(e) => selecting ? emit('toggle', item.key, e.shiftKey) : emit('select', item)"
         @refresh="emit('refresh', item.key)"
         @resend-done="emit('resend-done', item.key)"
       />

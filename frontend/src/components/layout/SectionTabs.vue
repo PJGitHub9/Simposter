@@ -2,6 +2,7 @@
 // The bar above a page: tabs for Designs and System; for a library page also the
 // library switcher, the MediUX import link and the Library tools menu. Every page
 // keeps its own route, so old links still open.
+import { nextTick, onMounted, ref, watch } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import MoreMenu from '@/components/common/MoreMenu.vue'
 
@@ -14,11 +15,23 @@ export interface SectionBar {
   action?: { label: string; to: RouteLocationRaw; active: boolean }
   tools?: SectionTab[]
 }
-defineProps<SectionBar>()
+const props = defineProps<SectionBar>()
+
+// On a phone the rows scroll sideways: bring the open entry into view.
+const root = ref<HTMLElement | null>(null)
+async function showActive() {
+  await nextTick()
+  root.value?.querySelectorAll<HTMLElement>('nav').forEach(nav => {
+    const on = nav.querySelector<HTMLElement>('.active')
+    if (on) nav.scrollLeft += on.getBoundingClientRect().left - nav.getBoundingClientRect().left - (nav.clientWidth - on.offsetWidth) / 2
+  })
+}
+onMounted(showActive)
+watch(() => [props.tabs, props.subTabs, props.libraries].map(l => l?.find(t => t.active)?.key).join(), showActive)
 </script>
 
 <template>
-  <div class="section-bar">
+  <div ref="root" class="section-bar">
     <div v-if="libraries?.length || action || tools?.length" class="bar-top">
       <nav v-if="(libraries?.length || 0) > 1" class="libs" aria-label="Library">
         <router-link v-for="l in libraries" :key="l.key" :to="l.to" :class="['lib', { active: l.active }]" :aria-current="l.active ? 'true' : undefined">{{ l.label }}</router-link>
@@ -26,6 +39,7 @@ defineProps<SectionBar>()
       <div class="bar-actions">
         <router-link v-if="action" :to="action.to" :class="['bar-btn', { active: action.active }]" :aria-current="action.active ? 'page' : undefined">{{ action.label }}</router-link>
         <MoreMenu v-if="tools?.length" label="Library tools">
+          <router-link v-if="action" :to="action.to" class="more-item phone-only" :class="{ on: action.active }" role="menuitem">{{ action.label }}</router-link>
           <router-link v-for="t in tools" :key="t.key" :to="t.to" class="more-item" :class="{ on: t.active }" role="menuitem">
             {{ t.label }}<small v-if="t.hint">{{ t.hint }}</small>
           </router-link>
@@ -56,5 +70,13 @@ defineProps<SectionBar>()
 .lib:focus-visible, .tab:focus-visible, .bar-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .more-item { text-decoration: none; }
 .more-item.on { font-weight: 600; }
-@media (max-width: 640px) { .bar-actions { margin-left: 0; } }
+.phone-only { display: none; }
+@media (max-width: 640px) {
+  .bar-top { flex-wrap: nowrap; }
+  .bar-top .libs { flex: 1 1 auto; min-width: 0; }
+  .bar-actions { flex: none; }
+  /* The MediUX import is the first entry of Library tools here. */
+  .bar-actions:has(.phone-only) .bar-btn, .bar-actions > .bar-btn:not(:only-child) { display: none; }
+  .more-item.phone-only { display: block; }
+}
 </style>

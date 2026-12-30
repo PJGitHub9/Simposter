@@ -35,6 +35,8 @@ const props = defineProps<{
   posterFollowing?: { creator: string; overlays: boolean } | null
   // Set when the title dropped to Full because its rule stopped matching.
   posterModeWarning?: string | null
+  selecting?: boolean
+  selected?: boolean
 }>()
 
 const modeBadge = computed(() => (props.posterFollowing ? 'mediux' : modeIcon(props.posterMode)))
@@ -89,7 +91,7 @@ function serverIconSrc(type: string): string {
 const router = useRouter()
 
 const emit = defineEmits<{
-  (e: 'select'): void
+  (e: 'select', ev: MouseEvent | KeyboardEvent): void
   (e: 'refresh'): void
   (e: 'resend-done', ratingKey: string): void
 }>()
@@ -142,8 +144,11 @@ async function doResend(includeSeasons: boolean, targetServerIds: string[]) {
 </script>
 
 <template>
-  <article class="card glass" @click="emit('select')">
+  <article class="card glass" :class="{ selecting, selected }" tabindex="0"
+           :role="selecting ? 'checkbox' : 'button'" :aria-checked="selecting ? !!selected : undefined" :aria-label="title"
+           @click="emit('select', $event)" @keydown.enter.self="emit('select', $event)" @keydown.space.self.prevent="emit('select', $event)">
     <div v-flash="poster" class="thumb" :style="poster ? { backgroundImage: `url(${posterThumbUrl(poster)})` } : undefined">
+      <span v-if="selecting" class="tick" aria-hidden="true">{{ selected ? '✓' : '' }}</span>
       <button
         v-if="posterChanged"
         class="changed-badge"
@@ -601,4 +606,17 @@ async function doResend(includeSeasons: boolean, targetServerIds: string[]) {
 :root[data-theme='light'] .resend-feedback.done { color: color-mix(in srgb, #3dd6b7 55%, black); }
 :root[data-theme='light'] .resend-feedback.error { color: color-mix(in srgb, #ff6b6b 55%, black); }
 :root[data-theme='light'] .meta .title { color: var(--text-primary); }
+</style>
+
+<style scoped>
+.card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.card.selecting { user-select: none; }
+.card.selected { outline: 2px solid var(--accent); outline-offset: -1px; }
+.card.selecting .refresh-btn, .card.selecting .resend-btn, .card.selecting .changed-badge { display: none; }
+.tick {
+  position: absolute; top: 8px; left: 8px; z-index: 5; width: 24px; height: 24px; border-radius: var(--radius-sm);
+  display: flex; align-items: center; justify-content: center; font-weight: 700;
+  background: rgba(0, 0, 0, 0.6); border: 2px solid #fff; color: #fff;
+}
+.card.selected .tick { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); }
 </style>

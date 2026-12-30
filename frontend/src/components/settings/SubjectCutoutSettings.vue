@@ -77,14 +77,7 @@ onBeforeUnmount(() => { if (timer) clearTimeout(timer) })
 </script>
 
 <template>
-  <div class="section">
-    <h3>Title behind the subject</h3>
-    <p class="section-description">
-      An add-on that finds the main subject of the art (a person, a car) and draws it in front of the logo or text,
-      for presets with "Behind the subject" on. It isn't in the Docker image: installing puts ONNX Runtime and one model
-      in your config folder, so it stays through container updates. It needs pypi.org and github.com once.
-    </p>
-
+  <div class="sc">
     <template v-if="st">
       <div v-if="st.installed" class="sc-row">
         <span class="sc-ok">Installed</span>
@@ -98,10 +91,10 @@ onBeforeUnmount(() => { if (timer) clearTimeout(timer) })
       </select>
 
       <div class="sc-actions">
-        <button :disabled="installing || busy || (st.installed && st.model === model)" @click="install">
+        <button type="button" class="btn" :disabled="installing || busy || (st.installed && st.model === model)" @click="install">
           {{ st.installed ? (st.model === model ? 'Installed' : 'Switch model') : 'Install' }}
         </button>
-        <button v-if="st.installed || st.size_bytes" class="secondary" :disabled="installing || busy" @click="remove">Remove</button>
+        <button v-if="st.installed || st.size_bytes" type="button" class="btn" :disabled="installing || busy" @click="remove">Remove</button>
       </div>
 
       <div v-if="installing" class="sc-progress">
@@ -116,6 +109,7 @@ onBeforeUnmount(() => { if (timer) clearTimeout(timer) })
 </template>
 
 <style scoped>
+.sc { width: 100%; font-size: var(--fs-small); }
 .sc-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
 .sc-ok { color: var(--success, #3fb950); font-weight: 600; }
 .sc-warn { color: var(--warning, #d29922); margin: 8px 0; }

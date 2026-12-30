@@ -475,7 +475,7 @@ onUnmounted(() => {
 
 <template>
   <div class="overlay-refresh-view">
-    <PageHeader flush title="Overlay Refresh">
+    <PageHeader flush title="Overlay check">
       <template #subtitle>
         Finds posters<template v-if="showCards && showThumbs">, title cards and thumb art</template><template v-else-if="showCards"> and title cards</template><template v-else-if="showThumbs"> and thumb art</template> whose overlays are out of date (new resolution, ratings and so on) and makes them again from the same art.
       </template>

@@ -296,7 +296,7 @@ onBeforeUnmount(() => { unmounted = true; if (poll) clearTimeout(poll) })
 </template>
 
 <style scoped>
-.boxsets { display: flex; flex-direction: column; gap: 28px; max-width: 1240px; }
+.boxsets { display: flex; flex-direction: column; gap: var(--space-6); }
 .bx-find { display: flex; flex-direction: column; gap: 8px; max-width: 880px; }
 .bx-label { font-size: var(--fs-lead); color: var(--text-primary); font-weight: 600; }
 .bx-find-row { display: flex; gap: 8px; }

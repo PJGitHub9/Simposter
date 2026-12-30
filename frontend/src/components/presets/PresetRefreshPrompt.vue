@@ -72,7 +72,7 @@ async function refreshNow() {
 
         <div v-if="result" class="prp-body">
           <p v-if="result.started.length">
-            Refresh started for {{ result.started.join(', ') }}. Follow it on that library's Overlay Refresh page.
+            Refresh started for {{ result.started.join(', ') }}. Follow it under System, Tasks.
           </p>
           <p v-if="result.busy.length" class="warn">
             Already running, skipped: {{ result.busy.join(', ') }}. Run it again from Overlay Refresh once it finishes.

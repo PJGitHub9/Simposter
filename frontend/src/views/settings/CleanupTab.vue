@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, reactive, watch, onBeforeUnmount } from 'vue'
 import { getApiBase } from '@/services/apiBase'
-import { useSettingsStore } from '@/stores/settings'
+import { useSettingsStore, DEFAULT_CLEANUP_CATEGORIES } from '@/stores/settings'
 import { mediaServerLabel } from '@/services/mediaServerLabel'
 import { confirmDialog } from '@/composables/useConfirm'
 import { useNotification } from '@/composables/useNotification'
@@ -53,15 +53,18 @@ const CATEGORY_CATALOG = computed(() => [
   { id: 'history_thumbnails', label: 'Orphaned History thumbnails' },
 ])
 
-const props = defineProps<{
-  scheduleEnabled: boolean
-  scheduleCronExpression: string
-  scheduleCategories: string[]
-  scheduleHistoryDays: number
-  unsavedChanges: boolean
+// Every prop is optional: without the schedule props the component loads and
+// saves the cleanup schedule itself, so another page can use it as <CleanupTab />.
+const props = withDefaults(defineProps<{
+  scheduleEnabled?: boolean
+  scheduleCronExpression?: string
+  scheduleCategories?: string[]
+  scheduleHistoryDays?: number
+  unsavedChanges?: boolean
   // Per-section unsaved flags from SettingsView.vue (sectionsWithChanges)
   changed?: Record<string, boolean>
-}>()
+}>(), { scheduleEnabled: undefined, scheduleCronExpression: undefined, scheduleCategories: undefined,
+  scheduleHistoryDays: undefined, unsavedChanges: false, changed: undefined })
 
 const emit = defineEmits<{
   'update:scheduleEnabled': [value: boolean]
@@ -71,28 +74,70 @@ const emit = defineEmits<{
   save: []
 }>()
 
+const settingsStore = useSettingsStore()
+const standalone = props.scheduleEnabled === undefined
+type Schedule = { enabled: boolean; cron: string; categories: string[]; days: number }
+const own = ref<Schedule>({ enabled: false, cron: '0 3 * * 0', categories: [...DEFAULT_CLEANUP_CATEGORIES], days: 180 })
+const ownSaved = ref('')
+const ownError = ref('')
+function fromStore() {
+  const sc = settingsStore.scheduler.value
+  own.value = {
+    enabled: sc.cleanupEnabled ?? false,
+    cron: sc.cleanupCronExpression ?? '0 3 * * 0',
+    categories: [...(sc.cleanupCategories ?? DEFAULT_CLEANUP_CATEGORIES)],
+    days: sc.cleanupHistoryDays ?? 180,
+  }
+  ownSaved.value = JSON.stringify(own.value)
+}
+const dirty = computed(() => standalone ? !!ownSaved.value && JSON.stringify(own.value) !== ownSaved.value : props.unsavedChanges)
+
+const categories = computed(() => standalone ? own.value.categories : props.scheduleCategories || [])
 const localScheduleEnabled = computed({
-  get: () => props.scheduleEnabled,
-  set: (val) => emit('update:scheduleEnabled', val)
+  get: () => standalone ? own.value.enabled : !!props.scheduleEnabled,
+  set: (val) => { if (standalone) own.value.enabled = val; else emit('update:scheduleEnabled', val) }
 })
 const localScheduleCronExpression = computed({
-  get: () => props.scheduleCronExpression,
-  set: (val) => emit('update:scheduleCronExpression', val)
+  get: () => standalone ? own.value.cron : props.scheduleCronExpression || '',
+  set: (val) => { if (standalone) own.value.cron = val; else emit('update:scheduleCronExpression', val) }
 })
 const localScheduleHistoryDays = computed({
-  get: () => props.scheduleHistoryDays,
-  set: (val) => emit('update:scheduleHistoryDays', val)
+  get: () => standalone ? own.value.days : props.scheduleHistoryDays ?? 180,
+  set: (val) => { if (standalone) own.value.days = val; else emit('update:scheduleHistoryDays', val) }
 })
 
+async function saveSchedule() {
+  if (!standalone) { emit('save'); return }
+  ownError.value = ''
+  const next = { ...own.value }
+  if (!Number.isInteger(Number(next.days)) || Number(next.days) < 1) {
+    ownError.value = 'Not saved: cleanup history must be at least 1 day.'
+    return
+  }
+  // Start from what is saved now, so nothing else is overwritten.
+  await settingsStore.load()
+  if (settingsStore.error.value) { ownError.value = `Not saved: ${settingsStore.error.value}`; return }
+  settingsStore.scheduler.value = {
+    ...settingsStore.scheduler.value,
+    cleanupEnabled: next.enabled, cleanupCronExpression: next.cron,
+    cleanupCategories: next.categories, cleanupHistoryDays: next.days,
+  }
+  await settingsStore.save()
+  if (settingsStore.error.value) { ownError.value = `Not saved: ${settingsStore.error.value}`; return }
+  fromStore()
+  await loadScheduleStatus()
+}
+
 function isScheduleCategorySelected(id: string): boolean {
-  return props.scheduleCategories.includes(id)
+  return categories.value.includes(id)
 }
 
 function toggleScheduleCategory(id: string) {
-  const next = new Set(props.scheduleCategories)
+  const next = new Set(categories.value)
   if (next.has(id)) next.delete(id)
   else next.add(id)
-  emit('update:scheduleCategories', Array.from(next))
+  if (standalone) own.value.categories = Array.from(next)
+  else emit('update:scheduleCategories', Array.from(next))
 }
 
 function formatNextRun(iso: string): string {
@@ -301,6 +346,7 @@ async function loadScheduleStatus() {
 }
 
 loadScheduleStatus()
+if (standalone) void settingsStore.load().then(fromStore)
 
 // --- Media server maintenance ----------------------------------------------
 // One subsection per configured server, titled with its own name: Plex servers
@@ -319,7 +365,6 @@ type MaintTask = {
   last_run_status?: string | null
 }
 
-const settingsStore = useSettingsStore()
 
 const maintenanceServers = computed((): MaintServer[] => {
   const servers = settingsStore.mediaServers.value
@@ -628,6 +673,7 @@ async function runDbVacuum() {
 
     <div :class="['section', { 'section-unsaved': changed?.cleanupSchedule }]">
       <h3>Scheduled cleanup</h3>
+      <p class="section-description"><router-link to="/system/tasks">Schedules are in System &gt; Tasks</router-link></p>
       <p class="section-description">Runs the scan on a schedule and moves what it finds to the trash. It never empties the trash.</p>
 
       <label class="checkbox-label">
@@ -669,9 +715,10 @@ async function runDbVacuum() {
       </div>
 
       <div class="actions">
-        <button @click="emit('save')" class="primary" :disabled="!unsavedChanges">
-          {{ unsavedChanges ? 'Save Changes' : 'No Changes' }}
+        <button @click="saveSchedule" class="primary" :disabled="!dirty">
+          {{ dirty ? 'Save schedule' : 'No changes' }}
         </button>
+        <span v-if="ownError" role="alert">{{ ownError }}</span>
       </div>
     </div>
 
@@ -764,6 +811,7 @@ async function runDbVacuum() {
 </template>
 
 <style scoped>
+.section-description a { color: var(--accent); }
 .tab-content {
   padding: 20px;
   max-width: 1600px;

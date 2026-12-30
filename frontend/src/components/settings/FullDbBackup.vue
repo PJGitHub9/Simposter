@@ -149,9 +149,9 @@ async function restoreFile(e: Event) {
 
 <style scoped>
 /* Same look as the rest of Settings → Advanced (AdvancedTab.vue's scoped styles don't reach here). */
-h3 { margin-top: 0; margin-bottom: 16px; color: var(--text-secondary); font-size: var(--fs-title); }
-.section { background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 20px; }
-.section-description { color: var(--text-muted); font-size: var(--fs-body); margin-bottom: 20px; line-height: 1.5; }
+h3 { margin: 0 0 var(--space-1); color: var(--text-primary); font-size: var(--fs-lead); font-weight: 600; }
+.section { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: var(--space-5); margin-bottom: 20px; }
+.section-description { color: var(--text-secondary); font-size: var(--fs-small); margin: 0 0 var(--space-4); line-height: 1.5; }
 .preset-actions { display: flex; flex-direction: column; gap: 16px; }
 .preset-action-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px;
   background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border); border-radius: 8px; }

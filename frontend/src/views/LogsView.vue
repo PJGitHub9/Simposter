@@ -333,7 +333,7 @@ const clearLogs = async () => {
 
 <template>
   <div class="view">
-    <PageHeader title="Logs" />
+    <PageHeader title="Logs" subtitle="What Simposter did, day by day." flush />
 
     <!-- v1.9.110: the log file settings fold away below the logs. -->
     <details class="config-panel glass">
@@ -363,46 +363,33 @@ const clearLogs = async () => {
     </details>
 
     <div class="logs-panel glass">
-      <div class="header">
-        <div class="header-controls">
-          <div class="filter-group">
-            <div class="log-tabs">
-              <button
-                v-for="file in logFiles"
-                :key="file.name"
-                :class="['log-tab', { active: file.current ? !selectedDate : selectedDate && file.name.includes(selectedDate) }]"
-                @click="selectLog(file)"
-              >
-                {{ file.current ? 'Today' : file.name.replace(/\D/g, '') }}
-              </button>
-            </div>
-          </div>
-          <div class="filter-group">
-            <input aria-label="Search logs"
-              v-model="searchQuery"
-              type="text"
-              placeholder="Search logs..."
-              class="log-search"
-            />
-          </div>
-          <div class="filter-group">
-            <label class="filter-label">Category:</label>
-            <select v-model="categoryFilter" class="log-filter">
-              <option value="all">All</option>
-              <option v-for="cat in uniqueCategories" :key="cat" :value="cat">{{ cat }}</option>
-            </select>
-          </div>
-          <div class="filter-group">
-            <label class="filter-label">Level:</label>
-            <select v-model="logLevel" class="log-filter">
-              <option value="all">All</option>
-              <option value="problems">Warnings and errors</option>
-              <option value="debug">Debug</option>
-              <option value="info">Info</option>
-              <option value="warning">Warning</option>
-              <option value="error">Error</option>
-            </select>
-          </div>
+      <div class="toolbar">
+        <div class="log-tabs">
+          <button
+            v-for="file in logFiles"
+            :key="file.name"
+            :class="['log-tab', { active: file.current ? !selectedDate : selectedDate && file.name.includes(selectedDate) }]"
+            @click="selectLog(file)"
+          >
+            {{ file.current ? 'Today' : file.name.replace(/\D/g, '') }}
+          </button>
+        </div>
+        <div class="filters">
+          <input v-model="searchQuery" aria-label="Search logs" type="text" placeholder="Search logs" class="log-search" />
+          <select v-model="categoryFilter" class="log-filter" aria-label="Category">
+            <option value="all">All categories</option>
+            <option v-for="cat in uniqueCategories" :key="cat" :value="cat">{{ cat }}</option>
+          </select>
+          <select v-model="logLevel" class="log-filter" aria-label="Level">
+            <option value="all">All levels</option>
+            <option value="problems">Warnings and errors</option>
+            <option value="debug">Debug</option>
+            <option value="info">Info</option>
+            <option value="warning">Warning</option>
+            <option value="error">Error</option>
+          </select>
+        </div>
+        <div class="tools">
           <button :class="['auto-refresh-btn', { active: autoRefresh }]" @click="toggleAutoRefresh">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polyline points="23 4 23 10 17 10" />
@@ -455,7 +442,7 @@ const clearLogs = async () => {
             </div>
           </details>
           <button class="ghost danger" @click="clearLogs">
-            Clear Logs
+            Clear logs
           </button>
         </div>
       </div>
@@ -517,7 +504,6 @@ const clearLogs = async () => {
 
 <style scoped>
 .view {
-  padding: 16px;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -547,22 +533,23 @@ const clearLogs = async () => {
   background: rgba(255, 255, 255, 0.02);
 }
 
-.header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 16px;
-  gap: 16px;
+.toolbar { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; flex: 1 1 320px; min-width: 0; }
+.filters .log-search { flex: 1 1 160px; min-width: 0; }
+.filters .log-filter { min-width: 0; }
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
+.tools button, .tools summary { min-height: 34px; }
+@media (max-width: 640px) {
+  .logs-panel { padding: 12px; }
+  .filters { flex-basis: 100%; }
+  .filters .log-search { flex-basis: 100%; }
+  .filters .log-filter { flex: 1 1 0; }
+  .tools { margin-left: 0; }
+  /* The menus open across the toolbar, not off the screen. */
+  .download-menu { position: static; }
+  .download-pop { left: 0; right: 0; width: auto; }
 }
 
-.header-controls {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
 .config-panel { order: 2; }
 .config-panel > summary { list-style: none; cursor: pointer; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
 .config-panel > summary::-webkit-details-marker { display: none; }
@@ -570,29 +557,15 @@ const clearLogs = async () => {
 .config-panel[open] > summary::before { transform: rotate(90deg); }
 .config-panel > summary h3 { margin: 0 !important; }
 .config-panel > summary .config-subtitle { margin: 0; }
-.header-controls { flex: 1 1 400px; }
 .config-panel[open] > summary { margin-bottom: 12px; }
-
-.filter-group {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.filter-label {
-  font-size: var(--fs-small);
-  color: var(--muted);
-  font-weight: 500;
-}
 
 .log-search {
   padding: 7px 10px;
   border-radius: 8px;
   border: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.04);
-  color: #e6edff;
+  color: var(--text-primary);
   font-size: var(--fs-small);
-  min-width: 200px;
   transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
@@ -952,7 +925,7 @@ const clearLogs = async () => {
 }
 
 .log-text {
-  flex: 1;
+  flex: 1 1 0;
   font-size: var(--fs-meta);
   color: #d4dde8;
   line-height: 1.5;
@@ -971,6 +944,11 @@ const clearLogs = async () => {
 .log-line.debug .log-text {
   color: #c4c8d8;
   opacity: 0.9;
+}
+
+@media (max-width: 640px) {
+  .log-line { flex-wrap: wrap; gap: 6px; }
+  .log-line .log-text { flex-basis: 100%; }
 }
 
 .settings-panel {
@@ -1290,6 +1268,7 @@ const clearLogs = async () => {
 :root[data-theme='light'] .log-line.info .log-level-badge { color: color-mix(in srgb, #5b8dee 55%, black); }
 :root[data-theme='light'] .log-line.warning .log-level-badge { color: color-mix(in srgb, #fbbf24 55%, black); }
 :root[data-theme='light'] .log-line.error .log-level-badge { color: color-mix(in srgb, #ff6b6b 55%, black); }
+:root[data-theme='light'] .log-output { background: var(--surface); }
 :root[data-theme='light'] .log-text { color: var(--text-primary); }
 :root[data-theme='light'] .log-line.error .log-text { color: var(--text-secondary); }
 :root[data-theme='light'] .log-line.warning .log-text { color: var(--text-primary); }

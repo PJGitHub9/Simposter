@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch, type WritableComputedRef } from 'vue'
+import { computed, nextTick, ref, type WritableComputedRef } from 'vue'
+import SettingsCard from '@/components/settings/SettingsCard.vue'
+import SettingsRow from '@/components/settings/SettingsRow.vue'
 
 const props = defineProps<{
   movieSaveLocation: string
@@ -166,9 +168,6 @@ const applyPreset = (preset: SavePreset) => {
   localTvShowSaveLocation.value = preset.tv
 }
 
-// v2.2.0 release 3: the Advanced fold for custom naming starts open when it's in use.
-const customOpen = ref(isCustomActive.value)
-watch(isCustomActive, v => { if (v) customOpen.value = true })
 const unlockCustom = () => {
   customUnlocked.value = true
 }
@@ -314,80 +313,46 @@ function insertVar(key: FieldKey, token: string) {
 
 <template>
   <div class="tab-content">
-    <h2>Output</h2>
-
-    <!-- Image Quality -->
-    <div class="section" :class="{ 'unsaved-changes': imageQualityChanged }">
-      <h3>Image quality</h3>
-      <p class="section-description">
-        For Preview and Save to Disk. Posters are sent as lossless PNG when it fits, unless you pick JPEG below. Title cards have their own setting below.
-        <span
-          class="info-dot"
-          title="A send uses PNG when it's under the server's upload size limit, otherwise a high-quality JPEG. Resending an already-saved file (e.g. from Local Assets) reuses that file as it is, so a file saved at a lower quality here is resent at that quality."
-        >ⓘ</span>
-      </p>
-
-      <div class="quality-row">
-        <label class="inline-field">
-          <span class="label-text">Format</span>
-          <select v-model="localOutputFormat">
+    <SettingsCard title="Image quality" :unsaved="imageQualityChanged">
+      <SettingsRow label="Format" help="For Preview and Save to Disk. Posters are sent as lossless PNG when it fits, unless you pick JPEG below."
+        more="A send uses PNG when it's under the server's upload size limit, otherwise a high-quality JPEG. Resending an already-saved file (e.g. from Local Assets) reuses that file as it is, so a file saved at a lower quality here is resent at that quality.">
+        <template #default="{ id }">
+          <select :id="id" v-model="localOutputFormat">
             <option value="jpg">JPEG</option>
             <option value="png">PNG</option>
             <option value="webp">WebP</option>
           </select>
-        </label>
-
-        <label v-if="localOutputFormat === 'jpg'" class="inline-field grow">
-          <span class="label-text">Quality: {{ localJpgQuality }}%</span>
-          <input type="range" v-model.number="localJpgQuality" min="1" max="100" step="1" />
-        </label>
-        <label v-else-if="localOutputFormat === 'png'" class="inline-field grow">
-          <span class="label-text">Compression: {{ localPngCompression }} <span class="muted">(0 fast, 9 smallest)</span></span>
-          <input type="range" v-model.number="localPngCompression" min="0" max="9" step="1" />
-        </label>
-        <label v-else class="inline-field grow">
-          <span class="label-text">Quality: {{ localWebpQuality }}</span>
-          <input type="range" v-model.number="localWebpQuality" min="1" max="100" step="1" />
-        </label>
-      </div>
-
-      <h4 class="upload-heading">Poster uploads</h4>
-      <label class="checkbox-label jpeg-uploads">
-        <input type="checkbox" v-model="localJpegUploads" />
-        <span>Send posters to media servers as JPEG</span>
-      </label>
-      <span class="help-text checkbox-help">
-        Off: lossless PNG, as before. On: JPEG at the quality above (90 at the least), with full colour detail.
-        About 6 times smaller on your media server's disk and faster to send. Very sharp overlay text and thin
-        edges can show faint smudging up close.
-      </span>
-
-      <h4 class="upload-heading">Title card uploads</h4>
-      <div class="quality-row">
-        <label class="inline-field">
-          <span class="label-text">Format</span>
-          <select v-model="localTitleCardFormat">
+        </template>
+      </SettingsRow>
+      <SettingsRow v-if="localOutputFormat === 'jpg'" label="JPEG quality">
+        <template #default="{ id }"><input :id="id" v-model.number="localJpgQuality" type="range" min="1" max="100" step="1" /><output>{{ localJpgQuality }}%</output></template>
+      </SettingsRow>
+      <SettingsRow v-else-if="localOutputFormat === 'png'" label="PNG compression" help="0 fast, 9 smallest.">
+        <template #default="{ id }"><input :id="id" v-model.number="localPngCompression" type="range" min="0" max="9" step="1" /><output>{{ localPngCompression }}</output></template>
+      </SettingsRow>
+      <SettingsRow v-else label="WebP quality">
+        <template #default="{ id }"><input :id="id" v-model.number="localWebpQuality" type="range" min="1" max="100" step="1" /><output>{{ localWebpQuality }}</output></template>
+      </SettingsRow>
+      <SettingsRow label="Send posters to media servers as JPEG" help="Off: lossless PNG. On: JPEG at the quality above (90 at the least), with full colour detail."
+        more="About 6 times smaller on your media server's disk and faster to send. Very sharp overlay text and thin edges can show faint smudging up close.">
+        <template #default="{ id }"><input :id="id" v-model="localJpegUploads" type="checkbox" role="switch" /></template>
+      </SettingsRow>
+      <SettingsRow label="Title card upload format" help="Title cards are photo-like 16:9 pictures, so JPEG looks the same as PNG at a fraction of the size."
+        more="At 85 a 1920x1080 card is usually a sixth of the PNG's size or less. A card that's already a smaller JPEG (from MediUX or your server) goes as it is. TitleCardMaker uses about 70. PNG sends them lossless, like posters.">
+        <template #default="{ id }">
+          <select :id="id" v-model="localTitleCardFormat">
             <option value="jpeg">JPEG</option>
             <option value="png">PNG</option>
           </select>
-        </label>
-        <label v-if="localTitleCardFormat === 'jpeg'" class="inline-field grow">
-          <span class="label-text">Quality: {{ localTitleCardQuality }}</span>
-          <input type="range" v-model.number="localTitleCardQuality" min="50" max="100" step="1" />
-        </label>
-      </div>
-      <span class="help-text checkbox-help">
-        Title cards are photo-like 16:9 pictures, so JPEG looks the same as PNG at a fraction of the size.
-        At 85 a 1920x1080 card is usually a sixth of the PNG's size or less. A card that's already a smaller JPEG (from MediUX or
-        your server) goes as it is. TitleCardMaker uses about 70. PNG sends them lossless, like posters.
-      </span>
-    </div>
+        </template>
+      </SettingsRow>
+      <SettingsRow v-if="localTitleCardFormat === 'jpeg'" label="Title card JPEG quality">
+        <template #default="{ id }"><input :id="id" v-model.number="localTitleCardQuality" type="range" min="50" max="100" step="1" /><output>{{ localTitleCardQuality }}</output></template>
+      </SettingsRow>
+    </SettingsCard>
 
-    <!-- Saving -->
-    <div :class="['section', { 'section-unsaved': changed?.output }]">
-      <h3>Saving</h3>
-      <p class="section-description">How Save to Disk names its files. The examples update as you choose.</p>
-
+    <SettingsCard title="Saving to disk" :unsaved="changed?.output">
+      <SettingsRow label="File naming" group wide help="How Save to Disk names its files. The examples update as you choose. Paths are shown inside /config/output.">
       <div class="layout-grid">
         <button
           v-for="preset in PRESETS"
@@ -407,15 +372,8 @@ function insertVar(key: FieldKey, token: string) {
           </span>
         </button>
       </div>
-      <p class="help-text root-note">Paths are shown inside <code>/config/output</code>.</p>
-
-      <!-- v2.2.0 release 3: custom naming folds under Advanced. -->
-      <details class="fold adv-fold" :open="customOpen" @toggle="customOpen = ($event.target as HTMLDetailsElement).open">
-        <summary>
-          <span class="fold-name">Advanced: custom file names</span>
-          <span class="fold-what">{{ isCustomActive ? 'In use' : 'Write your own naming with variables like {title} and {year}' }}</span>
-        </summary>
-        <div class="fold-body">
+      </SettingsRow>
+      <SettingsRow label="Custom file names" group wide advanced :changed="isCustomActive" help="Write your own naming with variables like {title} and {year}.">
           <div class="layout-grid">
             <button
               type="button"
@@ -458,277 +416,26 @@ function insertVar(key: FieldKey, token: string) {
             </div>
           </div>
 
-        </div>
-      </details>
-
-      <label v-if="showTvStructureMode" class="inline-field structure-field">
-        <span class="label-text">Show and season posters</span>
-        <select v-model="localTvShowSaveMode">
-          <option value="flat">All in the library folder</option>
-          <option value="nested">In a folder per show</option>
-        </select>
-      </label>
-
-      <div class="options">
-        <label class="checkbox-label">
-          <input type="checkbox" v-model="localSaveToAssetFolderOnSend" />
-          <span>Also save a copy when sending to a media server</span>
-        </label>
-        <span class="help-text checkbox-help">
-          For tools like Kometa. Off: sent posters stay in Simposter's cache (still resendable).
-        </span>
-
-        <label class="checkbox-label">
-          <input type="checkbox" v-model="localSaveBatchInSubfolder" />
-          <span>Put each batch run in its own folder</span>
-        </label>
-        <span class="help-text checkbox-help">
-          e.g. <code>batch-2025-01-08-143022/Movies/…</code>
-        </span>
-      </div>
-    </div>
-
-    <div class="actions">
-      <button @click="emit('save')" class="primary" :disabled="!unsavedChanges">
-        {{ unsavedChanges ? 'Save Changes' : 'No Changes' }}
-      </button>
-    </div>
+      </SettingsRow>
+      <SettingsRow v-if="showTvStructureMode" label="Show and season posters">
+        <template #default="{ id }">
+          <select :id="id" v-model="localTvShowSaveMode">
+            <option value="flat">All in the library folder</option>
+            <option value="nested">In a folder per show</option>
+          </select>
+        </template>
+      </SettingsRow>
+      <SettingsRow label="Also save a copy when sending to a media server" help="For tools like Kometa. Off: sent posters stay in Simposter's cache (still resendable).">
+        <template #default="{ id }"><input :id="id" v-model="localSaveToAssetFolderOnSend" type="checkbox" role="switch" /></template>
+      </SettingsRow>
+      <SettingsRow label="Put each batch run in its own folder" help="e.g. batch-2025-01-08-143022/Movies/…">
+        <template #default="{ id }"><input :id="id" v-model="localSaveBatchInSubfolder" type="checkbox" role="switch" /></template>
+      </SettingsRow>
+    </SettingsCard>
   </div>
 </template>
 
 <style scoped>
-.adv-fold { margin-top: 12px; }
-.tab-content {
-  padding: 20px;
-  max-width: 1600px;
-}
-
-h2 {
-  margin-top: 0;
-  margin-bottom: 24px;
-  color: var(--text-primary);
-  font-size: var(--fs-page);
-}
-
-h3 {
-  margin-top: 0;
-  margin-bottom: 16px;
-  color: var(--text-secondary);
-  font-size: var(--fs-title);
-}
-
-.section {
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 20px;
-  margin-bottom: 20px;
-  transition: background-color 0.3s ease, border-color 0.3s ease;
-}
-
-.section.unsaved-changes {
-  background: rgba(255, 200, 0, 0.08);
-  border-color: rgba(255, 200, 0, 0.4);
-}
-
-.section-description {
-  color: var(--text-muted);
-  font-size: var(--fs-body);
-  margin-bottom: 20px;
-  line-height: 1.5;
-}
-
-
-label {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-bottom: 16px;
-}
-
-.label-text {
-  font-weight: 500;
-  color: var(--text-primary);
-  font-size: var(--fs-body);
-}
-
-.help-text {
-  font-size: var(--fs-meta);
-  color: var(--text-muted);
-  margin-top: -4px;
-}
-
-.help-text code {
-  background: rgba(255, 255, 255, 0.1);
-  padding: 2px 6px;
-  border-radius: 4px;
-  font-family: var(--font-mono);
-  font-size: var(--fs-caption);
-  color: var(--accent);
-}
-
-
-.checkbox-label {
-  flex-direction: row;
-  align-items: center;
-  gap: 10px;
-  cursor: pointer;
-  margin-bottom: 4px;
-}
-
-.checkbox-label input[type="checkbox"] {
-  width: auto;
-  cursor: pointer;
-}
-
-.checkbox-label span {
-  font-weight: 500;
-  color: var(--text-primary);
-}
-
-.upload-heading {
-  margin: 18px 0 6px;
-  font-size: 0.95rem;
-  font-weight: 600;
-}
-
-.checkbox-help {
-  margin-left: 30px;
-  margin-top: 0;
-}
-
-input[type="text"],
-select {
-  width: 100%;
-  padding: 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--text-primary);
-  font-size: var(--fs-body);
-}
-
-input[type="text"] {
-  font-family: var(--font-mono);
-}
-
-select {
-  cursor: pointer;
-}
-
-select option {
-  background: var(--bg-primary);
-  color: var(--text-primary);
-}
-
-input[type="range"] {
-  width: 100%;
-  max-width: 400px;
-  height: 6px;
-  background: rgba(255, 255, 255, 0.1);
-  border-radius: 3px;
-  outline: none;
-}
-
-input[type="range"]::-webkit-slider-thumb {
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: var(--accent);
-  cursor: pointer;
-}
-
-input[type="range"]::-moz-range-thumb {
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: var(--accent);
-  cursor: pointer;
-  border: none;
-}
-
-
-
-
-
-
-
-.actions {
-  display: flex;
-  gap: 12px;
-  padding-top: 20px;
-  border-top: 1px solid var(--border);
-}
-
-button {
-  padding: 10px 20px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--text-primary);
-  font-size: var(--fs-body);
-  cursor: pointer;
-  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
-}
-
-button:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: var(--accent);
-}
-
-button.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: white;
-}
-
-button.primary:hover:not(:disabled) {
-  opacity: 0.9;
-}
-
-button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-
-
-
-
-
-.muted {
-  color: var(--text-muted);
-  font-weight: 400;
-}
-
-.info-dot {
-  cursor: help;
-  color: var(--accent);
-  margin-left: 4px;
-}
-
-.quality-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 20px;
-  align-items: flex-end;
-}
-
-.inline-field {
-  margin-bottom: 0;
-  min-width: 160px;
-}
-
-.inline-field.grow {
-  flex: 1;
-  min-width: 220px;
-}
-
-.inline-field select {
-  width: auto;
-  min-width: 160px;
-}
-
 .layout-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -800,11 +507,6 @@ button:disabled {
   margin-top: 8px;
 }
 
-.structure-field {
-  margin-top: 12px;
-  max-width: 360px;
-}
-
 .custom-fields {
   display: flex;
   flex-direction: column;
@@ -836,30 +538,12 @@ button:disabled {
   color: var(--accent);
 }
 
-.options {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-top: 20px;
-  padding-top: 16px;
-  border-top: 1px solid var(--border);
-}
-
-.options .checkbox-help {
-  margin-bottom: 10px;
-}
-
-/* Yellow highlight for a section with unsaved changes (flags from SettingsView.vue). */
-.section.section-unsaved {
-  background: rgba(255, 200, 0, 0.08);
-  border-color: rgba(255, 200, 0, 0.4);
-}
+.layout-grid, .custom-fields { width: 100%; }
+.layout-card { cursor: pointer; }
 </style>
 
 <style scoped>
 /* light theme: generated overrides (simposter-v2 UI polish) */
-:root[data-theme='light'] .help-text code { color: color-mix(in srgb, var(--accent) 75%, black); }
-:root[data-theme='light'] .info-dot { color: color-mix(in srgb, var(--accent) 75%, black); }
 :root[data-theme='light'] .example-line code { color: color-mix(in srgb, var(--accent) 75%, black); }
 :root[data-theme='light'] .var-chip { color: color-mix(in srgb, var(--accent) 75%, black); }
 </style>

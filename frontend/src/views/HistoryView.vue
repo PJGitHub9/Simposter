@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { templateLabel } from '@/services/templateNames'
-import { ref, onMounted, computed, onUnmounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, onMounted, computed, onUnmounted, watch, type Ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { getApiBase } from '@/services/apiBase'
 import { useSettingsStore } from '@/stores/settings'
 import { mediaServerLabel } from '@/services/mediaServerLabel'
@@ -10,6 +10,7 @@ import { useHistoryDrift } from '@/composables/useHistoryDrift'
 import { useRetryQueue, type RetryQueueItem } from '@/composables/useRetryQueue'
 import DriftCopyCard from '@/components/history/DriftCopyCard.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
+import ActivityRuns from '@/components/home/ActivityRuns.vue'
 
 interface HistoryRecord {
   id: number
@@ -49,7 +50,7 @@ const openItem = (rating_key: string, library_id: string | null, media_type?: st
   const server = info?.serverId && info.serverId !== 'plex-1' ? info.serverId : undefined
   router.push({
     path: isTV ? '/tv-shows' : '/movies',
-    query: { library: library_id || undefined, server, edit: rating_key },
+    query: { library: library_id || undefined, server, title: rating_key },
   })
 }
 const records = ref<HistoryRecord[]>([])
@@ -81,8 +82,21 @@ const resolvePresetName = (templateId: string | null, presetId: string | null): 
   return presetMap.value[templateId]?.[presetId] ?? presetId
 }
 
-// Tab state
-const activeTab = ref<'history' | 'retry-queue' | 'drift'>('history')
+// Tab state: the address's ?tab= is the tab, so links, back and reload keep it.
+type Tab = 'history' | 'retry-queue' | 'drift' | 'runs'
+const TABS: Array<{ key: Tab; label: string }> = [
+  { key: 'history', label: 'History' },
+  { key: 'retry-queue', label: 'Failed sends' },
+  { key: 'drift', label: 'Changed on server' },
+  { key: 'runs', label: 'Runs' },
+]
+const route = useRoute()
+const activeTab = computed<Tab>({
+  get: () => TABS.find(t => t.key === route.query.tab)?.key || 'history',
+  set: (tab) => { if (route.query.tab !== tab) router.replace({ query: { ...route.query, tab } }) },
+})
+// The two composables only ever set their own tab.
+const narrowTab = activeTab as unknown as Ref<'history' | 'retry-queue' | 'drift'>
 
 // Posters changed outside Simposter (backend/poster_drift.py): composables/useHistoryDrift.ts
 const {
@@ -94,7 +108,6 @@ const {
   DRIFT_ACTIONS,
   driftHint,
   fetchDrift,
-  switchToDrift,
   setDriftAction,
   driftAsset,
   driftAssetWord,
@@ -121,7 +134,7 @@ const {
   driftServerName,
   driftCopyBusy,
   driftBulkRun,
-} = useHistoryDrift({ activeTab, apiBase, settings })
+} = useHistoryDrift({ activeTab: narrowTab, apiBase, settings })
 
 // Preview popup state (shared between history and retry queue)
 const previewRecord = ref<HistoryRecord | null>(null)
@@ -363,12 +376,11 @@ const {
   retryNextRun,
   getRetryReasonHelp,
   fetchRetryQueue,
-  switchToRetry,
   retryNow,
   dismissItem,
   getRetryReasonLabel,
   getRetryReasonClass,
-} = useRetryQueue({ activeTab, apiBase })
+} = useRetryQueue({ activeTab: narrowTab, apiBase })
 
 const formatDate = computed(() => (timestamp: string) => {
   try {
@@ -424,7 +436,7 @@ const getActionLabel = (record: HistoryRecord) => {
     case 'title_cards_sent':
       return titleCardsLabel(mediaServerLabel(record.server_id || 'plex-1', settings.mediaServers.value), record.detail)
     case 'saved_local':
-      return 'Saved Locally'
+      return 'Saved locally'
     case 'failed':
       return 'Failed'
     default:
@@ -733,34 +745,38 @@ onMounted(async () => {
     await settings.load()
   }
   fetchHistory()
-  // Opened from a grid "Changed" badge.
-  if (router.currentRoute.value.query.tab === 'drift') switchToDrift()
   fetchPresetNames()
   // Load retry count for badge indicator (non-blocking)
   fetchRetryQueue()
-  // Count for the Changed Outside Simposter tab badge
+  // Count for the Changed on server tab
   fetchDrift()
 })
+
+// A link or back/forward that changes the tab loads its list afresh.
+watch(activeTab, (tab) => {
+  hidePreview()
+  if (tab === 'retry-queue') fetchRetryQueue()
+  if (tab === 'drift') fetchDrift()
+})
+const selectTab = (tab: Tab) => { activeTab.value = tab }
+const tabCount = (tab: Tab) => tab === 'retry-queue' ? retryCount.value : tab === 'drift' ? driftItems.value.length : 0
 </script>
 
 <template>
   <div class="history-view">
-    <PageHeader title="History" subtitle="Every poster Simposter made or sent, by hand or automatically." />
+    <PageHeader title="Activity" subtitle="Everything Simposter made or sent, what failed and what changed since." />
 
-    <!-- Tab bar -->
-    <div class="tab-bar">
-      <button :class="['tab-btn', { active: activeTab === 'history' }]" @click="activeTab = 'history'">
-        History
+    <nav class="tab-bar" aria-label="Activity">
+      <button
+        v-for="t in TABS" :key="t.key" type="button"
+        :class="['tab-btn', { active: activeTab === t.key }]"
+        :aria-current="activeTab === t.key ? 'page' : undefined"
+        @click="selectTab(t.key)"
+      >
+        {{ t.label }}
+        <span v-if="tabCount(t.key) > 0" class="retry-count-badge">{{ tabCount(t.key) }}</span>
       </button>
-      <button :class="['tab-btn', { active: activeTab === 'retry-queue' }]" @click="switchToRetry">
-        Retry Queue
-        <span v-if="retryCount > 0" class="retry-count-badge">{{ retryCount }}</span>
-      </button>
-      <button :class="['tab-btn', { active: activeTab === 'drift' }]" @click="switchToDrift">
-        Changed Outside Simposter
-        <span v-if="driftItems.length > 0" class="retry-count-badge">{{ driftItems.length }}</span>
-      </button>
-    </div>
+    </nav>
 
     <!-- History tab -->
     <template v-if="activeTab === 'history'">
@@ -783,7 +799,7 @@ onMounted(async () => {
         <label>
           <span>Library</span>
           <select v-model="selectedLibrary" @change="fetchHistory">
-            <option value="all">All Libraries</option>
+            <option value="all">All libraries</option>
             <option v-for="lib in libraries" :key="lib.value" :value="lib.value">
               {{ lib.label }}
             </option>
@@ -803,16 +819,16 @@ onMounted(async () => {
         <label>
           <span>Action</span>
           <select v-model="selectedAction" @change="fetchHistory">
-            <option value="all">All Actions</option>
+            <option value="all">All actions</option>
             <option v-if="settings.plexActive.value" value="sent_to_plex">Sent to Plex</option>
             <option v-if="settings.plexActive.value" value="resent_to_plex">Resent to Plex</option>
-            <option value="sent_to_media_server">{{ settings.plexActive.value ? 'Synced to Linked Server' : 'Sent to Server' }}</option>
-            <option value="resent_to_media_server">{{ settings.plexActive.value ? 'Resent to Linked Server' : 'Resent to Server' }}</option>
-            <option value="overlay_refresh">Overlay Refreshed</option>
-            <option value="overlay_removed">Overlays Removed</option>
-            <option value="overlay_only_sent">Overlays Applied</option>
+            <option value="sent_to_media_server">{{ settings.plexActive.value ? 'Synced to linked server' : 'Sent to server' }}</option>
+            <option value="resent_to_media_server">{{ settings.plexActive.value ? 'Resent to linked server' : 'Resent to server' }}</option>
+            <option value="overlay_refresh">Overlay refreshed</option>
+            <option value="overlay_removed">Overlays removed</option>
+            <option value="overlay_only_sent">Overlays applied</option>
             <option value="title_cards_sent">Title cards</option>
-            <option value="saved_local">Saved Locally</option>
+            <option value="saved_local">Saved locally</option>
             <option value="failed">Failed</option>
           </select>
         </label>
@@ -820,7 +836,7 @@ onMounted(async () => {
         <label>
           <span>Source</span>
           <select v-model="selectedSource" @change="fetchHistory">
-            <option value="all">All Sources</option>
+            <option value="all">All sources</option>
             <option value="manual">Manual</option>
             <option value="batch">Batch</option>
             <option value="webhook">Webhook</option>
@@ -833,13 +849,13 @@ onMounted(async () => {
         <label v-if="serverFilterOptions.length > 1">
           <span>Server</span>
           <select v-model="selectedServer">
-            <option value="all">All Servers</option>
+            <option value="all">All servers</option>
             <option v-for="opt in serverFilterOptions" :key="opt.id" :value="opt.id">{{ opt.label }}</option>
           </select>
         </label>
 
         <button @click="clearFilters" class="btn-clear">
-          Clear Filters
+          Clear filters
         </button>
 
         <button @click="fetchHistory" class="btn-refresh" :disabled="loading">
@@ -858,7 +874,7 @@ onMounted(async () => {
 
     <div v-else-if="filteredRecords.length === 0" class="empty-state">
       <p>No poster generation history found.</p>
-      <p class="hint">Start generating posters to see them here!</p>
+      <p class="hint">Posters you make or send show up here.</p>
     </div>
 
     <div v-else class="history-table-container">
@@ -945,17 +961,17 @@ onMounted(async () => {
 
     </template><!-- end history tab -->
 
-    <!-- Retry Queue tab -->
+    <!-- Failed sends tab -->
     <template v-if="activeTab === 'retry-queue'">
       <div class="retry-queue-header">
         <div class="retry-queue-info">
           <span v-if="retryCount > 0" class="retry-pending-count">
-            {{ retryCount }} item{{ retryCount !== 1 ? 's' : '' }} pending retry
+            {{ retryCount }} item{{ retryCount !== 1 ? 's' : '' }} waiting for a retry
           </span>
-          <span v-else class="retry-pending-count retry-none">No items pending retry</span>
+          <span v-else class="retry-pending-count retry-none">Nothing waiting for a retry</span>
           <span class="retry-info-hint">
             <template v-if="retryNextRun">Next automatic check: {{ formatDate(retryNextRun) }}. Each item is redone with its own preset when the missing artwork appears.</template>
-            <template v-else>Automatic retrying is off (Settings → Automation). Use Retry Now to try an item.</template>
+            <template v-else>Automatic retrying is off (Settings → Automation). Use Retry now to try an item.</template>
           </span>
         </div>
         <button @click="fetchRetryQueue" class="btn-refresh" :disabled="retryLoading">
@@ -964,19 +980,19 @@ onMounted(async () => {
       </div>
 
       <div v-if="retryLoading && retryItems.length === 0" class="loading">
-        Loading retry queue...
+        Loading failed sends…
       </div>
 
       <div v-else-if="retryItems.length === 0" class="empty-state">
-        <p>No items in the retry queue.</p>
+        <p>No failed sends waiting.</p>
         <p class="hint">When auto-generate or webhooks create a poster using a fallback (no logo or no textless poster found), the item is queued here for automatic retry.</p>
       </div>
 
       <div v-else class="history-table-container">
         <div class="results-count">
-          {{ retryItems.length }} item{{ retryItems.length !== 1 ? 's' : '' }} in queue
+          {{ retryItems.length }} item{{ retryItems.length !== 1 ? 's' : '' }} waiting
         </div>
-        <table class="history-table">
+        <table class="history-table retry-table">
           <thead>
             <tr>
               <th class="preview-th">Preview</th>
@@ -985,8 +1001,8 @@ onMounted(async () => {
               <th>Library</th>
               <th>Reason</th>
               <th>Attempts</th>
-              <th>Last Tried</th>
-              <th>Template / Preset</th>
+              <th>Last tried</th>
+              <th>Template / preset</th>
               <th>Status</th>
               <th>Actions</th>
             </tr>
@@ -1036,7 +1052,7 @@ onMounted(async () => {
                   :disabled="retryActionInProgress === item.rating_key"
                   @click="retryNow(item.rating_key)"
                 >
-                  {{ retryActionInProgress === item.rating_key ? '...' : 'Retry Now' }}
+                  {{ retryActionInProgress === item.rating_key ? '...' : 'Retry now' }}
                 </button>
                 <button
                   class="btn-dismiss"
@@ -1057,7 +1073,7 @@ onMounted(async () => {
       <div class="retry-queue-header">
         <div class="retry-queue-info">
           <span class="retry-pending-count" :class="{ 'retry-none': driftItems.length === 0 }">
-            {{ driftItems.length ? `${driftItems.length} item${driftItems.length !== 1 ? 's' : ''} changed outside Simposter` : 'Nothing changed outside Simposter' }}
+            {{ driftItems.length ? `${driftItems.length} item${driftItems.length !== 1 ? 's' : ''} changed on the server` : 'Nothing changed on the server' }}
           </span>
           <span class="retry-info-hint">
             Simposter notices when art it sent was changed on the server since, for example by Kometa or by hand. {{ driftTracked }} tracked.
@@ -1105,7 +1121,7 @@ onMounted(async () => {
 
       <div v-if="driftLoading && driftItems.length === 0" class="loading">Loading...</div>
       <div v-else-if="driftItems.length === 0" class="empty-state">
-        <p>Nothing changed outside Simposter.</p>
+        <p>Nothing changed on the server.</p>
         <p class="hint">Only art Simposter sent is tracked, and it's checked when a scan sees the server's copy change.</p>
       </div>
       <template v-else>
@@ -1164,6 +1180,8 @@ onMounted(async () => {
       </details>
       </template>
     </template>
+
+    <ActivityRuns v-if="activeTab === 'runs'" />
 
     <!-- Preview Popup -->
     <Teleport to="body">
@@ -1228,9 +1246,7 @@ onMounted(async () => {
 
 <style scoped>
 .history-view {
-  padding: 24px;
-  max-width: 1600px;
-  margin: 0 auto;
+  min-width: 0;
 }
 
 .filters {
@@ -1351,6 +1367,7 @@ onMounted(async () => {
 }
 
 .results-count {
+  padding: var(--space-2) var(--space-3) 0;
   margin-bottom: 12px;
   font-size: var(--fs-small);
   color: var(--text-secondary);
@@ -1681,7 +1698,7 @@ onMounted(async () => {
 
 /* Tab bar */
 .tab-bar {
-  margin-bottom: 20px;
+  margin-bottom: var(--space-4);
   display: inline-flex;
   gap: 2px;
   padding: 3px;
@@ -1709,6 +1726,11 @@ onMounted(async () => {
 
 .tab-btn:hover {
   color: var(--text-primary);
+}
+
+.tab-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 .tab-btn.active {
@@ -1817,10 +1839,20 @@ onMounted(async () => {
 }
 
 .actions-cell {
-  display: flex;
-  gap: 6px;
   white-space: nowrap;
 }
+.actions-cell button {
+  display: block;
+  width: 100%;
+}
+.actions-cell button + button {
+  margin-top: 6px;
+}
+.history-table.retry-table th,
+.history-table.retry-table td {
+  padding: 10px 8px;
+}
+.retry-table .date-cell { white-space: normal; }
 
 .btn-retry-now {
   padding: 5px 12px;
@@ -1868,6 +1900,7 @@ onMounted(async () => {
 }
 
 .retry-reason-help {
+  min-width: 200px;
   margin-top: 4px;
   font-size: var(--fs-meta);
   color: var(--text-secondary, #9aa);
@@ -1905,10 +1938,6 @@ onMounted(async () => {
 
 /* Mobile Responsive Styles */
 @media (max-width: 1024px) {
-  .history-view {
-    padding: 16px;
-  }
-
   .filter-group {
     gap: 12px;
   }
@@ -1934,10 +1963,6 @@ onMounted(async () => {
 }
 
 @media (max-width: 768px) {
-  .history-view {
-    padding: 12px;
-  }
-
   .filters {
     padding: 12px;
     margin-bottom: 16px;
@@ -1996,10 +2021,6 @@ onMounted(async () => {
 }
 
 @media (max-width: 480px) {
-  .history-view {
-    padding: 8px;
-  }
-
   .filters {
     padding: 10px;
   }
@@ -2170,6 +2191,8 @@ onMounted(async () => {
   color: var(--text-muted, #888);
 }
 
+@media (pointer: coarse) { .tab-btn { min-height: 40px; } }
+
 /* v1.9.110: the History table fits the page. */
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .history-main-table td { vertical-align: middle; }
@@ -2218,8 +2241,9 @@ onMounted(async () => {
   .history-main-table .action-cell { flex-basis: 100%; }
   .history-main-table .action-cell .cell-sub { max-width: 100%; }
   .history-main-table .preset-cell .cell-sub { display: none; }
-  .tab-bar { overflow-x: auto; flex-wrap: nowrap; }
-  .tab-bar > * { flex: none; }
+  .tab-bar { display: flex; flex-wrap: wrap; }
+  .tab-bar > * { flex: 1 1 auto; }
+  .retry-queue-header { flex-wrap: wrap; }
 }
 </style>
 

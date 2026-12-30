@@ -1,19 +1,23 @@
 <script setup lang="ts">
 import { useBottomBar } from '@/composables/useBottomBar'
-import { extraArtFor } from '@/services/thumbTargets'
-// Title window (Simposter v2 Phases 2 and 4): every piece of a movie's or TV show's artwork in
-// one place. Each piece shows what's on the server now, whether it follows a
-// MediUX set, and a tick box; the ticked pieces can be imported from a MediUX
-// set or stop following. The existing editors open from here unchanged: the
-// poster editor full screen, the others as their usual modals. For a TV show
-// the poster editor is the app's own TvShowEditorPane (Quirk #13: its season
-// state is fragile), so "Edit" on the poster asks the page to open it as before
-// (`edit-poster`) instead of mounting a second copy here.
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { extraArtFor, thumbSlot } from '@/services/thumbTargets'
+// Title page (Simposter v2.3): everything about one movie or TV show, shown in
+// place of the list it was opened from: the poster and its plan, the other
+// artwork per server, title cards and MediUX import. The existing editors open
+// from here unchanged: the poster editor full screen, the others as their usual
+// modals. For a TV show the poster editor is the app's own TvShowEditorPane
+// (Quirk #13: its season state is fragile), so "Edit" on the poster asks the
+// page to open it as before (`edit-poster`) instead of mounting a second copy.
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import EditorPane from '../editor/EditorPane.vue'
 import OverlayPresetSelect from './OverlayPresetSelect.vue'
 import TitleCards from './TitleCards.vue'
+import TitlePoster from './TitlePoster.vue'
+import { usePosterPlan } from './usePosterPlan'
+import { getTitleFacts, type CopyFacts } from './titleFacts'
+import PageHeader from '@/components/ui/PageHeader.vue'
+import UiButton from '@/components/ui/UiButton.vue'
 import { findBoxsets, type CollectionFind } from '@/services/boxsets'
 import LogoEditorModal from '../LogoEditorModal.vue'
 import BackdropEditorModal from '../BackdropEditorModal.vue'
@@ -33,7 +37,7 @@ import {
   getMediuxSets, getTitleCollection, getTitleInfo, PIECE_LABELS, pieceTag,
   type MediuxSetSummary, type PosterPreset, type TitleCollection, type TitleCopy, type TitleInfo,
 } from '@/services/titleWindow'
-import { confirmDialog } from '@/composables/useConfirm'
+import { confirmDialog, dialogQueue } from '@/composables/useConfirm'
 
 type WindowMovie = MovieInput & {
   logo_url?: string | null
@@ -134,7 +138,7 @@ async function followAgain(piece: FollowPiece, r: FollowRow) {
   const shown = title.value
   const ok = await confirmDialog({
     title: `Follow ${who}'s ${what}${r.season_index >= 0 ? ' poster' : ''} again?`,
-    message: "It's sent from the set now and replaces the one on your servers.",
+    message: `It's sent from the set now and replaces the one on ${serverNames.value || 'your servers'}.`,
     confirmLabel: 'Follow again',
     danger: true,
   })
@@ -306,6 +310,7 @@ const chosenBoxset = computed(() => (chosenSet.value ? setBoxset.value.get(Strin
 async function reload() {
   await loadInfo()
   await loadImages()
+  await loadFacts()
 }
 
 // --- Set gallery: filter and order (v1.9.12) ----------------------------
@@ -515,6 +520,21 @@ const overlayNote = computed(() =>
 
 async function doImport(withOverlays: boolean) {
   if (!title.value || !chosen.value || !canImport.value || busy.value) return
+  // Anything sent now is confirmed first; waiting for a piece sends nothing yet.
+  const sending = [...importPieces.value.map(p => PIECE_LABELS[p].toLowerCase()),
+    ...(cardsToSend.value ? [`${cardsToSend.value} title card${cardsToSend.value === 1 ? '' : 's'}`] : [])]
+  if (sending.length) {
+    const key = props.movie.key
+    const set = chosen.value.set_id
+    const ov = !importPieces.value.includes('poster') || isCollection.value ? ''
+      : withOverlays && chosenOverlay.value ? ` The poster gets overlays from ${chosenOverlay.value.preset_name}.` : ' The poster goes without overlays.'
+    const ok = await confirmDialog({
+      title: `Send ${chosen.value.creator || 'this creator'}'s artwork to ${serverNames.value || 'your servers'}?`,
+      message: `Sends and follows: ${sending.join(', ')}.${ov}`,
+      confirmLabel: 'Import',
+    })
+    if (!ok || busy.value || props.movie.key !== key || chosenSet.value !== set || !chosen.value) return
+  }
   busy.value = true
   say('')
   try {
@@ -643,34 +663,222 @@ async function closeEditor() {
   changedSomething.value = true
   // A send from the editor may have stopped following a piece.
   await reload()
+  await posterPlan.reload()
 }
+
+// ── Poster plan and server facts ─────────────────────────────────────────
+const isCollection = computed(() => props.movie.mediaType === 'collection')
+const posterPlan = usePosterPlan(() => props.movie, {
+  servers: () => serverNames.value,
+  say: (text, isError) => say(text, isError),
+  changed: () => { changedSomething.value = true; void loadFacts(); void loadInfo(); void loadImages() },
+})
+
+const allCopies = computed(() => copies.value.length
+  ? copies.value.map(c => ({ server_id: c.server_id, rating_key: c.rating_key }))
+  : [{ server_id: ownServer.value, rating_key: props.movie.key },
+      ...(props.movie.other_servers || []).map(o => ({ server_id: o.server_id, rating_key: o.rating_key }))])
+const facts = ref<CopyFacts[]>([])
+async function loadFacts() {
+  const key = props.movie.key
+  try {
+    const out = await getTitleFacts(allCopies.value)
+    if (props.movie.key === key) facts.value = out
+  } catch { facts.value = [] }
+}
+
+// "Re-check now": a check-only Overlay Refresh of this title's posters.
+const checking = ref(false)
+const canRecheck = computed(() => posterPlan.applicable && facts.value.some(f => f.refreshable))
+let gone = false
+async function recheck() {
+  if (checking.value) return
+  const group = posterPlan.groupId
+  const keys = facts.value.filter(f => f.refreshable).map(f => `${f.server_id}:${f.rating_key}:-1`)
+  checking.value = true
+  say('Checking the overlays. Nothing is sent.')
+  try {
+    const res = await fetch(`${apiBase}/api/overlay-refresh/run`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ group_id: group, apply: false, keys }),
+    })
+    if (res.status === 409) throw new Error('a check is already running for this library')
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || res.statusText)
+    let status: any = { state: 'running' }
+    for (let i = 0; i < 120 && status.state === 'running' && !gone; i++) {
+      await new Promise(r => window.setTimeout(r, 1000))
+      status = await (await fetch(`${apiBase}/api/overlay-refresh/status?group_id=${encodeURIComponent(group)}`)).json()
+    }
+    if (status.state === 'running') { say('Still checking. See the overlay check page of this library.'); return }
+    if (status.state === 'error') throw new Error(status.error || 'the check failed')
+    const found = ((status.items || []) as { key: string; server_id: string; status: string; reason?: string }[])
+      .filter(x => keys.includes(x.key))
+    say(found.length
+      ? `Checked: ${found.map(x => `${mediaServerLabel(x.server_id, settings.mediaServers.value)}: ${x.status === 'changed' ? 'the overlays would look different' : x.status}${x.reason ? ` (${x.reason})` : ''}`).join('; ')}. Nothing was sent.`
+      : 'Checked: the overlays are up to date. Nothing was sent.')
+    await loadFacts()
+    await posterPlan.reload()
+  } catch (e) {
+    say(`Couldn't check: ${(e as Error).message}`, true)
+  } finally {
+    checking.value = false
+  }
+}
+
+const posterTab = ref<InstanceType<typeof TitlePoster> | null>(null)
+const canPreviewSend = computed(() => !!posterTab.value?.canPreview && !posterPlan.pausedText)
+async function previewAndSend() {
+  if (!canPreviewSend.value) { await posterPlan.apply(); return }
+  tab.value = 'poster'
+  if (!(await posterTab.value?.showAfter())) return
+  if (posterPlan.missingOverlays) await posterPlan.checkAction('fix-overlays')
+  else await posterPlan.apply()
+}
+
+// ── Tabs ─────────────────────────────────────────────────────────────────
+type Tab = 'poster' | 'backdrop' | 'logo' | 'thumb' | 'square_art' | 'cards' | 'mediux'
+const tab = ref<Tab>('poster')
+const tabs = computed(() => {
+  const art = (p: FollowPiece) => shownPieces.value.includes(p) && canTake(p)
+  const out: { id: Tab; label: string }[] = [{ id: 'poster', label: 'Poster' }]
+  out.push({ id: 'backdrop', label: 'Backdrop' }, { id: 'logo', label: 'Logo' })
+  if (art('thumb')) out.push({ id: 'thumb', label: 'Thumb art' })
+  if (art('square_art')) out.push({ id: 'square_art', label: 'Square art' })
+  if (isTv.value && title.value?.tmdb_id) out.push({ id: 'cards', label: 'Title cards' })
+  if (title.value?.tmdb_id) out.push({ id: 'mediux', label: 'MediUX import' })
+  return out
+})
+watch(tabs, t => { if (!t.some(x => x.id === tab.value)) tab.value = 'poster' })
+function onTabKey(e: KeyboardEvent) {
+  const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+  if (!step) return
+  e.preventDefault()
+  const list = tabs.value
+  const i = (list.findIndex(t => t.id === tab.value) + step + list.length) % list.length
+  tab.value = list[i]!.id
+  void nextTick(() => document.getElementById(`tp-tab-${tab.value}`)?.focus())
+}
+
+// Backdrop, logo, thumb art and square art: what each server copy has cached.
+const artPiece = computed<FollowPiece | null>(() =>
+  (['backdrop', 'logo', 'thumb', 'square_art'] as Tab[]).includes(tab.value) ? tab.value as FollowPiece : null)
+const brokenArt = ref<Set<string>>(new Set())
+const artCopies = computed(() => {
+  const piece = artPiece.value
+  if (!piece) return []
+  const takes = info.value?.can_take[piece]
+  return allCopies.value.filter(c => !takes || takes.includes(c.server_id)).map(c => {
+    const rk = encodeURIComponent(c.rating_key)
+    const asBackdrop = piece === 'thumb' && thumbSlot(c.server_id, settings.mediaServers.value) === 'backdrop'
+    const path = piece === 'logo' ? `logo/${rk}?` : piece === 'square_art' ? `square-art/${rk}?thumb=1&${tvQ.value}`
+      : piece === 'thumb' && !asBackdrop ? `thumb-art/${rk}?thumb=1&` : `backdrop/${rk}?thumb=1&${tvQ.value}`
+    return {
+      server: mediaServerLabel(c.server_id, settings.mediaServers.value),
+      id: `${piece}:${c.server_id}:${c.rating_key}:${stamp}`,
+      src: `${apiBase}/api/${path}v=${stamp}`,
+      note: asBackdrop ? 'Shows the backdrop as thumb art' : '',
+    }
+  })
+})
+function onBrokenArt(id: string) {
+  brokenArt.value = new Set(brokenArt.value).add(id)
+}
+
+async function stopPiece(piece: FollowPiece) {
+  if (!title.value || busy.value) return
+  busy.value = true
+  say('')
+  try {
+    await stopFollowing(title.value, piece, piece === 'poster' ? -1 : null)
+    say(`Stopped following the ${PIECE_LABELS[piece].toLowerCase()}.`)
+    await loadInfo()
+    await posterPlan.reload()
+  } catch (e) {
+    say(`Couldn't stop following: ${(e as Error).message}`, true)
+  } finally {
+    busy.value = false
+  }
+}
+
+// ── The page itself ──────────────────────────────────────────────────────
+// It takes the content area over from the list, which stays mounted (hidden),
+// so its filters, page and scroll position are as they were on the way back.
+const route = useRoute()
+const host = document.querySelector('.main-pane') ? '.main-pane' : 'body'
+const listName = computed(() => (isTv.value ? 'TV shows' : 'Movies'))
+// The library group's name, else the list it came from.
+const libraryName = computed(() => (settings.libraryGroups.value || []).find(g => (g.members || [])
+  .some(m => m.serverId === ownServer.value && String(m.libraryId) === String(props.movie.library_id)))?.name || listName.value)
+const pageId = `tp-${Date.now()}`
+const openedAt = route.fullPath
+let listScroll = 0
 
 // "Part of boxset ...": opens that boxset on this library's Boxsets page.
 function openBoxset(id: string) {
-  close()
+  finish()
   router.push({
     name: isTv.value ? 'tv-boxsets' : 'boxsets',
     query: { library: String(props.movie.library_id ?? ''), ...(props.movie.server_id && props.movie.server_id !== 'plex-1' ? { server: props.movie.server_id } : {}), open: id },
   })
 }
 
-function close() {
+function finish() {
   if (changedSomething.value) emit('changed')
   emit('close')
 }
+// Our own history entry (below) makes the browser's Back close the page.
+function close() {
+  if (window.history.state?.titlePage === pageId) window.history.back()
+  else finish()
+}
+function pushEntry() {
+  const state = window.history.state || {}
+  window.history.pushState({ ...state, position: (state.position ?? 0) + 1, titlePage: pageId }, '', window.location.href)
+}
+function onPop() {
+  if (window.history.state?.titlePage === pageId) return
+  // Back while an editor is open closes the editor, not the page.
+  if (editing.value) { pushEntry(); void closeEditor() }
+  // A title card designer or a dialog is open: stay, so its work isn't lost.
+  else if (document.querySelector('[aria-modal="true"], .tad-overlay') || dialogQueue.value.length) pushEntry()
+  else finish()
+}
+// Another page or library picked in the menu.
+watch(() => route.fullPath, p => { if (p !== openedAt) finish() })
 
 function onKey(e: KeyboardEvent) {
-  if (e.key === 'Escape' && !editing.value) close()
+  if (e.key !== 'Escape' || e.defaultPrevented || editing.value || dialogQueue.value.length) return
+  if ((e.target as HTMLElement | null)?.matches?.('input, select, textarea')) return
+  if (document.querySelector('[aria-modal="true"], .tad-overlay')) return
+  close()
 }
 
-onMounted(() => window.addEventListener('keydown', onKey))
-onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
+onMounted(() => {
+  listScroll = window.scrollY
+  document.querySelector('.main-pane')?.classList.add('title-page-open')
+  window.scrollTo(0, 0)
+  pushEntry()
+  window.addEventListener('keydown', onKey)
+  window.addEventListener('popstate', onPop)
+})
+onBeforeUnmount(() => {
+  gone = true
+  window.removeEventListener('keydown', onKey)
+  window.removeEventListener('popstate', onPop)
+  document.querySelector('.main-pane')?.classList.remove('title-page-open')
+  if (route.path === openedAt.split('?')[0]) {
+    const y = listScroll
+    requestAnimationFrame(() => window.scrollTo(0, y))
+  }
+})
 
 watch(() => props.movie.key, async () => {
   info.value = null
   sets.value = []
+  facts.value = []
   chosenSet.value = null
   view.value = 'now'
+  tab.value = 'poster'
   say('')
   await reload()
   await loadSets()
@@ -679,29 +887,89 @@ watch(() => props.movie.key, async () => {
 </script>
 
 <template>
-  <Teleport to="body">
-    <div v-if="editing !== 'poster'" class="tw-overlay" @click.self="close">
-      <div class="tw-panel" role="dialog" aria-modal="true" :aria-label="movie.title">
-        <div class="tw-header">
-          <div class="tw-title">
-            <span>{{ movie.title }}</span>
-            <span v-if="movie.year" class="tw-year">{{ movie.year }}</span>
-            <span v-if="serverNames" class="tw-servers">On {{ serverNames }}</span>
-          </div>
-          <button class="tw-close" title="Close" @click="close">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-              <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
-          </button>
-        </div>
+  <Teleport :to="host">
+    <div v-if="editing !== 'poster'" class="tp">
+      <a href="#" class="tp-back" @click.prevent="close">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+        {{ listName }}
+      </a>
+      <PageHeader :title="movie.year ? `${movie.title} (${movie.year})` : String(movie.title)" flush>
+        <template #subtitle>{{ libraryName }}<template v-if="serverNames"> · on {{ serverNames }}</template></template>
+        <template #actions>
+          <UiButton @click="edit('poster')">Open in designer</UiButton>
+          <UiButton v-if="canRecheck" :busy="checking" title="Check this title's overlays. Nothing is sent." @click="recheck">Re-check now</UiButton>
+          <UiButton v-if="posterPlan.applicable && posterPlan.canApply" variant="primary" :disabled="posterPlan.saving || checking" @click="previewAndSend">
+            {{ canPreviewSend ? 'Preview and send' : 'Send by plan now' }}
+          </UiButton>
+        </template>
+      </PageHeader>
 
+      <p v-if="infoError" class="tw-note tw-warn">{{ infoError }}</p>
+      <p v-for="b in info?.boxsets || []" :key="b.id" class="tw-note">
+        Part of boxset <button type="button" class="tw-link" @click="openBoxset(b.id)">{{ b.title || `Boxset ${b.id}` }}</button>
+      </p>
+      <p v-if="mediuxFirstHere" class="tw-note tw-msg" role="status">
+        MediUX is sending this {{ isTv ? 'show' : 'movie' }}'s artwork from your ranked creators now. It shows here when it's done.
+        Importing a set by hand switches the {{ isTv ? 'show' : 'movie' }} to that set instead.
+      </p>
+      <p v-if="message" class="tw-note tw-msg" :class="{ 'tw-warn': messageIsError }" role="status">{{ message }}</p>
+
+      <div class="tp-tabs" role="tablist" aria-label="Artwork" @keydown="onTabKey">
+        <button v-for="t in tabs" :id="`tp-tab-${t.id}`" :key="t.id" type="button" role="tab" :aria-selected="tab === t.id"
+          :tabindex="tab === t.id ? 0 : -1" :class="{ on: tab === t.id }" @click="tab = t.id">{{ t.label }}</button>
+      </div>
+
+      <div v-show="tab === 'poster'" role="tabpanel" aria-labelledby="tp-tab-poster">
+        <TitlePoster ref="posterTab" :movie="movie" :p="posterPlan" :poster="(images.poster as string) || null" :facts="facts"
+          @edit="edit('poster')" @image-error="onImageError('poster')">
+          <section v-if="rowFor('poster') || waitingFor('poster')" class="tp-follow">
+            <span class="tw-tag" :class="'tw-tag-' + tagFor('poster').kind">Poster: {{ tagFor('poster').text }}</span>
+            <button v-if="rowFor('poster')?.status === 'following' || waitingFor('poster')" type="button" class="tw-btn tw-btn-sm" :disabled="busy" @click="stopPiece('poster')">Stop following</button>
+            <button v-else-if="rowFor('poster')?.status === 'dropped'" type="button" class="tw-btn tw-btn-sm" :disabled="busy"
+              @click="followAgain('poster', rowFor('poster')!)">Follow {{ rowFor('poster')?.creator || 'the set' }} again</button>
+          </section>
+          <section v-if="isTv" class="tp-seasons" aria-label="Season posters">
+            <div class="tp-follow">
+              <h2 class="tw-h">Season posters</h2>
+              <button type="button" class="tw-btn tw-btn-sm" @click="edit('poster')">Edit season posters</button>
+            </div>
+            <ul v-if="seasonRows.length" class="tw-seasons">
+              <li v-for="r in seasonRows" :key="r.season_index" class="tw-season">
+                <span class="tw-season-name">{{ seasonLabel(r.season_index) }}</span>
+                <span class="tw-tag" :class="'tw-tag-' + pieceTag(r).kind">{{ pieceTag(r).text }}</span>
+                <button v-if="r.status === 'following'" type="button" class="tw-btn tw-btn-sm" :disabled="busy" @click="stopSeason(r)">Stop</button>
+                <button v-else-if="r.status === 'dropped'" type="button" class="tw-btn tw-btn-sm" :disabled="busy"
+                  :title="`Send ${r.creator || 'the creator'}'s ${seasonLabel(r.season_index).toLowerCase()} poster again and follow it`"
+                  @click="followAgain('poster', r)">Follow again</button>
+              </li>
+            </ul>
+          </section>
+        </TitlePoster>
+      </div>
+
+      <div v-if="artPiece" role="tabpanel" :aria-labelledby="`tp-tab-${tab}`" class="tp-art">
+        <div class="tp-follow">
+          <span v-if="canTake(artPiece)" class="tw-tag" :class="'tw-tag-' + tagFor(artPiece).kind">{{ tagFor(artPiece).text }}</span>
+          <button v-if="canTake(artPiece)" type="button" class="tw-btn tw-primary" @click="edit(artPiece)">Edit {{ PIECE_LABELS[artPiece].toLowerCase() }}</button>
+          <button v-if="rowFor(artPiece)?.status === 'following' || waitingFor(artPiece)" type="button" class="tw-btn" :disabled="busy" @click="stopPiece(artPiece)">Stop following</button>
+          <button v-else-if="rowFor(artPiece)?.status === 'dropped'" type="button" class="tw-btn" :disabled="busy"
+            @click="followAgain(artPiece, rowFor(artPiece)!)">Follow {{ rowFor(artPiece)?.creator || 'the set' }} again</button>
+        </div>
+        <p v-if="!canTake(artPiece)" class="tw-note">{{ reasonFor(artPiece) || 'No server with this title takes it.' }}</p>
+        <div v-else class="tp-art-grid" :class="'tp-art-' + artPiece">
+          <figure v-for="c in artCopies" :key="c.id">
+            <div class="tw-thumb">
+              <img v-if="!brokenArt.has(c.id)" :src="c.src" :alt="`${PIECE_LABELS[artPiece]} on ${c.server}`" @error="onBrokenArt(c.id)" />
+              <span v-else class="tw-empty">None cached</span>
+            </div>
+            <figcaption>{{ c.server }}<span v-if="c.note"> · {{ c.note }}</span></figcaption>
+          </figure>
+        </div>
+      </div>
+
+      <div v-show="tab === 'mediux'" role="tabpanel" aria-labelledby="tp-tab-mediux">
         <div class="tw-body">
-          <!-- Left: what's on the server now -->
           <aside class="tw-current">
-            <p v-if="infoError" class="tw-note tw-warn">{{ infoError }}</p>
-            <p v-for="b in info?.boxsets || []" :key="b.id" class="tw-note">
-              Part of boxset <button type="button" class="tw-link" @click="openBoxset(b.id)">{{ b.title || `Boxset ${b.id}` }}</button>
-            </p>
             <div class="tw-section-head">
               <div v-if="chosen" class="tw-seg" role="group" aria-label="Show">
                 <button type="button" :class="{ on: !previewing }" :aria-pressed="!previewing" @click="view = 'now'">On your server</button>
@@ -716,11 +984,6 @@ watch(() => props.movie.key, async () => {
               What {{ chosen.creator || 'this creator' }}'s set puts on your server, with what's there now in the corner. Click a piece to tick or untick it.
             </p>
             <p v-else class="tw-note tw-sub">Click a piece to edit it. Tick the pieces a MediUX import should replace.</p>
-            <p v-if="mediuxFirstHere" class="tw-note tw-msg" role="status">
-              MediUX is sending this {{ isTv ? 'show' : 'movie' }}'s artwork from your ranked creators now. It shows here when it's done.
-              Importing a set by hand switches the {{ isTv ? 'show' : 'movie' }} to that set instead.
-            </p>
-            <p v-if="message" class="tw-note tw-msg" :class="{ 'tw-warn': messageIsError }" role="status">{{ message }}</p>
             <div class="tw-pieces" :class="{ 'tw-no-square': !shownPieces.includes('square_art') }">
               <div v-for="p in shownPieces" :key="p" class="tw-piece" :class="['tw-piece-' + p, { 'tw-off': !canTake(p), 'tw-ticked': ticked.has(p) }]">
                 <div class="tw-piece-head">
@@ -784,22 +1047,6 @@ watch(() => props.movie.key, async () => {
                 </figure>
               </div>
             </template>
-            <template v-else-if="isTv && seasonRows.length">
-              <h3 class="tw-h tw-h-gap">Season posters</h3>
-              <ul class="tw-seasons">
-                <li v-for="r in seasonRows" :key="r.season_index" class="tw-season">
-                  <span class="tw-season-name">{{ seasonLabel(r.season_index) }}</span>
-                  <span class="tw-tag" :class="'tw-tag-' + pieceTag(r).kind">{{ pieceTag(r).text }}</span>
-                  <button v-if="r.status === 'following'" type="button" class="tw-btn tw-btn-sm" :disabled="busy" @click="stopSeason(r)">Stop</button>
-                  <button v-else-if="r.status === 'dropped'" type="button" class="tw-btn tw-btn-sm" :disabled="busy"
-                    :title="`Send ${r.creator || 'the creator'}'s ${seasonLabel(r.season_index).toLowerCase()} poster again and follow it`"
-                    @click="followAgain('poster', r)">Follow again</button>
-                </li>
-              </ul>
-            </template>
-
-            <TitleCards ref="cardsRef" v-if="isTv && title?.tmdb_id && mediuxEnabled" :title="title" :show-title="movie.title || 'this show'"
-              :sets="sets" :chosen="chosen" :previewing="previewing" :card-overlay="cardOverlayArg" @pick="pickSet" />
 
             <section v-if="collection" class="tw-coll" aria-label="Collection">
               <h3 class="tw-h tw-h-gap">Collection</h3>
@@ -827,7 +1074,6 @@ watch(() => props.movie.key, async () => {
             </section>
           </aside>
 
-          <!-- Right: MediUX sets -->
           <section v-if="title?.tmdb_id" class="tw-mediux" aria-label="MediUX sets">
             <div class="tw-mediux-head">
               <h3 class="tw-h">MediUX sets for this {{ isTv ? 'show' : 'movie' }} <span v-if="sets.length" class="tw-count">{{ shownSets.length === sets.length ? sets.length : `${shownSets.length} of ${sets.length}` }}</span></h3>
@@ -888,15 +1134,9 @@ watch(() => props.movie.key, async () => {
                   Part of {{ chosenBoxset.title || 'a boxset' }}. This imports it for {{ movie.title }} only;
                   <button type="button" class="tw-link" @click="openBoxset(chosenBoxset.id)">open the boxset</button> to apply it to every title.
                 </span>
+                <span v-if="message" :class="{ 'tw-warn': messageIsError }" role="status">{{ message }}</span>
               </div>
               <div class="tw-import-buttons">
-                <div class="tw-overlay-group" :title="withOverlays ? overlayNote : 'Send the poster as the creator made it'">
-                  <label class="tw-ov-check" :class="{ dim: !posterTicked }">
-                    <input v-model="withOverlays" type="checkbox" :disabled="busy || !posterTicked" />
-                    Poster overlays
-                  </label>
-                  <OverlayPresetSelect v-if="withOverlays && posterTicked" v-model="chosenOverlay" :auto-preset="overlayPreset" :disabled="busy" />
-                </div>
                 <label v-if="setHasCards" class="tw-ov-check" :title="`Also import the title cards ticked under Title cards (${cardsRef?.tickedCount ?? 0})`">
                   <input v-model="withCards" type="checkbox" :disabled="busy" />
                   Title cards
@@ -908,9 +1148,14 @@ watch(() => props.movie.key, async () => {
                   <option v-if="cardOverlay && !cardOverlayChoices.some(p => p.id === cardOverlay)" :value="cardOverlay">Card overlays from {{ cardOverlay }}</option>
                   <option v-for="p in cardOverlayChoices" :key="p.id" :value="p.id">Card overlays from {{ p.name }}</option>
                 </select>
-                <button type="button" class="tw-btn tw-primary"
-                  :disabled="busy || !canImport || (withOverlays && posterTicked && !chosenOverlay)"
-                  @click="doImport(withOverlays && posterTicked)">
+                <template v-if="posterTicked && !isCollection">
+                  <OverlayPresetSelect v-model="chosenOverlay" :auto-preset="overlayPreset" :disabled="busy" />
+                  <button type="button" class="tw-btn" :class="{ 'tw-primary': withOverlays }" :title="overlayNote"
+                    :disabled="busy || !canImport || !chosenOverlay" @click="doImport(true)">Import with overlays</button>
+                  <button type="button" class="tw-btn" :class="{ 'tw-primary': !withOverlays }" title="Send the poster as the creator made it"
+                    :disabled="busy || !canImport" @click="doImport(false)">Import, no overlays</button>
+                </template>
+                <button v-else type="button" class="tw-btn tw-primary" :disabled="busy || !canImport" @click="doImport(false)">
                   {{ busy ? 'Working…' : 'Import + follow' }}
                 </button>
               </div>
@@ -918,10 +1163,17 @@ watch(() => props.movie.key, async () => {
           </section>
         </div>
       </div>
-    </div>
 
-    <!-- The poster editor, unchanged, full screen over the window. -->
-    <div v-else class="tw-editor-layer">
+      <div v-if="isTv && title?.tmdb_id" v-show="tab === 'cards' || tab === 'mediux'">
+        <TitleCards ref="cardsRef" :title="title" :show-title="movie.title || 'this show'"
+          :sets="sets" :chosen="chosen" :previewing="previewing" :card-overlay="cardOverlayArg" @pick="pickSet" />
+      </div>
+    </div>
+  </Teleport>
+
+  <Teleport to="body">
+    <!-- The poster editor, unchanged, full screen over the page. -->
+    <div v-if="editing === 'poster'" class="tw-editor-layer">
       <div class="tw-editor-bar">
         <button type="button" class="tw-btn tw-back" @click="closeEditor"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>Back to {{ movie.title }}</button>
       </div>
@@ -929,13 +1181,17 @@ watch(() => props.movie.key, async () => {
         <EditorPane :movie="editorMovie" @close="closeEditor" />
       </div>
     </div>
+    <LogoEditorModal v-if="editing === 'logo'" :item="artItem" @close="closeEditor" @updated="closeEditor" />
+    <BackdropEditorModal v-if="editing === 'backdrop'" :item="artItem" @close="closeEditor" @updated="closeEditor" />
+    <SquareArtModal v-if="editing === 'square_art'" :item="squareItem" @close="closeEditor" @updated="closeEditor" />
+    <ThumbArtModal v-if="editing === 'thumb'" :item="thumbItem" @close="closeEditor" @updated="closeEditor" />
   </Teleport>
-
-  <LogoEditorModal v-if="editing === 'logo'" :item="artItem" @close="closeEditor" @updated="closeEditor" />
-  <BackdropEditorModal v-if="editing === 'backdrop'" :item="artItem" @close="closeEditor" @updated="closeEditor" />
-  <SquareArtModal v-if="editing === 'square_art'" :item="squareItem" @close="closeEditor" @updated="closeEditor" />
-  <ThumbArtModal v-if="editing === 'thumb'" :item="thumbItem" @close="closeEditor" @updated="closeEditor" />
 </template>
+
+<style>
+/* The title page stands in for the list, which stays mounted behind it. */
+.main-pane.title-page-open > :not(.tp) { display: none !important; }
+</style>
 
 <style scoped>
 .tw-card-ov {
@@ -945,44 +1201,33 @@ watch(() => props.movie.key, async () => {
 .tw-card-ov:disabled { opacity: 0.5; }
 .tw-ov-check { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-small); color: var(--text-primary); cursor: pointer; }
 .tw-ov-check.dim { opacity: 0.5; cursor: default; }
-/* Title window (v1.9.12 layout): a large two-pane sheet. Left: what's on the
-   server, each piece at its real shape. Right: the MediUX set gallery, with
-   filters and an import bar that stays at the bottom. Theme tokens only. */
-.tw-overlay {
-  position: fixed; inset: 0; z-index: 900; padding: 24px;
-  background: rgba(0, 0, 0, 0.6);
-  display: flex; align-items: center; justify-content: center;
-}
-.tw-panel {
-  width: 100%; max-width: 1480px; height: 100%; max-height: 980px;
-  display: flex; flex-direction: column; overflow: hidden;
-  background: var(--surface); color: var(--text-primary);
-  border: 1px solid var(--border); border-radius: 12px;
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.45);
-}
-:root[data-theme='light'] .tw-panel { background: #fff; }
-
-.tw-header {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding: 14px 20px; border-bottom: 1px solid var(--border); flex: none;
-}
-.tw-title { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: var(--fs-title); font-weight: 600; text-wrap: balance; }
-.tw-year, .tw-servers { font-size: var(--fs-small); font-weight: 400; color: var(--text-secondary); }
-.tw-close {
-  display: flex; padding: 6px; border-radius: 8px; border: 0; background: none;
-  color: var(--text-secondary); cursor: pointer;
-}
-.tw-close:hover { color: var(--text-primary); background: color-mix(in srgb, var(--text-primary) 7%, transparent); }
+/* Title page: header, tabs, one panel. Theme tokens only. */
+.tp { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; color: var(--text-primary); }
+.tp-back { display: inline-flex; align-items: center; gap: var(--space-1); align-self: flex-start; font-size: var(--fs-small); color: var(--accent); text-decoration: none; }
+.tp-tabs { display: flex; gap: var(--space-1); overflow-x: auto; border-bottom: 1px solid var(--border); margin-bottom: var(--space-2); }
+.tp-tabs button { flex: none; min-height: 40px; padding: 0 var(--space-3); border: 0; border-bottom: 2px solid transparent; background: none; color: var(--text-secondary); font: inherit; font-size: var(--fs-body); cursor: pointer; white-space: nowrap; }
+.tp-tabs button:hover { color: var(--text-primary); }
+.tp-tabs button.on { color: var(--text-primary); border-bottom-color: var(--accent); font-weight: 600; }
+.tp-tabs button:focus-visible { outline-offset: -2px; }
+.tp-follow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); }
+.tp-art { display: flex; flex-direction: column; gap: var(--space-4); }
+.tp-art .tp-follow { justify-content: flex-start; }
+.tp-art-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: var(--space-4); }
+.tp-art-square_art { grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
+.tp-art-grid figure { margin: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.tp-art-grid .tw-thumb { aspect-ratio: 16 / 9; }
+.tp-art-square_art .tw-thumb { aspect-ratio: 1; }
+.tp-art-grid img { width: 100%; height: 100%; object-fit: contain; }
+.tp-art-logo img { padding: var(--space-4); }
+.tp-art-grid figcaption { font-size: var(--fs-small); color: var(--text-secondary); }
 
 .tw-body {
-  flex: 1; min-height: 0;
-  display: grid; grid-template-columns: minmax(340px, 480px) minmax(0, 1fr);
+  display: grid; grid-template-columns: minmax(300px, 420px) minmax(0, 1fr); gap: var(--space-5); align-items: start;
 }
 
 /* Left pane */
 .tw-current {
-  overflow-y: auto; padding: 18px 20px 24px;
-  border-right: 1px solid var(--border);
+  min-width: 0;
   display: flex; flex-direction: column; gap: 10px;
 }
 .tw-section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
@@ -1090,12 +1335,12 @@ watch(() => props.movie.key, async () => {
 
 .tw-tag { font-size: var(--fs-meta); color: var(--text-secondary); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .tw-tag-following { color: var(--accent); }
-.tw-tag-gone { color: #f0a020; }
+.tw-tag-gone { color: var(--warning); }
 .tw-tag-off { color: var(--text-tertiary, var(--text-secondary)); }
 
 /* Right pane */
-.tw-mediux { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
-.tw-mediux-head { padding: 18px 20px 12px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid var(--border); }
+.tw-mediux { min-width: 0; display: flex; flex-direction: column; }
+.tw-mediux-head { padding: 0 0 12px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid var(--border); }
 .tw-filters { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .tw-search {
   height: 32px; width: 220px; max-width: 100%; padding: 0 10px; border-radius: 8px;
@@ -1111,7 +1356,7 @@ watch(() => props.movie.key, async () => {
 .tw-chip:hover { color: var(--text-primary); }
 .tw-chip.on { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
 
-.tw-sets-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 20px 20px; }
+.tw-sets-scroll { padding: 16px 0 20px; }
 .tw-sets { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px 14px; }
 .tw-set {
   display: flex; flex-direction: column; gap: 6px; padding: 6px; text-align: left; min-width: 0;
@@ -1158,19 +1403,15 @@ watch(() => props.movie.key, async () => {
 .tw-boxset-by { font-size: var(--fs-meta); color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .tw-import-bar {
-  flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px;
-  padding: 12px 20px; border-top: 1px solid var(--border);
-  background: color-mix(in srgb, var(--text-primary) 3%, var(--surface));
+  position: sticky; bottom: 0; z-index: 5;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px;
+  padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--radius-lg);
+  background: var(--surface-strong);
 }
-:root[data-theme='light'] .tw-import-bar { background: #f7f9fc; }
 .tw-import-text { flex: 1 1 240px; display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: var(--fs-small); color: var(--text-secondary); }
 .tw-import-text strong { color: var(--text-primary); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tw-import-buttons { display: flex; gap: 10px; flex: none; flex-wrap: wrap; }
-/* The preset picker and its button read as one control. */
-.tw-overlay-group { display: flex; }
-.tw-overlay-group :deep(.ops-select) { border-radius: 8px 0 0 8px; border-right: 0; }
-.tw-overlay-group .tw-btn { border-radius: 0 8px 8px 0; }
-
+/* The activity pill sits bottom right; useBottomBar moves it above this bar. */
+.tw-import-buttons { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .tw-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   min-height: 36px; padding: 0 14px; border-radius: 8px;
@@ -1191,7 +1432,7 @@ watch(() => props.movie.key, async () => {
 
 .tw-link { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .tw-note { margin: 0; font-size: var(--fs-small); color: var(--text-secondary); line-height: 1.5; max-width: 75ch; }
-.tw-warn { color: #ff6b6b; }
+.tw-warn { color: var(--danger); }
 
 .tw-pv-seasons { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 10px; }
 .tw-pv-season { margin: 0; }
@@ -1210,28 +1451,19 @@ watch(() => props.movie.key, async () => {
 .tw-editor-bar { padding: 8px 16px; border-bottom: 1px solid var(--border); }
 .tw-editor-body { flex: 1; overflow: auto; }
 
-/* Narrow: one column, the whole sheet scrolls, the import bar sticks. */
+/* Narrow: one column. */
 @media (max-width: 1100px) {
-  .tw-overlay { padding: 12px; }
-  .tw-body { display: block; overflow-y: auto; }
-  .tw-current { border-right: 0; border-bottom: 1px solid var(--border); overflow: visible; }
+  .tw-body { grid-template-columns: minmax(0, 1fr); }
   .tw-pieces { max-width: 520px; }
-  .tw-mediux { min-height: auto; }
-  .tw-sets-scroll { overflow: visible; }
-  .tw-import-bar { position: sticky; bottom: 0; flex-wrap: wrap; }
 }
-@media (max-width: 520px) {
-  .tw-overlay { padding: 0; }
-  .tw-panel { max-height: none; border-radius: 0; }
+@media (max-width: 640px) {
   .tw-sets { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 12px 8px; }
-  .tw-import-buttons { width: 100%; flex-direction: column-reverse; gap: 6px; }
-  .tw-import-buttons .tw-btn { width: 100%; min-height: 34px; }
-  .tw-overlay-group { width: 100%; }
-  .tw-overlay-group :deep(.ops-select) { flex: 1; min-width: 0; max-width: none; height: 34px; }
-  .tw-overlay-group .tw-btn { flex: none; }
-  .tw-overlay-group .tw-btn { width: auto; }
-  .tw-import-bar { padding: 10px 14px; gap: 8px; }
-  .tw-import-idle { display: none; }
+  .tw-import-buttons { width: 100%; flex-direction: column; align-items: stretch; gap: 6px; }
+  .tw-import-buttons .tw-btn, .tw-import-buttons .ops-select, .tw-card-ov { width: 100%; max-width: none; min-height: 40px; }
+  .tw-import-buttons :deep(.ops-select) { max-width: none; height: 40px; }
+  .tw-import-bar { padding: 10px; gap: 8px; max-height: 55vh; overflow-y: auto; }
+  .tw-import-idle { position: static; }
+  .tp-tabs button, .tw-btn { min-height: 44px; }
 }
 </style>
 
@@ -1241,9 +1473,7 @@ watch(() => props.movie.key, async () => {
 :root[data-theme='light'] .tw-pv-now { color: var(--text-primary); }
 :root[data-theme='light'] .tw-pv-now em.tw-pv-none-now { color: var(--text-primary); }
 :root[data-theme='light'] .tw-tag-following { color: color-mix(in srgb, var(--accent) 75%, black); }
-:root[data-theme='light'] .tw-tag-gone { color: color-mix(in srgb, #f0a020 55%, black); }
 :root[data-theme='light'] .tw-set-box { color: color-mix(in srgb, var(--accent) 75%, black); }
 :root[data-theme='light'] .tw-ext { color: color-mix(in srgb, var(--accent) 75%, black); }
 :root[data-theme='light'] .tw-link { color: color-mix(in srgb, var(--accent) 75%, black); }
-:root[data-theme='light'] .tw-warn { color: color-mix(in srgb, #ff6b6b 55%, black); }
 </style>

@@ -7,6 +7,8 @@ import PlanBox, { type PlanValue } from '@/components/common/PlanBox.vue'
 import { piecesFor, PIECE_LABELS, ruleKey, ruleName, ruleSets, stackFor, type StackPiece } from '@/services/ruleStack'
 
 const props = defineProps<{
+  // Settings prints the order sentence above the rules itself.
+  hideOrder?: boolean
   groupId: string
   rules: PosterModeRule[]
   availableLabels: string[]
@@ -288,9 +290,9 @@ function inactiveNote(rule: PosterModeRule): string {
 <template>
   <div class="mode-rules">
     <template v-if="canRule !== false || rules.length">
-    <span class="rules-title">Poster plan rules</span>
+    <span v-if="!hideOrder" class="rules-title">Poster plan rules</span>
 <p class="rules-help">{{ labelOrTag }} changes what a title gets. A title can match several rules, and they add up piece by piece.</p>
-    <p class="rules-help rules-order">Set by hand beats rules, and rules beat the library default. If two rules match, the more hands-off one wins; if they still tie, a Plex label rule beats a tag rule, then the higher rule wins.</p>
+    <p class="rules-help rules-order"><template v-if="!hideOrder">Set by hand beats rules, and rules beat the library default. </template>If two rules match, the more hands-off one wins; if they still tie, a Plex label rule beats a tag rule, then the higher rule wins.</p>
     <div v-if="rules.length" class="rules-how" aria-label="How rules work together">
       <span class="how-title">How rules work together</span>
       <ol class="how-steps">

@@ -12,7 +12,7 @@ import ThumbArtDesigner from '@/components/ThumbArtDesigner.vue'
 import PresetRefreshPrompt from '@/components/presets/PresetRefreshPrompt.vue'
 import { usePresetRefreshPrompt } from '@/composables/usePresetRefreshPrompt'
 import type { PresetOverlayLists } from '@/services/presetOverlayLists'
-import { onBeforeRouteLeave } from 'vue-router'
+import { onBeforeRouteLeave, useRoute } from 'vue-router'
 import { flash, motionOn } from '@/directives/flash'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import { confirmDialog } from '@/composables/useConfirm'
@@ -119,6 +119,34 @@ const TEMPLATE_HELP: Record<string, string> = {
   collection: "A collection poster made in the poster editor. These presets show only for collections, so poster presets stay for titles.",
 }
 const templateHelp = (id: string) => TEMPLATE_HELP[id] || ''
+
+// ---- The tab in the address: poster, title card, or other art designs ----
+// Groups of the other tabs stay in the page (hidden), so unsaved edits survive a tab switch.
+const route = useRoute()
+const show = computed(() => (route.query.show === 'cards' || route.query.show === 'other' ? route.query.show : 'posters'))
+const showOf = (id: string) => (id === 'uniformlogo' ? 'posters' : id === 'titlecard' ? 'cards' : 'other')
+const inShow = (id: string) => showOf(id) === show.value
+const shownTemplates = computed(() => orderedTemplates.value.filter(([id]) => inShow(id)))
+const pageTitle = computed(() => ({ posters: 'Poster designs', cards: 'Title card designs', other: 'Other art designs' })[show.value])
+const pageSubtitle = computed(() => ({
+  posters: 'A preset is a look you save for the 2:3 posters of movies, shows and seasons.',
+  cards: "A preset is a look you save for an episode's title card.",
+  other: 'Saved looks (presets) for backdrops, thumb art and collection posters.',
+})[show.value])
+const shownCount = computed(() => shownTemplates.value.reduce((n, [, t]) => n + (t.presets?.length || 0), 0))
+
+// Which libraries and label or tag rules pick each preset.
+const presetUsage = ref<Record<string, { libraries: string[]; rules: Array<{ name: string; library: string }> }>>({})
+const fetchUsage = async () => {
+  try {
+    const res = await fetch(`${apiBase}/api/design-impact/preset-usage`)
+    if (res.ok) presetUsage.value = (await res.json()).presets || {}
+  } catch { /* the cards just leave the line out */ }
+}
+const usedBy = (id: string) => {
+  const u = presetUsage.value[id]
+  return u ? [...u.libraries, ...u.rules.map(r => `${r.name} (${r.library})`)].join(' · ') : ''
+}
 
 // ---- Jump bar (v1.9.124) ----
 const activeGroup = ref<string | null>(null)
@@ -315,9 +343,6 @@ const createCollectionPreset = async () => {
   }
 }
 
-const presetCount = computed(() =>
-  Object.values(presets.value).reduce((acc, tpl) => acc + (tpl.presets?.length || 0), 0)
-)
 
 // ---- Preset card helpers ----
 // Cards whose type-in form has unsaved edits (PresetEditForm emits dirty-change).
@@ -968,10 +993,22 @@ const previewPreset = async (templateId: string, preset: Preset) => {
 }
 
 onMounted(async () => {
+  fetchUsage()
   await fetchPresets()
   await fetchFallback()
   await fetchMovies()
   await fetchShows()
+  autoPreview()
+})
+
+// Another tab: its own preview, and no half-filled New preset form.
+watch(show, () => {
+  newFormFor.value = null
+  activeGroup.value = null
+  showDefaultsOpen.value = false
+  previewTemplate.value = null
+  previewUrl.value = ''
+  previewError.value = ''
   autoPreview()
 })
 
@@ -986,8 +1023,9 @@ onBeforeUnmount(() => { document.removeEventListener('click', closeMenu); docume
 // v1.9.110: show the first poster preset straight away instead of an empty box.
 function autoPreview() {
   if (previewTemplate.value) return
-  for (const [templateId, tpl] of Object.entries(presets.value)) {
-    if (['thumbart', 'titlecard', 'kometa', 'backdrop', 'collection'].includes(templateId)) continue
+  for (const [templateId, tpl] of shownTemplates.value) {
+    // Title cards open in their designer; collection art needs a collection.
+    if (['titlecard', 'kometa', 'collection'].includes(templateId)) continue
     const first = tpl?.presets?.[0]
     if (first) { previewPreset(templateId, first); return }
   }
@@ -996,7 +1034,7 @@ function autoPreview() {
 
 <template>
   <div class="template-manager">
-    <PageHeader flush title="Presets" subtitle="A template is a kind of image: poster, backdrop, thumb art, title card or collection. A preset is a look you save for one of them.">
+    <PageHeader flush :title="pageTitle" :subtitle="pageSubtitle">
       <template #actions>
         <button class="secondary" @click="showImportExport = true" title="Open an exported .json or .zip, paste preset JSON, or add Simposter's starter presets">Import</button>
         <button class="secondary" @click="showExport = true" title="Download presets as one file: poster, thumb art, title card and collection presets">
@@ -1006,9 +1044,9 @@ function autoPreview() {
     </PageHeader>
 
     <!-- Jump bar (v1.9.124): every template with its count; a click scrolls to it. -->
-    <nav v-if="!loading" class="jump-bar" aria-label="Preset groups">
+    <nav v-if="!loading && shownTemplates.length > 1" class="jump-bar" aria-label="Preset groups">
       <button
-        v-for="[templateId, tpl] in orderedTemplates"
+        v-for="[templateId, tpl] in shownTemplates"
         :key="`jump-${templateId}`"
         type="button"
         class="jump-chip"
@@ -1017,10 +1055,10 @@ function autoPreview() {
       >
         {{ templateHeading(templateId) }} <span class="jump-count">{{ tpl.presets?.length || 0 }}</span>
       </button>
-      <span class="jump-total">{{ presetCount }} preset{{ presetCount === 1 ? '' : 's' }}</span>
+      <span class="jump-total">{{ shownCount }} preset{{ shownCount === 1 ? '' : 's' }}</span>
     </nav>
 
-    <div class="layout">
+    <div class="layout" :class="{ single: show === 'cards' }">
       <div class="column">
 
         <div v-if="loading" class="section loading">Loading presets…</div>
@@ -1030,6 +1068,7 @@ function autoPreview() {
           <section
             v-for="[templateId, tpl] in orderedTemplates"
             :id="`preset-group-${templateId}`"
+            v-show="inShow(String(templateId))"
             :key="templateId"
             class="section template-block"
           >
@@ -1154,6 +1193,7 @@ function autoPreview() {
                       <template v-else>
                         <span class="preset-name" @click="toggleEdit(String(templateId), preset)">{{ preset.name || preset.id }}</span>
                       </template>
+                      <div v-if="usedBy(preset.id)" class="used-by">Used by: {{ usedBy(preset.id) }}</div>
                     </div>
 
                     <!-- Summary chips -->
@@ -1299,7 +1339,7 @@ function autoPreview() {
       </div><!-- /column -->
 
       <!-- Preview panel -->
-      <div class="section preview-panel">
+      <div v-if="show !== 'cards'" class="section preview-panel">
         <div class="section-header">
           <h3>Preview</h3>
           <span class="help">Click Preview on any preset</span>
@@ -1414,13 +1454,14 @@ function autoPreview() {
 .thumb-new-row > input, .thumb-new-row > select { flex: 1 1 200px; width: auto; min-width: 160px; }
 .thumb-new-row > button { flex: 0 0 auto; }
 .template-manager {
-  padding: 24px;
   display: flex;
   flex-direction: column;
   gap: 20px;
-  max-width: 1400px;
-  margin: 0 auto;
+  min-width: 0;
 }
+[data-theme='light'] .preset-card { background: var(--surface); }
+[data-theme='light'] .preset-card .icon-btn { background: var(--surface); }
+.used-by { font-size: var(--fs-caption); color: var(--text-secondary); overflow-wrap: anywhere; }
 .pill {
   padding: 8px 14px;
   border-radius: 999px;
@@ -1440,6 +1481,7 @@ function autoPreview() {
      and pushed the page past the screen edge on phones */
   .layout { grid-template-columns: minmax(0, 1fr); }
 }
+.layout.single { grid-template-columns: minmax(0, 1fr); }
 .column {
   display: flex;
   flex-direction: column;
@@ -1635,12 +1677,13 @@ select:focus, textarea:focus, input:focus {
 
 .preset-card-title {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-start;
   min-width: 0;
   flex-shrink: 0;
   width: 130px;
 }
-.preset-name { font-weight: 600; font-size: var(--fs-body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.preset-name { max-width: 100%; font-weight: 600; font-size: var(--fs-body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 .rename-input {
   font-weight: 600;
   font-size: var(--fs-body);
@@ -1814,7 +1857,7 @@ select:focus, textarea:focus, input:focus {
 }
 
 @media (max-width: 600px) {
-  .template-manager { padding: 4px; gap: 14px; }
+  .template-manager { gap: 14px; }
   /* name on its own line; the action buttons used to squeeze it to zero width */
   .preset-card-header { flex-wrap: wrap; }
   .preset-card-title { flex: 1 1 calc(100% - 40px); min-width: 0; }

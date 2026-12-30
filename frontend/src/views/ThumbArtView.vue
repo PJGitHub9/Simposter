@@ -18,7 +18,8 @@ import { useSettingsStore } from '@/stores/settings'
 import { compareTitles } from '@/services/sortTitle'
 import { thumbSlot } from '@/services/thumbTargets'
 import { useServerKinds } from '@/composables/useServerKinds'
-import PageHeader from '@/components/ui/PageHeader.vue'
+import LibraryHeader from '@/components/library/LibraryHeader.vue'
+import UiButton from '@/components/ui/UiButton.vue'
 
 const { hasPlex } = useServerKinds()
 type LinkedServer = { server_id: string; rating_key: string }
@@ -198,49 +199,43 @@ onMounted(() => refresh())
 </script>
 
 <template>
-  <div class="square-art-view">
-    <PageHeader flush title="Thumb Art">
-      <template #title>Thumb Art<img v-for="t in headerServerTypes" :key="t" :src="`/icons/${t}.svg`" class="header-server-icon" :alt="t" :title="t === 'silo' ? 'Silo gets thumb art as its backdrop' : `Thumb Art is for ${t === 'emby' ? 'Emby' : 'Jellyfin'}`" /></template>
-      <template #subtitle>
-        Thumb art is the 16:9 image Jellyfin and Emby show in thumbnail views{{ hasPlex ? ' (Plex has none)' : '' }}. Click a title to make one, then send it or save it to disk.
-      </template>
-      <template #actions>
-        <div class="stats">
-          <span class="stat-total">{{ eligibleItems.length }} on {{ headerServerTypes.includes('silo') ? 'Jellyfin/Emby/Silo' : 'Jellyfin/Emby' }}</span>
-          <span v-if="missingCount > 0" class="stat-missing">({{ missingCount }} missing)</span>
-        </div>
-        <input aria-label="Search" v-model="search" class="search-input" type="text" placeholder="Search..." />
-        <select aria-label="Show" v-model="filter" class="toolbar-select">
-          <option value="all">All</option>
-          <option value="has">Has thumb art</option>
-          <option value="missing">Missing</option>
-        </select>
-        <select aria-label="Label" v-model="filterLabel" class="toolbar-select">
-          <option value="">All Labels</option>
-          <option v-for="label in allLabels" :key="label" :value="label">{{ label }}</option>
-        </select>
-        <select aria-label="Sort" v-model="sortBy" class="toolbar-select">
-          <option value="title_asc">Title (A–Z)</option>
-          <option value="title_desc">Title (Z–A)</option>
-          <option value="year_desc">Year (Newest)</option>
-          <option value="year_asc">Year (Oldest)</option>
-          <option value="added_desc">Date Added (Newest)</option>
-          <option value="added_asc">Date Added (Oldest)</option>
-        </select>
-        <button class="btn-refresh" @click="refresh" :disabled="loading">
-          <svg v-if="loading" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="spin"><path d="M21 12a9 9 0 11-6.219-8.56"/></svg>
-          <svg v-else width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
-          {{ loading ? 'Loading...' : 'Refresh' }}
-        </button>
-      </template>
-    </PageHeader>
+  <div class="square-art-view lib-art">
+    <LibraryHeader title="Thumb art" :media-type="isTV ? 'tv' : 'movie'" :count="loading ? null : items.length"
+                   :noun="isTV ? 'TV shows' : 'movies'" :noun-one="isTV ? 'TV show' : 'movie'"
+                   :note="`${missingCount > 0 ? `${missingCount.toLocaleString()} of ${eligibleItems.length.toLocaleString()} titles that can have it have none yet. ` : ''}Thumb art is the 16:9 image Jellyfin and Emby show in thumbnail views${hasPlex ? ' (Plex has none)' : ''}. Click a title to make one, then send it or save it to disk.`">
+      <template #title>Thumb art<img v-for="t in headerServerTypes" :key="t" :src="`/icons/${t}.svg`" class="header-server-icon" :alt="t" :title="t === 'silo' ? 'Silo gets thumb art as its backdrop' : `Thumb art is for ${t === 'emby' ? 'Emby' : 'Jellyfin'}`" /></template>
+    </LibraryHeader>
 
-    <div v-if="loading" class="state-msg">Loading...</div>
+    <div class="lib-toolbar-row">
+      <input aria-label="Search" v-model="search" class="search-input" type="text" placeholder="Search titles" />
+      <select aria-label="Show" v-model="filter" class="toolbar-select">
+        <option value="all">All</option>
+        <option value="has">Has thumb art</option>
+        <option value="missing">Missing</option>
+      </select>
+      <select aria-label="Label" v-model="filterLabel" class="toolbar-select">
+        <option value="">All labels</option>
+        <option v-for="label in allLabels" :key="label" :value="label">{{ label }}</option>
+      </select>
+      <select aria-label="Sort" v-model="sortBy" class="toolbar-select">
+        <option value="title_asc">Title A to Z</option>
+        <option value="title_desc">Title Z to A</option>
+        <option value="year_desc">Year, newest</option>
+        <option value="year_asc">Year, oldest</option>
+        <option value="added_desc">Recently added</option>
+        <option value="added_asc">Oldest added</option>
+      </select>
+      <div class="toolbar-end">
+        <UiButton size="sm" :busy="loading" @click="refresh">Refresh</UiButton>
+      </div>
+    </div>
+
+    <div v-if="loading" class="state-msg">Loading…</div>
 
     <div v-else-if="displayItems.length === 0" class="state-msg">
       <template v-if="search">No results for "{{ search }}".</template>
-      <template v-else-if="filter === 'missing'">{{ statusLoaded ? 'Every title here already has thumb art.' : 'Checking which titles have thumb art...' }}</template>
-      <template v-else-if="filter === 'has'">{{ statusLoaded ? 'No title here has thumb art yet.' : 'Checking which titles have thumb art...' }}</template>
+      <template v-else-if="filter === 'missing'">{{ statusLoaded ? 'Every title here already has thumb art.' : 'Checking which titles have thumb art…' }}</template>
+      <template v-else-if="filter === 'has'">{{ statusLoaded ? 'No title here has thumb art yet.' : 'Checking which titles have thumb art…' }}</template>
       <template v-else>No titles from a Jellyfin or Emby server here yet. Run a library scan.</template>
     </div>
 
@@ -289,121 +284,9 @@ onMounted(() => refresh())
   />
 </template>
 
+<style src="@/components/library/libraryPage.css"></style>
+
 <style scoped>
-.header-server-icon {
-  width: 20px;
-  height: 20px;
-  margin-left: 8px;
-  vertical-align: -3px;
-}
-.square-art-view {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.stats {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-size: var(--fs-small);
-}
-
-.stat-cached {
-  color: var(--accent, #3dd6b7);
-  font-weight: 600;
-}
-
-.stat-sep {
-  color: rgba(255, 255, 255, 0.25);
-}
-
-.stat-total {
-  color: #a8b3cf;
-}
-
-.stat-missing {
-  color: rgba(255, 180, 100, 0.7);
-  font-size: var(--fs-meta);
-}
-
-.search-input {
-  padding: 5px 10px;
-  font-size: var(--fs-small);
-  border-radius: 7px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.05);
-  color: #c9d1e0;
-  outline: none;
-  width: 160px;
-  transition: border-color 0.15s;
-}
-
-.search-input::placeholder {
-  color: rgba(255, 255, 255, 0.3);
-}
-
-.search-input:focus {
-  border-color: rgba(61, 214, 183, 0.4);
-}
-
-.toolbar-select {
-  padding: 5px 10px;
-  font-size: var(--fs-small);
-  border-radius: 7px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.05);
-  color: #c9d1e0;
-  cursor: pointer;
-  outline: none;
-  transition: border-color 0.15s;
-}
-
-.toolbar-select:hover {
-  border-color: rgba(61, 214, 183, 0.35);
-}
-
-.toolbar-select option {
-  background: #1a1d2e;
-  color: #c9d1e0;
-}
-
-.prefer-group {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.toolbar-label {
-  font-size: var(--fs-meta);
-  color: #a8b3cf;
-  white-space: nowrap;
-}
-
-.btn-refresh {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 12px;
-  font-size: var(--fs-small);
-  border-radius: 7px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.05);
-  color: #c9d1e0;
-  cursor: pointer;
-  transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
-}
-
-.btn-refresh:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.09);
-  border-color: rgba(61, 214, 183, 0.35);
-  color: #eef2ff;
-}
-
-.btn-refresh:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
 
 .spin {
   animation: spin 0.9s linear infinite;
@@ -558,17 +441,6 @@ onMounted(() => refresh())
 
 <style scoped>
 /* light theme: generated overrides (simposter-v2 UI polish) */
-:root[data-theme='light'] .stat-cached { color: color-mix(in srgb, var(--accent) 75%, black); }
-:root[data-theme='light'] .stat-sep { color: var(--text-tertiary); }
-:root[data-theme='light'] .stat-total { color: var(--text-secondary); }
-:root[data-theme='light'] .stat-missing { color: color-mix(in srgb, rgba(255, 180, 100, 0.7) 55%, black); }
-:root[data-theme='light'] .search-input { color: var(--text-primary); }
-:root[data-theme='light'] .search-input::placeholder { color: var(--text-tertiary); }
-:root[data-theme='light'] .toolbar-select { color: var(--text-primary); }
-:root[data-theme='light'] .toolbar-select option { background: var(--surface-soft); color: var(--text-primary); }
-:root[data-theme='light'] .toolbar-label { color: var(--text-secondary); }
-:root[data-theme='light'] .btn-refresh { color: var(--text-primary); }
-:root[data-theme='light'] .btn-refresh:hover:not(:disabled) { color: var(--text-primary); }
 :root[data-theme='light'] .state-msg { color: var(--text-secondary); }
 :root[data-theme='light'] .plex-only-note { color: var(--text-secondary); }
 :root[data-theme='light'] .page-btn { color: var(--text-primary); }

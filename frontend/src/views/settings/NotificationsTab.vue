@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import SettingsCard from '@/components/settings/SettingsCard.vue'
+import SettingsRow from '@/components/settings/SettingsRow.vue'
+import UiButton from '@/components/ui/UiButton.vue'
 import { computed, ref, onMounted } from 'vue'
 import { getApiBase } from '@/services/apiBase'
 import { useSettingsStore } from '@/stores/settings'
@@ -327,736 +330,130 @@ const testWebhook = async () => {
 
 <template>
   <div class="tab-content">
-    <h2>Notifications</h2>
-
-    <!-- Discord Webhook -->
-    <div :class="['section', { 'section-unsaved': changed?.discord }]">
-      <h3>Discord</h3>
-
-      <label class="checkbox-option enable-checkbox">
-        <input type="checkbox" v-model="localDiscordEnabled" />
-        <div class="checkbox-content">
-          <span class="checkbox-label-text">Send notifications to a Discord channel</span>
-        </div>
-      </label>
-
-      <div v-if="localDiscordEnabled" class="discord-settings settings-sub">
-        <label>
-          <span class="label-text">Webhook URL</span>
-          <div class="input-with-button">
-            <input
-              v-model="localDiscordWebhookUrl"
-              type="password"
-              placeholder="https://discord.com/api/webhooks/..."
-            />
-            <button
-              @click="testWebhook"
-              class="secondary"
-              :disabled="!localDiscordWebhookUrl || testingWebhook"
-              type="button"
-            >
-              {{ testingWebhook ? 'Testing...' : 'Test' }}
-            </button>
-          </div>
-          <span v-if="testResult" :class="['test-result', testResult.includes('success') ? 'success' : 'error']">
-            {{ testResult }}
-          </span>
-          <span class="help-text">
-            In Discord: Server Settings &rarr; Integrations &rarr; Webhooks &rarr; New Webhook.
-          </span>
-        </label>
-
-        <!-- Library Selection -->
-        <div class="subsection">
-          <div class="subsection-header">
-            <span class="label-text">Library groups to notify for</span>
-            <div class="quick-actions">
-              <button type="button" class="link-btn" @click="selectAllLibraries">Select All</button>
-              <span class="separator">|</span>
-              <button type="button" class="link-btn" @click="deselectAllLibraries">Deselect All</button>
-            </div>
-          </div>
-          <span class="help-text">None ticked: all.</span>
-
-          <div v-if="allLibraries.length > 0" class="libraries-grid">
-            <label
-              v-for="lib in allLibraries"
-              :key="lib.id"
-              class="library-checkbox"
-            >
-              <input
-                type="checkbox"
-                :checked="isLibrarySelected(lib.id)"
-                @change="toggleLibrary(lib.id)"
-              />
+    <SettingsCard title="Discord" :unsaved="changed?.discord">
+      <SettingsRow label="Send notifications to a Discord channel">
+        <template #default="{ id }"><input :id="id" v-model="localDiscordEnabled" type="checkbox" role="switch" /></template>
+      </SettingsRow>
+      <template v-if="localDiscordEnabled">
+        <SettingsRow label="Discord webhook URL" help="In Discord: Server Settings → Integrations → Webhooks → New Webhook.">
+          <template #default="{ id }">
+            <input :id="id" v-model="localDiscordWebhookUrl" type="password" placeholder="https://discord.com/api/webhooks/..." />
+            <UiButton :disabled="!localDiscordWebhookUrl || testingWebhook" @click="testWebhook">{{ testingWebhook ? 'Testing...' : 'Test' }}</UiButton>
+          </template>
+          <template v-if="testResult" #below>
+            <span :class="['test-result', testResult.includes('success') ? 'success' : 'error']">{{ testResult }}</span>
+          </template>
+        </SettingsRow>
+        <SettingsRow label="Discord: library groups to notify for" group wide help="None ticked: all.">
+          <div v-if="allLibraries.length > 0" class="checks">
+            <label v-for="lib in allLibraries" :key="lib.id" class="check">
+              <input type="checkbox" :checked="isLibrarySelected(lib.id)" @change="toggleLibrary(lib.id)" />
               <span>{{ lib.label }}</span>
             </label>
           </div>
-          <p v-else class="no-libraries">
-            No library groups yet. Add libraries in the Libraries tab first.
-          </p>
-        </div>
-
-        <!-- Notification Types -->
-        <div class="subsection">
-          <span class="label-text">Notification types</span>
-          
-
-          <div class="notification-types">
-            <label class="type-checkbox">
-              <input type="checkbox" v-model="localDiscordNotifyBatch" />
-              <div class="type-content">
-                <span class="type-label">Batch Edit</span>
-                <span class="type-description">When batch processing completes</span>
-              </div>
-            </label>
-
-            <label class="type-checkbox">
-              <input type="checkbox" v-model="localDiscordNotifyManual" />
-              <div class="type-content">
-                <span class="type-label">Manual Send</span>
-                <span class="type-description">When manually sending a poster to Plex</span>
-              </div>
-            </label>
-
-            <label class="type-checkbox">
-              <input type="checkbox" v-model="localDiscordNotifyWebhook" />
-              <div class="type-content">
-                <span class="type-label">Webhook (Radarr/Sonarr/Tautulli)</span>
-                <span class="type-description">When webhooks trigger poster generation</span>
-              </div>
-            </label>
-
-            <label class="type-checkbox">
-              <input type="checkbox" v-model="localDiscordNotifyAutoGenerate" />
-              <div class="type-content">
-                <span class="type-label">Auto-Generate (Library Scan)</span>
-                <span class="type-description">When library scans generate posters</span>
-              </div>
-            </label>
-
-            <label class="type-checkbox">
-              <input type="checkbox" v-model="localDiscordNotifyMediaMirror" />
-              <div class="type-content">
-                <span class="type-label">Media Mirror</span>
-                <span class="type-description">When a mirror run finishes (scheduled runs only when something changed)</span>
-              </div>
-            </label>
-
-            <label class="type-checkbox">
-              <input type="checkbox" v-model="localDiscordNotifyMediuxFollow" />
-              <div class="type-content">
-                <span class="type-label">MediUX following</span>
-                <span class="type-description">When followed MediUX sets get the creator's new art, and what MediUX titles got (from MediUX or your preset)</span>
-              </div>
-            </label>
-
-            <label class="type-checkbox">
-              <input type="checkbox" v-model="localDiscordNotifyOverlayRefresh" />
-              <div class="type-content">
-                <span class="type-label">Overlay Refresh</span>
-                <span class="type-description">When an overlay refresh updates posters (scheduled runs only when something changed)</span>
-              </div>
-            </label>
-
-            <label class="type-checkbox">
-              <input type="checkbox" v-model="localDiscordNotifyAppUpdates" />
-              <div class="type-content">
-                <span class="type-label">App updates</span>
-                <span class="type-description">When a new Simposter version is available on your branch, with what it includes</span>
-              </div>
-            </label>
+          <p v-else class="help-text">No library groups yet. Add libraries in Settings → Libraries first.</p>
+          <div v-if="allLibraries.length > 0" class="checks">
+            <button type="button" class="link-btn" @click="selectAllLibraries">Select all</button>
+            <button type="button" class="link-btn" @click="deselectAllLibraries">Deselect all</button>
           </div>
-        </div>
-      </div>
-    </div>
+        </SettingsRow>
+        <SettingsRow label="Discord: Batch Edit" help="When batch processing completes">
+          <template #default="{ id }"><input :id="id" v-model="localDiscordNotifyBatch" type="checkbox" role="switch" /></template>
+        </SettingsRow>
+        <SettingsRow label="Discord: Manual Send" help="When manually sending a poster to Plex">
+          <template #default="{ id }"><input :id="id" v-model="localDiscordNotifyManual" type="checkbox" role="switch" /></template>
+        </SettingsRow>
+        <SettingsRow label="Discord: Webhook (Radarr/Sonarr/Tautulli)" help="When webhooks trigger poster generation">
+          <template #default="{ id }"><input :id="id" v-model="localDiscordNotifyWebhook" type="checkbox" role="switch" /></template>
+        </SettingsRow>
+        <SettingsRow label="Discord: Auto-Generate (Library Scan)" help="When library scans generate posters">
+          <template #default="{ id }"><input :id="id" v-model="localDiscordNotifyAutoGenerate" type="checkbox" role="switch" /></template>
+        </SettingsRow>
+        <SettingsRow label="Discord: Media Mirror" help="When a mirror run finishes (scheduled runs only when something changed)">
+          <template #default="{ id }"><input :id="id" v-model="localDiscordNotifyMediaMirror" type="checkbox" role="switch" /></template>
+        </SettingsRow>
+        <SettingsRow label="Discord: MediUX following" help="When followed MediUX sets get the creator's new art, and what MediUX titles got (from MediUX or your preset)">
+          <template #default="{ id }"><input :id="id" v-model="localDiscordNotifyMediuxFollow" type="checkbox" role="switch" /></template>
+        </SettingsRow>
+        <SettingsRow label="Discord: Overlay Refresh" help="When an overlay refresh updates posters (scheduled runs only when something changed)">
+          <template #default="{ id }"><input :id="id" v-model="localDiscordNotifyOverlayRefresh" type="checkbox" role="switch" /></template>
+        </SettingsRow>
+        <SettingsRow label="Discord: App updates" help="When a new Simposter version is available on your branch, with what it includes">
+          <template #default="{ id }"><input :id="id" v-model="localDiscordNotifyAppUpdates" type="checkbox" role="switch" /></template>
+        </SettingsRow>
+      </template>
+    </SettingsCard>
 
-    <!-- Apprise -->
-    <div :class="['section', { 'section-unsaved': changed?.apprise }]">
-      <h3>Apprise</h3>
-      <p class="section-description">70+ services (Slack, Telegram, Pushover, Gotify, ntfy, email…) through <a href="https://github.com/caronc/apprise" target="_blank" rel="noopener">Apprise</a> URLs.</p>
-
-      <label class="checkbox-option enable-checkbox">
-        <input type="checkbox" v-model="localAppriseEnabled" />
-        <div class="checkbox-content">
-          <span class="checkbox-label-text">Send notifications through Apprise</span>
-        </div>
-      </label>
-
-      <div v-if="localAppriseEnabled" class="apprise-settings settings-sub">
-
-        <!-- URL list -->
-        <div class="subsection">
-          <div class="subsection-header">
-            <span class="label-text">Notification URLs</span>
-            <button type="button" class="link-btn" @click="addAppriseUrl">+ Add URL</button>
-          </div>
-          <span class="help-text">
-            One URL per service. Examples:
-            <code>discord://webhook_id/token</code> &nbsp;
-            <code>slack://TokenA/TokenB/TokenC/</code> &nbsp;
-            <code>tgram://bottoken/chatid</code> &nbsp;
-            <code>ntfy://hostname/topic</code> &nbsp;
-            <code>gotify://hostname/token</code>
-            — see <a href="https://github.com/caronc/apprise/wiki" target="_blank" rel="noopener">Apprise wiki</a> for all supported services.
-          </span>
-
+    <SettingsCard title="Apprise" description="70+ services (Slack, Telegram, Pushover, Gotify, ntfy, email…) through Apprise URLs." :unsaved="changed?.apprise">
+      <SettingsRow label="Send notifications through Apprise">
+        <template #default="{ id }"><input :id="id" v-model="localAppriseEnabled" type="checkbox" role="switch" /></template>
+      </SettingsRow>
+      <template v-if="localAppriseEnabled">
+        <SettingsRow label="Apprise notification URLs" group wide>
+          <template #help>One URL per service. See the <a href="https://github.com/caronc/apprise/wiki" target="_blank" rel="noopener">Apprise wiki</a> for all supported services.</template>
+          <template #more>Examples: discord://webhook_id/token, slack://TokenA/TokenB/TokenC/, tgram://bottoken/chatid, ntfy://hostname/topic, gotify://hostname/token</template>
           <div class="url-list">
-            <div v-if="appriseUrls.length === 0" class="no-urls">
-              No URLs configured. Click "+ Add URL" to add one.
-            </div>
-            <div
-              v-for="(url, index) in appriseUrls"
-              :key="index"
-              class="url-row"
-            >
-              <input
-                type="text"
-                :value="url"
-                placeholder="schema://..."
-                @input="updateAppriseUrl(index, ($event.target as HTMLInputElement).value)"
-              />
-              <button type="button" class="remove-btn" @click="removeAppriseUrl(index)" title="Remove">✕</button>
+            <p v-if="appriseUrls.length === 0" class="help-text">No URLs yet.</p>
+            <div v-for="(url, index) in appriseUrls" :key="index" class="url-row">
+              <input type="text" :value="url" :aria-label="`Apprise URL ${index + 1}`" placeholder="schema://..." @input="updateAppriseUrl(index, ($event.target as HTMLInputElement).value)" />
+              <UiButton size="sm" :aria-label="`Remove URL ${index + 1}`" @click="removeAppriseUrl(index)">✕</UiButton>
             </div>
           </div>
-
-          <div class="test-row">
-            <button
-              type="button"
-              class="secondary"
-              @click="testApprise"
-              :disabled="!appriseUrls.some(u => u.trim()) || testingApprise"
-            >
-              {{ testingApprise ? 'Sending...' : 'Send Test Notification' }}
-            </button>
-            <span v-if="appriseTestResult" :class="['test-result', appriseTestResult.includes('success') ? 'success' : 'error']">
-              {{ appriseTestResult }}
-            </span>
+          <div class="checks">
+            <UiButton @click="addAppriseUrl">Add URL</UiButton>
+            <UiButton :disabled="!appriseUrls.some(u => u.trim()) || testingApprise" @click="testApprise">{{ testingApprise ? 'Sending...' : 'Send test notification' }}</UiButton>
+            <span v-if="appriseTestResult" :class="['test-result', appriseTestResult.includes('success') ? 'success' : 'error']">{{ appriseTestResult }}</span>
           </div>
-        </div>
-
-        <!-- Library selection -->
-        <div class="subsection">
-          <div class="subsection-header">
-            <span class="label-text">Library groups to notify for</span>
-            <div class="quick-actions">
-              <button type="button" class="link-btn" @click="selectAllAppriseLibraries">Select All</button>
-              <span class="separator">|</span>
-              <button type="button" class="link-btn" @click="deselectAllAppriseLibraries">Deselect All</button>
-            </div>
-          </div>
-          <span class="help-text">None ticked: all.</span>
-
-          <div v-if="allLibraries.length > 0" class="libraries-grid">
-            <label
-              v-for="lib in allLibraries"
-              :key="lib.id"
-              class="library-checkbox"
-            >
-              <input
-                type="checkbox"
-                :checked="isAppriseLibrarySelected(lib.id)"
-                @change="toggleAppriseLibrary(lib.id)"
-              />
+        </SettingsRow>
+        <SettingsRow label="Apprise: library groups to notify for" group wide help="None ticked: all.">
+          <div v-if="allLibraries.length > 0" class="checks">
+            <label v-for="lib in allLibraries" :key="lib.id" class="check">
+              <input type="checkbox" :checked="isAppriseLibrarySelected(lib.id)" @change="toggleAppriseLibrary(lib.id)" />
               <span>{{ lib.label }}</span>
             </label>
           </div>
-          <p v-else class="no-libraries">
-            No library groups yet. Add libraries in the Libraries tab first.
-          </p>
-        </div>
-
-        <!-- Notification types -->
-        <div class="subsection">
-          <span class="label-text">Notification types</span>
-          
-
-          <div class="notification-types">
-            <label class="type-checkbox">
-              <input type="checkbox" v-model="localAppriseNotifyBatch" />
-              <div class="type-content">
-                <span class="type-label">Batch Edit</span>
-                <span class="type-description">When batch processing completes</span>
-              </div>
-            </label>
-
-            <label class="type-checkbox">
-              <input type="checkbox" v-model="localAppriseNotifyManual" />
-              <div class="type-content">
-                <span class="type-label">Manual Send</span>
-                <span class="type-description">When manually sending a poster to Plex</span>
-              </div>
-            </label>
-
-            <label class="type-checkbox">
-              <input type="checkbox" v-model="localAppriseNotifyWebhook" />
-              <div class="type-content">
-                <span class="type-label">Webhook (Radarr/Sonarr/Tautulli)</span>
-                <span class="type-description">When webhooks trigger poster generation</span>
-              </div>
-            </label>
-
-            <label class="type-checkbox">
-              <input type="checkbox" v-model="localAppriseNotifyAutoGenerate" />
-              <div class="type-content">
-                <span class="type-label">Auto-Generate (Library Scan)</span>
-                <span class="type-description">When library scans generate posters</span>
-              </div>
-            </label>
-
-            <label class="type-checkbox">
-              <input type="checkbox" v-model="localAppriseNotifyMediaMirror" />
-              <div class="type-content">
-                <span class="type-label">Media Mirror</span>
-                <span class="type-description">When a mirror run finishes (scheduled runs only when something changed)</span>
-              </div>
-            </label>
-
-            <label class="type-checkbox">
-              <input type="checkbox" v-model="localAppriseNotifyMediuxFollow" />
-              <div class="type-content">
-                <span class="type-label">MediUX following</span>
-                <span class="type-description">When followed MediUX sets get the creator's new art, and what MediUX titles got (from MediUX or your preset)</span>
-              </div>
-            </label>
-
-            <label class="type-checkbox">
-              <input type="checkbox" v-model="localAppriseNotifyOverlayRefresh" />
-              <div class="type-content">
-                <span class="type-label">Overlay Refresh</span>
-                <span class="type-description">When an overlay refresh updates posters (scheduled runs only when something changed)</span>
-              </div>
-            </label>
-
-            <label class="type-checkbox">
-              <input type="checkbox" v-model="localAppriseNotifyAppUpdates" />
-              <div class="type-content">
-                <span class="type-label">App updates</span>
-                <span class="type-description">When a new Simposter version is available on your branch, with what it includes</span>
-              </div>
-            </label>
+          <p v-else class="help-text">No library groups yet. Add libraries in Settings → Libraries first.</p>
+          <div v-if="allLibraries.length > 0" class="checks">
+            <button type="button" class="link-btn" @click="selectAllAppriseLibraries">Select all</button>
+            <button type="button" class="link-btn" @click="deselectAllAppriseLibraries">Deselect all</button>
           </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="actions">
-      <button @click="emit('save')" class="primary" :disabled="!unsavedChanges">
-        {{ unsavedChanges ? 'Save Changes' : 'No Changes' }}
-      </button>
-    </div>
+        </SettingsRow>
+        <SettingsRow label="Apprise: Batch Edit" help="When batch processing completes">
+          <template #default="{ id }"><input :id="id" v-model="localAppriseNotifyBatch" type="checkbox" role="switch" /></template>
+        </SettingsRow>
+        <SettingsRow label="Apprise: Manual Send" help="When manually sending a poster to Plex">
+          <template #default="{ id }"><input :id="id" v-model="localAppriseNotifyManual" type="checkbox" role="switch" /></template>
+        </SettingsRow>
+        <SettingsRow label="Apprise: Webhook (Radarr/Sonarr/Tautulli)" help="When webhooks trigger poster generation">
+          <template #default="{ id }"><input :id="id" v-model="localAppriseNotifyWebhook" type="checkbox" role="switch" /></template>
+        </SettingsRow>
+        <SettingsRow label="Apprise: Auto-Generate (Library Scan)" help="When library scans generate posters">
+          <template #default="{ id }"><input :id="id" v-model="localAppriseNotifyAutoGenerate" type="checkbox" role="switch" /></template>
+        </SettingsRow>
+        <SettingsRow label="Apprise: Media Mirror" help="When a mirror run finishes (scheduled runs only when something changed)">
+          <template #default="{ id }"><input :id="id" v-model="localAppriseNotifyMediaMirror" type="checkbox" role="switch" /></template>
+        </SettingsRow>
+        <SettingsRow label="Apprise: MediUX following" help="When followed MediUX sets get the creator's new art, and what MediUX titles got (from MediUX or your preset)">
+          <template #default="{ id }"><input :id="id" v-model="localAppriseNotifyMediuxFollow" type="checkbox" role="switch" /></template>
+        </SettingsRow>
+        <SettingsRow label="Apprise: Overlay Refresh" help="When an overlay refresh updates posters (scheduled runs only when something changed)">
+          <template #default="{ id }"><input :id="id" v-model="localAppriseNotifyOverlayRefresh" type="checkbox" role="switch" /></template>
+        </SettingsRow>
+        <SettingsRow label="Apprise: App updates" help="When a new Simposter version is available on your branch, with what it includes">
+          <template #default="{ id }"><input :id="id" v-model="localAppriseNotifyAppUpdates" type="checkbox" role="switch" /></template>
+        </SettingsRow>
+      </template>
+    </SettingsCard>
   </div>
 </template>
 
 <style scoped>
-.tab-content {
-  padding: 20px;
-  max-width: 1600px;
-}
-
-h2 {
-  margin-top: 0;
-  margin-bottom: 24px;
-  color: var(--text-primary);
-  font-size: var(--fs-page);
-}
-
-h3 {
-  margin-top: 0;
-  margin-bottom: 16px;
-  color: var(--text-secondary);
-  font-size: var(--fs-title);
-}
-
-.section {
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 20px;
-  margin-bottom: 20px;
-}
-
-.section-description {
-  margin: -8px 0 16px 0;
-  color: var(--text-muted);
-  font-size: var(--fs-small);
-}
-
-label {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-bottom: 16px;
-}
-
-.label-text {
-  font-weight: 500;
-  color: var(--text-primary);
-  font-size: var(--fs-body);
-}
-
-.help-text {
-  font-size: var(--fs-meta);
-  color: var(--text-muted);
-  margin-top: -4px;
-}
-
-.enable-checkbox {
-  display: flex;
-  flex-direction: row;
-  gap: 12px;
-  align-items: flex-start;
-  padding: 16px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  cursor: pointer;
-  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
-  margin-bottom: 20px;
-}
-
-.enable-checkbox:hover {
-  background: rgba(255, 255, 255, 0.05);
-  border-color: var(--accent);
-}
-
-.enable-checkbox input[type="checkbox"] {
-  margin-top: 2px;
-  width: 18px;
-  height: 18px;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
-.checkbox-content {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.checkbox-label-text {
-  font-weight: 500;
-  color: var(--text-primary);
-  font-size: var(--fs-body);
-}
-
-.checkbox-description {
-  font-size: var(--fs-meta);
-  color: var(--text-muted);
-  line-height: 1.4;
-}
-
-
-input[type="text"],
-input[type="password"] {
-  width: 100%;
-  max-width: 500px;
-  padding: 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--text-primary);
-  font-size: var(--fs-body);
-}
-
-input[type="text"]:focus,
-input[type="password"]:focus {
-  outline: none;
-  border-color: var(--accent);
-  background: rgba(255, 255, 255, 0.06);
-}
-
-.input-with-button {
-  display: flex;
-  gap: 8px;
-  align-items: flex-start;
-}
-
-.input-with-button input {
-  flex: 1;
-  margin: 0;
-}
-
-.input-with-button button {
-  padding: 10px 16px;
-  white-space: nowrap;
-  margin-top: 0;
-  height: 40px;
-}
-
-.test-result {
-  font-size: var(--fs-small);
-  padding: 6px 12px;
-  border-radius: 6px;
-  font-weight: 500;
-}
-
-.test-result.success {
-  background: rgba(76, 175, 80, 0.15);
-  color: #4caf50;
-  border: 1px solid rgba(76, 175, 80, 0.3);
-}
-
-.test-result.error {
-  background: rgba(255, 71, 87, 0.15);
-  color: #ff4757;
-  border: 1px solid rgba(255, 71, 87, 0.3);
-}
-
-.subsection {
-  margin-top: 20px;
-  padding-top: 20px;
-  border-top: 1px solid rgba(255, 255, 255, 0.05);
-}
-
-.subsection-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 4px;
-}
-
-.quick-actions {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
-.link-btn {
-  background: none;
-  border: none;
-  color: var(--accent);
-  font-size: var(--fs-meta);
-  cursor: pointer;
-  padding: 0;
-}
-
-.link-btn:hover {
-  text-decoration: underline;
-}
-
-.separator {
-  color: var(--text-muted);
-  font-size: var(--fs-meta);
-}
-
-.libraries-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 12px;
-}
-
-.library-checkbox {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 14px;
-  background: rgba(88, 101, 242, 0.08);
-  border: 1px solid rgba(88, 101, 242, 0.2);
-  border-radius: 6px;
-  cursor: pointer;
-  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
-  margin-bottom: 0;
-}
-
-.library-checkbox:hover {
-  border-color: rgba(88, 101, 242, 0.4);
-}
-
-.library-checkbox:has(input:checked) {
-  background: rgba(88, 101, 242, 0.2);
-  border-color: rgba(88, 101, 242, 0.5);
-}
-
-.library-checkbox input {
-  width: 16px;
-  height: 16px;
-  cursor: pointer;
-}
-
-.library-checkbox span {
-  font-size: var(--fs-small);
-  color: var(--text-primary);
-}
-
-.no-libraries {
-  color: var(--text-muted);
-  font-style: italic;
-  font-size: var(--fs-small);
-  margin: 12px 0 0 0;
-}
-
-.notification-types {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-top: 12px;
-}
-
-.type-checkbox {
-  display: flex;
-  flex-direction: row;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 12px 16px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  cursor: pointer;
-  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
-  margin-bottom: 0;
-}
-
-.type-checkbox:hover {
-  background: rgba(255, 255, 255, 0.05);
-  border-color: var(--accent);
-}
-
-.type-checkbox:has(input:checked) {
-  background: rgba(88, 101, 242, 0.1);
-  border-color: rgba(88, 101, 242, 0.4);
-}
-
-.type-checkbox input {
-  margin-top: 2px;
-  width: 16px;
-  height: 16px;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
-.type-content {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.type-label {
-  font-weight: 500;
-  color: var(--text-primary);
-  font-size: var(--fs-body);
-}
-
-.type-description {
-  font-size: var(--fs-meta);
-  color: var(--text-muted);
-}
-
-button {
-  padding: 10px 20px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--text-primary);
-  font-size: var(--fs-body);
-  cursor: pointer;
-  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
-}
-
-button:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: var(--accent);
-}
-
-button.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: white;
-}
-
-button.primary:hover:not(:disabled) {
-  opacity: 0.9;
-}
-
-button.secondary {
-  background: rgba(255, 255, 255, 0.06);
-}
-
-button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.url-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 12px;
-}
-
-.url-row {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
-.url-row input {
-  flex: 1;
-  max-width: none;
-  font-family: var(--font-mono);
-  font-size: var(--fs-small);
-}
-
-.remove-btn {
-  padding: 8px 10px;
-  background: rgba(255, 71, 87, 0.1);
-  border-color: rgba(255, 71, 87, 0.3);
-  color: #ff4757;
-  font-size: var(--fs-meta);
-  flex-shrink: 0;
-}
-
-.remove-btn:hover:not(:disabled) {
-  background: rgba(255, 71, 87, 0.2);
-  border-color: rgba(255, 71, 87, 0.5);
-}
-
-.no-urls {
-  color: var(--text-muted);
-  font-style: italic;
-  font-size: var(--fs-small);
-  margin: 8px 0;
-}
-
-.test-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 16px;
-}
-
-a {
-  color: var(--accent);
-  text-decoration: none;
-}
-
-a:hover {
-  text-decoration: underline;
-}
-
-code {
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  padding: 1px 5px;
-  font-size: var(--fs-caption);
-  font-family: var(--font-mono);
-}
-
-/* Yellow highlight for a section with unsaved changes (flags from SettingsView.vue). */
-.section.section-unsaved {
-  background: rgba(255, 200, 0, 0.08);
-  border-color: rgba(255, 200, 0, 0.4);
-}
-</style>
-
-<style scoped>
-/* light theme: generated overrides (simposter-v2 UI polish) */
-:root[data-theme='light'] .test-result.success { color: var(--text-secondary); }
-:root[data-theme='light'] .test-result.error { color: color-mix(in srgb, #ff4757 55%, black); }
-:root[data-theme='light'] .link-btn { color: color-mix(in srgb, var(--accent) 75%, black); }
-:root[data-theme='light'] .remove-btn { color: color-mix(in srgb, #ff4757 55%, black); }
-:root[data-theme='light'] a { color: color-mix(in srgb, var(--accent) 75%, black); }
+.checks { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
+.check { display: flex; align-items: center; gap: var(--space-2); }
+.url-list { display: flex; flex-direction: column; gap: var(--space-2); width: 100%; }
+.url-row { display: flex; gap: var(--space-2); }
+.url-row input { flex: 1; min-width: 0; }
+.test-result { font-size: var(--fs-small); }
+.test-result.success { color: var(--success); }
+.test-result.error { color: var(--danger); }
 </style>

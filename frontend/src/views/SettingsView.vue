@@ -25,11 +25,15 @@ import PerformanceTab from './settings/PerformanceTab.vue'
 import AutomationTab from './settings/AutomationTab.vue'
 import AdvancedTab from './settings/AdvancedTab.vue'
 import NotificationsTab from './settings/NotificationsTab.vue'
-import CleanupTab from './settings/CleanupTab.vue'
 import MediaServersTab from './settings/MediaServersTab.vue'
 import SecurityTab from './settings/SecurityTab.vue'
 import { confirmDialog } from '@/composables/useConfirm'
 import PageHeader from '@/components/ui/PageHeader.vue'
+import SettingsSearch from '@/components/settings/SettingsSearch.vue'
+import SaveBar from '@/components/settings/SaveBar.vue'
+import SettingsCard from '@/components/settings/SettingsCard.vue'
+import SettingsRow from '@/components/settings/SettingsRow.vue'
+import { showAdvanced } from '@/components/settings/rows'
 
 interface LibraryMapping {
   id: string
@@ -62,13 +66,60 @@ const scan = useScanStore()
 const route = useRoute()
 const router = useRouter()
 
-// Active tab state - initialize from URL or default to 'general'
-const activeTab = ref<'general' | 'ratings' | 'libraries' | 'media-servers' | 'output' | 'performance' | 'automation' | 'notifications' | 'advanced' | 'cleanup' | 'security'>(
-  (route.query.tab as any) || 'general'
-)
+// The eight sections, in order. Old ?tab= addresses still open the right place.
+type Section = 'media-servers' | 'libraries' | 'sources' | 'automation' | 'output' | 'notifications' | 'security' | 'general'
+const SECTIONS: { id: Section; label: string }[] = [
+  { id: 'media-servers', label: 'Media servers' },
+  { id: 'libraries', label: 'Libraries' },
+  { id: 'sources', label: 'Sources' },
+  { id: 'automation', label: 'Automation' },
+  { id: 'output', label: 'Output' },
+  { id: 'notifications', label: 'Notifications' },
+  { id: 'security', label: 'Security' },
+  { id: 'general', label: 'General' },
+]
+const OLD_TABS: Record<string, { section: Section; card?: string }> = {
+  ratings: { section: 'sources' },
+  performance: { section: 'general', card: 'Animations' },
+  advanced: { section: 'general', card: 'Backup' },
+}
+function fromQuery(tab: unknown): { section: Section; card?: string } {
+  const t = typeof tab === 'string' ? tab : ''
+  if (OLD_TABS[t]) return OLD_TABS[t]
+  return { section: SECTIONS.some(x => x.id === t) ? (t as Section) : 'general' }
+}
+const activeTab = ref<Section>(fromQuery(route.query.tab).section)
 
 // Track unsaved changes
 const hasUnsavedChanges = ref(false)
+const changeCount = ref(0)
+const groupsDiffer = ref(false)
+const arrDiffer = ref(false)
+
+// How many settings differ from the saved copy: one per value, and one per
+// added or removed server, library or rule.
+function countChanges(a: any, b: any, depth = 0): number {
+  if (JSON.stringify(a) === JSON.stringify(b)) return 0
+  const isObj = (v: any) => !!v && typeof v === 'object' && !Array.isArray(v)
+  if (Array.isArray(a) && Array.isArray(b) && [...a, ...b].every(x => isObj(x) && x.id !== undefined)) {
+    const ids = new Set([...a, ...b].map(x => String(x.id)))
+    let n = 0
+    for (const id of ids) {
+      const x = a.find((v: any) => String(v.id) === id)
+      const y = b.find((v: any) => String(v.id) === id)
+      n += x && y ? countChanges(x, y, depth + 1) : 1
+    }
+    return n || 1
+  }
+  if (isObj(a) && isObj(b) && depth < 3) {
+    let n = 0
+    // A library's poster plan is also stored as posterModeDefault: count once.
+    const skip = (k: string) => k === 'posterModeDefault' && JSON.stringify(a.artPlan) !== JSON.stringify(b.artPlan)
+    for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (!skip(k)) n += countChanges(a[k], b[k], depth + 1)
+    return n
+  }
+  return 1
+}
 const initialSettingsSnapshot = ref('')
 const watchersEnabled = ref(false)
 // The last-saved libraryGroups list -- threaded down to LibrariesTab ->
@@ -248,11 +299,6 @@ const schedulerNextRun = ref<string | null>(null)
 const schedulerStatus = ref<string>('not_initialized')
 
 // DB import/export states
-const dbExporting = ref(false)
-const dbImporting = ref(false)
-const dbExportIncludeSecrets = ref(true)
-const showDbImportModal = ref(false)
-const dbImportText = ref('')
 
 // Presets data for tag mappings
 const presets = ref<Record<string, Record<string, any>>>({})
@@ -512,6 +558,7 @@ const captureSettingsSnapshot = () => {
     posterApiEnabled: !!settings.posterApi.value.enabled
   })
   hasUnsavedChanges.value = false
+  changeCount.value = 0
   // Each library's pop-out compares against this (pr-116 edits). It was only
   // filled on the first change, so a pop-out had no saved copy to compare with.
   initialLibraryGroups.value = JSON.parse(JSON.stringify(settings.libraryGroups.value || []))
@@ -661,6 +708,11 @@ const checkForChanges = () => {
 
   if (!initialSettingsSnapshot.value) return
   const initial = JSON.parse(initialSettingsSnapshot.value)
+  const now = JSON.parse(currentSnapshot)
+  // Each top-level entry is one setting or one group of them.
+  changeCount.value = Object.keys(now).reduce((n, k) => n + countChanges(initial[k], now[k]), 0)
+  groupsDiffer.value = JSON.stringify(initial.libraryGroups) !== JSON.stringify(now.libraryGroups)
+  arrDiffer.value = JSON.stringify(initial.arrInstances) !== JSON.stringify(now.arrInstances)
 
   sectionsWithChanges.value.appearance =
     localTheme.value !== initial.theme ||
@@ -1429,69 +1481,6 @@ const clearBackendCache = async () => {
   }
 }
 
-const handleDbExport = async () => {
-  dbExporting.value = true
-  try {
-    const apiBase = getApiBase()
-    const res = await fetch(`${apiBase}/api/database/export?include_secrets=${dbExportIncludeSecrets.value}`)
-    if (!res.ok) throw new Error(`API error ${res.status}`)
-    const data = await res.json()
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    const stamp = new Date().toISOString().replace(/[:.]/g, '-')
-    a.download = `simposter-db-backup-${stamp}.json`
-    a.click()
-    URL.revokeObjectURL(url)
-    saved.value = 'Database exported'
-  } catch (e) {
-    saved.value = `Export failed: ${e instanceof Error ? e.message : 'Unknown error'}`
-  } finally {
-    dbExporting.value = false
-    setTimeout(() => (saved.value = ''), 2000)
-  }
-}
-
-const handleDbImport = async () => {
-  if (!dbImportText.value.trim()) {
-    saved.value = 'Choose a backup file to import'
-    setTimeout(() => (saved.value = ''), 2000)
-    return
-  }
-  // Read before the dialog: this is the backup the user is agreeing to.
-  const backup = dbImportText.value
-  if (!(await confirmDialog({
-    title: 'Import this backup?',
-    message: 'This replaces your current settings, presets and overlays.',
-    confirmLabel: 'Replace',
-    danger: true,
-  }))) {
-    return
-  }
-  dbImporting.value = true
-  try {
-    const apiBase = getApiBase()
-    const res = await fetch(`${apiBase}/api/database/import`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: backup
-    })
-    const data = await res.json().catch(() => ({}))
-    if (!res.ok) throw new Error(data?.detail || `API error ${res.status}`)
-    saved.value = `Restored ${data.presets ?? 0} presets and ${data.overlay_configs ?? 0} overlays. Reloading...`
-    showDbImportModal.value = false
-    dbImportText.value = ''
-    setTimeout(() => {
-      window.location.reload()
-    }, 2000)
-  } catch (e) {
-    saved.value = `Import failed: ${e instanceof Error ? e.message : 'Unknown error'}`
-  } finally {
-    dbImporting.value = false
-    setTimeout(() => (saved.value = ''), 4000)
-  }
-}
 
 const fetchPresets = async () => {
   try {
@@ -1699,79 +1688,89 @@ watch([
   flush: 'post'
 })
 
-// v1.9.109: the page header (title, one line, links to each section).
-const PAGE_INFO: Record<string, { title: string; what: string }> = {
-  general: { title: 'General', what: 'How Simposter looks, and the keys it uses for artwork and metadata.' },
-  ratings: { title: 'Sources', what: 'Where artwork, metadata, ratings and lists come from.' },
-  'media-servers': { title: 'Media Servers', what: 'Where Simposter reads libraries and sends posters. Any mix can be on at once.' },
-  libraries: { title: 'Libraries', what: 'Group your server libraries and choose how their artwork is made. Edit opens a library\'s settings.' },
-  output: { title: 'Output', what: 'Image quality, and how saved files are named.' },
-  automation: { title: 'Automation', what: 'What Simposter does on its own when Radarr, Sonarr or a scan finds a title.' },
-  notifications: { title: 'Notifications', what: 'Where Simposter tells you about its work.' },
-  performance: { title: 'Performance', what: 'Rendering speed, UI animations, rate limits and caches.' },
-  advanced: { title: 'Advanced', what: 'Source order, settings backup and the setup wizard.' },
-  cleanup: { title: 'Cleanup', what: 'Clear out old files, and run your servers\' own maintenance.' },
-  security: { title: 'Security', what: 'An optional login and which addresses Simposter answers to.' },
-}
-const pageInfo = computed(() => PAGE_INFO[activeTab.value] || { title: 'Settings', what: '' })
-const tabWrapRef = ref<HTMLElement | null>(null)
-const JUMP_SEL = '.section > h3, .section-header-inline > h3, .ms-block-title'
-const jumpLinks = ref<string[]>([])
-// Top-level section headings only (not a server's own box on Media Servers).
-function jumpEls(): HTMLElement[] {
-  const box = tabWrapRef.value
-  if (!box) return []
-  return [...box.querySelectorAll<HTMLElement>(JUMP_SEL)].filter(el => el.classList.contains('ms-block-title') || !el.closest('.ms-block'))
-}
-function headingText(el: Element): string {
-  const first = el.firstChild
-  return ((first && first.nodeType === Node.TEXT_NODE ? first.textContent : el.textContent) || '').trim()
-}
-function collectJumps() {
-  const box = tabWrapRef.value
-  if (!box) { jumpLinks.value = []; return }
-  const next = jumpEls().map(headingText).filter(Boolean)
-  if (next.join('\n') !== jumpLinks.value.join('\n')) jumpLinks.value = next
-}
-function jumpTo(i: number) {
-  const el = jumpEls()[i]
-  const target = (el?.closest('.section, .ms-block') as HTMLElement | null) || el
-  target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-}
-let jumpObserver: MutationObserver | null = null
-let jumpTimer: ReturnType<typeof setTimeout> | null = null
-onMounted(() => {
-  collectJumps()
-  if (tabWrapRef.value) {
-    jumpObserver = new MutationObserver(() => {
-      if (jumpTimer) clearTimeout(jumpTimer)
-      jumpTimer = setTimeout(collectJumps, 150)
-    })
-    jumpObserver.observe(tabWrapRef.value, { childList: true, subtree: true })
-  }
-})
-onBeforeUnmount(() => { jumpObserver?.disconnect(); if (jumpTimer) clearTimeout(jumpTimer) })
-watch(activeTab, () => nextTick(collectJumps))
-
-// Watch for tab changes and update URL
-watch(activeTab, (newTab) => {
-  router.replace({ query: { ...route.query, tab: newTab } })
-})
-
-// Watch for URL changes and update active tab
-watch(() => route.query.tab, (newTab) => {
-  if (newTab && typeof newTab === 'string') {
-    activeTab.value = newTab as any
-  }
-})
+// A section is built the first time it's opened (or searched), then kept.
+const visited = ref<Set<Section>>(new Set([activeTab.value]))
+const contentRef = ref<HTMLElement | null>(null)
+watch(activeTab, t => { visited.value.add(t) })
 
 // With no media server, Libraries / Output / Automation are hidden (they only
-// configure server libraries, saving to disk and webhooks). A link or a
-// remembered ?tab= pointing at one lands on General instead.
-const SERVER_ONLY_TABS = new Set(['libraries', 'output', 'automation'])
-watch([serverless, activeTab], ([isServerless, tab]) => {
-  if (isServerless && SERVER_ONLY_TABS.has(tab)) activeTab.value = 'general'
+// configure server libraries, saving to disk and webhooks).
+const SERVER_ONLY = new Set<Section>(['libraries', 'output', 'automation'])
+const shownSections = computed(() => SECTIONS.filter(x => !serverless.value || !SERVER_ONLY.has(x.id)))
+const built = (id: Section) => visited.value.has(id) && !(serverless.value && SERVER_ONLY.has(id))
+function buildAll() { for (const x of shownSections.value) visited.value.add(x.id) }
+
+async function scrollToCard(title?: string) {
+  if (!title) return
+  // The page loads its settings first; the card may take a moment.
+  for (let i = 0; i < 20; i++) {
+    await nextTick()
+    const el = contentRef.value?.querySelector(`[data-card="${title}"]`)
+    if (el) { el.scrollIntoView({ block: 'start' }); return }
+    await new Promise(r => setTimeout(r, 150))
+  }
+}
+
+watch(() => route.query.tab, tab => {
+  if (route.name !== 'settings') return
+  // Cleanup lives in System > Storage now.
+  if (tab === 'cleanup') { void router.replace('/system/storage'); return }
+  const to = fromQuery(tab)
+  activeTab.value = to.section
+  if (typeof tab === 'string' && OLD_TABS[tab]) {
+    void router.replace({ query: { ...route.query, tab: to.section } })
+    void scrollToCard(to.card)
+  }
 }, { immediate: true })
+
+watch(activeTab, tab => {
+  if (route.name === 'settings' && route.query.tab !== tab) void router.replace({ query: { ...route.query, tab } })
+})
+watch([serverless, activeTab], ([isServerless, tab]) => {
+  if (isServerless && SERVER_ONLY.has(tab)) activeTab.value = 'general'
+}, { immediate: true })
+
+const saving = ref(false)
+async function onSave() {
+  if (saving.value) return
+  saving.value = true
+  try { await saveSettings() } finally { saving.value = false }
+}
+
+// Discard: load what is saved again and rebuild the sections from it.
+const formKey = ref(0)
+async function discardChanges() {
+  saving.value = true
+  watchersEnabled.value = false
+  pendingLibraryCacheCleanup.value = new Set()
+  pendingServerCachePurge.value = new Set()
+  await settings.load()
+  if (!settings.error.value) {
+    await loadLocalSettings()
+    await fetchSchedulerStatus()
+    await nextTick()
+    captureSettingsSnapshot()
+    formKey.value++
+  } else {
+    saved.value = `Error: ${settings.error.value}`
+    watchersEnabled.value = true
+  }
+  saving.value = false
+}
+
+// What saving will do, for the bar.
+const saveNote = computed(() => {
+  const added = localLibraries.value.some(l => l.id && !savedLibraryIds.value.has(String(l.id)))
+    || localTvShowLibraries.value.some(l => l.id && !savedTvShowLibraryIds.value.has(String(l.id)))
+  const removed = pendingLibraryCacheCleanup.value.size > 0 || pendingServerCachePurge.value.size > 0
+  const parts: string[] = []
+  if (added) parts.push('Saving also scans the new library.')
+  else parts.push('Saving sends no posters.')
+  if (removed) parts.push('It clears the cached data of what you removed.')
+  if (groupsDiffer.value) parts.push('New plans apply from each title\'s next webhook or check.')
+  if (arrDiffer.value) parts.push('Radarr and Sonarr webhooks already in use follow library changes.')
+  return parts.join(' ')
+})
 
 // libraryGroups/mediaServers/automation.preferredPosterServer are bound
 // directly to the store with no local staging ref (Quirk #79/#119/#120),
@@ -1813,114 +1812,55 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="view">
-    <div class="settings-header">
-      <PageHeader title="Settings">
-        <template #actions>
-          <div class="header-status">
-            <span v-if="hasUnsavedChanges" class="unsaved-badge">Unsaved Changes</span>
-            <span v-if="saved" :class="['save-status', saved.startsWith('Error') || saved.startsWith('Not saved') ? 'error' : 'success']">
-              {{ saved }}
-            </span>
-          </div>
-        </template>
-      </PageHeader>
-    </div>
+  <div class="settings-page">
+    <PageHeader title="Settings">
+      <template #subtitle>Everything here applies to the whole app or one library. Schedules live in System &gt; Tasks.</template>
+      <template #actions>
+        <label class="adv-switch">
+          <input v-model="showAdvanced" type="checkbox" role="switch" />
+          Show advanced
+        </label>
+      </template>
+    </PageHeader>
 
-    <!-- Section list (left on desktop, a scrolling row on phones) -->
     <div class="settings-body">
-    <nav class="tabs-container" aria-label="Settings sections">
-      <div class="tabs">
-        <span class="tab-group">Setup</span>
-        <button
-          :class="['tab', { active: activeTab === 'general' }]"
-          @click="activeTab = 'general'"
-        >
-          General
-        </button>
-        <button
-          :class="['tab', { active: activeTab === 'media-servers' }]"
-          @click="activeTab = 'media-servers'"
-        >
-          Media Servers
-        </button>
-        <button
-          v-if="!serverless"
-          :class="['tab', { active: activeTab === 'libraries' }]"
-          @click="activeTab = 'libraries'"
-        >
-          Libraries
-        </button>
-        <button
-          :class="['tab', { active: activeTab === 'ratings' }]"
-          @click="activeTab = 'ratings'"
-        >
-          Sources
-        </button>
-        <span class="tab-group">Posters</span>
-        <button
-          v-if="!serverless"
-          :class="['tab', { active: activeTab === 'output' }]"
-          @click="activeTab = 'output'"
-        >
-          Output
-        </button>
-        <button
-          v-if="!serverless"
-          :class="['tab', { active: activeTab === 'automation' }]"
-          @click="activeTab = 'automation'"
-        >
-          Automation
-        </button>
-        <button
-          :class="['tab', { active: activeTab === 'notifications' }]"
-          @click="activeTab = 'notifications'"
-        >
-          Notifications
-        </button>
-        <span class="tab-group">System</span>
-        <button
-          :class="['tab', { active: activeTab === 'performance' }]"
-          @click="activeTab = 'performance'"
-        >
-          Performance
-        </button>
-        <button
-          :class="['tab', { active: activeTab === 'advanced' }]"
-          @click="activeTab = 'advanced'"
-        >
-          Advanced
-        </button>
-        <button
-          :class="['tab', { active: activeTab === 'cleanup' }]"
-          @click="activeTab = 'cleanup'"
-        >
-          Cleanup
-        </button>
-        <button
-          :class="['tab', { active: activeTab === 'security' }]"
-          @click="activeTab = 'security'"
-        >
-          Security
-        </button>
-      </div>
-    </nav>
-
-    <!-- Tab Content -->
-    <div ref="tabWrapRef" class="tab-content-wrapper">
-      <!-- v1.9.109: one page header for every Settings page: its name, what it
-           is for, and links to its sections. -->
-      <header class="page-head">
-        <h2 class="page-head-title">{{ pageInfo.title }}</h2>
-        <p class="page-head-what">{{ pageInfo.what }}</p>
-        <nav v-if="jumpLinks.length > 1" class="page-jump" aria-label="On this page">
-          <button v-for="(l, i) in jumpLinks" :key="i" type="button" class="page-jump-link" @click="jumpTo(i)">{{ l }}</button>
+      <div class="settings-side">
+        <SettingsSearch :root="contentRef" :sections="shownSections" @prepare="buildAll" @open="activeTab = $event as Section" />
+        <nav class="settings-nav" aria-label="Settings sections">
+          <button v-for="x in shownSections" :key="x.id" type="button" class="nav-item" :class="{ on: activeTab === x.id }"
+            :aria-current="activeTab === x.id ? 'page' : undefined" @click="activeTab = x.id">{{ x.label }}</button>
         </nav>
-      </header>
+        <select v-model="activeTab" class="settings-pick" aria-label="Settings section">
+          <option v-for="x in shownSections" :key="x.id" :value="x.id">{{ x.label }}</option>
+        </select>
+      </div>
+
+      <div ref="contentRef" class="settings-content">
+        <div v-if="built('media-servers')" v-show="activeTab === 'media-servers'" data-section="media-servers" :key="`media-servers-${formKey}`">
+      <MediaServersTab
+        :plexUrl="localPlexUrl"
+        :plexToken="localPlexToken"
+        :testConnection="testConnection"
+        :testConnectionLoading="testConnectionLoading"
+        :plexConnectionChanged="sectionsWithChanges.plexConnection"
+        :plexServersChanged="sectionsWithChanges.mediaServersPlex"
+        :jellyfinServersChanged="sectionsWithChanges.mediaServersJellyfin"
+        :embyServersChanged="sectionsWithChanges.mediaServersEmby"
+        :siloServersChanged="sectionsWithChanges.mediaServersSilo"
+        :radarrChanged="sectionsWithChanges.arrRadarr"
+        :sonarrChanged="sectionsWithChanges.arrSonarr"
+        :posterApiChanged="sectionsWithChanges.posterApi"
+        @update:plexUrl="localPlexUrl = $event"
+        @update:plexToken="localPlexToken = $event"
+        @test-connection="testPlexConnection"
+        @save="saveSettings"
+        @server-removed="pendingServerCachePurge.add($event)"
+        @primary-plex-removed="onPrimaryPlexRemoved"
+      />
       <GeneralTab
+        part="servers"
         :changed="sectionsWithChanges"
         :apiOrder="apiOrder"
-        v-if="activeTab === 'general'"
         :theme="localTheme"
         :posterDensity="localPosterDensity"
         :deduplicateMovies="localDeduplicateMovies"
@@ -1943,38 +1883,10 @@ onMounted(() => {
         @test-api-key="testSingleApiKey"
         @save="saveSettings"
       />
-
-      <GeneralTab
-        :changed="sectionsWithChanges"
-        :apiOrder="apiOrder"
-        v-if="activeTab === 'ratings'"
-        part="ratings"
-        :theme="localTheme"
-        :posterDensity="localPosterDensity"
-        :deduplicateMovies="localDeduplicateMovies"
-        :defaultSort="localDefaultSort"
-        :timezone="localTimezone"
-        :tmdbApiKey="localTmdbApiKey"
-        :tvdbApiKey="localTvdbApiKey"
-        :fanartApiKey="localFanartApiKey"
-        :testingKeys="testingApiKeys"
-        :apiKeyTestResults="apiKeyTestResults"
-        :unsavedChanges="hasUnsavedChanges"
-        @update:theme="localTheme = $event as Theme"
-        @update:posterDensity="localPosterDensity = $event"
-        @update:deduplicateMovies="localDeduplicateMovies = $event"
-        @update:defaultSort="localDefaultSort = $event"
-        @update:timezone="localTimezone = $event"
-        @update:tmdbApiKey="localTmdbApiKey = $event"
-        @update:tvdbApiKey="localTvdbApiKey = $event"
-        @update:fanartApiKey="localFanartApiKey = $event"
-        @test-api-key="testSingleApiKey"
-        @save="saveSettings"
-      />
-
+        </div>
+        <div v-if="built('libraries')" v-show="activeTab === 'libraries'" data-section="libraries" :key="`libraries-${formKey}`">
       <LibrariesTab
         :changed="sectionsWithChanges"
-        v-if="activeTab === 'libraries' && !serverless"
         :plexUrl="localPlexUrl"
         :plexToken="localPlexToken"
         :libraries="localLibraries"
@@ -2010,34 +1922,100 @@ onMounted(() => {
         @save="saveSettings"
         @library-removed="pendingLibraryCacheCleanup.add($event)"
       />
-
-      <!-- Integrations content removed -->
-
-      <MediaServersTab
-        v-if="activeTab === 'media-servers'"
-        :plexUrl="localPlexUrl"
-        :plexToken="localPlexToken"
-        :testConnection="testConnection"
-        :testConnectionLoading="testConnectionLoading"
-        :plexConnectionChanged="sectionsWithChanges.plexConnection"
-        :plexServersChanged="sectionsWithChanges.mediaServersPlex"
-        :jellyfinServersChanged="sectionsWithChanges.mediaServersJellyfin"
-        :embyServersChanged="sectionsWithChanges.mediaServersEmby"
-        :siloServersChanged="sectionsWithChanges.mediaServersSilo"
-        :radarrChanged="sectionsWithChanges.arrRadarr"
-        :sonarrChanged="sectionsWithChanges.arrSonarr"
-        :posterApiChanged="sectionsWithChanges.posterApi"
-        @update:plexUrl="localPlexUrl = $event"
-        @update:plexToken="localPlexToken = $event"
-        @test-connection="testPlexConnection"
+        </div>
+        <div v-if="built('sources')" v-show="activeTab === 'sources'" data-section="sources" :key="`sources-${formKey}`">
+      <GeneralTab
+        part="sources"
+        :changed="sectionsWithChanges"
+        :apiOrder="apiOrder"
+        :theme="localTheme"
+        :posterDensity="localPosterDensity"
+        :deduplicateMovies="localDeduplicateMovies"
+        :defaultSort="localDefaultSort"
+        :timezone="localTimezone"
+        :tmdbApiKey="localTmdbApiKey"
+        :tvdbApiKey="localTvdbApiKey"
+        :fanartApiKey="localFanartApiKey"
+        :testingKeys="testingApiKeys"
+        :apiKeyTestResults="apiKeyTestResults"
+        :unsavedChanges="hasUnsavedChanges"
+        @update:theme="localTheme = $event as Theme"
+        @update:posterDensity="localPosterDensity = $event"
+        @update:deduplicateMovies="localDeduplicateMovies = $event"
+        @update:defaultSort="localDefaultSort = $event"
+        @update:timezone="localTimezone = $event"
+        @update:tmdbApiKey="localTmdbApiKey = $event"
+        @update:tvdbApiKey="localTvdbApiKey = $event"
+        @update:fanartApiKey="localFanartApiKey = $event"
+        @test-api-key="testSingleApiKey"
         @save="saveSettings"
-        @server-removed="pendingServerCachePurge.add($event)"
-        @primary-plex-removed="onPrimaryPlexRemoved"
       />
-
+      <AdvancedTab
+        :changed="sectionsWithChanges"
+        part="sources"
+        :apiOrder="apiOrder"
+        :unsavedChanges="hasUnsavedChanges"
+        @update:apiOrder="apiOrder = $event; sectionsWithChanges.apiKeys = true; hasUnsavedChanges = true"
+        @save="saveSettings"
+      />
+      <PerformanceTab
+        :changed="sectionsWithChanges"
+        part="sources"
+        :concurrentRenders="localConcurrentRenders"
+        :useOverlayCache="localUseOverlayCache"
+        :unsavedChanges="hasUnsavedChanges"
+        :scanRunning="scan.running.value"
+        :tmdbRateLimit="localTmdbRateLimit"
+        :tvdbRateLimit="localTvdbRateLimit"
+        :memoryLimit="localMemoryLimit"
+        :trustedProxies="localTrustedProxies"
+        :performanceChanged="sectionsWithChanges.performance"
+        :uiAnimations="localUiAnimations"
+        @update:uiAnimations="localUiAnimations = $event"
+        @update:concurrentRenders="localConcurrentRenders = $event; sectionsWithChanges.performance = true; hasUnsavedChanges = true"
+        @update:useOverlayCache="localUseOverlayCache = $event; sectionsWithChanges.performance = true; hasUnsavedChanges = true"
+        @update:tmdbRateLimit="localTmdbRateLimit = $event; sectionsWithChanges.performance = true; hasUnsavedChanges = true"
+        @update:tvdbRateLimit="localTvdbRateLimit = $event; sectionsWithChanges.performance = true; hasUnsavedChanges = true"
+        @update:memoryLimit="localMemoryLimit = $event; sectionsWithChanges.performance = true; hasUnsavedChanges = true"
+        @update:trustedProxies="localTrustedProxies = $event; sectionsWithChanges.rateLimits = true; hasUnsavedChanges = true"
+        @clear-frontend-cache="clearCache"
+        @clear-backend-cache="clearBackendCache"
+        @save="saveSettings"
+      />
+        </div>
+        <div v-if="built('automation')" v-show="activeTab === 'automation'" data-section="automation" :key="`automation-${formKey}`">
+      <AutomationTab
+        :webhookAutoSend="localWebhookAutoSend"
+        :webhookAutoLabels="localWebhookAutoLabels"
+        :labelToAdd="localLabelToAdd"
+        :webhookAlwaysRegenerateSeason="localWebhookAlwaysRegenerateSeason"
+        :webhookSecret="localWebhookSecret"
+        :existingContentMode="localExistingContentMode"
+        :retryUntilTemplateMet="localRetryUntilTemplateMet"
+        :retryIntervalHours="localRetryIntervalHours"
+        :retryMaxAttempts="localRetryMaxAttempts"
+        :reuseCachedPosterDays="localReuseCachedPosterDays"
+        :sendLogosToPlex="localSendLogosToPlex"
+        :logoDefaultsChanged="sectionsWithChanges.logoDefaults"
+        :automationChanged="sectionsWithChanges.automation"
+        :unsavedChanges="hasUnsavedChanges"
+        @update:webhookAutoSend="localWebhookAutoSend = $event; sectionsWithChanges.automation = true; hasUnsavedChanges = true"
+        @update:webhookAutoLabels="localWebhookAutoLabels = $event; sectionsWithChanges.automation = true; hasUnsavedChanges = true"
+        @update:labelToAdd="localLabelToAdd = $event; sectionsWithChanges.automation = true; hasUnsavedChanges = true"
+        @update:webhookAlwaysRegenerateSeason="localWebhookAlwaysRegenerateSeason = $event; sectionsWithChanges.automation = true; hasUnsavedChanges = true"
+        @update:webhookSecret="localWebhookSecret = $event; sectionsWithChanges.automation = true; hasUnsavedChanges = true"
+        @update:existingContentMode="localExistingContentMode = $event; sectionsWithChanges.automation = true; hasUnsavedChanges = true"
+        @update:retryUntilTemplateMet="localRetryUntilTemplateMet = $event; sectionsWithChanges.automation = true; hasUnsavedChanges = true"
+        @update:retryIntervalHours="localRetryIntervalHours = $event; sectionsWithChanges.automation = true; hasUnsavedChanges = true"
+        @update:retryMaxAttempts="localRetryMaxAttempts = $event; sectionsWithChanges.automation = true; hasUnsavedChanges = true"
+        @update:reuseCachedPosterDays="localReuseCachedPosterDays = $event; sectionsWithChanges.automation = true; hasUnsavedChanges = true"
+        @update:sendLogosToPlex="localSendLogosToPlex = $event; hasUnsavedChanges = true"
+        @save="saveSettings"
+      />
+        </div>
+        <div v-if="built('output')" v-show="activeTab === 'output'" data-section="output" :key="`output-${formKey}`">
       <OutputTab
         :changed="sectionsWithChanges"
-        v-if="activeTab === 'output'"
         :movieSaveLocation="localMovieSaveLocation"
         :tvShowSaveLocation="localTvShowSaveLocation"
         :collectionSaveLocation="localCollectionSaveLocation"
@@ -2068,65 +2046,18 @@ onMounted(() => {
         @update:titleCardJpgQuality="localTitleCardJpgQuality = $event; sectionsWithChanges.imageQuality = true; hasUnsavedChanges = true"
         @save="saveSettings"
       />
-
-      <PerformanceTab
+      <AdvancedTab
         :changed="sectionsWithChanges"
-        v-if="activeTab === 'performance'"
-        :concurrentRenders="localConcurrentRenders"
-        :useOverlayCache="localUseOverlayCache"
+        part="output"
+        :apiOrder="apiOrder"
         :unsavedChanges="hasUnsavedChanges"
-        :scanRunning="scan.running.value"
-        :tmdbRateLimit="localTmdbRateLimit"
-        :tvdbRateLimit="localTvdbRateLimit"
-        :memoryLimit="localMemoryLimit"
-        :trustedProxies="localTrustedProxies"
-        :performanceChanged="sectionsWithChanges.performance"
-        :uiAnimations="localUiAnimations"
-        @update:uiAnimations="localUiAnimations = $event"
-        @update:concurrentRenders="localConcurrentRenders = $event; sectionsWithChanges.performance = true; hasUnsavedChanges = true"
-        @update:useOverlayCache="localUseOverlayCache = $event; sectionsWithChanges.performance = true; hasUnsavedChanges = true"
-        @update:tmdbRateLimit="localTmdbRateLimit = $event; sectionsWithChanges.performance = true; hasUnsavedChanges = true"
-        @update:tvdbRateLimit="localTvdbRateLimit = $event; sectionsWithChanges.performance = true; hasUnsavedChanges = true"
-        @update:memoryLimit="localMemoryLimit = $event; sectionsWithChanges.performance = true; hasUnsavedChanges = true"
-        @update:trustedProxies="localTrustedProxies = $event; sectionsWithChanges.rateLimits = true; hasUnsavedChanges = true"
-        @clear-frontend-cache="clearCache"
-        @clear-backend-cache="clearBackendCache"
+        @update:apiOrder="apiOrder = $event; sectionsWithChanges.apiKeys = true; hasUnsavedChanges = true"
         @save="saveSettings"
       />
-
-      <AutomationTab
-        v-if="activeTab === 'automation' && !serverless"
-        :webhookAutoSend="localWebhookAutoSend"
-        :webhookAutoLabels="localWebhookAutoLabels"
-        :labelToAdd="localLabelToAdd"
-        :webhookAlwaysRegenerateSeason="localWebhookAlwaysRegenerateSeason"
-        :webhookSecret="localWebhookSecret"
-        :existingContentMode="localExistingContentMode"
-        :retryUntilTemplateMet="localRetryUntilTemplateMet"
-        :retryIntervalHours="localRetryIntervalHours"
-        :retryMaxAttempts="localRetryMaxAttempts"
-        :reuseCachedPosterDays="localReuseCachedPosterDays"
-        :sendLogosToPlex="localSendLogosToPlex"
-        :logoDefaultsChanged="sectionsWithChanges.logoDefaults"
-        :automationChanged="sectionsWithChanges.automation"
-        :unsavedChanges="hasUnsavedChanges"
-        @update:webhookAutoSend="localWebhookAutoSend = $event; sectionsWithChanges.automation = true; hasUnsavedChanges = true"
-        @update:webhookAutoLabels="localWebhookAutoLabels = $event; sectionsWithChanges.automation = true; hasUnsavedChanges = true"
-        @update:labelToAdd="localLabelToAdd = $event; sectionsWithChanges.automation = true; hasUnsavedChanges = true"
-        @update:webhookAlwaysRegenerateSeason="localWebhookAlwaysRegenerateSeason = $event; sectionsWithChanges.automation = true; hasUnsavedChanges = true"
-        @update:webhookSecret="localWebhookSecret = $event; sectionsWithChanges.automation = true; hasUnsavedChanges = true"
-        @update:existingContentMode="localExistingContentMode = $event; sectionsWithChanges.automation = true; hasUnsavedChanges = true"
-        @update:retryUntilTemplateMet="localRetryUntilTemplateMet = $event; sectionsWithChanges.automation = true; hasUnsavedChanges = true"
-        @update:retryIntervalHours="localRetryIntervalHours = $event; sectionsWithChanges.automation = true; hasUnsavedChanges = true"
-        @update:retryMaxAttempts="localRetryMaxAttempts = $event; sectionsWithChanges.automation = true; hasUnsavedChanges = true"
-        @update:reuseCachedPosterDays="localReuseCachedPosterDays = $event; sectionsWithChanges.automation = true; hasUnsavedChanges = true"
-        @update:sendLogosToPlex="localSendLogosToPlex = $event; hasUnsavedChanges = true"
-        @save="saveSettings"
-      />
-
+        </div>
+        <div v-if="built('notifications')" v-show="activeTab === 'notifications'" data-section="notifications" :key="`notifications-${formKey}`">
       <NotificationsTab
         :changed="sectionsWithChanges"
-        v-if="activeTab === 'notifications'"
         :discordEnabled="localDiscordEnabled"
         :discordWebhookUrl="localDiscordWebhookUrl"
         :discordNotifyLibraries="localDiscordNotifyLibraries"
@@ -2176,387 +2107,178 @@ onMounted(() => {
         @update:appriseNotifyOverlayRefresh="localAppriseNotifyOverlayRefresh = $event; hasUnsavedChanges = true"
         @save="saveSettings"
       />
-
+        </div>
+        <div v-if="built('security')" v-show="activeTab === 'security'" data-section="security">
+      <SecurityTab />
+      <PerformanceTab
+        :changed="sectionsWithChanges"
+        part="security"
+        :concurrentRenders="localConcurrentRenders"
+        :useOverlayCache="localUseOverlayCache"
+        :unsavedChanges="hasUnsavedChanges"
+        :scanRunning="scan.running.value"
+        :tmdbRateLimit="localTmdbRateLimit"
+        :tvdbRateLimit="localTvdbRateLimit"
+        :memoryLimit="localMemoryLimit"
+        :trustedProxies="localTrustedProxies"
+        :performanceChanged="sectionsWithChanges.performance"
+        :uiAnimations="localUiAnimations"
+        @update:uiAnimations="localUiAnimations = $event"
+        @update:concurrentRenders="localConcurrentRenders = $event; sectionsWithChanges.performance = true; hasUnsavedChanges = true"
+        @update:useOverlayCache="localUseOverlayCache = $event; sectionsWithChanges.performance = true; hasUnsavedChanges = true"
+        @update:tmdbRateLimit="localTmdbRateLimit = $event; sectionsWithChanges.performance = true; hasUnsavedChanges = true"
+        @update:tvdbRateLimit="localTvdbRateLimit = $event; sectionsWithChanges.performance = true; hasUnsavedChanges = true"
+        @update:memoryLimit="localMemoryLimit = $event; sectionsWithChanges.performance = true; hasUnsavedChanges = true"
+        @update:trustedProxies="localTrustedProxies = $event; sectionsWithChanges.rateLimits = true; hasUnsavedChanges = true"
+        @clear-frontend-cache="clearCache"
+        @clear-backend-cache="clearBackendCache"
+        @save="saveSettings"
+      />
+        </div>
+        <div v-if="built('general')" v-show="activeTab === 'general'" data-section="general" :key="`general-${formKey}`">
+      <GeneralTab
+        part="general"
+        :changed="sectionsWithChanges"
+        :apiOrder="apiOrder"
+        :theme="localTheme"
+        :posterDensity="localPosterDensity"
+        :deduplicateMovies="localDeduplicateMovies"
+        :defaultSort="localDefaultSort"
+        :timezone="localTimezone"
+        :tmdbApiKey="localTmdbApiKey"
+        :tvdbApiKey="localTvdbApiKey"
+        :fanartApiKey="localFanartApiKey"
+        :testingKeys="testingApiKeys"
+        :apiKeyTestResults="apiKeyTestResults"
+        :unsavedChanges="hasUnsavedChanges"
+        @update:theme="localTheme = $event as Theme"
+        @update:posterDensity="localPosterDensity = $event"
+        @update:deduplicateMovies="localDeduplicateMovies = $event"
+        @update:defaultSort="localDefaultSort = $event"
+        @update:timezone="localTimezone = $event"
+        @update:tmdbApiKey="localTmdbApiKey = $event"
+        @update:tvdbApiKey="localTvdbApiKey = $event"
+        @update:fanartApiKey="localFanartApiKey = $event"
+        @test-api-key="testSingleApiKey"
+        @save="saveSettings"
+      />
+      <PerformanceTab
+        :changed="sectionsWithChanges"
+        part="general"
+        :concurrentRenders="localConcurrentRenders"
+        :useOverlayCache="localUseOverlayCache"
+        :unsavedChanges="hasUnsavedChanges"
+        :scanRunning="scan.running.value"
+        :tmdbRateLimit="localTmdbRateLimit"
+        :tvdbRateLimit="localTvdbRateLimit"
+        :memoryLimit="localMemoryLimit"
+        :trustedProxies="localTrustedProxies"
+        :performanceChanged="sectionsWithChanges.performance"
+        :uiAnimations="localUiAnimations"
+        @update:uiAnimations="localUiAnimations = $event"
+        @update:concurrentRenders="localConcurrentRenders = $event; sectionsWithChanges.performance = true; hasUnsavedChanges = true"
+        @update:useOverlayCache="localUseOverlayCache = $event; sectionsWithChanges.performance = true; hasUnsavedChanges = true"
+        @update:tmdbRateLimit="localTmdbRateLimit = $event; sectionsWithChanges.performance = true; hasUnsavedChanges = true"
+        @update:tvdbRateLimit="localTvdbRateLimit = $event; sectionsWithChanges.performance = true; hasUnsavedChanges = true"
+        @update:memoryLimit="localMemoryLimit = $event; sectionsWithChanges.performance = true; hasUnsavedChanges = true"
+        @update:trustedProxies="localTrustedProxies = $event; sectionsWithChanges.rateLimits = true; hasUnsavedChanges = true"
+        @clear-frontend-cache="clearCache"
+        @clear-backend-cache="clearBackendCache"
+        @save="saveSettings"
+      />
+      <SettingsCard title="Storage">
+        <SettingsRow label="Storage and cleanup" group help="Clear out old files and run your servers' own maintenance.">
+          <router-link to="/system/storage">Open System &gt; Storage</router-link>
+        </SettingsRow>
+        <SettingsRow label="Schedules" group help="Scheduled scans, cleanup and other timed jobs.">
+          <router-link to="/system/tasks">Schedules are in System &gt; Tasks</router-link>
+        </SettingsRow>
+      </SettingsCard>
       <AdvancedTab
         :changed="sectionsWithChanges"
-        v-if="activeTab === 'advanced'"
-        :dbExporting="dbExporting"
-        :dbImporting="dbImporting"
-        :showDbImportModal="showDbImportModal"
-        :dbImportText="dbImportText"
+        part="general"
         :apiOrder="apiOrder"
         :unsavedChanges="hasUnsavedChanges"
-        :dbExportIncludeSecrets="dbExportIncludeSecrets"
-        @update:showDbImportModal="showDbImportModal = $event"
-        @update:dbImportText="dbImportText = $event"
         @update:apiOrder="apiOrder = $event; sectionsWithChanges.apiKeys = true; hasUnsavedChanges = true"
-        @update:dbExportIncludeSecrets="dbExportIncludeSecrets = $event"
-        @export-db="handleDbExport"
-        @import-db="handleDbImport"
         @save="saveSettings"
       />
-      <SecurityTab v-if="activeTab === 'security'" />
-      <CleanupTab
-        :changed="sectionsWithChanges"
-        v-if="activeTab === 'cleanup'"
-        :scheduleEnabled="localCleanupScheduleEnabled"
-        :scheduleCronExpression="localCleanupScheduleCronExpression"
-        :scheduleCategories="localCleanupScheduleCategories"
-        :scheduleHistoryDays="localCleanupScheduleHistoryDays"
-        :unsavedChanges="hasUnsavedChanges"
-        @update:scheduleEnabled="localCleanupScheduleEnabled = $event; sectionsWithChanges.scheduler = true; hasUnsavedChanges = true"
-        @update:scheduleCronExpression="localCleanupScheduleCronExpression = $event; sectionsWithChanges.scheduler = true; hasUnsavedChanges = true"
-        @update:scheduleCategories="localCleanupScheduleCategories = $event; sectionsWithChanges.scheduler = true; hasUnsavedChanges = true"
-        @update:scheduleHistoryDays="localCleanupScheduleHistoryDays = $event; sectionsWithChanges.scheduler = true; hasUnsavedChanges = true"
-        @save="saveSettings"
-      />
-    </div>
+        </div>
+        <SaveBar :count="hasUnsavedChanges ? Math.max(1, changeCount) : 0" :note="saveNote" :status="saved" :busy="saving" @save="onSave" @discard="discardChanges" />
+      </div>
     </div>
   </div>
 </template>
 
 <style scoped>
-.serverless-note {
-  padding: 16px 0;
-  color: var(--text-secondary, inherit);
-}
-.view {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  /* clip, not hidden: same clipping, but no scroll box, so the sticky Save
-     row sticks to the window (the page itself scrolls). */
-  overflow: clip;
-}
-
-.settings-header {
-  padding: 10px 24px;
-  border-bottom: 1px solid var(--border);
-  background: var(--bg-secondary);
-}
-
-.settings-header > .ui-page-header {
-  align-items: center;
-  margin: 0;
-}
-
-.header-status {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.unsaved-badge {
-  padding: 6px 12px;
-  background: rgba(255, 193, 7, 0.15);
-  border: 1px solid rgba(255, 193, 7, 0.3);
-  border-radius: 6px;
-  color: #ffb000;
-  font-size: var(--fs-small);
-  font-weight: 500;
-}
-
-.version-chip {
-  padding: 6px 12px;
-  background: rgba(61, 214, 183, 0.15);
-  border: 1px solid rgba(61, 214, 183, 0.3);
-  border-radius: 6px;
-  color: var(--accent);
-  font-size: var(--fs-small);
-  font-weight: 500;
-  font-family: var(--font-mono);
-}
-
-.save-status {
-  padding: 6px 12px;
-  border-radius: 6px;
-  font-size: var(--fs-small);
-  font-weight: 500;
-}
-
-.save-status.success {
-  background: rgba(0, 255, 0, 0.15);
-  border: 1px solid rgba(0, 255, 0, 0.3);
-  color: #00ff00;
-}
-
-.save-status.error {
-  background: rgba(255, 0, 0, 0.15);
-  border: 1px solid rgba(255, 0, 0, 0.3);
-  color: #ff6b6b;
-}
-
-.settings-body {
-  display: grid;
-  grid-template-columns: 200px minmax(0, 1fr);
-  align-items: start;
-  flex: 1;
-}
-
-.tabs-container {
-  padding: 16px 12px 16px 0;
-  border-right: 1px solid var(--border);
-  align-self: stretch;
-}
-
-/* The container stretches to the page height (for its border), so the list
-   inside it is what sticks while the settings scroll. */
-.tabs {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  position: sticky;
-  top: 16px;
-  max-height: calc(100vh - 32px);
-  overflow-y: auto;
-}
-
-.tab-group {
-  font-size: var(--fs-meta);
-  color: var(--text-tertiary);
-  padding: 14px 12px 6px;
-}
-
-.tab-group:first-child { padding-top: 0; }
-
-.tab {
-  position: relative;
-  padding: 7px 12px;
-  background: transparent;
-  border: none;
-  border-radius: 6px;
-  color: var(--text-secondary);
-  font-size: var(--fs-body);
-  font-weight: 400;
-  text-align: left;
-  cursor: pointer;
-  transition: background-color 0.12s, color 0.12s;
-  white-space: nowrap;
-}
-
-.tab:hover {
-  color: var(--text-primary);
-}
-
-.tab.active {
-  color: var(--text-primary);
-  font-weight: 600;
-  background: rgba(255, 255, 255, 0.05);
-}
-
-.tab.active::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 8px;
-  bottom: 8px;
-  width: 2px;
-  border-radius: 2px;
-  background: var(--accent);
-}
-
+.settings-body { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+.settings-side { position: sticky; top: var(--space-4); z-index: 25; }
+.settings-nav { display: flex; flex-direction: column; gap: 2px; }
+.nav-item { text-align: left; padding: 8px 12px; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--text-secondary); font-size: var(--fs-body); cursor: pointer; }
+.nav-item:hover { color: var(--text-primary); }
+.nav-item.on { background: color-mix(in srgb, var(--text-primary) 8%, transparent); color: var(--text-primary); font-weight: 600; }
+.settings-pick { display: none; width: 100%; }
+.settings-content { min-width: 0; max-width: 960px; }
+.adv-switch { display: flex; align-items: center; gap: var(--space-2); font-size: var(--fs-small); color: var(--text-secondary); cursor: pointer; }
 @media (max-width: 900px) {
-  .settings-body { grid-template-columns: minmax(0, 1fr); }
-  .tabs-container { position: sticky; top: 0; z-index: 5; background: var(--bg); border-right: 0; border-bottom: 1px solid var(--border); padding: 0 16px; }
-  .tabs { position: static; max-height: none; flex-direction: row; overflow-x: auto; gap: 4px; }
-  .tab-group { display: none; }
-  .tab { padding: 10px 12px; border-radius: 0; }
-  .tab.active { background: transparent; }
-  .tab.active::before { left: 12px; right: 12px; top: auto; bottom: 0; width: auto; height: 2px; }
-}
-
-.tab-content-wrapper {
-  flex: 1;
-  overflow: clip;
-  background: var(--bg-primary);
-}
-
-/* Mobile responsive styles */
-@media (max-width: 900px) {
-  .settings-header {
-    padding: 16px;
-  }
-
-  .header-status {
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  .tabs-container {
-    padding: 0 12px;
-  }
-
-  .tabs {
-    gap: 2px;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .tab {
-    padding: 10px 14px;
-    font-size: var(--fs-small);
-  }
-}
-
-@media (max-width: 600px) {
-  .settings-header {
-    padding: 12px;
-  }
-
-  .header-status {
-    width: 100%;
-  }
-
-  .unsaved-badge,
-  .version-chip,
-  .save-status {
-    padding: 4px 8px;
-    font-size: var(--fs-caption);
-  }
-
-  .tabs-container {
-    padding: 0 8px;
-  }
-
-  .tabs {
-    gap: 0;
-  }
-
-  .tab {
-    padding: 10px 12px;
-    font-size: var(--fs-meta);
-  }
-}
-
-/* Phones: the tab pages nest padded boxes three deep; trim the padding so
-   the fields get the width. :deep() because each tab has its own styles. */
-@media (max-width: 600px) {
-  .tab-content-wrapper :deep(.tab-content) {
-    padding: 12px 2px;
-  }
-
-  .tab-content-wrapper :deep(.section) {
-    padding: 14px 12px;
-  }
-}
-
-/* Settings density (v1.9.10): the same spacing, heading and hint styles on
-   every page, set once here. :deep() because each page has its own styles. */
-.tab-content-wrapper :deep(.section) {
-  padding: 16px 18px;
-  margin-bottom: 12px;
-  border-radius: 10px;
-}
-.tab-content-wrapper :deep(.section > h3),
-.tab-content-wrapper :deep(.section-header-inline h3),
-.tab-content-wrapper :deep(.section .section-head h3) {
-  margin: 0 0 4px;
-  font-size: var(--fs-lead);
-  font-weight: 600;
-  color: var(--text-primary);
-}
-.tab-content-wrapper :deep(.section-description) {
-  margin: 0 0 12px;
-  font-size: var(--fs-small);
-  line-height: 1.45;
-  color: var(--text-secondary);
-  max-width: 80ch;
-}
-.tab-content-wrapper :deep(.help-text) {
-  font-size: var(--fs-meta);
-  line-height: 1.45;
-  max-width: 75ch;
-}
-/* Folded block: a row that opens to show its settings. The summary carries
-   the name, what it is for and its status, so nothing is hidden silently. */
-.tab-content-wrapper :deep(details.fold) {
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  margin-bottom: 8px;
-  background: rgba(255, 255, 255, 0.015);
-}
-.tab-content-wrapper :deep(details.fold > summary) {
-  list-style: none;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 16px;
-}
-.tab-content-wrapper :deep(details.fold > summary::-webkit-details-marker) { display: none; }
-.tab-content-wrapper :deep(details.fold > summary::before) {
-  content: '';
-  width: 7px; height: 7px; flex-shrink: 0;
-  border-right: 1.5px solid var(--text-secondary);
-  border-bottom: 1.5px solid var(--text-secondary);
-  transform: rotate(-45deg);
-  transition: transform 0.15s ease;
-}
-.tab-content-wrapper :deep(details.fold[open] > summary::before) { transform: rotate(45deg); }
-.tab-content-wrapper :deep(.fold-name) { font-weight: 600; color: var(--text-primary); font-size: var(--fs-body); }
-.tab-content-wrapper :deep(.fold-what) { color: var(--text-secondary); font-size: var(--fs-small); flex: 1; min-width: 0; }
-.tab-content-wrapper :deep(.fold-status) { font-size: var(--fs-meta); color: var(--text-secondary); white-space: nowrap; }
-.tab-content-wrapper :deep(.fold-status.on) { color: var(--accent); }
-.tab-content-wrapper :deep(details.fold > .fold-body) { padding: 0 16px 14px 35px; }
-@media (max-width: 700px) {
-  .tab-content-wrapper :deep(.fold-what) { display: none; }
-}
-/* Page heading: the section list already says where you are, so keep it small. */
-.tab-content-wrapper :deep(.tab-content > h2),
-.tab-content-wrapper :deep(.media-servers-tab > h2) {
-  margin: 0 0 12px;
-  font-size: var(--fs-heading);
-  font-weight: 600;
-}
-/* The page's Save row sticks to the bottom of the window, so it never needs
-   scrolling to and takes no box of its own. */
-.tab-content-wrapper :deep(.tab-content > .actions),
-.tab-content-wrapper :deep(.media-servers-tab > .save-row) {
-  position: sticky;
-  bottom: 0;
-  z-index: 5;
-  margin: 8px 0 0;
-  padding: 12px 0;
-  border: 0;
-  border-top: 1px solid var(--border);
-  background: var(--bg);
-  display: flex;
-  justify-content: flex-start;
-}
-.tab-content-wrapper :deep(.tab-content),
-.tab-content-wrapper :deep(.media-servers-tab) { padding-top: 16px; }
-
-/* v1.9.109: the page header, and section cards with a clear head. */
-.page-head { padding: 20px 20px 16px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
-.page-head-title { margin: 0; font-size: var(--fs-page, 24px); font-weight: 700; color: var(--text-primary); }
-.page-head-what { margin: 0; font-size: var(--fs-body); color: var(--text-secondary); max-width: 80ch; }
-.page-jump { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-.page-jump-link { padding: 4px 12px; border-radius: 999px; border: 1px solid var(--border); background: rgba(255, 255, 255, 0.04); color: var(--text-secondary); font-size: var(--fs-meta); cursor: pointer; }
-.page-jump-link:hover { color: var(--accent); border-color: rgba(61, 214, 183, 0.5); }
-.tab-content-wrapper :deep(.tab-content > h2),
-.tab-content-wrapper :deep(.media-servers-tab > h2),
-.tab-content-wrapper :deep(.tab-content > h2 + .section-description),
-.tab-content-wrapper :deep(.media-servers-tab > h2 + .hint) { display: none; }
-.tab-content-wrapper :deep(.section) { margin-bottom: 20px; scroll-margin-top: 16px; }
-.tab-content-wrapper :deep(.ms-block) { scroll-margin-top: 16px; }
-.tab-content-wrapper :deep(.section > h3) { font-size: var(--fs-lead); font-weight: 700; }
-.tab-content-wrapper :deep(.section > h3 + .section-description),
-.tab-content-wrapper :deep(.section > h3:not(:has(+ .section-description))) {
-  padding-bottom: 12px;
-  margin-bottom: 14px;
-  border-bottom: 1px solid var(--border);
-}
-.tab-content-wrapper :deep(.section > h3 + .section-description) { margin-top: 0; max-width: none; }
-.tab-content-wrapper :deep(.section > h3:not(:has(+ .section-description))) { margin-bottom: 14px; }
-@media (max-width: 600px) {
-  .page-head { padding: 14px 12px 12px; }
+  .settings-body { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+  .settings-side { position: static; }
+  .settings-nav { display: none; }
+  .settings-pick { display: block; }
 }
 </style>
 
-<style scoped>
-/* light theme: generated overrides (simposter-v2 UI polish) */
-:root[data-theme='light'] .unsaved-badge { color: color-mix(in srgb, #ffb000 55%, black); }
-:root[data-theme='light'] .version-chip { color: color-mix(in srgb, var(--accent) 75%, black); }
-:root[data-theme='light'] .save-status.success { color: color-mix(in srgb, #00ff00 55%, black); }
-:root[data-theme='light'] .save-status.error { color: color-mix(in srgb, #ff6b6b 55%, black); }
-:root[data-theme='light'] .tab-content-wrapper :deep(.fold-status.on) { color: color-mix(in srgb, var(--accent) 75%, black); }
+<!-- Form controls and folded blocks, the same in every section. -->
+<style>
+.settings-page input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']),
+.settings-page select,
+.settings-page textarea {
+  min-width: 0; max-width: 100%; padding: 7px 10px; border: 1px solid var(--border); border-radius: var(--radius-md);
+  background: var(--surface-strong); color: var(--text-primary); font: inherit; font-size: var(--fs-body);
+}
+.settings-page .ui-setting-control > input:not([type='checkbox'], [type='range']),
+.settings-page .ui-setting-control > select,
+.settings-page .ui-setting-control > textarea { flex: 1 1 160px; width: 100%; }
+.settings-page .ui-setting-control > input[type='number'] { flex: 0 0 120px; }
+.settings-page input[type='range'] { flex: 1 1 140px; max-width: 280px; accent-color: var(--accent); }
+.settings-page input[type='checkbox'], .settings-page input[type='radio'] { width: auto; margin: 0; accent-color: var(--accent); }
+.settings-page input[type='checkbox'][role='switch'] {
+  appearance: none; position: relative; width: 36px; height: 20px; flex: none; border-radius: 999px; cursor: pointer;
+  background: color-mix(in srgb, var(--text-primary) 24%, transparent); transition: background-color 0.15s;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-primary) 30%, transparent);
+}
+.settings-page input[type='checkbox'][role='switch']::after {
+  content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--text-secondary); transition: transform 0.15s;
+}
+.settings-page input[type='checkbox'][role='switch']:checked { background: var(--accent); }
+.settings-page input[type='checkbox'][role='switch']:checked::after { transform: translateX(16px); background: #fff; }
+.settings-page input[type='checkbox'][role='switch']:disabled { opacity: 0.45; cursor: not-allowed; }
+.settings-page :is(input, select, textarea, button, summary, a):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.settings-page .help-text { margin: 0; font-size: var(--fs-small); color: var(--text-secondary); line-height: 1.45; }
+.settings-page .btn {
+  padding: 7px 14px; border: 1px solid color-mix(in srgb, var(--text-primary) 16%, transparent); border-radius: var(--radius-md);
+  background: var(--surface-soft); color: var(--text-primary); cursor: pointer; font-size: var(--fs-small);
+}
+.settings-page .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.settings-page .ui-setting-control > a { color: var(--accent); }
+.settings-page .link-btn { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; font-size: var(--fs-small); }
+.settings-page details.fold { border: 1px solid var(--border); border-radius: var(--radius-md); margin-bottom: var(--space-2); width: 100%; }
+.settings-page details.fold > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: var(--space-3); padding: 10px 14px; }
+.settings-page details.fold > summary::-webkit-details-marker { display: none; }
+.settings-page details.fold > summary::before {
+  content: ''; width: 7px; height: 7px; flex: none; border-right: 1.5px solid var(--text-secondary); border-bottom: 1.5px solid var(--text-secondary); transform: rotate(-45deg);
+}
+.settings-page details.fold[open] > summary::before { transform: rotate(45deg); }
+.settings-page .fold-name { font-weight: 600; font-size: var(--fs-body); color: var(--text-primary); }
+.settings-page .fold-what { flex: 1; min-width: 0; font-size: var(--fs-small); color: var(--text-secondary); }
+.settings-page .fold-status { font-size: var(--fs-caption); color: var(--text-secondary); white-space: nowrap; margin-left: auto; }
+.settings-page .fold-status.on { color: var(--info); }
+.settings-page details.fold > .fold-body { padding: 0 14px 12px; }
+.settings-page .setting-flash { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: var(--radius-sm); }
+/* Media servers keeps its own blocks. */
+.settings-page .media-servers-tab > h2, .settings-page .media-servers-tab > h2 + .hint { display: none; }
+.settings-page .media-servers-tab { padding: 0; }
+.settings-page .media-servers-tab .section { padding: var(--space-4); margin-bottom: var(--space-4); border-radius: var(--radius-lg); }
+@media (max-width: 600px) {
+  .settings-page .fold-what { display: none; }
+}
 </style>

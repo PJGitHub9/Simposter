@@ -22,7 +22,7 @@
     <!-- v1.9.85: only the server types in use are shown, each server folds to one
          line (Edit opens it), and one "Add a server" bar replaces the empty
          per-type sections and their add buttons. -->
-    <div class="ms-block">
+    <div class="ms-block" data-setting="Media servers" data-help="Plex, Jellyfin, Emby and Silo: address, token, API key, PIN, add a server, test connection, enabled">
     <h3 class="ms-block-title">Servers <span class="ms-block-what">Plex, Jellyfin, Emby and Silo</span></h3>
     <p v-if="!visibleGroups.length" class="empty-state">No media server yet. Add one below.</p>
     <div v-else class="server-groups-grid">
@@ -221,7 +221,7 @@
     </div>
 
     <!-- Radarr / Sonarr: optional (v1.9.82 webhooks, v1.9.70 tags). Same layout as above (v1.9.85). -->
-    <div class="ms-block arr-block">
+    <div class="ms-block arr-block" data-setting="Radarr and Sonarr" data-help="Connect them for webhooks for new titles and tags for poster plan rules. Webhook address, API key, libraries">
       <h3 class="ms-block-title">Radarr &amp; Sonarr <span class="ms-block-what">Optional: webhooks for new titles, and tags for poster plan rules</span></h3>
       <div v-if="arrVisible.radarr || arrVisible.sonarr" class="server-groups-grid">
         <ArrInstancesSection v-if="arrVisible.radarr" type="radarr" :changed="radarrChanged" :adding="arrAdding.radarr" @add-closed="arrAdding.radarr = false" />
@@ -235,9 +235,6 @@
       </div>
     </div>
 
-    <div class="save-row">
-      <button class="primary" @click="emit('save')">Save Media Servers</button>
-    </div>
   </div>
 </template>
 
@@ -763,7 +760,7 @@ h3.area-title {
   color: var(--text-secondary);
 }
 @media (max-width: 900px) {
-  .server-groups-grid { grid-template-columns: 1fr; }
+  .server-groups-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 h2 {

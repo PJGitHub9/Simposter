@@ -1,6 +1,9 @@
 <script setup lang="ts">
 // v2.2.0: the optional login. Saved on its own (not with the page's Save button),
 // because changing it asks for your current password.
+import SettingsCard from '@/components/settings/SettingsCard.vue'
+import SettingsRow from '@/components/settings/SettingsRow.vue'
+import UiButton from '@/components/ui/UiButton.vue'
 import { computed, onMounted, ref } from 'vue'
 import { getApiBase } from '@/services/apiBase'
 import { useNotification } from '@/composables/useNotification'
@@ -156,25 +159,17 @@ onMounted(load)
 
 <template>
   <div class="tab-content">
-    <h2>Security</h2>
-    <p v-if="!loaded" class="section-description">Loading…</p>
+    <p v-if="!loaded" class="help-text">Loading…</p>
     <template v-else>
       <div v-if="saved?.env_override_off" class="warn-box">
         The login is turned off by <code>SIMPOSTER_AUTH=off</code> on the container. Remove it and restart to use the login below.
       </div>
 
-      <div :class="['section', { 'unsaved-changes': dirty }]">
-        <h3>Login</h3>
-        <p class="section-description">
-          Off by default: anyone who can reach Simposter can use it, which is fine on a home network.
-          Turn it on before you open Simposter to the internet, or use your reverse proxy's own login with the proxy option.
-        </p>
-
-        <label class="checkbox-label">
-          <input type="checkbox" v-model="enabled" />
-          <span>Ask for a login</span>
-        </label>
-        <span class="help-text checkbox-help">Webhooks (Radarr, Sonarr, Tautulli, Jellyfin) and the Poster API don't log in: webhooks need the webhook secret from Settings → Automation, and the Poster API needs its own key from the Poster API page.</span>
+      <SettingsCard title="Login" :unsaved="dirty"
+        description="Off by default: anyone who can reach Simposter can use it, which is fine on a home network. Turn it on before you open Simposter to the internet, or use your reverse proxy's own login with the proxy option. Saved with its own button.">
+        <SettingsRow label="Ask for a login" help="Webhooks and the Poster API don't log in: webhooks need the webhook secret (Settings → Automation), and the Poster API needs its own key from the Poster API page.">
+          <template #default="{ id }"><input :id="id" v-model="enabled" type="checkbox" role="switch" /></template>
+        </SettingsRow>
         <div v-if="enabled && saved && !saved.webhook_secret_set" class="warn-box">
           No webhook secret is set. While the login is on, Simposter refuses webhooks without one, so Radarr, Sonarr,
           Tautulli and Jellyfin calls stop working. Set a secret in Settings → Automation and add it to those webhooks.
@@ -186,141 +181,97 @@ onMounted(load)
 
         <!-- v2.2.0-beta.5: the login's own settings only show once "Ask for a login" is ticked. -->
         <template v-if="enabled">
-        <div class="method-row" role="radiogroup" aria-label="How people log in">
-          <label class="radio-label">
-            <input type="radio" value="form" v-model="method" />
-            <span><strong>Simposter's login page</strong><br /><small>A user name and password.</small></span>
-          </label>
-          <label class="radio-label">
-            <input type="radio" value="proxy" v-model="method" />
-            <span><strong>My reverse proxy logs people in</strong><br /><small>Authelia, Authentik, oauth2-proxy and the like pass the user name in a header.</small></span>
-          </label>
-        </div>
-
-        <div class="grid">
-          <label>
-            <span class="label-text">User name</span>
-            <input type="text" v-model="username" autocomplete="username" autocapitalize="none" spellcheck="false" />
-          </label>
-          <label>
-            <span class="label-text">Stay logged in for (days)</span>
-            <input type="number" v-model.number="sessionDays" min="1" max="365" />
-          </label>
-          <label>
-            <span class="label-text">{{ saved?.has_password ? 'New password (leave blank to keep it)' : 'Password' }}</span>
-            <input type="password" v-model="newPassword" autocomplete="new-password" />
-            <span v-if="tooShort" class="help-text bad">At least {{ minLen }} characters.</span>
-          </label>
-          <label>
-            <span class="label-text">New password again</span>
-            <input type="password" v-model="newPassword2" autocomplete="new-password" />
-            <span v-if="mismatch" class="help-text bad">The two don't match.</span>
-          </label>
-        </div>
-        <span v-if="method === 'proxy'" class="help-text">With the proxy option the password is still used if someone reaches Simposter without the proxy.</span>
-
-        <div class="grid">
-          <label v-if="method === 'proxy'">
-            <span class="label-text">Header with the user name</span>
-            <input type="text" v-model="proxyHeader" placeholder="Remote-User" />
-          </label>
-          <label>
-            <span class="label-text">Reverse proxy IP (NPM, Traefik…){{ method === 'proxy' ? '' : ' (if you use one)' }}</span>
-            <textarea v-model="trustedProxies" rows="2" class="ta" placeholder="172.18.0.5"></textarea>
-            <span class="help-text">Your proxy's IP address as Simposter sees it: usually its Docker network IP (like 172.18.0.5), or the
-              server's LAN IP if the proxy uses host networking. Not your domain: that goes in Public address.</span>
-            <span v-if="method === 'proxy'" class="help-text">The header is only believed from these addresses. List the proxy's own address as Simposter sees it, not
-              a whole network: anything else at a listed address can log in as anyone. Set the proxy to remove this header from what visitors send.</span>
-            <span v-else class="help-text">With it, wrong passwords lock out the visitor who typed them. Without it, every visitor who comes through the proxy
-              counts as one address, so a stranger's wrong passwords lock you out too.</span>
-          </label>
-          <label>
-            <span class="label-text">Public address (your domain, if you use one)</span>
-            <input type="text" v-model="publicHosts" placeholder="simposter.example.com" autocomplete="off" spellcheck="false" />
-            <span class="help-text">The name people use to reach Simposter through your proxy. Simposter answers to it while the login is on,
-              so you don't need the ALLOWED_HOSTS container variable. Just the name: no https:// or path. Separate more than one with commas.</span>
-          </label>
-        </div>
-
-        <label class="checkbox-label">
-          <input type="checkbox" v-model="localBypass" />
-          <span>Don't ask on my local network</span>
-        </label>
-        <span class="help-text checkbox-help">
-          A browser that connects straight to Simposter from a private address (192.168.x.x, 10.x.x.x…) gets in without a login.
-          Anything that comes through a reverse proxy always needs one. With this on, web pages you visit can again reach Simposter
-          through your browser, as with the login off.
-        </span>
+          <SettingsRow label="How people log in" group help="With the proxy option the password is still used if someone reaches Simposter without the proxy.">
+            <template #default="{ id }">
+              <select :id="id" v-model="method" aria-label="How people log in">
+                <option value="form">Simposter's login page (user name and password)</option>
+                <option value="proxy">My reverse proxy logs people in (Authelia, Authentik, oauth2-proxy)</option>
+              </select>
+            </template>
+          </SettingsRow>
+          <SettingsRow label="User name">
+            <template #default="{ id }"><input :id="id" v-model="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" /></template>
+          </SettingsRow>
+          <SettingsRow label="Stay logged in for (days)">
+            <template #default="{ id }"><input :id="id" v-model.number="sessionDays" type="number" min="1" max="365" /></template>
+          </SettingsRow>
+          <SettingsRow :label="saved?.has_password ? 'New password (leave blank to keep it)' : 'Password'">
+            <template #default="{ id }"><input :id="id" v-model="newPassword" type="password" autocomplete="new-password" /></template>
+            <template v-if="tooShort" #below><span class="help-text bad">At least {{ minLen }} characters.</span></template>
+          </SettingsRow>
+          <SettingsRow label="New password again">
+            <template #default="{ id }"><input :id="id" v-model="newPassword2" type="password" autocomplete="new-password" /></template>
+            <template v-if="mismatch" #below><span class="help-text bad">The two don't match.</span></template>
+          </SettingsRow>
+          <SettingsRow v-if="method === 'proxy'" label="Header with the user name">
+            <template #default="{ id }"><input :id="id" v-model="proxyHeader" type="text" placeholder="Remote-User" /></template>
+          </SettingsRow>
+          <SettingsRow :label="`Reverse proxy IP (NPM, Traefik…)${method === 'proxy' ? '' : ' (if you use one)'}`"
+            help="Your proxy's IP address as Simposter sees it, usually its Docker network IP (like 172.18.0.5). Not your domain: that goes in Public address.">
+            <template #more>
+              If the proxy uses host networking, it is the server's LAN IP.
+              <template v-if="method === 'proxy'">The header is only believed from these addresses. List the proxy's own address as Simposter sees it, not
+                a whole network: anything else at a listed address can log in as anyone. Set the proxy to remove this header from what visitors send.</template>
+              <template v-else>With it, wrong passwords lock out the visitor who typed them. Without it, every visitor who comes through the proxy
+                counts as one address, so a stranger's wrong passwords lock you out too.</template>
+            </template>
+            <template #default="{ id }"><textarea :id="id" v-model="trustedProxies" rows="2" placeholder="172.18.0.5"></textarea></template>
+          </SettingsRow>
+          <SettingsRow label="Public address (your domain, if you use one)" help="The name people use to reach Simposter through your proxy. Just the name: no https:// or path."
+            more="Simposter answers to it while the login is on, so you don't need the ALLOWED_HOSTS container variable. Separate more than one with commas.">
+            <template #default="{ id }"><input :id="id" v-model="publicHosts" type="text" placeholder="simposter.example.com" autocomplete="off" spellcheck="false" /></template>
+          </SettingsRow>
+          <SettingsRow label="Don't ask on my local network" help="A browser that connects straight to Simposter from a private address gets in without a login."
+            more="Private addresses are 192.168.x.x, 10.x.x.x and so on. Anything that comes through a reverse proxy always needs a login. With this on, web pages you visit can again reach Simposter through your browser, as with the login off.">
+            <template #default="{ id }"><input :id="id" v-model="localBypass" type="checkbox" role="switch" /></template>
+          </SettingsRow>
         </template>
 
-        <label v-if="needsCurrent" class="current">
-          <span class="label-text">Current password (needed to save)</span>
-          <input type="password" v-model="currentPassword" autocomplete="current-password" />
-        </label>
+        <SettingsRow v-if="needsCurrent" label="Current password (needed to save)">
+          <template #default="{ id }"><input :id="id" v-model="currentPassword" type="password" autocomplete="current-password" /></template>
+        </SettingsRow>
 
         <div class="actions">
-          <button class="primary" :disabled="!canSave" @click="save">{{ saving ? 'Saving…' : 'Save security settings' }}</button>
-          <button v-if="saved?.active" class="secondary" @click="logout">Log out</button>
+          <UiButton variant="primary" :disabled="!canSave" @click="save">{{ saving ? 'Saving…' : 'Save security settings' }}</UiButton>
+          <UiButton v-if="saved?.active" @click="logout">Log out</UiButton>
         </div>
         <p class="help-text">Locked out? Start the container with <code>SIMPOSTER_AUTH=off</code>. Forgot the password? Delete <code>settings/auth.json</code> in your config folder and restart.</p>
-      </div>
+      </SettingsCard>
 
-      <div v-if="saved?.active" class="section">
-        <h3>Logged-in browsers</h3>
-        <table v-if="sessions.length" class="sessions">
-          <thead><tr><th>Since</th><th>Last seen</th><th>Address</th><th>Browser</th></tr></thead>
-          <tbody>
-            <tr v-for="(s, i) in sessions" :key="i">
-              <td>{{ when(s.created) }}</td><td>{{ when(s.last_seen) }}</td><td>{{ s.ip }}</td><td class="ua">{{ s.user_agent }}</td>
-            </tr>
-          </tbody>
-        </table>
+      <SettingsCard v-if="saved?.active" title="Logged-in browsers">
+        <div v-if="sessions.length" class="table-wrap">
+          <table class="sessions">
+            <thead><tr><th>Since</th><th>Last seen</th><th>Address</th><th>Browser</th></tr></thead>
+            <tbody>
+              <tr v-for="(s, i) in sessions" :key="i">
+                <td>{{ when(s.created) }}</td><td>{{ when(s.last_seen) }}</td><td>{{ s.ip }}</td><td class="ua">{{ s.user_agent }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
         <p v-else class="help-text">None besides proxy logins.</p>
-        <div class="actions"><button class="secondary" @click="endOthers">Log out every other browser</button></div>
-      </div>
+        <div class="actions"><UiButton @click="endOthers">Log out every other browser</UiButton></div>
+      </SettingsCard>
 
-      <div class="section">
-        <h3>Addresses</h3>
-        <p class="section-description">
+      <SettingsCard title="Addresses">
+        <p class="help-text" data-setting="Addresses Simposter answers to" data-help="ALLOWED_HOSTS">
           With the login off, Simposter only answers to home-network addresses: an IP address, a name with no dot
           (like <code>unraid</code>), or names ending in .local, .lan, .home, .home.arpa, .internal or .ts.net.
           This stops a web page from reaching it through your browser by pointing its own name at Simposter.
           If you use your own domain (like <code>simposter.example.com</code>) without the login, add it to the
           <code>ALLOWED_HOSTS</code> environment variable and restart.
         </p>
-      </div>
+      </SettingsCard>
     </template>
   </div>
 </template>
 
 <style scoped>
-.tab-content { padding: 20px; max-width: 1600px; }
-h2 { margin-top: 0; margin-bottom: 24px; color: var(--text-primary); font-size: var(--fs-page); }
-h3 { margin-top: 0; margin-bottom: 16px; color: var(--text-secondary); font-size: var(--fs-title); }
-.section { background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 20px; }
-.section.unsaved-changes { background: rgba(255, 200, 0, 0.08); border-color: rgba(255, 200, 0, 0.4); }
-.section-description { color: var(--text-muted); font-size: var(--fs-small); margin: -8px 0 16px 0; line-height: 1.5; }
-label { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
-.label-text { font-weight: 500; color: var(--text-primary); font-size: var(--fs-body); }
-.help-text { font-size: var(--fs-meta); color: var(--text-muted); margin-top: -4px; line-height: 1.45; }
-.help-text.bad { color: #ff8a8a; }
-.checkbox-label, .radio-label { flex-direction: row; align-items: flex-start; gap: 8px; margin-bottom: 4px; cursor: pointer; }
-.checkbox-label input, .radio-label input { width: auto; margin-top: 3px; }
-.checkbox-label span { font-weight: 500; color: var(--text-primary); }
-.checkbox-help { display: block; margin-left: 24px; margin-top: 0; margin-bottom: 16px; }
-.method-row { display: flex; flex-wrap: wrap; gap: 12px 28px; margin: 8px 0 16px; }
-.radio-label small { color: var(--text-muted); }
-.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0 20px; max-width: 900px; }
-input[type="text"], input[type="password"], input[type="number"], .ta {
-  width: 100%; max-width: 400px; padding: 10px; border: 1px solid var(--border); border-radius: 8px;
-  background: rgba(255, 255, 255, 0.04); color: var(--text-primary); font-size: var(--fs-body); font-family: inherit;
-}
-input:focus, .ta:focus { outline: none; border-color: var(--accent); background: rgba(255, 255, 255, 0.06); }
-.current { margin-top: 12px; }
-.actions { display: flex; gap: 10px; flex-wrap: wrap; margin: 8px 0 12px; }
-.warn-box { border: 1px solid rgba(255, 176, 0, 0.5); background: rgba(255, 176, 0, 0.1); border-radius: 10px; padding: 12px 14px; margin-bottom: 16px; color: var(--text-primary); }
-.sessions { width: 100%; border-collapse: collapse; font-size: var(--fs-small); margin-bottom: 12px; }
+.actions { display: flex; gap: var(--space-2); flex-wrap: wrap; margin: var(--space-3) 0; }
+.help-text.bad { color: var(--danger); }
+.warn-box { border: 1px solid color-mix(in srgb, var(--warning) 50%, transparent); background: color-mix(in srgb, var(--warning) 10%, transparent); border-radius: var(--radius-md); padding: 12px 14px; margin: var(--space-2) 0; color: var(--text-primary); }
+.table-wrap { overflow-x: auto; }
+.sessions { width: 100%; border-collapse: collapse; font-size: var(--fs-small); }
 .sessions th, .sessions td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
 .sessions .ua { max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-code { font-size: 0.92em; }
 </style>

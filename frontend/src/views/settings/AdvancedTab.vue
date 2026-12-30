@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import SettingsCard from '@/components/settings/SettingsCard.vue'
+import SettingsRow from '@/components/settings/SettingsRow.vue'
+import UiButton from '@/components/ui/UiButton.vue'
 import { computed, ref } from 'vue'
 import { launchOnboarding, launchV2Tour } from '@/composables/useOnboardingLauncher'
 import OtherPagesSettings from '@/components/settings/OtherPagesSettings.vue'
-import FullDbBackup from '@/components/settings/FullDbBackup.vue'
 import SubjectCutoutSettings from '@/components/settings/SubjectCutoutSettings.vue'
 import { useSettingsStore } from '@/stores/settings'
 import { confirmDialog } from '@/composables/useConfirm'
@@ -13,15 +15,12 @@ interface APISource {
 }
 
 const props = defineProps<{
-  dbExporting: boolean
-  dbImporting: boolean
-  showDbImportModal: boolean
-  dbImportText: string
   apiOrder: string[]
   unsavedChanges: boolean
   // Per-section unsaved flags from SettingsView.vue (sectionsWithChanges)
   changed?: Record<string, boolean>
-  dbExportIncludeSecrets: boolean
+  // Which Settings section this instance is in.
+  part: 'sources' | 'output' | 'general'
 }>()
 
 // The wizard and the tour save settings themselves and this page then reloads
@@ -37,88 +36,9 @@ const openWizard = async () => { if (await confirmLeaveUnsaved()) launchOnboardi
 const openV2Tour = async () => { if (await confirmLeaveUnsaved()) launchV2Tour() }
 
 const emit = defineEmits<{
-  'update:showDbImportModal': [value: boolean]
-  'update:dbImportText': [value: string]
   'update:apiOrder': [value: string[]]
-  'update:dbExportIncludeSecrets': [value: boolean]
-  'export-db': []
-  'import-db': []
   'save': []
 }>()
-
-const localDbExportIncludeSecrets = computed({
-  get: () => props.dbExportIncludeSecrets,
-  set: (val) => emit('update:dbExportIncludeSecrets', val)
-})
-
-const localShowDbImportModal = computed({
-  get: () => props.showDbImportModal,
-  set: (val) => emit('update:showDbImportModal', val)
-})
-
-const localDbImportText = computed({
-  get: () => props.dbImportText,
-  set: (val) => emit('update:dbImportText', val)
-})
-
-// Backup file picked in the import modal
-const dbImportFileName = ref('')
-const dbImportFileError = ref('')
-const dbImportSummary = computed(() => {
-  if (!localDbImportText.value.trim()) return ''
-  try {
-    const d = JSON.parse(localDbImportText.value)
-    if (!d || typeof d !== 'object' || !d.settings || !Array.isArray(d.presets)) return ''
-    const parts = [
-      `${Object.keys(d.settings).length} settings`,
-      `${d.presets.length} presets`
-    ]
-    if (d.overlays) {
-      parts.push(`${(d.overlays.configs || []).length} overlays`)
-      parts.push(`${(d.overlays.assets || []).length} overlay images`)
-    }
-    const when = d.exported_at ? ` from ${new Date(d.exported_at).toLocaleString()}` : ''
-    const version = d.app_version ? ` (${d.app_version})` : ''
-    const keys = d.secrets_included ? '' : '. No API keys in this file; your current ones are kept.'
-    return `Backup${when}${version}: ${parts.join(', ')}${keys}`
-  } catch {
-    return ''
-  }
-})
-
-const onDbImportFile = async (e: Event) => {
-  const input = e.target as HTMLInputElement
-  const file = input.files?.[0]
-  dbImportFileError.value = ''
-  if (!file) return
-  dbImportFileName.value = file.name
-  try {
-    const text = await file.text()
-    let d: unknown
-    try {
-      d = JSON.parse(text)
-    } catch {
-      throw new Error('Could not read this file as JSON')
-    }
-    const obj = d as { settings?: unknown; presets?: unknown }
-    if (!obj || typeof obj !== 'object' || !obj.settings || !Array.isArray(obj.presets)) {
-      throw new Error('This file is not a Simposter database backup')
-    }
-    localDbImportText.value = text
-  } catch (err) {
-    localDbImportText.value = ''
-    dbImportFileError.value = err instanceof Error ? err.message : 'Could not read this file'
-  } finally {
-    input.value = ''
-  }
-}
-
-const closeDbImport = () => {
-  localShowDbImportModal.value = false
-  localDbImportText.value = ''
-  dbImportFileName.value = ''
-  dbImportFileError.value = ''
-}
 
 const localApiOrder = computed({
   get: () => props.apiOrder,
@@ -187,14 +107,10 @@ const moveApiDown = (api: string) => {
 
 <template>
   <div class="tab-content">
-    <h2>Advanced</h2>
-
-
-    <!-- API Source Priority -->
-    <div :class="['section', { 'section-unsaved': changed?.apiKeys }]">
-      <h3>API Source Priority</h3>
-      <p class="section-description">The order every poster pick tries (editor, Batch Edit, webhooks, automation). Logos keep their own.</p>
-
+    <SettingsCard v-if="part === 'sources'" title="API source priority" :unsaved="changed?.apiKeys">
+      <SettingsRow label="API source priority" group wide advanced :changed="apiOrder.join() !== 'tmdb,tvdb,fanart,mediux'"
+        help="The order every poster pick tries (editor, Batch Edit, webhooks, automation). Logos keep their own.">
+        <div class="api-order">
       <div class="api-order-header">
         <span>Order</span>
         <button
@@ -241,401 +157,43 @@ const moveApiDown = (api: string) => {
           </div>
         </div>
       </div>
-    </div>
-
-    <SubjectCutoutSettings />
-
-    <div class="section">
-      <h3>Settings backup</h3>
-      <p class="section-description" title="Not included: poster and logo caches, History and the retry queue. Scan your libraries after restoring to rebuild the caches.">Settings, presets and overlays (with their badge images) in one JSON file. Caches and History aren't included.</p>
-
-      <div class="preset-actions">
-        <div class="preset-action-item">
-          <div class="preset-info">
-            <label class="checkbox-label">
-              <input type="checkbox" v-model="localDbExportIncludeSecrets" />
-              <span>Include API keys and tokens</span>
-            </label>
-            <p class="help-text">{{ localDbExportIncludeSecrets ? 'They are saved in plain text: keep the file safe.' : 'Restoring here keeps your current keys; a new install needs them entered again.' }}</p>
-          </div>
-          <button
-            @click="emit('export-db')"
-            :disabled="dbExporting"
-            class="secondary"
-          >
-            {{ dbExporting ? 'Exporting...' : 'Export backup' }}
-          </button>
         </div>
+      </SettingsRow>
+    </SettingsCard>
 
-        <div class="preset-action-item">
-          <div class="preset-info">
-            <p>Replaces your current settings, presets and overlays with a backup.</p>
-          </div>
-          <button
-            @click="localShowDbImportModal = true"
-            class="secondary"
-          >
-            Restore backup
-          </button>
-        </div>
-      </div>
-    </div>
+    <SettingsCard v-if="part === 'output'" title="Add-ons">
+      <SettingsRow label="Title behind the subject" group wide advanced help="An add-on that finds the main subject of the art (a person, a car) and draws it in front of the logo or text, for presets with 'Behind the subject' on." more="It isn't in the Docker image: installing puts ONNX Runtime and one model in your config folder, so it stays through container updates. It needs pypi.org and github.com once.">
+        <SubjectCutoutSettings />
+      </SettingsRow>
+    </SettingsCard>
 
-    <FullDbBackup />
+    <template v-if="part === 'general'">
+      <SettingsCard title="Backup">
+        <SettingsRow label="Settings backup and full database" group help="Download or restore your settings, or everything in one file.">
+          <RouterLink to="/system/backups">Open System, Backups</RouterLink>
+        </SettingsRow>
+      </SettingsCard>
 
-    <div class="section">
-      <div class="preset-action-item">
-        <div class="preset-info">
-          <strong>Setup wizard</strong>
-          <p>Step through servers, libraries, keys and starter presets again. Nothing is cleared.</p>
-        </div>
-        <button @click="openWizard" class="secondary">Run setup wizard</button>
-      </div>
-      <div class="preset-action-item">
-        <div class="preset-info">
-          <strong>Simposter v2 tour</strong>
-          <p>What's new in v2: starter presets, Radarr and Sonarr webhooks and tags, and each library's artwork plan.</p>
-        </div>
-        <button @click="openV2Tour" class="secondary">Run the v2 tour</button>
-      </div>
-    </div>
-
-    <OtherPagesSettings />
-
-    <!-- Import Modal -->
-    <div v-if="localShowDbImportModal" class="modal-overlay" @click.self="!dbImporting && closeDbImport()">
-      <div class="modal">
-        <div class="modal-header">
-          <h3>Import Database</h3>
-          <button class="close-btn" :disabled="dbImporting" @click="closeDbImport">×</button>
-        </div>
-
-        <div class="modal-body">
-          <p class="modal-description">
-            ⚠️ <strong>Warning:</strong> This replaces your current settings, presets and overlays. Export a backup first if you might want them back.
-          </p>
-
-          <label class="file-pick">
-            <input type="file" accept=".json,application/json" @change="onDbImportFile" />
-            <span class="file-pick-btn">Choose backup file…</span>
-            <span class="file-pick-name">{{ dbImportFileName || 'No file selected' }}</span>
-          </label>
-          <p v-if="dbImportFileError" class="file-error">{{ dbImportFileError }}</p>
-          <p v-else-if="dbImportSummary" class="file-summary">{{ dbImportSummary }}</p>
-        </div>
-
-        <div class="modal-actions">
-          <button
-            @click="closeDbImport"
-            class="secondary"
-            :disabled="dbImporting"
-          >
-            Cancel
-          </button>
-          <button
-            @click="emit('import-db')"
-            class="primary"
-            :disabled="dbImporting || !dbImportSummary"
-          >
-            {{ dbImporting ? 'Importing...' : 'Import Database' }}
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <div class="actions">
-      <button @click="emit('save')" class="primary" :disabled="!unsavedChanges">
-        {{ unsavedChanges ? 'Save Changes' : 'No Changes' }}
-      </button>
-    </div>
+      <SettingsCard title="Guides">
+        <SettingsRow label="Setup wizard" group help="Step through servers, libraries, keys and starter presets again. Nothing is cleared.">
+          <UiButton @click="openWizard">Run setup wizard</UiButton>
+        </SettingsRow>
+        <SettingsRow label="Simposter v2 tour" group help="What's new in v2: starter presets, Radarr and Sonarr webhooks and tags, and each library's artwork plan.">
+          <UiButton @click="openV2Tour">Run the v2 tour</UiButton>
+        </SettingsRow>
+        <div data-setting="Settings on other pages" data-help="Media Mirror, Overlay Refresh, rating refresh, Live Kometa files, Poster API, poster drift"><OtherPagesSettings /></div>
+      </SettingsCard>
+    </template>
   </div>
 </template>
 
 <style scoped>
-.tab-content {
-  padding: 20px;
-  max-width: 1600px;
-}
-
-h2 {
-  margin-top: 0;
-  margin-bottom: 24px;
-  color: var(--text-primary);
-  font-size: var(--fs-page);
-}
-
+.api-order { width: 100%; max-width: 420px; }
 h3 {
   margin-top: 0;
   margin-bottom: 16px;
   color: var(--text-secondary);
   font-size: var(--fs-title);
-}
-
-.section {
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 20px;
-  margin-bottom: 20px;
-}
-
-.section-description {
-  color: var(--text-muted);
-  font-size: var(--fs-body);
-  margin-bottom: 20px;
-  line-height: 1.5;
-}
-
-.info-section {
-  background: rgba(100, 200, 255, 0.03);
-  border-color: rgba(100, 200, 255, 0.2);
-}
-
-.preset-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.preset-action-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 16px;
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-}
-
-.preset-info {
-  flex: 1;
-}
-
-.preset-action-item { gap: 12px; }
-.checkbox-label { display: flex; flex-direction: row; align-items: center; gap: 8px; }
-.checkbox-label input { width: auto; margin: 0; }
-
-@media (max-width: 600px) {
-  .preset-action-item { flex-direction: column; align-items: stretch; }
-}
-
-.preset-info strong {
-  display: block;
-  color: var(--text-primary);
-  font-size: var(--fs-body);
-  margin-bottom: 4px;
-}
-
-.preset-info p {
-  color: var(--text-muted);
-  font-size: var(--fs-small);
-  margin: 0;
-}
-
-.included-list {
-  margin: 0;
-  padding-left: 20px;
-  color: var(--text-muted);
-  font-size: var(--fs-body);
-  line-height: 1.8;
-}
-
-.included-list li {
-  margin-bottom: 8px;
-}
-
-.included-list strong {
-  color: var(--text-primary);
-}
-
-.note {
-  margin-top: 16px;
-  padding: 12px;
-  background: rgba(255, 200, 0, 0.1);
-  border: 1px solid rgba(255, 200, 0, 0.3);
-  border-radius: 8px;
-  font-size: var(--fs-body);
-  color: var(--text-muted);
-  line-height: 1.6;
-}
-
-.note strong {
-  color: #ffb000;
-}
-
-.modal-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.8);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1000;
-  padding: 20px;
-}
-
-.modal {
-  background: var(--bg-secondary, #1a1a1a);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  width: 100%;
-  max-width: 700px;
-  max-height: 90vh;
-  display: flex;
-  flex-direction: column;
-}
-
-.modal-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 20px;
-  border-bottom: 1px solid var(--border);
-}
-
-.modal-header h3 {
-  margin: 0;
-  color: var(--text-primary);
-  font-size: var(--fs-title);
-}
-
-.close-btn {
-  background: none;
-  border: none;
-  color: var(--text-muted);
-  font-size: 32px;
-  line-height: 1;
-  cursor: pointer;
-  padding: 0;
-  width: 32px;
-  height: 32px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 4px;
-  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
-}
-
-.close-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: var(--text-primary);
-}
-
-.modal-body {
-  padding: 20px;
-  overflow-y: auto;
-  flex: 1;
-}
-
-.file-pick {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 12px 0 6px;
-  cursor: pointer;
-}
-
-.file-pick input[type='file'] {
-  display: none;
-}
-
-.file-pick-btn {
-  flex-shrink: 0;
-  padding: 8px 14px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--text-primary, #eef2ff);
-  font-size: var(--fs-small);
-  font-weight: 600;
-}
-
-.file-pick:hover .file-pick-btn {
-  border-color: rgba(61, 214, 183, 0.5);
-}
-
-.file-pick-name {
-  min-width: 0;
-  color: var(--muted);
-  font-size: var(--fs-small);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.file-summary {
-  margin: 6px 0 0;
-  font-size: var(--fs-small);
-  color: #3dd6b7;
-}
-
-.file-error {
-  margin: 6px 0 0;
-  font-size: var(--fs-small);
-  color: #ff6b6b;
-}
-
-.modal-description {
-  color: var(--text-muted);
-  font-size: var(--fs-body);
-  margin-bottom: 16px;
-  line-height: 1.5;
-}
-
-
-
-.modal-actions {
-  display: flex;
-  gap: 12px;
-  padding: 20px;
-  border-top: 1px solid var(--border);
-  justify-content: flex-end;
-}
-
-.actions {
-  display: flex;
-  gap: 12px;
-  padding-top: 20px;
-  border-top: 1px solid var(--border);
-}
-
-button {
-  padding: 10px 20px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--text-primary);
-  font-size: var(--fs-body);
-  cursor: pointer;
-  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
-  white-space: nowrap;
-}
-
-button:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: var(--accent);
-}
-
-button.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: white;
-}
-
-button.primary:hover:not(:disabled) {
-  opacity: 0.9;
-}
-
-button.secondary {
-  background: rgba(255, 255, 255, 0.06);
-}
-
-button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 
 /* API Order Styles */
@@ -745,10 +303,6 @@ button:disabled {
 }
 
 /* Yellow highlight for a section with unsaved changes (flags from SettingsView.vue). */
-.section.section-unsaved {
-  background: rgba(255, 200, 0, 0.08);
-  border-color: rgba(255, 200, 0, 0.4);
-}
 </style>
 
 <style scoped>

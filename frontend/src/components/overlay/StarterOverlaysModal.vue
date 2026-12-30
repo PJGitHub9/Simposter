@@ -38,7 +38,8 @@ interface Starter {
 interface Group { id: string; name: string }
 type Shape = 'poster' | 'card' | 'thumb'
 
-const props = defineProps<{ kind?: Shape; focus?: string }>()
+// inline: the same content as a section of the Starters page, not a window.
+const props = defineProps<{ kind?: Shape; focus?: string; inline?: boolean }>()
 const emit = defineEmits<{ close: []; added: [configId: string] }>()
 const apiBase = getApiBase()
 const starters = ref<Starter[]>([])
@@ -187,24 +188,24 @@ const keep = async (s: Starter) => {
 const onKey = (e: KeyboardEvent) => {
   if (e.key !== 'Escape') return
   if (open.value) open.value = null
-  else emit('close')
+  else if (!props.inline) emit('close')
 }
 onMounted(() => { load(); window.addEventListener('keydown', onKey) })
 onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 </script>
 
 <template>
-  <Teleport to="body">
-    <div class="so-backdrop" @click.self="emit('close')">
-      <div class="so-modal" role="dialog" aria-modal="true" aria-labelledby="so-title">
+  <Teleport to="body" :disabled="inline">
+    <div :class="inline ? 'so-inline' : 'so-backdrop'" @click.self="!inline && emit('close')">
+      <div class="so-modal" :role="inline ? 'region' : 'dialog'" :aria-modal="inline ? undefined : 'true'" aria-labelledby="so-title">
         <header class="so-head">
           <div>
-            <h3 id="so-title">Starter overlays</h3>
+            <component :is="inline ? 'h2' : 'h3'" id="so-title">Starter overlays</component>
             <p class="so-intro">Ready-made overlays. Add one, then tick it in a preset to use it.</p>
           </div>
           <span class="so-head-actions">
             <button type="button" class="so-link" :disabled="loading" title="Look for new or updated starter overlays" @click="load(true)">Check for new</button>
-            <button type="button" class="so-close" aria-label="Close" @click="emit('close')">✕</button>
+            <button v-if="!inline" type="button" class="so-close" aria-label="Close" @click="emit('close')">✕</button>
           </span>
         </header>
 
@@ -329,7 +330,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 .so-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6); display: flex; align-items: center; justify-content: center; z-index: 1100; padding: 1rem; }
 .so-modal { position: relative; width: min(1180px, 100%); height: min(88vh, 960px); display: flex; flex-direction: column; background: var(--surface, #1a1f2e); border: 1px solid var(--border, #2a2f3e); border-radius: 12px; overflow: hidden; }
 .so-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; padding: 1.1rem 1.25rem 0.6rem; }
-.so-head h3 { margin: 0; font-size: var(--fs-lead); color: var(--text-primary, #fff); }
+.so-head h2, .so-head h3 { margin: 0; font-size: var(--fs-lead); color: var(--text-primary, #fff); }
 .so-intro { margin: 0.25rem 0 0; font-size: var(--fs-small); color: var(--text-secondary, #9aa4b2); }
 .so-head-actions { display: inline-flex; align-items: center; gap: 0.75rem; flex-shrink: 0; }
 .so-link { background: none; border: none; padding: 0.25rem 0; color: var(--accent, #3dd6b7); font-size: var(--fs-meta); cursor: pointer; }
@@ -415,6 +416,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   .so-detail-pic { flex-basis: auto; width: 60%; margin: 0 auto; }
   .so-try-pick { width: 100%; flex-basis: 100%; }
 }
+.so-inline { min-width: 0; }
+.so-inline .so-modal { width: 100%; height: auto; }
+.so-inline .so-detail-backdrop { position: fixed; z-index: 1100; }
+.so-inline .so-detail { max-height: 90vh; }
+.so-inline .so-try { padding-bottom: 0.2rem; }
+@media (max-width: 560px) { .so-inline .so-modal { height: auto; } }
 </style>
 
 <style scoped>

@@ -1,0 +1,227 @@
+<script setup lang="ts">
+// The preview before a bulk action: what will change, what stays, what is
+// skipped and why, and which servers it goes to. The preview comes from
+// POST /api/send-preview (read only). Send then uses the usual endpoints:
+//   send          /api/poster-plan/apply, one call per title (or server copy)
+//   fix-overlays  /api/library-list/fix-overlays
+//   recheck       /api/overlay-refresh/run for the ticked posters
+//   set-plan      /api/poster-modes/set
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import UiButton from '@/components/ui/UiButton.vue'
+import { getApiBase } from '@/services/apiBase'
+import { MODE_LABELS, setPosterModes } from '@/services/posterModes'
+import { useNotification } from '@/composables/useNotification'
+import { MAX_SET, type PreviewRequest } from './useLibraryBrowser'
+
+const props = defineProps<{ request: PreviewRequest; groupId: string | null }>()
+const emit = defineEmits<{ (e: 'close'): void; (e: 'done'): void }>()
+
+type Group = 'change' | 'check' | 'same' | 'skip'
+type Entry = { key: string; title: string; group: Group; reason: string; sends: boolean }
+type Call = Record<string, unknown>
+type Preview = { items: Entry[]; servers: { id: string; name: string }[]; calls: Call[]; keys: string[]; group_id: string | null; sends: boolean }
+
+const apiBase = getApiBase()
+const { success, error: notifyError } = useNotification()
+const dialog = ref<HTMLDialogElement | null>(null)
+const data = ref<Preview | null>(null)
+const error = ref('')
+const sending = ref(false)
+const progress = ref('')
+let stop = false
+
+const HEADINGS: Record<Group, string> = { change: 'Will change', check: 'Will be checked', same: 'Stays the same', skip: 'Skipped' }
+const FIRST = 5
+
+const action = computed(() => props.request.action)
+const planName = computed(() => (props.request.mode ? MODE_LABELS[props.request.mode] : 'back to rules'))
+const title = computed(() => ({
+  send: 'Preview and send',
+  'fix-overlays': 'Fix overlays',
+  recheck: 'Re-check overlays',
+  'set-plan': `Set plan: ${planName.value}`,
+}[action.value]))
+const intro = computed(() => ({
+  send: 'Carries out each title\'s current poster plan now. Show posters only: season posters and title cards are not sent from here.',
+  'fix-overlays': 'Gives the titles that are missing overlays the ones their plan wants.',
+  recheck: 'Draws the overlays again and sends a poster only if it would now look different. An overlay check covers the posters Simposter has on record.',
+  'set-plan': 'Saves the plan by hand. MediUX plans and "Server\'s poster + overlays" start on their own; the others send nothing until the next automatic send.',
+}[action.value]))
+
+const sections = computed(() => (['change', 'check', 'same', 'skip'] as Group[]).map(g => {
+  const items = (data.value?.items || []).filter(i => i.group === g)
+  const byReason = new Map<string, Entry[]>()
+  for (const i of items) byReason.set(i.reason, [...(byReason.get(i.reason) || []), i])
+  return { group: g, count: items.length, reasons: [...byReason.entries()].map(([reason, list]) => ({ reason, list })) }
+}).filter(s => s.count))
+
+const open = ref<Set<string>>(new Set())
+function showAll(id: string) { open.value = new Set([...open.value, id]) }
+
+const actionable = computed(() => (data.value?.items || []).filter(i => i.group === 'change' || i.group === 'check'))
+const canSend = computed(() => {
+  if (!data.value) return false
+  if (action.value === 'send') return data.value.calls.length > 0
+  if (action.value === 'recheck') return data.value.keys.length > 0
+  return actionable.value.length > 0
+})
+const confirmLabel = computed(() => {
+  if (action.value === 'set-plan') return data.value?.sends ? 'Set plan and send' : 'Set plan'
+  return action.value === 'recheck' ? 'Check and send' : 'Send'
+})
+
+async function post<T>(url: string, body: unknown): Promise<T> {
+  const res = await fetch(`${apiBase}${url}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  if (!res.ok) {
+    const d = await res.json().catch(() => null)
+    throw new Error(typeof d?.detail === 'string' ? d.detail : `API error ${res.status}`)
+  }
+  return res.json()
+}
+const wire = (keys?: Set<string>) => props.request.items.filter(i => !keys || keys.has(i.key))
+  .map(i => ({ key: i.key, tmdb_id: i.tmdb_id ?? null, tvdb_id: i.tvdb_id ?? null, title: i.title }))
+
+async function load() {
+  try {
+    const all = wire()
+    const out: Preview = { items: [], servers: [], calls: [], keys: [], group_id: null, sends: false }
+    for (let i = 0; i < all.length; i += MAX_SET) {
+      const part = await post<Preview>('/api/send-preview', {
+        ...props.request.base, action: action.value, mode: props.request.mode ?? null, items: all.slice(i, i + MAX_SET),
+      })
+      out.items.push(...part.items)
+      out.calls.push(...part.calls)
+      out.keys.push(...part.keys)
+      for (const s of part.servers) if (!out.servers.some(x => x.id === s.id)) out.servers.push(s)
+      out.group_id = part.group_id
+      out.sends = out.sends || part.sends
+    }
+    data.value = out
+  } catch (e) {
+    console.error('[LIBRARY] preview failed', e)
+    error.value = "Couldn't work out the preview, so nothing was sent. The log has the details."
+  }
+}
+
+async function send() {
+  const d = data.value
+  if (!d || !canSend.value) return
+  sending.value = true
+  stop = false
+  try {
+    if (action.value === 'send') {
+      let failed = 0
+      let n = 0
+      for (const call of d.calls) {
+        if (stop) break
+        progress.value = `Sending ${n + 1} of ${d.calls.length}`
+        try { await post('/api/poster-plan/apply', call) } catch (e) { failed++; console.error('[LIBRARY] send failed', call, e) }
+        n++
+      }
+      if (failed) notifyError(`${failed} of ${n} sends failed. History and the log have the details.`)
+      else success(stop ? `Stopped after ${n} of ${d.calls.length}` : `Started ${n} send${n === 1 ? '' : 's'}. History shows the results.`)
+    } else if (action.value === 'fix-overlays') {
+      const todo = wire(new Set(actionable.value.map(i => i.key)))
+      let n = 0
+      const errors: string[] = []
+      for (let i = 0; i < todo.length; i += MAX_SET) {
+        const r = await post<{ fixed: number; errors: string[] }>('/api/library-list/fix-overlays', { ...props.request.base, items: todo.slice(i, i + MAX_SET) })
+        n += r.fixed || 0
+        errors.push(...(r.errors || []))
+      }
+      if (n) success(`Fixing overlays on ${n} title${n === 1 ? '' : 's'}`)
+      if (errors.length) notifyError(errors[0]!)
+    } else if (action.value === 'recheck') {
+      await post('/api/overlay-refresh/run', { group_id: d.group_id, apply: true, keys: d.keys })
+      success('Overlay check started. Its results are under Library tools, Overlay check.')
+    } else {
+      const items = wire()
+      let n = 0
+      for (let i = 0; i < items.length; i += MAX_SET) {
+        n += await setPosterModes(props.groupId!, props.request.base.media_type,
+          items.slice(i, i + MAX_SET).map(it => ({ tmdb_id: it.tmdb_id, tvdb_id: it.tvdb_id })), props.request.mode ?? null)
+      }
+      success(n ? `Plan saved for ${n} title${n === 1 ? '' : 's'}` : 'Nothing to change')
+    }
+    emit('done')
+    emit('close')
+  } catch (e) {
+    console.error('[LIBRARY] action failed', e)
+    error.value = e instanceof Error && e.message ? e.message : "Couldn't do that. The log has the details."
+    sending.value = false
+  }
+}
+
+function cancel() {
+  if (sending.value) { stop = true; return }
+  emit('close')
+}
+
+onMounted(() => { dialog.value?.showModal(); load() })
+onBeforeUnmount(() => { stop = true; dialog.value?.close() })
+</script>
+
+<template>
+  <dialog ref="dialog" class="pv" aria-labelledby="pv-title" @cancel.prevent="cancel">
+    <header class="pv-head">
+      <h2 id="pv-title">{{ title }}</h2>
+      <p>{{ intro }}</p>
+    </header>
+    <div class="pv-body">
+      <p v-if="error" class="pv-error" role="alert">{{ error }}</p>
+      <p v-if="!data && !error" class="pv-muted" role="status">Working out what would happen…</p>
+      <template v-if="data">
+        <p class="pv-counts">
+          <span v-for="s in sections" :key="s.group" class="pv-count" :class="`is-${s.group}`"><b>{{ s.count }}</b> {{ HEADINGS[s.group].toLowerCase() }}</span>
+        </p>
+        <p class="pv-servers">
+          <template v-if="data.sends && data.servers.length">Goes to: <b>{{ data.servers.map(s => s.name).join(', ') }}</b></template>
+          <template v-else>Nothing is sent now.</template>
+        </p>
+        <section v-for="s in sections" :key="s.group">
+          <h3>{{ HEADINGS[s.group] }} ({{ s.count }})</h3>
+          <div v-for="r in s.reasons" :key="r.reason" class="pv-reason">
+            <p>{{ r.reason }} <span class="pv-muted">({{ r.list.length }})</span></p>
+            <ul>
+              <li v-for="i in (open.has(s.group + r.reason) ? r.list : r.list.slice(0, FIRST))" :key="i.key">{{ i.title }}</li>
+            </ul>
+            <button v-if="r.list.length > FIRST && !open.has(s.group + r.reason)" type="button" class="pv-all" @click="showAll(s.group + r.reason)">See all {{ r.list.length }}</button>
+          </div>
+        </section>
+      </template>
+    </div>
+    <footer class="pv-foot">
+      <span v-if="sending" class="pv-muted" role="status">{{ progress || 'Working…' }}<template v-if="action === 'send'"> (keep this page open)</template></span>
+      <UiButton :disabled="sending && action !== 'send'" @click="cancel">{{ sending && action === 'send' ? 'Stop' : 'Cancel' }}</UiButton>
+      <UiButton variant="primary" :disabled="!canSend" :busy="sending" @click="send">{{ confirmLabel }}</UiButton>
+    </footer>
+  </dialog>
+</template>
+
+<style scoped>
+.pv {
+  width: min(560px, calc(100vw - 24px)); max-height: min(720px, calc(100dvh - 24px)); margin: auto; padding: 0;
+  border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); color: var(--text-primary);
+}
+.pv[open] { display: flex; flex-direction: column; }
+.pv::backdrop { background: rgba(0, 0, 0, 0.6); }
+.pv-head { padding: var(--space-4) var(--space-5) 0; }
+h2 { margin: 0; font-size: var(--fs-title); }
+.pv-head p { margin: var(--space-1) 0 0; font-size: var(--fs-small); color: var(--text-secondary); }
+.pv-body { flex: 1; min-height: 0; overflow-y: auto; padding: var(--space-3) var(--space-5); display: flex; flex-direction: column; gap: var(--space-3); }
+.pv-body p { margin: 0; font-size: var(--fs-small); }
+.pv-muted { color: var(--text-secondary); font-size: var(--fs-small); }
+.pv-error { color: var(--danger); }
+.pv-counts { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.pv-count { padding: 3px 10px; border-radius: 999px; background: var(--surface-soft); }
+.pv-count.is-change { background: color-mix(in srgb, var(--success) 18%, transparent); }
+.pv-count.is-check { background: color-mix(in srgb, var(--info) 18%, transparent); }
+.pv-count.is-skip { background: color-mix(in srgb, var(--warning) 16%, transparent); }
+h3 { margin: 0 0 var(--space-1); font-size: var(--fs-body); }
+.pv-reason { padding: var(--space-2) 0; border-top: 1px solid var(--border); }
+.pv-reason ul { margin: var(--space-1) 0 0; padding-left: 18px; font-size: var(--fs-small); color: var(--text-secondary); }
+.pv-all { margin-top: var(--space-1); padding: 0; border: 0; background: none; color: var(--accent); font-size: var(--fs-small); cursor: pointer; }
+.pv-all:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pv-foot { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: var(--space-2); padding: var(--space-3) var(--space-5); border-top: 1px solid var(--border); }
+.pv-foot .pv-muted { margin-right: auto; }
+</style>

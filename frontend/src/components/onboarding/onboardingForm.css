@@ -21,7 +21,7 @@
 .ob-key-link:hover { text-decoration: underline; }
 .ob-key-status { font-size: var(--fs-meta); padding: 3px 0; }
 .ob-key-status.ok { color: var(--accent); }
-.ob-key-status.error { color: #ff8080; }
+.ob-key-status.error { color: var(--danger); }
 .ob-btn-test {
   padding: 0 14px; background: color-mix(in srgb, var(--text-primary) 7%, transparent); color: var(--text-primary);
   border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent); border-radius: 8px; font-size: var(--fs-small);
@@ -53,7 +53,7 @@
 .ob-server-icon { width: 18px; height: 18px; flex-shrink: 0; }
 .ob-hint-text { font-size: var(--fs-meta); color: var(--text-secondary); margin-top: 4px; line-height: 1.45; }
 .ob-hint-text code { font-family: var(--font-mono); background: color-mix(in srgb, var(--text-primary) 6%, transparent); padding: 1px 5px; border-radius: 4px; }
-.ob-error { padding: 10px 12px; background: rgba(255, 100, 100, 0.1); border: 1px solid rgba(255, 100, 100, 0.25); border-radius: 8px; color: #ff8080; font-size: var(--fs-small); }
+.ob-error { padding: 10px 12px; background: color-mix(in srgb, var(--danger) 10%, transparent); border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent); border-radius: 8px; color: var(--danger); font-size: var(--fs-small); }
 .ob-success { padding: 10px 12px; background: color-mix(in srgb, var(--accent) 10%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent); border-radius: 8px; color: var(--accent); font-size: var(--fs-small); }
 .ob-info-box { padding: 10px 12px; background: color-mix(in srgb, var(--accent-2) 10%, transparent); border: 1px solid color-mix(in srgb, var(--accent-2) 25%, transparent); border-radius: 8px; color: color-mix(in srgb, var(--accent-2) 55%, var(--text-primary)); font-size: var(--fs-small); line-height: 1.5; }
 .ob-row-body { flex: 1; min-width: 0; }
@@ -61,7 +61,7 @@
 .ob-row-desc { font-size: var(--fs-meta); color: var(--text-secondary); line-height: 1.4; margin-top: 2px; }
 .ob-row-status { font-size: var(--fs-meta); flex-shrink: 0; }
 .ob-row-status.ok { color: var(--accent); }
-.ob-row-status.error { color: #ff8080; }
+.ob-row-status.error { color: var(--danger); }
 .ob-small-btn {
   padding: 5px 10px; background: color-mix(in srgb, var(--text-primary) 7%, transparent); color: var(--text-primary);
   border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent); border-radius: 7px; font-size: var(--fs-meta);
@@ -82,3 +82,16 @@
 }
 .ob-btn-ghost:hover { color: var(--text-primary); }
 .ob-btn-ghost:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* v2.3 setup: real radios and tick boxes inside a whole-row label. */
+.ob-choice {
+  display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; cursor: pointer;
+  border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface);
+  font-size: var(--fs-body); color: var(--text-primary);
+}
+.ob-choice.selected { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--surface)); }
+.ob-choice:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ob-choice input { margin: 3px 0 0; flex-shrink: 0; accent-color: var(--accent); width: 16px; height: 16px; }
+.ob-choice-desc { display: block; margin-top: 3px; font-size: var(--fs-small); color: var(--text-secondary); line-height: 1.45; }
+.ob-fold > summary { cursor: pointer; font-size: var(--fs-small); color: var(--text-secondary); padding: 6px 0; }
+.ob-fold > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

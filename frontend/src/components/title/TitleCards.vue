@@ -206,6 +206,19 @@ async function doImport(): Promise<number | null> {
   }
 }
 
+// The button here asks first; the title page's "Import" asks for itself and calls doImport.
+async function confirmImport() {
+  if (!props.chosen || running.value || !tickedCount.value) return
+  const set = props.chosen.set_id
+  const n = tickedCount.value
+  const ok = await confirmDialog({
+    title: 'Send title cards?',
+    message: `Send ${n} title card${n === 1 ? '' : 's'} from ${props.chosen.creator || 'this set'} to ${server.value?.servers.map(x => x.label).join(', ') || 'your servers'} and follow them.`,
+    confirmLabel: 'Send',
+  })
+  if (ok && props.chosen?.set_id === set) await doImport()
+}
+
 async function stopAll() {
   if (running.value) return
   const title = props.title
@@ -446,7 +459,7 @@ onBeforeUnmount(() => window.clearInterval(timer))
         <div class="tc-actions">
           <button v-if="followCount" type="button" class="tc-btn" :disabled="running" @click="stopAll"
             :title="`Following ${followCreators.join(', ')}`">Stop following title cards</button>
-          <button v-if="chosen && chosenHasCards" type="button" class="tc-btn tc-primary" :disabled="running || !tickedCount || setLoading" @click="doImport">
+          <button v-if="chosen && chosenHasCards" type="button" class="tc-btn tc-primary" :disabled="running || !tickedCount || setLoading" @click="confirmImport">
             <template v-if="running && ahead">Queued, {{ ahead }} ahead</template>
             <template v-else-if="running">Sending {{ done }} of {{ total }}</template>
             <template v-else>Import {{ tickedCount }} title card{{ tickedCount === 1 ? '' : 's' }} from {{ chosen.creator || 'this set' }}</template>

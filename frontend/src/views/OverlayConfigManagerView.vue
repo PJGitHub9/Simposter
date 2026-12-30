@@ -24,7 +24,10 @@ import { listDisplayName, useListSources } from '@/composables/useListSources'
 import { mediaServerLabel } from '@/services/mediaServerLabel'
 import { fetchTmdbTrending, searchTmdb, isTmdbKey } from '@/services/tmdbPreview'
 import { useServerless } from '@/composables/useServerless'
-import { useRoute } from 'vue-router'
+import { useRoute, onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
+import ImpactPanel, { type DesignImpact } from '@/components/designs/ImpactPanel.vue'
+import OverlayDetail from '@/components/designs/OverlayDetail.vue'
+import TitlePicker, { type PickedTitle } from '@/components/overlay/TitlePicker.vue'
 import { flash } from '@/directives/flash'
 import {
   buildContext, selectElementIndices, fillText, placeBox, offsetsFromBox, cssColor, blurAmount, queuePlacements, queueMembers, stackLayout,
@@ -33,6 +36,8 @@ import {
   usesCountdown as usesCountdownText, countdownWarning, localToday,
 } from '@/services/overlayEngine'
 import PageHeader from '@/components/ui/PageHeader.vue'
+import UiButton from '@/components/ui/UiButton.vue'
+import EmptyState from '@/components/ui/EmptyState.vue'
 import { confirmDialog } from '@/composables/useConfirm'
 import { useNotification } from '@/composables/useNotification'
 
@@ -183,11 +188,16 @@ const configs = ref<OverlayConfig[]>([])
 // v1.9.136: "thumb" is thumb art (a 16:9 landscape image of the whole movie or show).
 type OverlayKind = 'poster' | 'card' | 'thumb'
 const kindOf = (c: OverlayConfig): OverlayKind => (c.shape === 'card' ? 'card' : c.shape === 'thumb' ? 'thumb' : 'poster')
-const storedKind = localStorage.getItem('simposter.overlayKind')
-const overlayKind = ref<OverlayKind>(storedKind === 'card' || storedKind === 'thumb' ? storedKind : 'poster')
-watch(overlayKind, k => { try { localStorage.setItem('simposter.overlayKind', k) } catch { /* private mode */ } })
+const overlayKind = computed<OverlayKind>(() => route.query.kind === 'card' || route.query.kind === 'thumb' ? route.query.kind : 'poster')
 const shownConfigs = computed(() => configs.value.filter(c => kindOf(c) === overlayKind.value))
 const kindCount = (k: OverlayKind) => configs.value.filter(c => kindOf(c) === k).length
+const kindWords = computed(() => ({ poster: 'poster', card: 'title card', thumb: 'thumb art' })[overlayKind.value])
+const pageTitle = computed(() => `Overlays for ${({ poster: 'posters', card: 'title cards', thumb: 'thumb art' })[overlayKind.value]}`)
+const pageSubtitle = computed(() => ({
+  poster: 'Badges, images and text drawn on top of a poster, kept up to date when ratings, lists or labels change.',
+  card: "Drawn on the server's own title cards. Add them to a title card preset, then pick that preset for the library's title cards (Keep the server's) or in a rule.",
+  thumb: 'Drawn on the thumb art Simposter makes. Add them to a thumb art preset: every thumb art made with it gets them.',
+})[overlayKind.value])
 const assets = ref<OverlayAsset[]>([])
 const fonts = ref<string[]>([])
 const simposterAssetMap = ref<Record<string, string>>({})
@@ -302,7 +312,8 @@ const previewCard = computed(() => previewPosterLevel.value === 'episode')
 // A thumb art overlay (v1.9.136) previews on a 16:9 canvas too, over the
 // movie's or show's own backdrop, with the title's values (not an episode's).
 const previewThumb = computed(() => !previewCard.value && selectedConfig.value?.shape === 'thumb')
-const previewWide = computed(() => previewCard.value || previewThumb.value)
+// With the editor closed, the canvas is the list's preview: the page's own kind.
+const previewWide = computed(() => showEditor.value ? previewCard.value || previewThumb.value : overlayKind.value !== 'poster')
 // The episode a title card preview pretends to be.
 // v2.1.2: only which episode it is (code, title, numbers). Its facts (air date,
 // premiere or finale, rating) come from the server on A real show, and from the
@@ -405,16 +416,6 @@ const fileStem = (f: File) => (f.name || 'image').replace(/\.[^.]+$/, '').replac
 // Page menus (v1.9.124): one Import menu, and Share/Delete behind each overlay's "⋯".
 const showImportMenu = ref(false)
 const openConfigMenu = ref<string | null>(null)
-// v2.1.1-beta.12: notes show two lines on the card; More shows the rest.
-const expandedNotes = ref<Set<string>>(new Set())
-const toggleNotes = (id: string) => {
-  const next = new Set(expandedNotes.value)
-  if (next.has(id)) next.delete(id)
-  else next.add(id)
-  expandedNotes.value = next
-}
-const notesAreLong = (notes: string | undefined) => !!notes && (notes.length > 120 || notes.split('\n').length > 2)
-
 // Which overlays use each of your images (v1.9.124): image layers, and badges
 // that show one of your images for a value. Shown on the tiles and in Delete.
 const assetUsage = computed(() => {
@@ -705,6 +706,7 @@ const closeEditor = async () => {
   showEditor.value = false
 }
 const onEditorKeydown = (e: KeyboardEvent) => {
+  if (impactState.value) return
   if (e.key === 'Escape' && previewBig.value) { previewBig.value = false; return }
   if (e.key === 'Escape' && showEditor.value && !showMovieSearch.value && !showAssetUpload.value) closeEditor()
 }
@@ -773,12 +775,40 @@ const offerRefresh = async (configId: string, configName: string) => {
   }
 }
 
+// "Before you save": an edit of an overlay that titles already have.
+const impactState = ref<DesignImpact | null>(null)
+const saving = ref(false)
+
 const saveConfig = async () => {
+  if (!selectedConfig.value || saving.value) return
+  // Only a change that can alter posters asks first (not a rename, not a new overlay).
+  const changed = renderSnapshotOf(selectedConfig.value) !== savedRenderSnapshot
+  if (changed && configs.value.some(c => c.id === selectedConfig.value!.id)) {
+    saving.value = true
+    try {
+      const res = await fetch(`${apiBase}/api/design-impact`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...selectedConfig.value, conditions: selectedConfig.value.conditions || [] }),
+      })
+      const data: DesignImpact | null = res.ok ? await res.json() : null
+      if (data?.in_use) { impactState.value = data; return }
+    } catch (e) {
+      console.warn('Could not work out what this change does:', e)
+    } finally {
+      saving.value = false
+    }
+  }
+  await performSave('offer')
+}
+
+// 'offer': the refresh window, as before. 'send': refresh now. 'none': only save.
+const performSave = async (after: 'offer' | 'send' | 'none') => {
   if (!selectedConfig.value) return
-  // Only a change that can alter posters offers a refresh (not a rename).
   const changed = renderSnapshotOf(selectedConfig.value) !== savedRenderSnapshot
   const savedId = selectedConfig.value.id
   const savedName = selectedConfig.value.name || 'this overlay'
+  saving.value = true
   try {
     const res = await fetch(`${apiBase}/api/overlay-configs/save`, {
       method: 'POST',
@@ -789,17 +819,162 @@ const saveConfig = async () => {
     if (res.ok) {
       await loadConfigs()
       markSaved(selectedConfig.value)
+      detailId.value = savedId
+      impactState.value = null
       showEditor.value = false
       selectedConfig.value = null
-      if (changed && savedId) offerRefresh(savedId, savedName)
+      if (after === 'send') await sendNow(savedId)
+      else if (after === 'offer' && changed && savedId) offerRefresh(savedId, savedName)
     } else {
       notifyError('Failed to save overlay')
     }
   } catch (e) {
     console.error('Failed to save overlay config:', e)
     notifyError('Failed to save overlay')
+  } finally {
+    saving.value = false
   }
 }
+
+const sendNow = async (configId: string) => {
+  try {
+    const res = await fetch(`${apiBase}/api/overlay-refresh/run-overlay`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ config_id: configId }),
+    })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    const data: { started: string[]; busy: string[] } = await res.json()
+    if (data.started.length) notifySuccess(`Saved. Sending started for ${data.started.join(', ')}.`)
+    else if (!data.busy.length) notifyInfo('Saved. There was nothing to send.')
+    if (data.busy.length) notifyInfo(`A refresh is already running for ${data.busy.join(', ')}. Run it again when it finishes.`)
+  } catch (e) {
+    notifyError(`Saved, but sending didn't start: ${e instanceof Error ? e.message : e}`)
+  }
+}
+
+const saveAndSend = async () => {
+  const d = impactState.value
+  if (!d) return
+  if (!await confirmDialog({
+    title: 'Save and send now?',
+    message: 'Titles that come out different are re-rendered and sent to your servers.',
+    confirmLabel: 'Save and send',
+    impact: { titles: d.change + d.unknown, servers: d.servers },
+  })) return
+  await performSave('send')
+}
+
+// Leaving the page or switching tabs with the editor open (back button, links).
+const leaveEditor = async () => {
+  if (!showEditor.value) return true
+  if (hasUnsavedChanges() && !await confirmDialog({
+    title: 'Leave without saving?',
+    message: 'You have unsaved changes to this overlay.',
+    confirmLabel: 'Leave',
+    danger: true,
+  })) return false
+  impactState.value = null
+  showEditor.value = false
+  return true
+}
+onBeforeRouteLeave(leaveEditor)
+onBeforeRouteUpdate(leaveEditor)
+
+// ---- The picked overlay beside the list, previewed on one of your titles ----
+const detailId = ref('')
+const detail = computed(() => shownConfigs.value.find(c => c.id === detailId.value) || shownConfigs.value[0] || null)
+const listCanvas = ref<HTMLCanvasElement | null>(null)
+const listTitle = ref<PickedTitle | null>(null)
+const listBg = shallowRef<HTMLImageElement | null>(null)
+const listData = shallowRef<ItemData | null>(null)
+const listLoading = ref(false)
+const listNothing = ref(false)
+let listSeq = 0
+const listKey = () => `simposter.overlayPreviewTitle.${overlayKind.value === 'card' ? 'show' : 'any'}`
+
+const firstTitle = async (): Promise<PickedTitle | null> => {
+  try {
+    const stored = localStorage.getItem(listKey())
+    if (stored) return JSON.parse(stored) as PickedTitle
+  } catch { /* pick one below */ }
+  await loadPreviewLibraries()
+  const want = overlayKind.value === 'card' ? 'show' : 'movie'
+  const lib = previewLibraries.value.find(l => l.type === want)
+    || (overlayKind.value === 'card' ? undefined : previewLibraries.value[0])
+  if (!lib) return null
+  const server = lib.server && lib.server !== 'plex-1' ? `&server_id=${encodeURIComponent(lib.server)}` : ''
+  try {
+    const res = await fetch(`${apiBase}/api/${lib.type === 'show' ? 'tv-shows' : 'movies'}?library_id=${encodeURIComponent(lib.key)}${server}`)
+    const data = res.ok ? await res.json() : []
+    const m = Array.isArray(data) ? data[0] : null
+    return m ? { rating_key: String(m.key), title: m.title, year: m.year, kind: lib.type === 'show' ? 'show' : 'movie', server_id: lib.server } : null
+  } catch {
+    return null
+  }
+}
+
+const loadListPreview = async () => {
+  const config = detail.value
+  if (!config || showEditor.value) return
+  const seq = ++listSeq
+  listLoading.value = true
+  try {
+    let title = listTitle.value
+    if (!title || (overlayKind.value === 'card' && title.kind !== 'show')) title = await firstTitle()
+    if (seq !== listSeq) return
+    listTitle.value = title
+    if (!title) { listBg.value = null; listData.value = null; return }
+    const [bg, data] = await Promise.all([
+      loadImage(overlayKind.value === 'poster'
+        ? `${apiBase}/api/movie/${title.rating_key}/poster?raw=1`
+        : `${apiBase}/api/backdrop/${encodeURIComponent(title.rating_key)}`),
+      loadItemData(title.rating_key, title.kind === 'show' ? 'tv' : 'movie', config),
+    ])
+    if (seq !== listSeq) return
+    listBg.value = bg
+    listData.value = data
+  } finally {
+    if (seq === listSeq) listLoading.value = false
+  }
+  await nextTick()
+  renderListPreview()
+}
+
+const renderListPreview = () => {
+  const canvas = listCanvas.value
+  if (!canvas || !detail.value || showEditor.value) return
+  // The same preparation as opening it in the editor, on a copy.
+  const config: OverlayConfig = JSON.parse(JSON.stringify(detail.value))
+  migrateLegacyLabels(config.elements)
+  alignListToWeights(config.elements)
+  syncQueueWeights(config.elements)
+  const data = listData.value
+  const title = listTitle.value
+  // A title card is drawn for an episode: example episode values, the show's own facts over them.
+  const card = overlayKind.value === 'card'
+  const examples = card ? Object.fromEntries(TEXT_VARIABLES.filter(v => v.group === 'Episode').map(v => [v.key, v.example])) : {}
+  const episode = card ? { ...EXAMPLE_EPISODE, poster_level: 'episode' } : {}
+  const ctx = data
+    ? itemContext({ ...data, metadata: { ...examples, ...data.metadata, ...episode } }, title?.kind === 'show' ? 'tv' : 'movie', title?.title)
+    : exampleContext({}, title?.title)
+  const visible = (config.conditions || []).every(c => checkCondition(c, ctx))
+    ? selectElementIndices(config.elements, ctx) : new Set<number>()
+  listNothing.value = !visible.size
+  renderScene({
+    key: 'list', canvas, bg: listBg.value, ctx, visible, interactive: false, config,
+    value: field => data ? String((data.metadata as Record<string, unknown>)[field] || '') : previewMetadataValues[field]?.value || '',
+    meta: (data?.metadata || {}) as Record<string, string>,
+  })
+}
+
+const pickListTitle = (title: PickedTitle) => {
+  try { localStorage.setItem(listKey(), JSON.stringify(title)) } catch { /* private mode */ }
+  listTitle.value = title
+  loadListPreview()
+}
+watch(overlayKind, () => { listTitle.value = null; listData.value = null; listBg.value = null })
+watch(() => [overlayKind.value, detail.value ? JSON.stringify(detail.value) : '', showEditor.value], loadListPreview, { flush: 'post' })
 
 const deleteConfig = async (configId: string) => {
   let message: string | undefined
@@ -1476,15 +1651,15 @@ const usesAwardsSeason = computed(() => (selectedConfig.value?.elements || []).s
   || (selectedConfig.value?.conditions || []).some(c => AWARDS_SEASON_KEYS.has(String(c.field || '').toLowerCase())))
 
 /** What the current layers (saved or not) need from a real item, sent with the metadata request. */
-const itemNeeds = computed(() => {
-  const els = selectedConfig.value?.elements || []
+const needsOf = (config: OverlayConfig | null) => {
+  const els = config?.elements || []
   const ratings = els.some(el =>
     textKeys(el).some(k => RATING_KEYS.has(k)) || (el.conditions || []).some(c => RATING_KEYS.has(String(c.field || '').toLowerCase())))
-    || (selectedConfig.value?.conditions || []).some(c => RATING_KEYS.has(String(c.field || '').toLowerCase()))
+    || (config?.conditions || []).some(c => RATING_KEYS.has(String(c.field || '').toLowerCase()))
   const types = [...new Set(els.map(e => e.type).filter(t => t === 'streaming_platform_badge' || t === 'studio_badge'))].sort()
   // Item data fields filled on request (date added, release date, show status).
   const used = new Set<string>()
-  for (const c of [...els.flatMap(el => el.conditions || []), ...(selectedConfig.value?.conditions || [])]) {
+  for (const c of [...els.flatMap(el => el.conditions || []), ...(config?.conditions || [])]) {
     const f = String(c.field || '').toLowerCase()
     if (ITEM_DATA_FIELDS.has(f)) used.add(f)
     // Per-country fields go as "content_rating@GB" / "streaming@US".
@@ -1498,12 +1673,12 @@ const itemNeeds = computed(() => {
   }
   // Maintainerr: the removal date is enough (the {leaving} values are worked out from it here).
   const mtrUsed = [...els.flatMap(el => [...(el.conditions || []).map(c => String(c.field || '')), ...textKeys(el)]),
-    ...(selectedConfig.value?.conditions || []).map(c => String(c.field || ''))].filter(k => MAINTAINERR_KEYS.has(k))
+    ...(config?.conditions || []).map(c => String(c.field || ''))].filter(k => MAINTAINERR_KEYS.has(k))
   if (mtrUsed.length) used.add('removal_date')
   if (mtrUsed.includes('maintainerr_collection')) used.add('maintainerr_collection')
   // Seerr: the requesters and the request date.
   const srrUsed = [...els.flatMap(el => [...(el.conditions || []).map(c => String(c.field || '')), ...textKeys(el)]),
-    ...(selectedConfig.value?.conditions || []).map(c => String(c.field || ''))].some(k => SEERR_KEYS.has(k))
+    ...(config?.conditions || []).map(c => String(c.field || ''))].some(k => SEERR_KEYS.has(k))
     || els.some(el => el.image_source === 'seerr_avatar')
   if (srrUsed) for (const k of SEERR_KEYS) used.add(k)
   // Awards season: also the count and ceremony, for the Awards line under the preview.
@@ -1511,17 +1686,19 @@ const itemNeeds = computed(() => {
     const id = AWARDS_SEASON_KEYS.has(k) ? AWARDS_SEASON.find(([a]) => k.startsWith(`${a}_`))?.[0] : undefined
     if (id) for (const x of ['up_for', 'won', 'ceremony']) used.add(`${id}_${x}`)
   }
-  return { ratings, lists: configLists.value, types, fields: [...used].sort() }
-})
+  const lists = config ? referencedLists([...config.elements, { conditions: config.conditions || [] }]) : []
+  return { ratings, lists, types, fields: [...used].sort() }
+}
+const itemNeeds = computed(() => needsOf(selectedConfig.value))
 const itemNeedsKey = computed(() => JSON.stringify([itemNeeds.value, previewCard.value ? watchedRuleNames() : []]))
 
-const loadItemData = async (ratingKey: string, mediaType: string): Promise<ItemData | null> => {
+const loadItemData = async (ratingKey: string, mediaType: string, config: OverlayConfig | null = selectedConfig.value): Promise<ItemData | null> => {
   if (isTmdbKey(ratingKey)) return null // TMDb-sourced item: no media-server metadata to look up
   try {
     const params = new URLSearchParams({ rating_key: ratingKey })
-    if (selectedConfig.value?.id) params.set('config_id', selectedConfig.value.id)
+    if (config?.id) params.set('config_id', config.id)
     params.set('media_type', mediaType)
-    const needs = itemNeeds.value
+    const needs = needsOf(config)
     if (needs.ratings) params.set('ratings', 'true')
     if (needs.lists.length) params.set('lists', needs.lists.join(','))
     if (needs.types.length) params.set('badge_types', needs.types.join(','))
@@ -1707,6 +1884,8 @@ interface Scene {
   visible: Set<number>
   /** Only the main preview shows hover outlines and can be dragged on. */
   interactive: boolean
+  /** The list's preview: the overlay to draw (default: the one in the editor). */
+  config?: OverlayConfig
 }
 const sceneVers: Record<string, number> = {}
 const isStale = (scene: Scene, ver: number) => sceneVers[scene.key] !== ver
@@ -2206,6 +2385,7 @@ const prefetchBadgeUrl = (url: string) => {
 // Each canvas has its own render version (sceneVers): async renders check it after
 // every image-load await, and a stale render aborts instead of overwriting a newer one.
 const renderPreview = () => {
+  if (!showEditor.value) { renderListPreview(); return }
   if (!selectedConfig.value) return
   const canvas = previewCanvas.value
   if (canvas) {
@@ -2226,7 +2406,8 @@ const renderPreview = () => {
 const renderScene = async (scene: Scene) => {
   const ver = (sceneVers[scene.key] = (sceneVers[scene.key] || 0) + 1)
   const canvas = scene.canvas
-  if (!selectedConfig.value) return
+  const config = scene.config || selectedConfig.value
+  if (!config) return
 
   const ctx = canvas.getContext('2d')
   if (!ctx) return
@@ -2261,7 +2442,7 @@ const renderScene = async (scene: Scene) => {
   }
 
   // Kometa blur: blur what's drawn so far, like the backend does before the layers.
-  const blurPx = blurAmount(selectedConfig.value.elements, scene.visible) * Math.min(PREVIEW_W.value / KOMETA_W, PREVIEW_H.value / KOMETA_H)
+  const blurPx = blurAmount(config.elements, scene.visible) * Math.min(PREVIEW_W.value / KOMETA_W, PREVIEW_H.value / KOMETA_H)
   if (blurPx > 0) {
     // The canvas blur fades to see-through at the edges, which left the sharp
     // image showing round the sides. The backend's blur repeats the edge
@@ -2331,11 +2512,11 @@ const renderScene = async (scene: Scene) => {
   // faint so they can still be found and edited.
   if (scene.interactive) kometaBoxes.clear()
   const visible = scene.visible
-  const queued = queuePlacements(selectedConfig.value.elements, visible)
+  const queued = queuePlacements(config.elements, visible)
   // v2.1.2: stacks. Measure each layer, then place them one after another.
   // On the main preview, layers this item skips go after the shown ones (drawn
   // faint with "Show skipped layers"), so they can still be found.
-  const els = selectedConfig.value.elements
+  const els = config.elements
   const stackPos = new Map<number, { x: number; y: number } | null>()
   const shownStacks = queueMembers(els, visible)
   const everyStack = scene.interactive ? queueMembers(els, new Set(els.map((_, i) => i))) : shownStacks
@@ -2359,9 +2540,9 @@ const renderScene = async (scene: Scene) => {
     }
     stackLayout(stack, sizes, PREVIEW_W.value, PREVIEW_H.value).forEach((p, k) => stackPos.set(order[k]!, p))
   }
-  for (let idx = 0; idx < selectedConfig.value.elements.length; idx++) {
+  for (let idx = 0; idx < config.elements.length; idx++) {
     if (isStale(scene, ver)) return  // A newer render has started; abort this stale one
-    const raw = selectedConfig.value.elements[idx]
+    const raw = config.elements[idx]
     if (!raw || raw.type === 'blur') continue
     // A queued layer takes its queue's position; past the last position it isn't drawn.
     const slot = queued.get(idx)
@@ -3015,9 +3196,9 @@ const setElementUrl = (el: OverlayElement, value: string) => {
 }
 
 // Advanced section (live Kometa files), closed by default.
-const showAdvanced = ref(true)
+const showAdvanced = ref(false)
 // Scheduler section (how often ratings/lists are re-fetched), closed by default.
-const showScheduler = ref(true)
+const showScheduler = ref(false)
 const schedulerCard = ref<HTMLElement | null>(null)
 const advancedCard = ref<HTMLElement | null>(null)
 // Links in the "How overlays work" guide open a section and scroll to it.
@@ -3025,7 +3206,10 @@ const openSection = async (which: 'scheduler' | 'advanced') => {
   if (which === 'scheduler') showScheduler.value = true
   else showAdvanced.value = true
   await nextTick()
-  ;(which === 'scheduler' ? schedulerCard.value : advancedCard.value)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  const card = which === 'scheduler' ? schedulerCard.value : advancedCard.value
+  card?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  // Its content loads after it opens, so there may not be room to scroll yet.
+  setTimeout(() => card?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 900)
 }
 const openOverlayById = (id: string) => {
   const cfg = configs.value.find(c => c.id === id)
@@ -3187,6 +3371,7 @@ watch(showEditor, (val) => {
     selectedItemLib.value = null
     posterBgImage.value = null
     showMovieSearch.value = false
+    if (previewCard.value) previewPosterLevel.value = 'series'
   }
 })
 
@@ -3204,90 +3389,61 @@ onMounted(() => {
   // Links from Settings → Advanced ("Settings on other pages") open a section.
   const section = route.query.section
   if (section === 'scheduler' || section === 'advanced') openSection(section)
-  // v1.9.147: a preset's "Make one in Overlays" link opens the matching kind.
-  const kind = route.query.kind
-  if (kind === 'poster' || kind === 'card' || kind === 'thumb') overlayKind.value = kind
 })
 </script>
 
 <template>
   <div class="overlay-manager">
-    <PageHeader title="Overlays" subtitle="Badges, images and text drawn on top of a poster, kept up to date when ratings, lists or labels change." />
+    <PageHeader flush :title="pageTitle" :subtitle="pageSubtitle">
+      <template #actions>
+        <button class="btn-secondary-sm" title="Ready-made overlays shared by their creators" @click="showStarters = true">Starter overlays</button>
+        <button v-if="shareSelected.size > 0" class="btn-secondary-sm" title="Download the ticked overlays as one file for another Simposter" @click="openShareSelected">
+          Share {{ shareSelected.size }} selected
+        </button>
+        <div class="menu-wrap">
+          <button class="btn-secondary-sm" aria-haspopup="menu" :aria-expanded="showImportMenu" @click.stop="showImportMenu = !showImportMenu">
+            Import
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div v-if="showImportMenu" class="menu-backdrop" @click="showImportMenu = false"></div>
+          <div v-if="showImportMenu" class="drop-menu" role="menu">
+            <button role="menuitem" @click="showImportMenu = false; showOverlayImport = true">
+              <strong>Simposter overlay</strong>
+              <span>A .yml or .zip shared from another Simposter</span>
+            </button>
+            <button role="menuitem" @click="showImportMenu = false; showKometaImport = true">
+              <strong>Kometa overlay files <span class="beta-badge" title="Beta: works, but may still have small issues. Please report anything odd.">Beta</span></strong>
+              <span>Your Kometa overlay .yml files and their images</span>
+            </button>
+          </div>
+        </div>
+        <button class="btn-primary-sm" @click="createNewConfig">
+          {{ overlayKind === 'card' ? 'New title card overlay' : overlayKind === 'thumb' ? 'New thumb art overlay' : 'New poster overlay' }}
+        </button>
+      </template>
+    </PageHeader>
+
+    <nav v-if="overlayKind !== 'poster'" class="kind-switch" aria-label="Kind of 16:9 overlay">
+      <router-link :to="{ name: 'overlay-config-manager', query: { kind: 'card' } }" :class="{ on: overlayKind === 'card' }" :aria-current="overlayKind === 'card' ? 'page' : undefined">
+        Title cards <span>{{ kindCount('card') }}</span>
+      </router-link>
+      <router-link :to="{ name: 'overlay-config-manager', query: { kind: 'thumb' } }" :class="{ on: overlayKind === 'thumb' }" :aria-current="overlayKind === 'thumb' ? 'page' : undefined">
+        Thumb art <span>{{ kindCount('thumb') }}</span>
+      </router-link>
+    </nav>
 
     <OverlayWorkflowGuide @open-scheduler="openSection('scheduler')" @open-advanced="openSection('advanced')" />
 
-    <!-- v1.9.124: Your overlays and Your images each take the full width (they
-         were two half-width boxes side by side, with Your images mostly empty). -->
-    <div class="section-card">
-      <div class="section-header">
-        <h2>Your overlays</h2>
-        <div class="header-actions">
-          <button class="btn-secondary-sm" title="Ready-made overlays shared by their creators" @click="showStarters = true">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <polygon points="12 2 15 9 22 9.3 16.5 14 18.5 21 12 17 5.5 21 7.5 14 2 9.3 9 9"/>
-            </svg>
-            Starter overlays
-          </button>
-          <button v-if="shareSelected.size > 0" class="btn-secondary-sm" title="Download the ticked overlays as one file for another Simposter" @click="openShareSelected">
-            Share {{ shareSelected.size }} selected
-          </button>
-          <div class="menu-wrap">
-            <button class="btn-secondary-sm" aria-haspopup="menu" :aria-expanded="showImportMenu" @click.stop="showImportMenu = !showImportMenu">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
-              </svg>
-              Import
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
-            </button>
-            <div v-if="showImportMenu" class="menu-backdrop" @click="showImportMenu = false"></div>
-            <div v-if="showImportMenu" class="drop-menu" role="menu">
-              <button role="menuitem" @click="showImportMenu = false; showOverlayImport = true">
-                <strong>Simposter overlay</strong>
-                <span>A .yml or .zip shared from another Simposter</span>
-              </button>
-              <button role="menuitem" @click="showImportMenu = false; showKometaImport = true">
-                <strong>Kometa overlay files <span class="beta-badge" title="Beta: works, but may still have small issues. Please report anything odd.">Beta</span></strong>
-                <span>Your Kometa overlay .yml files and their images</span>
-              </button>
-            </div>
-          </div>
-          <button class="btn-primary-sm" @click="createNewConfig">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
-            </svg>
-            {{ overlayKind === 'card' ? 'New title card overlay' : overlayKind === 'thumb' ? 'New thumb art overlay' : 'New poster overlay' }}
-          </button>
-        </div>
-      </div>
-      <div class="kind-tabs" role="tablist" aria-label="Kind of overlay">
-        <button role="tab" :aria-selected="overlayKind === 'poster'" :class="['kind-tab', overlayKind === 'poster' && 'active']" @click="overlayKind = 'poster'">
-          Poster overlays <span class="kind-count">{{ kindCount('poster') }}</span>
-        </button>
-        <button role="tab" :aria-selected="overlayKind === 'card'" :class="['kind-tab', overlayKind === 'card' && 'active']" title="Drawn on the server's own title cards (16:9 episode images), through a title card preset" @click="overlayKind = 'card'">
-          Title card overlays <span class="kind-count">{{ kindCount('card') }}</span>
-        </button>
-        <button role="tab" :aria-selected="overlayKind === 'thumb'" :class="['kind-tab', overlayKind === 'thumb' && 'active']" title="Drawn on thumb art (16:9 images of the whole movie or show), through a thumb art preset" @click="overlayKind = 'thumb'">
-          Thumb art overlays <span class="kind-count">{{ kindCount('thumb') }}</span>
-        </button>
-      </div>
-
-      <p v-if="overlayKind === 'card' && !loading" class="kind-help">
-        Title card overlays go on the server's own title cards. Add them to a title card preset in Presets, then pick that preset for the library's title cards (Keep the server's) or in a rule.
-      </p>
-      <p v-if="overlayKind === 'thumb' && !loading" class="kind-help">
-        Thumb art overlays go on the thumb art Simposter makes. Add them to a thumb art preset (Presets, or Extras in the thumb art designer). Every thumb art made with that preset gets them, checked against that movie's or show's values.
-      </p>
-      <div v-if="loading" class="loading">Loading...</div>
-      <div v-else-if="configs.length === 0" class="empty-state">
-        No overlays yet. Click <strong>New poster overlay</strong> to build one, <strong>Starter overlays</strong> for ready-made ones, or <strong>Import</strong> if you already have overlay files.
-      </div>
-      <div v-else-if="shownConfigs.length === 0" class="empty-state">
-        <template v-if="overlayKind === 'card'">No title card overlays yet. Click <strong>New title card overlay</strong> to build one.</template>
-        <template v-else-if="overlayKind === 'thumb'">No thumb art overlays yet. Click <strong>New thumb art overlay</strong> to build one.</template>
-        <template v-else>No poster overlays yet. Click <strong>New poster overlay</strong> to build one, or look at <strong>Starter overlays</strong>.</template>
-      </div>
-      <div v-else class="configs-list">
-        <div v-for="config in shownConfigs" :key="config.id" class="config-item" :class="{ 'menu-open': openConfigMenu === config.id, picked: shareSelected.has(config.id) }">
+    <div v-if="loading && !configs.length" class="loading">Loading...</div>
+    <div v-else-if="shownConfigs.length === 0" class="section-card">
+      <EmptyState :title="`No ${kindWords} overlays yet`" message="Build one, add a ready-made one from Starter overlays, or import files you already have.">
+        <UiButton variant="primary" @click="createNewConfig">New {{ kindWords }} overlay</UiButton>
+        <UiButton @click="showStarters = true">Starter overlays</UiButton>
+      </EmptyState>
+    </div>
+    <div v-else class="ov-layout">
+      <div class="configs-list">
+        <div v-for="config in shownConfigs" :key="config.id" class="config-item" :class="{ 'menu-open': openConfigMenu === config.id, picked: shareSelected.has(config.id), current: detail?.id === config.id }">
           <div class="config-top">
             <input
               type="checkbox"
@@ -3298,23 +3454,22 @@ onMounted(() => {
               @change="toggleShareSelected(config.id)"
             />
             <div class="config-title">
-              <div class="config-name">
+              <button type="button" class="config-name" :aria-pressed="detail?.id === config.id" @click="detailId = config.id">
                 <span class="config-name-text">{{ config.name }}</span>
                 <span v-if="liveSources[config.id]" class="live-badge" :class="{ paused: !liveSources[config.id]?.enabled }" :title="liveTitle(liveSources[config.id]!)">
                   {{ liveSources[config.id]?.enabled ? 'Live' : 'Live · paused' }}
                 </span>
-              </div>
+              </button>
               <div class="config-meta">
                 {{ config.elements.length }} layer{{ config.elements.length !== 1 ? 's' : '' }}<template v-if="imagesUsedBy(config)"> · uses {{ imagesUsedBy(config) }} of your images</template>
               </div>
-              <div v-if="usedText(config.id)" class="config-used" :title="usedTitle(config.id)">In {{ usedText(config.id) }}</div>
-              <div v-else-if="whereUsedLoaded" class="config-used unused" title="Tick it in a preset to use it">Not in a preset yet</div>
+              <div v-if="whereUsedLoaded && !usedText(config.id)" class="config-used unused">Not in a preset yet</div>
               <button v-if="starterUpdates.has(config.id)" type="button" class="config-update" title="This starter overlay has a new version in Starter overlays" @click="openStarterUpdate(config.id)">
                 <span class="config-update-dot" aria-hidden="true"></span>Update available
               </button>
             </div>
             <div class="config-actions">
-              <button class="btn-act" @click="editConfig(config)">Edit</button>
+              <button class="btn-act" @click="detailId = config.id; editConfig(config)">Edit</button>
               <div class="menu-wrap">
                 <button class="btn-icon" :aria-label="`More for ${config.name}`" aria-haspopup="menu" :aria-expanded="openConfigMenu === config.id" @click.stop="openConfigMenu = openConfigMenu === config.id ? null : config.id">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
@@ -3329,17 +3484,45 @@ onMounted(() => {
               </div>
             </div>
           </div>
-          <div v-if="config.notes" class="config-notes" :class="{ clamped: !expandedNotes.has(config.id) }">
-            <template v-for="(part, pi) in noteParts(config.notes)" :key="pi">
-              <a v-if="part.href" :href="part.href" target="_blank" rel="noopener noreferrer" @click.stop>{{ part.text }}</a>
-              <template v-else>{{ part.text }}</template>
-            </template>
-          </div>
-          <button v-if="notesAreLong(config.notes)" type="button" class="notes-more" :aria-expanded="expandedNotes.has(config.id)" @click="toggleNotes(config.id)">
-            {{ expandedNotes.has(config.id) ? 'Less' : 'More' }}
-          </button>
         </div>
       </div>
+
+      <OverlayDetail
+        v-if="detail"
+        :name="detail.name"
+        :elements="detail.elements"
+        :conditions="detail.conditions"
+        :used="usedText(detail.id)"
+        :used-title="usedTitle(detail.id)"
+        :used-known="whereUsedLoaded"
+      >
+        <template #actions>
+          <UiButton size="sm" variant="primary" @click="editConfig(detail!)">Edit overlay</UiButton>
+        </template>
+        <template #preview>
+          <canvas ref="listCanvas" class="list-canvas" :class="{ wide: overlayKind !== 'poster' }" role="img" :aria-label="`${detail.name} on ${listTitle?.title || 'an example'}`"></canvas>
+          <p class="list-note">
+            <template v-if="listLoading">Loading the preview…</template>
+            <template v-else-if="!listTitle">No title from your libraries to preview on yet. Example values are shown.</template>
+            <template v-else>
+              On {{ listTitle.title }}<template v-if="listNothing">: nothing is drawn, its rules don't match</template>.
+              <template v-if="overlayKind === 'card'"> Episode values are examples.</template>
+            </template>
+          </p>
+          <TitlePicker :kind="overlayKind === 'card' ? 'show' : ''" placeholder="Preview on another title" @pick="pickListTitle" />
+        </template>
+        <template #notes>
+          <template v-if="detail.notes">
+            <h3 class="notes-head">Notes and credits</h3>
+            <div class="config-notes">
+              <template v-for="(part, pi) in noteParts(detail.notes)" :key="pi">
+                <a v-if="part.href" :href="part.href" target="_blank" rel="noopener noreferrer">{{ part.text }}</a>
+                <template v-else>{{ part.text }}</template>
+              </template>
+            </div>
+          </template>
+        </template>
+      </OverlayDetail>
     </div>
 
     <!-- Your images: full width, closed until opened (the choice is remembered
@@ -3406,7 +3589,9 @@ onMounted(() => {
           <h2>Scheduler</h2>
         </button>
       </div>
-      <p v-if="!showScheduler" class="section-note">Step 4 of the guide above: how often ratings and lists are fetched again (API calls), and each library's Overlay Refresh schedule.</p>
+      <p v-if="!showScheduler" class="section-note">
+        How often ratings and lists are fetched again, and each library's Overlay Refresh schedule. All scheduled work is under <router-link to="/system/tasks">System, Tasks</router-link>.
+      </p>
       <OverlayScheduler v-else />
     </div>
 
@@ -4747,7 +4932,7 @@ onMounted(() => {
 
         <div class="editor-footer">
           <button class="btn-secondary" @click="closeEditor">Cancel</button>
-          <button class="btn-primary" @click="saveConfig">Save overlay</button>
+          <button class="btn-primary" :disabled="saving" @click="saveConfig">Save overlay</button>
         </div>
       </div>
     </div>
@@ -4856,6 +5041,15 @@ onMounted(() => {
       </div>
     </div>
     </Teleport>
+    <ImpactPanel
+      v-if="impactState && selectedConfig"
+      :impact="impactState"
+      :name="selectedConfig.name"
+      :busy="saving"
+      @later="performSave('none')"
+      @now="saveAndSend"
+      @close="impactState = null"
+    />
     <OverlayRefreshPrompt
       v-if="refreshPrompt"
       :config-id="refreshPrompt.configId"
@@ -4872,8 +5066,19 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.overlay-manager { padding: 1.5rem 2rem; max-width: 2400px; }
-.section-card + .section-card { margin-top: 1.25rem; }
+.overlay-manager { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.overlay-manager > * { margin-top: 0; margin-bottom: 0; }
+.section-note a { color: var(--accent); }
+.kind-switch { display: flex; align-self: flex-start; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: var(--radius-md); }
+.kind-switch a { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 32px; padding: 0 var(--space-3); border-radius: var(--radius-sm); font-size: var(--fs-small); color: var(--text-secondary); text-decoration: none; }
+.kind-switch a.on { background: var(--surface-soft); color: var(--text-primary); font-weight: 600; }
+.kind-switch a span { font-size: var(--fs-meta); color: var(--text-secondary); }
+.ov-layout { display: grid; grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+@media (max-width: 1000px) { .ov-layout { grid-template-columns: minmax(0, 1fr); } }
+.list-canvas { display: block; width: 100%; max-width: 300px; height: auto !important; aspect-ratio: 2 / 3; border-radius: var(--radius-md); border: 1px solid var(--border); }
+.list-canvas.wide { aspect-ratio: 16 / 9; }
+.list-note { margin: 0; font-size: var(--fs-meta); color: var(--text-secondary); }
+.notes-head { margin: var(--space-2) 0 0; font-size: var(--fs-small); color: var(--text-primary); }
 .header-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; justify-content: flex-end; }
 .section-card { background: var(--surface, #1a1f2e); border: 1px solid var(--border, #2a2f3e); border-radius: 12px; padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem; }
 .section-header { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
@@ -4886,7 +5091,7 @@ onMounted(() => {
 
 .loading, .empty-state { padding: 2rem; text-align: center; color: var(--text-secondary, #aaa); font-size: var(--fs-body); }
 
-.configs-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 0.6rem; align-items: start; }
+.configs-list { display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; }
 .btn-act { padding: 0.35rem 0.75rem; background: transparent; border: 1px solid var(--border, #2a2f3e); border-radius: 6px; color: var(--text-primary, #fff); cursor: pointer; font-size: var(--fs-small); font-weight: 500; }
 .btn-act:hover { border-color: var(--accent, #3dd6b7); color: var(--accent, #3dd6b7); }
 .menu-wrap { position: relative; }
@@ -4900,6 +5105,7 @@ onMounted(() => {
 .config-item { display: flex; flex-direction: column; gap: 0.35rem; padding: 0.7rem 0.8rem 0.75rem; background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border, #2a2f3e); border-radius: 8px; transition: background 0.15s, border-color 0.15s; min-width: 0; }
 .config-item:hover { background: rgba(255, 255, 255, 0.04); }
 .config-item.picked { border-color: rgba(61, 214, 183, 0.45); }
+.config-item.current { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
 /* An open ... menu sits above the sections below it (a hover lift would
    otherwise trap it under them). */
 .config-item.menu-open { position: relative; z-index: 45; transform: none !important; }
@@ -4909,7 +5115,7 @@ onMounted(() => {
 .config-title { flex: 1; min-width: 0; }
 .config-actions { display: flex; align-items: center; gap: 0.35rem; flex-shrink: 0; }
 .share-check { margin: 0.2rem 0 0; flex-shrink: 0; cursor: pointer; accent-color: var(--accent, #3dd6b7); }
-.config-name { display: flex; align-items: center; gap: 0.4rem; min-width: 0; color: var(--text-primary, #fff); font-weight: 600; font-size: var(--fs-body); line-height: 1.3; }
+.config-name { padding: 0; background: none; border: none; text-align: left; cursor: pointer; font-family: inherit; display: flex; align-items: center; gap: 0.4rem; min-width: 0; color: var(--text-primary, #fff); font-weight: 600; font-size: var(--fs-body); line-height: 1.3; }
 .config-name-text { min-width: 0; overflow-wrap: anywhere; }
 .config-meta { color: var(--text-secondary, #777); font-size: var(--fs-meta); margin-top: 1px; }
 .config-used { margin-top: 2px; font-size: var(--fs-caption); color: var(--accent, #3dd6b7); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: default; }
@@ -4922,10 +5128,7 @@ onMounted(() => {
 .live-badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .live-badge.paused { color: var(--text-secondary, #8b95a7); background: rgba(255, 255, 255, 0.05); border-color: var(--border, #2a2f3e); }
 .live-note { margin: 0.4rem 0 0; font-size: var(--fs-meta); color: var(--text-secondary, #8b95a7); }
-.config-notes { margin-left: calc(13px + 0.6rem); font-size: var(--fs-meta); line-height: 1.45; color: var(--text-secondary, #8b95a7); white-space: pre-line; overflow-wrap: anywhere; }
-.config-notes.clamped { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.notes-more { align-self: flex-start; margin-left: calc(13px + 0.6rem); padding: 0; background: none; border: none; color: var(--accent, #3dd6b7); font-size: var(--fs-caption); cursor: pointer; }
-.notes-more:hover { text-decoration: underline; }
+.config-notes { font-size: var(--fs-meta); line-height: 1.45; color: var(--text-secondary); white-space: pre-line; overflow-wrap: anywhere; }
 .config-notes a { color: var(--accent, #3dd6b7); text-decoration: none; }
 .config-notes a:hover { text-decoration: underline; }
 /* The header's left side takes the free width, so the notes box isn't squeezed to the name field's width. */
@@ -5027,7 +5230,6 @@ onMounted(() => {
 .element-index { display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; background: rgba(255, 255, 255, 0.08); border-radius: 50%; color: var(--text-secondary, #aaa); font-size: var(--fs-caption); font-weight: 600; }
 
 
-.advanced-card { margin-top: 1.25rem; }
 .advanced-sub { margin: 0.6rem 0 0.4rem; font-size: var(--fs-body); color: var(--text-primary, #fff); }
 .look-help { grid-column: 1 / -1; margin: 0; font-size: var(--fs-caption); color: var(--text-secondary, #888); line-height: 1.4; }
 .element-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
@@ -5040,13 +5242,6 @@ onMounted(() => {
 .preview-kind { font-size: var(--fs-meta); color: var(--text-primary, inherit); font-weight: 600; }
 /* v1.9.149: Poster / Title card / Thumb art tabs get their own full row under
    the header, sized like the Settings tabs (they were a tiny segmented toggle). */
-.kind-tabs { display: flex; flex-wrap: wrap; gap: 0.25rem; border-bottom: 1px solid var(--border, #2a2f3e); }
-.kind-tab { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; padding: 0 1rem; margin-bottom: -1px; background: none; border: none; border-bottom: 2px solid transparent; color: var(--text-secondary, #888); font-size: var(--fs-body); font-weight: 500; cursor: pointer; transition: color 0.12s, border-color 0.12s; }
-.kind-tab:hover { color: var(--text-primary, #fff); }
-.kind-tab.active { color: var(--text-primary, #fff); font-weight: 600; border-bottom-color: var(--accent, #3dd6b7); }
-.kind-count { min-width: 22px; padding: 0.1rem 0.45rem; border-radius: 999px; background: rgba(255, 255, 255, 0.06); font-size: var(--fs-caption); font-weight: 600; text-align: center; }
-.kind-tab.active .kind-count { background: color-mix(in srgb, var(--accent, #3dd6b7) 18%, transparent); color: var(--accent, #3dd6b7); }
-.kind-help { margin: 0 0 0.6rem; font-size: var(--fs-meta); color: var(--text-secondary, #888); }
 .more-values { grid-column: 1 / -1; justify-self: start; font-size: var(--fs-caption); }
 .el-tabs { grid-column: 1 / -1; display: flex; gap: 0.25rem; border-bottom: 1px solid var(--border, #2a2f3e); margin-bottom: 0.2rem; }
 .el-tabs button { padding: 0.35rem 0.7rem; background: none; border: none; border-bottom: 2px solid transparent; margin-bottom: -1px; color: var(--text-secondary, #888); font-size: var(--fs-meta); cursor: pointer; }
