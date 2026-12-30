@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { getApiBase } from '@/services/apiBase'
 import ResendPreviewModal from './ResendPreviewModal.vue'
+import { useSettingsStore } from '@/stores/settings'
 import { posterThumbUrl } from '@/services/posterThumb'
 import { modeIcon, modeTooltip } from '@/services/posterModes'
 
@@ -69,10 +70,13 @@ function serverTypeFor(id: string): string {
 // plex only. the icons really help distinguish it" -- so every card now
 // always shows at least one icon, identifying every server it actually
 // lives on, not just the non-default ones.
+const settingsStore = useSettingsStore()
+const configuredServers = computed(() => (settingsStore.mediaServers.value || []).filter(s => s.enabled !== false && s.id !== 'plex-1').length + (settingsStore.plexActive.value ? 1 : 0))
 const serverBadges = computed(() => {
   const badges: string[] = [serverTypeFor(props.serverId || 'plex-1')]
   for (const id of props.alsoOn || []) badges.push(serverTypeFor(id))
-  return [...new Set(badges)]
+  // With one server set up, the icon says nothing.
+  return configuredServers.value > 1 ? [...new Set(badges)] : []
 })
 
 function displayServerLabel(type: string): string {
@@ -152,7 +156,7 @@ async function doResend(includeSeasons: boolean, targetServerIds: string[]) {
       <button
         v-if="posterChanged"
         class="changed-badge"
-        title="This poster was changed on the server after Simposter sent it. Click to see it in History."
+        title="This poster was changed on the server after Simposter sent it. Click to see it in Activity."
         @click.stop="router.push({ name: 'history', query: { tab: 'drift' } })"
       >Changed</button>
       <span v-if="posterModeWarning && !modeBadge" class="mode-badge mode-warning" :title="posterModeWarning">

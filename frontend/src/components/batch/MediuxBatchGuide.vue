@@ -164,7 +164,7 @@ const lines = computed<string[]>(() => describeChoices(c, {
           <option v-for="cp in cardPresets" :key="cp.id" :value="`preset:${cp.id}`">{{ cp.name }}</option>
         </select>
       </div>
-      <p class="g-note">"The rule's or library's choice" is the Until then choice in the library's Artwork or a matching rule.<template v-if="allPieces.includes('thumb')"> Thumb art goes to Jellyfin and Emby only.</template> {{ allPieces.includes('square_art') ? 'Logo and square art keep' : 'The logo keeps' }} the server's.</p>
+      <p class="g-note">"The rule's or library's choice" is the "If missing" choice of the matching rule or the library.<template v-if="allPieces.includes('thumb')"> Thumb art goes to Jellyfin and Emby only.</template> {{ allPieces.includes('square_art') ? 'Logo and square art keep' : 'The logo keeps' }} the server's.</p>
     </template>
 
     <template v-else-if="step === 'before'">
@@ -196,7 +196,7 @@ const lines = computed<string[]>(() => describeChoices(c, {
           <option v-for="cp in cardOverlayPresets" :key="cp.id" :value="cp.id">Overlays from {{ cp.name }}</option>
         </select>
       </div>
-      <p class="g-note">Overlays are drawn on the creator's artwork and kept up to date by Overlay Refresh.</p>
+      <p class="g-note">Overlays are drawn on the creator's artwork and kept up to date by Overlay check.</p>
     </template>
 
     <template v-else-if="step === 'summary'">

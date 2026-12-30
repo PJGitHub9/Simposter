@@ -265,7 +265,7 @@ select optgroup {
 }
 
 /* Buttons filled with the accent keep its own text colour. */
-:root[data-theme='light'] button:is(.ui-btn-primary, .bx-btn-primary, .primary, .btn-primary, .btn-primary-sm, .fb-btn-primary, .bb-primary) {
+:root[data-theme='light'] button:is(.ui-btn-primary, .bx-btn-primary, .primary, .btn-primary, .btn-primary-sm, .fb-btn-primary, .bb-primary, .btn-plex, .btn-save) {
   color: var(--accent-contrast);
 }
 

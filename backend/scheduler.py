@@ -925,6 +925,7 @@ def _run_poster_retry():
         from .api.ui_settings import _read_settings
         from .api.batch import process_single_movie_poster, process_single_tv_show_poster
         from .api.webhooks import _get_default_remove_labels
+        from . import retry_queue
 
         ui = db.get_ui_settings() or {}
         automation = ui.get("automation", {})
@@ -954,8 +955,6 @@ def _run_poster_retry():
             rating_key = item["rating_key"]
             media_type = item.get("media_type", "movie")
             library_id = item.get("library_id", "")
-            template_id = item["template_id"]
-            preset_id = item["preset_id"]
             title = item.get("title", rating_key)
             retry_count = item.get("retry_count", 0)
 
@@ -992,6 +991,7 @@ def _run_poster_retry():
 
             logger.info("[RETRY] Retrying %s (%s) attempt #%d", title, media_type, retry_count + 1)
             db.update_retry_attempt(rating_key)
+            template_id, preset_id, include_seasons = retry_queue.retry_with(item)
             _retry_item_start = time.time()
 
             # Merge global auto_labels with per-library default labels for this item
@@ -1012,7 +1012,7 @@ def _run_poster_retry():
                         send_to_plex=True,
                         library_id=library_id,
                         labels=remove_labels,
-                        include_seasons=True,
+                        include_seasons=include_seasons,
                         source="auto_generate",
                         send_logos_to_plex=send_logos,
                         send_only_if_ideal=True,

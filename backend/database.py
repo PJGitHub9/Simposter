@@ -1391,6 +1391,9 @@ def init_database():
             cursor.execute("ALTER TABLE poster_retry_queue ADD COLUMN server_id TEXT NOT NULL DEFAULT 'plex-1'")
             logger.info("[DB] Added 'server_id' column to poster_retry_queue")
         # MediUX creator ranking (Quirk #250): the creator wait and what was last sent.
+        if "from_plan" not in retry_cols:
+            # v2.3.0-beta.4: 1 when queued with the design of its own plan (follows a later change of it).
+            cursor.execute("ALTER TABLE poster_retry_queue ADD COLUMN from_plan INTEGER NOT NULL DEFAULT 0")
         if "creator_wait" not in retry_cols:
             cursor.execute("ALTER TABLE poster_retry_queue ADD COLUMN creator_wait INTEGER NOT NULL DEFAULT 0")
         if "sent_creator" not in retry_cols:
@@ -6340,6 +6343,7 @@ def add_to_retry_queue(
     creator_wait: Optional[bool] = None,
     sent_creator: Any = _KEEP,
     sent_source: Any = _KEEP,
+    from_plan: bool = False,
 ) -> None:
     """Add or update an item in the poster retry queue.
 
@@ -6372,8 +6376,8 @@ def add_to_retry_queue(
             INSERT INTO poster_retry_queue
                 (rating_key, media_type, library_id, template_id, preset_id, title, reason,
                  first_queued_at, last_attempted_at, retry_count, status,
-                 creator_wait, sent_creator, sent_source)
-            VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 'pending', ?, ?, ?)
+                 creator_wait, sent_creator, sent_source, from_plan)
+            VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 'pending', ?, ?, ?, ?)
             ON CONFLICT(rating_key) DO UPDATE SET
                 template_id = excluded.template_id,
                 preset_id = excluded.preset_id,
@@ -6382,9 +6386,10 @@ def add_to_retry_queue(
                 last_attempted_at = CURRENT_TIMESTAMP,
                 creator_wait = excluded.creator_wait,
                 sent_creator = excluded.sent_creator,
-                sent_source = excluded.sent_source
+                sent_source = excluded.sent_source,
+                from_plan = excluded.from_plan
         """, (rating_key, media_type, library_id, template_id, preset_id, title, new_reason,
-              1 if wait else 0, creator, src))
+              1 if wait else 0, creator, src, 1 if from_plan else 0))
     logger.debug("[RETRY] Queued %s (%s) reason=%s creator_wait=%s", rating_key, media_type, new_reason, wait)
 
 

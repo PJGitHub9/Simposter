@@ -41,9 +41,10 @@ const scanNote = computed(() => props.plan.scan
 <template>
   <div class="lib-map">
     <ol class="lm-order" aria-label="What wins">
-      <li><span class="lm-step">1</span><span><b>Set by hand</b> in the editor or Batch Edit wins over everything.</span></li>
-      <li><span class="lm-step">2</span><span><b>Rules</b> come next. When several match a title: Don't touch, then MediUX or Server's poster, then Simposter design. If they still tie, a Plex label rule beats a tag rule, then the higher rule wins.</span></li>
-      <li><span class="lm-step">3</span><span><b>Library default</b> covers every title no rule matches.</span></li>
+      <li><span class="lm-step">1</span><span><b>A MediUX set you follow</b> sends its pieces, unless the title is on Don't touch or Server's poster.</span></li>
+      <li><span class="lm-step">2</span><span><b>Set by hand</b> on a title comes next.</span></li>
+      <li><span class="lm-step">3</span><span><b>Rules</b> come next. When several match a title: Don't touch, then MediUX or Server's poster, then Simposter design. If they still tie, the higher rule wins; for the poster, a Plex label rule beats a tag rule first.</span></li>
+      <li><span class="lm-step">4</span><span><b>Library default</b> covers every title no rule matches.</span></li>
     </ol>
 
     <div class="lm-grid">

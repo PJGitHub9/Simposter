@@ -309,7 +309,7 @@ def api_cleanup_scan(history_days: int = Query(180, ge=1)):
     categories.append({
         "id": "overlay_assets",
         "label": "Unused overlay badge assets",
-        "description": "Badge/custom images uploaded in Overlay Manager that no overlay config currently uses.",
+        "description": "Badge/custom images uploaded in Designs → Overlays that no overlay config currently uses.",
         "kind": "files",
         "count": len(orphan_asset_ids),
         "bytes": _dir_size([p for p in orphan_asset_paths if p.exists()]),

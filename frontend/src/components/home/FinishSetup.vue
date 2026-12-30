@@ -35,7 +35,8 @@ const load = () => {
   }).catch(() => {})
   get('poster-history?limit=200').then(d => {
     const rows: any[] = d?.records || []
-    hasSent.value = rows.some(r => String(r.action || '').startsWith('sent'))
+    // Setup itself sends up to three.
+    hasSent.value = new Set(rows.filter(r => String(r.action || '').startsWith('sent')).map(r => r.rating_key)).size > 3
   }).catch(() => {})
   get('backup/full-copies').then(d => {
     hasBackup.value = (d?.copies || []).some((c: any) => c.state === 'done')
@@ -59,7 +60,7 @@ const lines = computed<Line[]>(() => {
       done: settings.arrInstances.value.length > 0, action: 'Media servers', to: '/settings?tab=media-servers' },
     { id: 'overlays', title: 'Add overlays to a design', text: 'Resolution, audio, ratings and other badges on your posters.',
       done: hasOverlays.value, action: 'Starters', to: '/designs/starters' },
-    { id: 'existing', title: 'Make posters for titles you already have', text: 'Open a library, then Library tools, Batch Edit. You see a preview before anything is sent.',
+    { id: 'existing', title: 'Make posters for titles you already have', text: 'Open a library, press Select, Select all, then Preview and send. Nothing goes out before you confirm.',
       done: hasSent.value, action: 'Open movies', to: '/movies' },
     { id: 'extras', title: 'Title cards, thumb art and backdrops', text: 'What new titles get besides a poster, set for each library.',
       done: groups.some(g => g.autoSendTitleCards || g.autoSendThumbArt || g.autoSendBackdrop
@@ -72,7 +73,7 @@ const lines = computed<Line[]>(() => {
       done: !!auto.kometaCompatibility, action: 'Libraries', to: '/settings?tab=libraries' },
     { id: 'schedules', title: 'Scheduled scan', text: 'Simposter looks for new titles on a schedule. It starts out daily at 1 am.',
       done: !!settings.scheduler.value.enabled, action: 'Tasks', to: '/system/tasks' },
-    { id: 'refresh', title: 'Daily overlay refresh', text: 'Redraws overlays whose ratings or badges changed.',
+    { id: 'refresh', title: 'Daily overlay check', text: 'Redraws overlays whose ratings or badges changed.',
       done: groups.some(g => g.overlayRefresh?.enabled), action: 'Tasks', to: '/system/tasks' },
     { id: 'labels', title: 'Labels and logos on send', text: settings.plexActive.value ? 'Label sent titles in Plex, and choose whether logos are sent too.' : 'Choose whether logos are sent with posters.',
       done: !!(auto.labelToAdd || settings.plex.value.sendLogosToPlex), action: 'Automation', to: '/settings?tab=automation' },
@@ -83,7 +84,9 @@ const lines = computed<Line[]>(() => {
   ]
 })
 
-const shown = computed(() => lines.value.filter(l => l.done !== null && (l.id !== 'kometa' || settings.plexActive.value) && !flag.value?.hidden.includes(l.id)))
+// These start out set, so they only show when something is off.
+const STARTS_DONE = ['schedules', 'timezone']
+const shown = computed(() => lines.value.filter(l => l.done !== null && !(l.done && STARTS_DONE.includes(l.id)) && (l.id !== 'kometa' || settings.plexActive.value) && !flag.value?.hidden.includes(l.id)))
 const open = computed(() => shown.value.filter(l => !l.done).length)
 const visible = computed(() => !!flag.value && !flag.value.off && settings.loaded.value && open.value > 0)
 

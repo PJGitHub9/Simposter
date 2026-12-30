@@ -84,13 +84,16 @@ async function post<T>(url: string, body: unknown): Promise<T> {
 const wire = (keys?: Set<string>) => props.request.items.filter(i => !keys || keys.has(i.key))
   .map(i => ({ key: i.key, tmdb_id: i.tmdb_id ?? null, tvdb_id: i.tvdb_id ?? null, title: i.title }))
 
+const checked = ref('')
 async function load() {
   try {
     const all = wire()
     const out: Preview = { items: [], servers: [], calls: [], keys: [], group_id: null, sends: false }
-    for (let i = 0; i < all.length; i += MAX_SET) {
+    const STEP = Math.min(100, MAX_SET)
+    for (let i = 0; i < all.length; i += STEP) {
+      if (all.length > STEP) checked.value = `${i} of ${all.length}`
       const part = await post<Preview>('/api/send-preview', {
-        ...props.request.base, action: action.value, mode: props.request.mode ?? null, items: all.slice(i, i + MAX_SET),
+        ...props.request.base, action: action.value, mode: props.request.mode ?? null, items: all.slice(i, i + STEP),
       })
       out.items.push(...part.items)
       out.calls.push(...part.calls)
@@ -187,7 +190,7 @@ onBeforeUnmount(() => { stop = true; dialog.value?.close() })
     </header>
     <div class="pv-body">
       <p v-if="error" class="pv-error" role="alert">{{ error }}</p>
-      <p v-if="!data && !error" class="pv-muted" role="status">Working out what would happen…</p>
+      <p v-if="!data && !error" class="pv-muted" role="status">Working out what would happen…{{ checked ? ` ${checked}` : '' }}</p>
       <template v-if="data">
         <p class="pv-counts">
           <span v-for="s in sections" :key="s.group" class="pv-count" :class="`is-${s.group}`"><b>{{ s.count }}</b> {{ HEADINGS[s.group].toLowerCase() }}</span>
@@ -196,6 +199,7 @@ onBeforeUnmount(() => { stop = true; dialog.value?.close() })
           <template v-if="data.sends && data.servers.length">Goes to: <b>{{ data.servers.map(s => s.name).join(', ') }}</b></template>
           <template v-else>Nothing is sent now.</template>
         </p>
+        <p v-if="data.sends" class="pv-shared">This replaces the posters on the server. To be able to get them back, <router-link to="/system/backups">make a backup</router-link> first.</p>
         <p v-if="noTmdbKeyNote()" class="pv-shared">{{ noTmdbKeyNote() }}</p>
         <p v-if="data.shared?.length" class="pv-shared">Silo keeps one poster per title for all its libraries, so this also changes
           {{ data.shared.map(s => `${s.titles} ${s.titles === 1 ? 'title' : 'titles'} in ${s.name}`).join(', ') }}.</p>

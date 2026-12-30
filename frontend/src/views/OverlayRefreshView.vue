@@ -8,7 +8,7 @@ import { mediaServerLabel } from '@/services/mediaServerLabel'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import { confirmDialog } from '@/composables/useConfirm'
 
-// Overlay Refresh (Quirk #166): per library group, re-check the posters
+// Overlay check (Quirk #166): per library group, re-check the posters
 // Simposter sent with overlays and re-render the ones whose overlay would now
 // come out differently (new resolution, rating, list membership, an edited
 // overlay config).

@@ -596,7 +596,7 @@ const timezones = computed(() => {
         <template v-if="settingsStore.mediux.value.enabled">
           <SettingsRow label="Preferred MediUX creators" group wide
             help="Up to 5, best first. Their sets are tried first. With none listed, MediUX takes each title's most popular set."
-            more="Titles keep retrying until they get the highest-ranked creator available. Retrying needs &quot;Retry until the preset can be met&quot; on (Settings → Automation).">
+            more="Titles keep retrying until they get the highest-ranked creator available. Retrying needs &quot;Retry titles waiting for art&quot; on (Settings → Automation).">
             <div class="mdx-ranking">
               <ol v-if="mdxRanking.length" class="mdx-ranking-list">
                 <li v-for="(c, i) in mdxRanking" :key="c" class="mdx-ranking-item">
@@ -688,7 +688,7 @@ const timezones = computed(() => {
         <div class="fold-body api-keys-grid">
           <SettingsRow label="MDBList API Key">
             <template #help>Free key at <a href="https://mdblist.com/preferences/" target="_blank">mdblist.com/preferences</a> (daily limit).</template>
-            <template #more>Kometa overlay files that use mdblist_list need it. Results are stored; how often they're fetched again is set in Overlays → Scheduler.</template>
+            <template #more>Kometa overlay files that use mdblist_list need it. Results are stored; how often they're fetched again is set in System, Tasks.</template>
             <template #default="{ id }">
             
           

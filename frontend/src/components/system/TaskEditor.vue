@@ -59,7 +59,7 @@ const fullPage = computed(() => {
     case 'sync': return { to: '/settings?tab=libraries', label: 'Library settings' }
     case 'mediux': return { to: '/settings?tab=sources', label: 'MediUX settings' }
     case 'cleanup': return { to: '/system/storage', label: 'Choose what is cleaned up' }
-    case 'retry': return { to: '/activity?tab=retry-queue', label: 'Retry queue' }
+    case 'retry': return { to: '/activity?tab=retry-queue', label: 'Waiting for art' }
     default: return null
   }
 })
@@ -148,7 +148,7 @@ async function save() {
     <div class="fields">
       <label v-if="hasEnabled" class="check wide">
         <input v-model="enabled" type="checkbox" />
-        <span>{{ t.kind === 'retry' ? 'Retry titles that did not meet their design' : t.kind === 'boxsets' ? 'Rescan every week' : 'Run on a schedule' }}</span>
+        <span>{{ t.kind === 'retry' ? 'Retry titles waiting for art' : t.kind === 'boxsets' ? 'Rescan every week' : 'Run on a schedule' }}</span>
       </label>
 
       <template v-if="usesCron">

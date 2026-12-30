@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, onMounted, onUnmounted, watch } from 'vue'
+import { isShortcut } from '@/composables/useLibraryKeys'
 import { APP_VERSION } from '@/version'
 import { getApiBase } from '@/services/apiBase'
 import { useSettingsStore } from '@/stores/settings'
@@ -365,6 +366,11 @@ let posterCacheInterval: number | null = null
 let plexStatusInterval: number | null = null
 let mediaServerStatusInterval: number | null = null
 
+// "/" goes to the search box from any page.
+const searchInput = ref<HTMLInputElement | null>(null)
+const onSlash = (e: KeyboardEvent) => { if (e.key === '/' && isShortcut(e)) { e.preventDefault(); searchInput.value?.focus() } }
+onMounted(() => window.addEventListener('keydown', onSlash))
+onUnmounted(() => window.removeEventListener('keydown', onSlash))
 onMounted(() => {
   startHealth()
   loadPosterCache()
@@ -483,7 +489,9 @@ onUnmounted(() => {
         @input="emit('update:search', ($event.target as HTMLInputElement).value)"
         @focus="searchFocused = true"
         @blur="handleBlur"
+        ref="searchInput"
         type="search"
+        title="Press / to search"
         aria-label="Search"
         :placeholder="serverless ? 'Search TMDb for movies or shows...' : 'Search for movies, shows, or collections...'"
         class="search-input"

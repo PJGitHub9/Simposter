@@ -31,12 +31,12 @@ const done = reactive({ presets: 0, tags: false, libraries: false, silo: false }
 const arrAtStart = settings.arrInstances.value.length
 
 const HIGHLIGHTS = [
-  { icon: '🗂️', title: 'An artwork plan per library', text: 'Settings → Libraries: pick where each piece comes from (poster, season, backdrop, thumb art, title cards) and what is sent on its own.' },
+  { icon: '🗂️', title: 'An artwork plan per library', text: 'Settings, Libraries: pick the poster plan, and the season posters, backdrop, thumb art and title cards under Other art.' },
   { icon: '⭐', title: 'MediUX', text: 'Posters, backdrops and title cards from your ranked MediUX creators, followed and upgraded when a better one appears.' },
   { icon: '🎞️', title: 'Title cards', text: 'Episode title cards from MediUX or your own title card designs, sent to Plex, Jellyfin, Emby and Silo.' },
   { icon: '🖼️', title: 'Thumb art', text: 'A 16:9 thumb designer and a Thumb Art page with a Missing filter. Thumb art is shown by Jellyfin and Emby (and by Silo as its backdrop, if you turn that on); Plex has none.' },
   { icon: '🔔', title: 'A webhook for each library', text: 'Radarr and Sonarr get one Simposter webhook per library, and each title is drawn with its library\'s design. Simposter can also tag the titles it manages.' },
-  { icon: '🪟', title: 'Title window and Boxsets', text: 'Click a title to see what is on your server next to the MediUX sets for it.' },
+  { icon: '🪟', title: 'Title page and boxsets', text: 'Click a title for its poster plan, why it has this poster, and a MediUX import tab.' },
 ]
 
 // ── Starter presets ────────────────────────────────────────────────────────
@@ -178,9 +178,9 @@ const saveSilo = async () => {
   done.silo = true
 }
 const MORE = [
-  { title: 'Title window', text: 'Click any movie or show: your server\'s artwork on the left, MediUX sets on the right, with Import + follow.' },
+  { title: 'Title page', text: 'Click any movie or show: its poster plan, why it has this poster, what each server shows, and MediUX import.' },
   { title: 'MediUX boxsets', text: 'Import from MediUX, at the top of a library: every MediUX boxset your titles are in.' },
-  { title: 'Thumb Art page', text: 'Under each library: every title\'s thumb, with a Missing filter.' },
+  { title: 'Thumb Art page', text: 'Other art, on the library page: every title\'s thumb, with a Missing filter.' },
   { title: 'Activity tray', text: 'A pill at the bottom right while scans, batches and imports run.' },
   { title: 'Help page', text: 'The ? button, top right: the poster setup guide, the page tour and What\'s new, any time.' },
   { title: 'Full database backup', text: 'System, Backups: download or restore everything in one file.' },

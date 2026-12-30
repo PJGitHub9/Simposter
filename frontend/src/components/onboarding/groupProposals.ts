@@ -37,6 +37,13 @@ const newGroup = (mediaType: 'movie' | 'tv', members: LibraryGroupMember[], name
 
 let newCounter = 0
 
+/** "Shows", "TV" and "TV Shows" are the same library to people. */
+const bucketKey = (c: LibCandidate) => {
+  const key = nameKey(c.libraryName || c.libraryId)
+  if (c.mediaType !== 'tv') return key
+  return `${key.replace(/\b(tv|television|shows?|series)\b/g, ' ').replace(/\s+/g, ' ').trim()} tv`
+}
+
 /** New groups for the candidates that aren't in an existing group yet. */
 export const proposeGroups = (candidates: LibCandidate[], existing: LibraryGroup[]): LibraryGroup[] => {
   const taken = new Set(existing.flatMap(g => g.members.map(memberKey)))
@@ -44,7 +51,7 @@ export const proposeGroups = (candidates: LibCandidate[], existing: LibraryGroup
   for (const c of candidates) {
     if (taken.has(memberKey(c))) continue
     taken.add(memberKey(c))
-    const key = `${c.mediaType}:${nameKey(c.libraryName || c.libraryId)}`
+    const key = `${c.mediaType}:${bucketKey(c)}`
     const groups = buckets.get(key) || []
     // Same name but this server already in the group: start another group.
     const slot = groups.find(g => !g.some(x => x.serverId === c.serverId))

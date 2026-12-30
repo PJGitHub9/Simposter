@@ -254,7 +254,7 @@ onMounted(() => {
           <button
             v-if="assetChanged(item)"
             class="changed-badge"
-            title="This backdrop was changed on the server after Simposter sent it. Click to see it in History."
+            title="This backdrop was changed on the server after Simposter sent it. Click to see it in Activity."
             @click.stop="openDrift"
           >Changed</button>
           <img

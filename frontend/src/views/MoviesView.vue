@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useReloadAfterScan } from '@/composables/useReloadAfterScan'
-import { computed, onMounted, ref, watch } from 'vue'
+import { nextTick, computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MovieGrid from '../components/movies/MovieGrid.vue'
 import LoadingTiles from '../components/common/LoadingTiles.vue'
@@ -15,6 +15,8 @@ import UiButton from '../components/ui/UiButton.vue'
 import EmptyState from '../components/ui/EmptyState.vue'
 import { listShowOptions } from '../components/common/libraryListTypes'
 import { titleToOpen } from '@/stores/ui'
+import LetterBar from '@/components/library/LetterBar.vue'
+import { TILE_PX, tileSize, useSelectKey } from '@/composables/useLibraryKeys'
 import TitleWindow from '../components/title/TitleWindow.vue'
 import { useSettingsStore } from '../stores/settings'
 import { useMovies } from '../composables/useMovies'
@@ -532,6 +534,22 @@ const windowMovie = ref<(Movie & Record<string, unknown>) | null>(null)
 const handleSelect = (movie: Movie) => {
   windowMovie.value = { ...movie, mediaType: 'movie' as const }
 }
+async function jumpTo(i: number) {
+  page.value = Math.floor(i / pageSize.value) + 1
+  await nextTick()
+  const el = document.querySelectorAll<HTMLElement>('.main-pane .grid .card')[i % pageSize.value]
+  el?.scrollIntoView({ block: 'center' })
+  el?.focus({ preventScroll: true })
+}
+// Previous / next title, in the list as filtered and sorted.
+const near = (by: number) => {
+  const i = sorted.value.findIndex(m => String(m.key) === String(windowMovie.value?.key))
+  return i < 0 ? null : sorted.value[i + by] || null
+}
+const goTitle = (by: -1 | 1) => {
+  const to = near(by)
+  if (to) windowMovie.value = { ...to, mediaType: 'movie' as const }
+}
 watch(titleToOpen, (t) => {
   if (t?.mediaType !== 'movie') return
   windowMovie.value = t as any
@@ -607,6 +625,7 @@ function toggleSelect() {
   if (picking.value) browser.clearPicked()
   else browser.selecting.value = true
 }
+useSelectKey(toggleSelect, () => !windowMovie.value)
 const toggleCard = (key: string, shift: boolean) => browser.toggle(key, shift, sorted.value.map(i => i.key))
 function onBulkDone() {
   const items = browser.preview.value?.items || []
@@ -732,6 +751,10 @@ onMounted(async () => {
       </template>
       <template #more>
         <MoreMenu>
+          <div class="tile-size" role="group" aria-label="Poster size" @click.stop>
+            <span>Poster size</span>
+            <button v-for="(name, k) in { s: 'Small', m: 'Medium', l: 'Large' }" :key="k" type="button" :aria-pressed="tileSize === k" :class="{ on: tileSize === k }" @click="tileSize = k">{{ name }}</button>
+          </div>
           <button type="button" class="more-item" :disabled="loading" @click="refreshData">
             {{ loading ? 'Refreshing…' : 'Reload list' }}
             <small>Clear this page's saved copy and load the list again</small>
@@ -744,6 +767,7 @@ onMounted(async () => {
       </template>
     </LibraryToolbar>
 
+    <LetterBar v-if="viewMode === 'grid' && sortBy === 'title' && totalPages > 1" :items="sorted" @jump="jumpTo" />
     <p v-if="browser.rowsError.value" class="load-error" role="alert">
       {{ browser.rowsError.value }} <UiButton size="sm" @click="browser.loadRows()">Try again</UiButton>
     </p>
@@ -757,11 +781,11 @@ onMounted(async () => {
     <EmptyState v-else-if="!movies.length" title="No movies in this library yet" message="A library scan adds them. Run one from System, Tasks." />
     <p v-else-if="!sorted.length && browser.waitingForRows.value" class="load-note" role="status">Loading status…</p>
     <EmptyState v-else-if="!sorted.length" title="No titles match" message="Try another chip, clear the filters or the search." />
-    <MovieGrid v-else-if="viewMode === 'grid'" :items="paged" :cachedKeys="cachedKeys" hide-heading
+    <MovieGrid v-else-if="viewMode === 'grid'" :style="{ '--tile': TILE_PX[tileSize] }" :items="paged" :cachedKeys="cachedKeys" hide-heading
                :selecting="picking" :picked="browser.picked.value" @toggle="toggleCard"
                @select="handleSelect" @refresh="handleRefreshPoster" @resend-done="handleRefreshPoster" />
     <LibraryList v-else :items="listItems" :isTv="false" :browser="browser" :order="sortValue" @select="handleSelect" />
-    <TitleWindow v-if="windowMovie" :key="String(windowMovie.key)" :movie="windowMovie" @close="windowMovie = null" @changed="onWindowChanged" />
+    <TitleWindow v-if="windowMovie" :key="String(windowMovie.key)" :movie="windowMovie" :prev="near(-1)" :next="near(1)" @go="goTitle" @close="windowMovie = null" @changed="onWindowChanged" />
     <div v-if="viewMode === 'grid' && totalPages > 1" class="pager">
       <UiButton size="sm" @click="prevPage" :disabled="page === 1">Previous</UiButton>
       <span>Page {{ page }} of {{ totalPages }}</span>
@@ -774,6 +798,10 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+.tile-size { display: flex; align-items: center; gap: 4px; padding: 6px 10px; font-size: var(--fs-small); color: var(--text-secondary); }
+.tile-size span { margin-right: auto; }
+.tile-size button { padding: 4px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: none; color: var(--text-primary); font: inherit; font-size: var(--fs-meta); cursor: pointer; }
+.tile-size button.on { border-color: var(--accent); font-weight: 600; }
 .view { display: flex; flex-direction: column; gap: var(--space-4); }
 .pager { display: flex; align-items: center; justify-content: center; gap: var(--space-3); font-size: var(--fs-small); color: var(--text-secondary); }
 .load-note, .load-error { margin: 0 0 var(--space-3); font-size: var(--fs-small); color: var(--text-secondary); }

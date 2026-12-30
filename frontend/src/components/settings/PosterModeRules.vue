@@ -292,15 +292,15 @@ function inactiveNote(rule: PosterModeRule): string {
     <template v-if="canRule !== false || rules.length">
     <span v-if="!hideOrder" class="rules-title">Poster plan rules</span>
 <p class="rules-help">{{ labelOrTag }} changes what a title gets. A title can match several rules, and they add up piece by piece.</p>
-    <p class="rules-help rules-order"><template v-if="!hideOrder">Set by hand beats rules, and rules beat the library default. </template>If two rules match, the more hands-off one wins; if they still tie, a Plex label rule beats a tag rule, then the higher rule wins.</p>
+    <p class="rules-help rules-order"><template v-if="!hideOrder">Set by hand beats rules, and rules beat the library default. </template>If two rules match, the more hands-off one wins; if they still tie, the higher rule wins (for the poster, a Plex label rule beats a tag rule first).</p>
     <div v-if="rules.length" class="rules-how" aria-label="How rules work together">
       <span class="how-title">How rules work together</span>
       <ol class="how-steps">
         <li>A title uses <b>every</b> rule whose label or tag it has.</li>
         <li>Each piece ({{ pieceList.map(p => PIECE_LABELS[p].toLowerCase()).join(', ') }}) is decided on its own, only by the rules that set it.</li>
         <li><b>Same as library</b> means the rule leaves that piece alone (shown dimmed below).</li>
-        <li>If two rules set a piece differently, the hands-off choice wins: <b>Don't touch</b>, <b>Keep the server's</b> or <b>Don't send</b>. If they still tie, a Plex label rule beats a tag rule, then the higher rule wins.</li>
-        <li>A piece no rule sets follows the Library default. A plan you set by hand on a title beats every rule.</li>
+        <li>If two rules set a piece differently, the hands-off choice wins: <b>Don't touch</b>, <b>Keep the server's</b> or <b>Don't send</b>. If they still tie, the higher rule wins (for the poster, a Plex label rule beats a tag rule first).</li>
+        <li>A piece no rule sets follows the Library default. A plan you set by hand on a title beats every rule, and a MediUX set you follow sends its own pieces.</li>
       </ol>
     </div>
     <details class="rules-help">

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Overlay Manager → Scheduler: how often the data overlays depend on is
 // re-fetched (ratings, lists: these cost API calls), plus each library
-// group's Overlay Refresh schedule, which re-checks posters against that
+// group's Overlay check schedule, which re-checks posters against that
 // stored data with no API calls of its own. See backend/list_sources.py
 // (get_refresh_settings) and backend/overlay_refresh.py (prepare_data).
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
@@ -28,7 +28,7 @@ const maintainerrOverlays = ref(false)
 const loading = ref(false)
 const saving = ref(false)
 const message = ref<{ ok: boolean; text: string } | null>(null)
-// "Refresh now" for lists/ratings, and per-group Overlay Refresh runs.
+// "Refresh now" for lists/ratings, and per-group Overlay check runs.
 const dataRefresh = ref<{ state?: string; lists?: number; ratings?: number; error?: string | null }>({})
 const runs = ref<Record<string, string | undefined>>({})
 const dataMessage = ref<{ ok: boolean; text: string } | null>(null)
@@ -132,7 +132,7 @@ async function save() {
   saving.value = false
 }
 
-/** The library page of a group, for its Overlay Refresh link. */
+/** The library page of a group, for its Overlay check link. */
 const refreshLink = (g: GroupSchedule) => {
   const plex = g.members.find(m => m.serverId === 'plex-1')
   const member = plex || g.members[0]
@@ -143,7 +143,7 @@ const refreshLink = (g: GroupSchedule) => {
 
 const fmt = (iso?: string | null) => (iso ? new Date(iso).toLocaleString() : '')
 
-/** "0 * * * *" -> "Every hour", for the common presets the Overlay Refresh page offers. */
+/** "0 * * * *" -> "Every hour", for the common presets the Overlay check page offers. */
 const describeCron = (cron: string): string => {
   const parts = cron.trim().split(/\s+/)
   if (parts.length !== 5) return cron
@@ -187,15 +187,15 @@ onMounted(load)
         type="button"
         class="btn-secondary"
         :disabled="dataRefresh.state === 'running'"
-        title="Fetch every list your overlays use, and the ratings of every tracked poster, now (ignoring the times above). Doesn't change any poster: run Overlay Refresh for that."
+        title="Fetch every list your overlays use, and the ratings of every tracked poster, now (ignoring the times above). Doesn't change any poster: run Overlay check for that."
         @click="refreshDataNow"
       >{{ dataRefresh.state === 'running' ? 'Refreshing ratings & lists…' : 'Refresh ratings & lists now' }}</button>
       <span v-if="dataMessage" class="msg" :class="{ bad: !dataMessage.ok }">{{ dataMessage.text }}</span>
     </div>
 
-    <h3 class="sub">Overlay Refresh schedules</h3>
+    <h3 class="sub">Overlay check schedules</h3>
     <p class="intro">
-      Overlay Refresh re-checks the posters Simposter sent and re-renders any whose overlay would now look different
+      Overlay check re-checks the posters Simposter sent and re-renders any whose overlay would now look different
       (a new rating, joining or leaving a list, a label change after a scan). It uses the stored ratings and lists, and
       first fetches any that are due, so it makes no other API calls. Each library group has its own schedule.
     </p>
@@ -221,7 +221,7 @@ onMounted(load)
               title="Re-check this group's posters now and re-send the ones whose overlay would look different"
               @click="runGroupNow(g)"
             >{{ runs[g.id] === 'running' ? 'Running…' : 'Run now' }}</button>
-            <router-link :to="refreshLink(g)" class="link">Open Overlay Refresh</router-link>
+            <router-link :to="refreshLink(g)" class="link">Change</router-link>
           </td>
         </tr>
       </tbody>

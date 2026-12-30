@@ -4,7 +4,7 @@ Every automated enqueue site (batch, webhooks, auto-generate, the retry job) cal
 ``apply_result`` so they can't drift apart: it reads the ordinary ``needs_retry``
 reason and the MediUX creator wait from one result and keeps both on one row.
 """
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, Tuple
 
 from . import database as db
 from .config import logger
@@ -72,9 +72,41 @@ def apply_result(result: Dict[str, Any], *, media_type: str, rating_key: str, li
 QUEUE_STATUSES = ("ok", "no_poster_available")
 
 
+def nothing_to_draw(result: Any) -> bool:
+    """No poster was made because the art isn't there (yet): none at all, or the
+    design's fallback is "Leave the current poster". Not a failure."""
+    return isinstance(result, dict) and (
+        result.get("status") == "no_poster_available"
+        or str(result.get("status") or "").startswith("skipped") and bool(result.get("needs_retry")))
+
+
 def updates_queue(result: Any) -> bool:
     """True when ``result`` should go through ``apply_result``."""
-    return isinstance(result, dict) and result.get("status") in QUEUE_STATUSES
+    return isinstance(result, dict) and (result.get("status") in QUEUE_STATUSES or nothing_to_draw(result))
+
+
+def retry_with(item: Dict[str, Any]) -> Tuple[str, str, bool]:
+    """(template_id, preset_id, include_seasons) for a waiting title. A title that
+    was queued with its own design (its plan's) follows that plan when the library's
+    design has changed since; one queued with another design keeps it. Season
+    posters go along only when the library takes them from this design."""
+    template_id, preset_id = item["template_id"], item["preset_id"]
+    key, lib = item["rating_key"], item.get("library_id") or None
+    is_tv = item.get("media_type") == "tv"
+    server_id = db.get_server_id_for_rating_key(key) or "plex-1"
+    if item.get("from_plan") and item.get("reason") != db.RETRY_REASON_MANUAL_TEXTLESS:
+        from . import design_preset
+        now = design_preset.for_title(server_id, key, lib, is_tv)
+        if now and (now["template_id"], now["preset_id"]) != (template_id, preset_id):
+            logger.info("[RETRY] %s: its design is now %s (was %s)", item.get("title") or key, now["preset_id"], preset_id)
+            template_id, preset_id = now["template_id"], now["preset_id"]
+    seasons = is_tv
+    if is_tv:
+        from . import piece_plan
+        pick = piece_plan.season(server_id, key, lib, True)
+        seasons = pick["source"] == "series" or (
+            pick["source"] == "design" and (pick["template_id"], pick["preset_id"]) == (template_id, preset_id))
+    return template_id, preset_id, seasons
 
 
 def queue_no_poster(result: Dict[str, Any], *, enabled: bool, media_type: str, rating_key: str,
@@ -113,6 +145,14 @@ def _upsert(rating_key, media_type, library_id, template_id, preset_id, title,
     kw: Dict[str, Any] = {}
     if sent and cp is not None:
         kw = {"sent_creator": cp.get("mediux_creator"), "sent_source": cp.get("mediux_source")}
+    try:
+        from . import design_preset
+        plan = design_preset.for_title(db.get_server_id_for_rating_key(rating_key), rating_key, library_id or None,
+                                       media_type == "tv")
+        kw["from_plan"] = bool(plan and plan["template_id"] == (template_id or "uniformlogo") and plan["preset_id"] == preset_id)
+    except Exception as e:
+        logger.debug("[RETRY] Design lookup failed for %s: %s", rating_key, e)
+    title = title or db.get_title_for_rating_key(rating_key)[0]
     # None here means the result had no ordinary reason: clear it ("").
     if reason is None:
         reason = ""

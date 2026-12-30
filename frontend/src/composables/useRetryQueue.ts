@@ -89,6 +89,32 @@ export function useRetryQueue({ activeTab, apiBase }: {
     }
   }
 
+  // One title at a time, so the servers aren't flooded.
+  const retryAllText = ref('')
+  const retryAll = async () => {
+    const list = retryItems.value.slice()
+    let left = 0
+    let failed = 0
+    retryActionInProgress.value = 'all'
+    try {
+      for (const [i, it] of list.entries()) {
+        retryAllText.value = `Trying ${i + 1} of ${list.length}`
+        try {
+          const res = await fetch(`${apiBase}/api/retry-queue/${it.rating_key}/retry-now`, { method: 'POST' })
+          if (!res.ok) failed++
+          else if ((await res.json().catch(() => null))?.resolved) left++
+        } catch { failed++ }
+      }
+    } finally {
+      retryAllText.value = ''
+      retryActionInProgress.value = null
+    }
+    await fetchRetryQueue()
+    const text = `${left} of ${list.length} done, ${list.length - left - failed} still waiting${failed ? `, ${failed} couldn't be tried` : ''}.`
+    if (failed) notifyError(text)
+    else info(text)
+  }
+
   const dismissItem = async (rating_key: string) => {
     retryActionInProgress.value = `dismiss_${rating_key}`
     try {
@@ -138,6 +164,8 @@ export function useRetryQueue({ activeTab, apiBase }: {
     fetchRetryQueue,
     switchToRetry,
     retryNow,
+    retryAll,
+    retryAllText,
     dismissItem,
     getRetryReasonLabel,
     getRetryReasonClass,

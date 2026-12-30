@@ -1113,7 +1113,7 @@ function autoPreview() {
                     {{ creatingBackdrop ? 'Creating…' : 'Create' }}
                   </button>
                 </div>
-                <p class="new-form-help">Use it under a library's Artwork (Backdrop, Design) or in Batch Edit next to Backdrops.</p>
+                <p class="new-form-help">Use it in Settings, Libraries, Other art (Backdrop) or in Batch Edit next to Backdrops.</p>
               </template>
               <template v-else-if="templateId === 'collection'">
                 <div v-if="collectionSourceList.length" class="thumb-new-row">
@@ -1223,8 +1223,8 @@ function autoPreview() {
                     <span v-if="previewTemplate?.templateId === templateId && previewTemplate?.presetId === preset.id && (previewUrl || previewLoading)" class="in-preview">In preview</span>
                     <div class="preset-actions">
                       <button class="act-btn" @click.stop="previewPreset(templateId, preset)">Preview</button>
-                      <button v-if="templateId === 'thumbart' || templateId === 'titlecard' || templateId === 'backdrop'" class="act-btn design-btn" @click.stop="openDesigner(templateId, preset.id)" :title="templateId === 'titlecard' ? 'Open in the title card designer' : templateId === 'backdrop' ? 'Open in the backdrop designer' : 'Open in the thumb art designer'">Design</button>
-                      <button class="act-btn" :aria-expanded="expandedPresets.has(`${templateId}::${preset.id}`)" @click.stop="toggleEdit(String(templateId), preset)">{{ expandedPresets.has(`${templateId}::${preset.id}`) ? 'Close' : 'Edit' }}</button>
+                      <button v-if="templateId === 'thumbart' || templateId === 'titlecard' || templateId === 'backdrop'" class="act-btn design-btn" @click.stop="openDesigner(templateId, preset.id)" :title="templateId === 'titlecard' ? 'Open in the title card designer' : templateId === 'backdrop' ? 'Open in the backdrop designer' : 'Open in the thumb art designer'">Open designer</button>
+                      <button class="act-btn" :aria-expanded="expandedPresets.has(`${templateId}::${preset.id}`)" @click.stop="toggleEdit(String(templateId), preset)">{{ expandedPresets.has(`${templateId}::${preset.id}`) ? 'Close' : ['thumbart', 'titlecard', 'backdrop'].includes(String(templateId)) ? 'All values' : 'Edit' }}</button>
                       <div class="more-wrap">
                         <button class="act-btn more-btn" :aria-label="`More for ${preset.name || preset.id}`" aria-haspopup="menu" :aria-expanded="openMenu === `${templateId}::${preset.id}`" @click.stop="toggleMenu(`${templateId}::${preset.id}`)">
                           <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
@@ -1872,7 +1872,7 @@ select:focus, textarea:focus, input:focus {
 .preset-id-line code { font-size: var(--fs-meta); }
 
 /* v1.9.110: labelled row actions and the More menu. */
-.act-btn { border: 1px solid var(--border, #2a2f3e); background: rgba(0,0,0,0.25); color: var(--text-primary, #fff); border-radius: 6px; padding: 6px 10px; font-size: var(--fs-small); line-height: 1; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+.act-btn { border: 1px solid var(--border, #2a2f3e); background: transparent; color: var(--text-primary, #fff); border-radius: 6px; padding: 6px 10px; font-size: var(--fs-small); line-height: 1; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
 .act-btn:hover:not(:disabled) { border-color: var(--accent, #3dd6b7); color: var(--accent, #3dd6b7); }
 .act-btn.design-btn { color: var(--accent, #3dd6b7); border-color: rgba(61, 214, 183, 0.35); }
 .act-btn.more-btn { padding: 5px 7px; }

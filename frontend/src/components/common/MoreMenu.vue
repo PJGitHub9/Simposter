@@ -3,7 +3,7 @@
 // (heavy or rarely used ones). Put buttons with class "more-item" in the slot.
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 
-withDefaults(defineProps<{ label?: string }>(), { label: 'More' })
+withDefaults(defineProps<{ label?: string; /** One of its entries is the open page. */ active?: boolean }>(), { label: 'More' })
 const open = ref(false)
 const root = ref<HTMLElement | null>(null)
 
@@ -19,7 +19,7 @@ onBeforeUnmount(() => { document.removeEventListener('click', onDoc); document.r
 
 <template>
   <div ref="root" class="more">
-    <button type="button" class="more-btn" :aria-expanded="open" aria-haspopup="menu" @click="open = !open">
+    <button type="button" class="more-btn" :class="{ active }" :aria-expanded="open" aria-haspopup="menu" @click="open = !open">
       {{ label }}
       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="6 9 12 15 18 9" /></svg>
     </button>
@@ -37,6 +37,7 @@ onBeforeUnmount(() => { document.removeEventListener('click', onDoc); document.r
   border: 1px solid var(--border); background: transparent;
   color: var(--text-secondary); font: inherit; font-size: var(--fs-small); cursor: pointer;
 }
+.more-btn.active { color: var(--text-primary); font-weight: 600; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .more-btn:hover { color: var(--text-primary); }
 .more-menu {
   position: absolute; right: 0; top: calc(100% + 4px); z-index: 50;

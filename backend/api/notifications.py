@@ -223,7 +223,7 @@ def _get_source_label(source: str) -> str:
         "webhook": "Webhook",
         "auto_generate": "Auto-Generate",
         "media_mirror": "Media Mirror",
-        "overlay_refresh": "Overlay Refresh",
+        "overlay_refresh": "Overlay check",
         "mediux_first": "MediUX",
     }.get(source, source)
 
@@ -1191,7 +1191,7 @@ def send_poster_drift_notification(items: List[Dict[str, Any]]) -> None:
         "description": description,
         "color": _WARN,
         "fields": [{"name": "Items", "value": _lib_bullets(lines), "inline": False}],
-        "footer": _footer("See History, Changed outside Simposter"
+        "footer": _footer("See Activity, Changed on server"
                           + (", and the show's Title cards section" if cards else "")),
         "timestamp": datetime.utcnow().isoformat(),
     }
@@ -1422,7 +1422,7 @@ def send_overlay_refresh_notification(
         description = f"Nothing changed ({stats.get('checked', 0)} poster(s) checked)"
         color = 0x3DD6B7
 
-    title = f"\U0001F501 {'Scheduled ' if scheduled else ''}Overlay Refresh Complete"
+    title = f"\U0001F501 {'Scheduled ' if scheduled else ''}Overlay check complete"
     embed = {
         "title": title,
         "description": description,

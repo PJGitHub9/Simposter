@@ -33,13 +33,13 @@ const MODES: PosterMode[] = ['full', 'mediux', 'mediux_overlay', 'leave_alone', 
       <option v-for="m in MODES" :key="m" :value="m" :title="MODE_HELP[m]">{{ MODE_LABELS[m] }}</option>
       <option value="rules">Back to rules</option>
     </select>
-    <UiButton size="sm" :disabled="off || !missing" title="Send the selected titles that are missing overlays again" @click="b.ask('fix-overlays', items)">
-      Fix overlays<template v-if="missing"> ({{ missing }})</template>
+    <UiButton v-if="missing" size="sm" :disabled="off" title="Send the selected titles that are missing overlays again" @click="b.ask('fix-overlays', items)">
+      Fix overlays ({{ missing }})
     </UiButton>
-    <UiButton size="sm" :disabled="off" title="Check the overlays on these posters again" @click="b.ask('recheck', items)">Re-check</UiButton>
-    <UiButton size="sm" :disabled="off || !missing" title="Stop flagging them until their plan changes. Sends nothing" @click="b.quiet('overlays-fine', items)">This is fine</UiButton>
-    <UiButton size="sm" :disabled="off || !conflicts" title="Keep the posters you sent by hand. Sends nothing" @click="b.quiet('keep-mine', items)">
-      Keep mine<template v-if="conflicts"> ({{ conflicts }})</template>
+    <UiButton size="sm" :disabled="off" title="Check the overlays on these posters again" @click="b.ask('recheck', items)">Check overlays</UiButton>
+    <UiButton v-if="missing" size="sm" :disabled="off" title="Stop flagging them until their plan changes. Sends nothing" @click="b.quiet('overlays-fine', items)">Ignore missing overlays</UiButton>
+    <UiButton v-if="conflicts" size="sm" :disabled="off" title="Keep the posters you sent by hand. Sends nothing" @click="b.quiet('keep-mine', items)">
+      Keep mine ({{ conflicts }})
     </UiButton>
     <UiButton class="sel-send" variant="primary" size="sm" :disabled="off" @click="b.ask('send', items)">Preview and send</UiButton>
     <UiButton variant="ghost" size="sm" @click="b.clearPicked()">Clear</UiButton>
@@ -66,6 +66,7 @@ const MODES: PosterMode[] = ['full', 'mediux', 'mediux_overlay', 'leave_alone', 
 @media (max-width: 640px) {
   .sel-bar { align-self: stretch; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; bottom: calc(var(--bottom-bar-h, 0px) + var(--space-2)); }
   .sel-bar > * { flex: none; }
-  .sel-bar .sel-send { order: -1; }
+  .sel-bar .sel-send { order: -2; }
+  .sel-bar .sel-plan { order: -1; }
 }
 </style>

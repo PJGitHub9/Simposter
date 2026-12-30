@@ -39,12 +39,13 @@ export type Plan = {
 export type ListRow = {
   poster: { source: string; label: string; creator: string; preset: string | null; overlays: string | null; sent_at: string | null }
   plan: { mode: string; label: string; reason: string; rule: number | null }
+  conflict?: { kind: 'will' | 'can'; label: string; why: string } | null
   overlays: { missing: boolean; reason: { code: string; text: string } | null; poster: string | null }
 }
 
 const ON_CHANGE_TEXT: Record<string, string> = {
   put_back: 'Put our poster back', redraw: 'Draw the overlays again', notify: 'Leave it and tell me',
-  list: 'Leave it (listed in History)', ignore: 'Leave it',
+  list: 'Leave it (listed in Activity)', ignore: 'Leave it',
 }
 const LEAVE = ['list', 'notify', 'ignore']
 export const keyOfPreset = (p: { template_id?: string; preset_id: string }) => `${p.template_id || 'uniformlogo'}:${p.preset_id}`
@@ -281,6 +282,25 @@ export function usePosterPlan(
       saving.value = false
     }
   }
+  // The poster sent by hand stays: the same as List's Keep mine.
+  async function keepMine() {
+    saving.value = true
+    try {
+      const m = movie()
+      await post('/api/library-list/keep-mine', {
+        server_id: ids().server_id, library_id: ids().library_id, media_type: ids().media_type,
+        items: [{ key: String(m.key), tmdb_id: m.tmdb_id ? Number(m.tmdb_id) : null, tvdb_id: m.tvdb_id ? Number(m.tvdb_id) : null }],
+      })
+      hooks.say('Your poster stays. Nothing was sent.')
+      hooks.changed()
+      await loadGroup(seq)
+      await reload()
+    } catch (e) {
+      hooks.say(`Couldn't keep it: ${(e as Error).message}`, true)
+    } finally {
+      saving.value = false
+    }
+  }
   async function pickMissing(value: string) {
     const v = !value ? null : value === 'server' ? 'server' : `preset:${value}`
     const ok = await confirmDialog({
@@ -480,7 +500,7 @@ export function usePosterPlan(
     applicable, loaded, plan, row, saving, revision, mode, warning, groupId, posterChoice, overlaysOn, overlayPreset,
     following, planValue, overlayPresets, missingPresets, missingInherited, sourceText, isManual, onChange, pausedText,
     missingOverlays, canApply, ooText,
-    onPlanChange, backToDefault, pickOnChange, setOnChange, pauseAction, checkAction, dismissWarning, apply, reload,
+    onPlanChange, backToDefault, pickOnChange, setOnChange, pauseAction, checkAction, keepMine, dismissWarning, apply, reload,
   })
 }
 export type PosterPlan = ReturnType<typeof usePosterPlan>

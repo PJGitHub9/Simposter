@@ -15,6 +15,7 @@ import StatusBadge from '@/components/ui/StatusBadge.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import FinishSetup from '@/components/home/FinishSetup.vue'
+import { readFinishSetup } from '@/components/onboarding/finishSetupFlag'
 import {
   eventText, formatBytes, plural, reasonLabel, shortTime, takeVisit,
   type HomeData, type HomeEvent, type HomeLibrary,
@@ -66,6 +67,8 @@ const nextUp = computed(() => tasks.value
 
 const libraries = computed(() => data.value?.stats.libraries || [])
 const totalTitles = computed(() => libraries.value.reduce((n, l) => n + l.titles, 0))
+// The Finish setup list already says what is left.
+const setupListOn = (() => { const f = readFinishSetup(); return !!f && !f.off })()
 const nothingSent = computed(() => !!data.value && !data.value.recent.length)
 const events = computed(() => data.value?.events?.lines || [])
 
@@ -104,10 +107,10 @@ const needs = computed<Need[]>(() => {
   }
   if (n.failed_sends) {
     out.push({
-      key: 'retry', tone: 'danger',
-      title: `${plural(n.failed_sends, 'send')} waiting for a retry`,
-      text: 'Sent without something the design wants, or not sent at all.',
-      action: 'Retry', to: '/activity?tab=retry-queue',
+      key: 'retry', tone: 'warning',
+      title: `${plural(n.failed_sends, 'title')} waiting for art`,
+      text: 'No logo or textless poster exists yet, so another poster is used for now.',
+      action: 'See the list', to: '/activity?tab=retry-queue',
     })
   }
   if (n.changed_on_server) {
@@ -180,7 +183,7 @@ onUnmounted(() => { if (sizeTimer) clearTimeout(sizeTimer) })
         </section>
         <p v-else class="calm"><span class="calm-dot" aria-hidden="true"></span>Nothing needs you.</p>
 
-        <SectionCard v-if="nothingSent" title="Nothing sent yet" description="Your libraries are linked. Three steps to the first poster.">
+        <SectionCard v-if="nothingSent && !setupListOn" title="Nothing sent yet" description="Your libraries are linked. Three steps to the first poster.">
           <ol class="steps">
             <li>
               <div><h3>Pick a design</h3><p>Choose how your posters look, or start from a ready-made one.</p></div>
@@ -197,7 +200,7 @@ onUnmounted(() => { if (sizeTimer) clearTimeout(sizeTimer) })
           </ol>
         </SectionCard>
 
-        <section v-else aria-labelledby="home-recent">
+        <section v-else-if="!nothingSent" aria-labelledby="home-recent">
           <div class="head">
             <h2 id="home-recent">Recently sent</h2>
             <router-link to="/activity?tab=history">All history</router-link>
@@ -278,13 +281,13 @@ onUnmounted(() => { if (sizeTimer) clearTimeout(sizeTimer) })
             <dd class="note">Drawn by Simposter</dd>
           </div>
           <div v-if="data.stats.failed_waiting !== null" class="stat">
-            <dt>Waiting for a retry</dt>
+            <dt>Waiting for art</dt>
             <dd class="big">{{ data.stats.failed_waiting.toLocaleString() }}</dd>
-            <dd class="note"><router-link to="/activity?tab=retry-queue">Failed sends</router-link></dd>
+            <dd class="note"><router-link to="/activity?tab=retry-queue">See the list</router-link></dd>
           </div>
           <div class="stat">
             <dt>Storage</dt>
-            <dd class="big">{{ data.stats.cache_bytes === null ? '…' : formatBytes(data.stats.cache_bytes + data.stats.database_bytes) }}</dd>
+            <dd class="big">{{ data.stats.storage_bytes ? formatBytes(data.stats.storage_bytes) : '…' }}</dd>
             <dd class="line"><span>Database</span><span>{{ formatBytes(data.stats.database_bytes) }}</span></dd>
             <dd class="line"><span>Cache</span><span>{{ data.stats.cache_bytes === null ? 'Measuring' : formatBytes(data.stats.cache_bytes) }}</span></dd>
             <dd class="note"><router-link to="/system/storage">Open Storage</router-link></dd>

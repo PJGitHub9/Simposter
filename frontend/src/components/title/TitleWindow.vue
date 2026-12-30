@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useBottomBar } from '@/composables/useBottomBar'
+import { isShortcut } from '@/composables/useLibraryKeys'
 import { extraArtFor, thumbSlot } from '@/services/thumbTargets'
 // Title page (Simposter v2.3): everything about one movie or TV show, shown in
 // place of the list it was opened from: the poster and its plan, the other
@@ -45,8 +46,8 @@ type WindowMovie = MovieInput & {
   square_art_url?: string | null
 }
 
-const props = defineProps<{ movie: WindowMovie }>()
-const emit = defineEmits<{ (e: 'close'): void; (e: 'changed'): void; (e: 'edit-poster'): void }>()
+const props = defineProps<{ movie: WindowMovie; /** The titles before and after it in the list as filtered and sorted. */ prev?: { title: string } | null; next?: { title: string } | null }>()
+const emit = defineEmits<{ (e: 'close'): void; (e: 'changed'): void; (e: 'edit-poster'): void; (e: 'go', step: -1 | 1): void }>()
 
 const apiBase = getApiBase()
 const router = useRouter()
@@ -712,7 +713,7 @@ async function loadFacts() {
   } catch { facts.value = [] }
 }
 
-// "Re-check now": a check-only Overlay Refresh of this title's posters.
+// "Re-check now": a check-only Overlay check of this title's posters.
 const checking = ref(false)
 const canRecheck = computed(() => posterPlan.applicable && facts.value.some(f => f.refreshable))
 let gone = false
@@ -856,9 +857,15 @@ function close() {
   if (window.history.state?.titlePage === pageId) window.history.back()
   else finish()
 }
+// The address names the title, so a reload or a bookmark opens it again.
+function titleAddress(): string {
+  const url = new URL(window.location.href)
+  url.searchParams.set('title', String(props.movie.key))
+  return url.pathname + url.search + url.hash
+}
 function pushEntry() {
   const state = window.history.state || {}
-  window.history.pushState({ ...state, position: (state.position ?? 0) + 1, titlePage: pageId }, '', window.location.href)
+  window.history.pushState({ ...state, position: (state.position ?? 0) + 1, titlePage: pageId }, '', titleAddress())
 }
 function onPop() {
   if (window.history.state?.titlePage === pageId) return
@@ -871,7 +878,19 @@ function onPop() {
 // Another page or library picked in the menu.
 watch(() => route.fullPath, p => { if (p !== openedAt) finish() })
 
+function step(by: -1 | 1) {
+  if (!(by < 0 ? props.prev : props.next)) return
+  if (changedSomething.value) emit('changed')
+  ;(window as any).__titleStep = { scroll: listScroll }
+  emit('go', by)
+}
 function onKey(e: KeyboardEvent) {
+  if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !editing.value && !dialogQueue.value.length && isShortcut(e)
+    && !(e.target as HTMLElement | null)?.closest?.('[role="tablist"]')) {
+    e.preventDefault()
+    step(e.key === 'ArrowLeft' ? -1 : 1)
+    return
+  }
   if (e.key !== 'Escape' || e.defaultPrevented || editing.value || dialogQueue.value.length) return
   if ((e.target as HTMLElement | null)?.matches?.('input, select, textarea')) return
   if (document.querySelector('[aria-modal="true"], .tad-overlay')) return
@@ -882,7 +901,13 @@ onMounted(() => {
   listScroll = window.scrollY
   document.querySelector('.main-pane')?.classList.add('title-page-open')
   window.scrollTo(0, 0)
-  pushEntry()
+  // Coming from the title before or after: take over its place in the browser's history.
+  const from = (window as any).__titleStep as { scroll: number } | undefined
+  if (from) {
+    delete (window as any).__titleStep
+    listScroll = from.scroll
+    window.history.replaceState({ ...window.history.state, titlePage: pageId }, '', titleAddress())
+  } else pushEntry()
   window.addEventListener('keydown', onKey)
   window.addEventListener('popstate', onPop)
 })
@@ -891,7 +916,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKey)
   window.removeEventListener('popstate', onPop)
   document.querySelector('.main-pane')?.classList.remove('title-page-open')
-  if (route.path === openedAt.split('?')[0]) {
+  if (!(window as any).__titleStep && route.path === openedAt.split('?')[0]) {
     const y = listScroll
     requestAnimationFrame(() => window.scrollTo(0, y))
   }
@@ -918,6 +943,10 @@ watch(() => props.movie.key, async () => {
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
         {{ listName }}
       </a>
+      <div v-if="prev || next" class="tp-steps">
+        <UiButton size="sm" variant="ghost" :disabled="!prev" :title="prev ? `${prev.title} (Left arrow key)` : 'First title'" aria-label="Previous title" @click="step(-1)">‹ Previous</UiButton>
+        <UiButton size="sm" variant="ghost" :disabled="!next" :title="next ? `${next.title} (Right arrow key)` : 'Last title'" aria-label="Next title" @click="step(1)">Next ›</UiButton>
+      </div>
       <PageHeader :title="movie.year ? `${movie.title} (${movie.year})` : String(movie.title)" flush>
         <template #subtitle>{{ libraryName }}<template v-if="serverNames"> · on {{ serverNames }}</template></template>
         <template #actions>
@@ -1169,7 +1198,7 @@ watch(() => props.movie.key, async () => {
                 </label>
                 <select v-if="setHasCards && withCards && (cardOverlayChoices.length || cardOverlay)" v-model="cardOverlay" class="tw-card-ov"
                   :disabled="busy" aria-label="Overlays on the MediUX title cards"
-                  title="Draw a title card design's overlays on the MediUX title cards. Overlay Refresh keeps them up to date.">
+                  title="Draw a title card design's overlays on the MediUX title cards. Overlay check keeps them up to date.">
                   <option value="">Card overlays: none</option>
                   <option v-if="cardOverlay && !cardOverlayChoices.some(p => p.id === cardOverlay)" :value="cardOverlay">Card overlays from {{ cardOverlay }}</option>
                   <option v-for="p in cardOverlayChoices" :key="p.id" :value="p.id">Card overlays from {{ p.name }}</option>
@@ -1197,16 +1226,13 @@ watch(() => props.movie.key, async () => {
     </div>
   </Teleport>
 
-  <Teleport to="body">
-    <!-- The poster editor, unchanged, full screen over the page. -->
+  <!-- The poster designer, in the page's place, the same as for a show. -->
+  <Teleport :to="host">
     <div v-if="editing === 'poster'" class="tw-editor-layer">
-      <div class="tw-editor-bar">
-        <button type="button" class="tw-btn tw-back" @click="closeEditor"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>Back to {{ movie.title }}</button>
-      </div>
-      <div class="tw-editor-body">
-        <EditorPane :movie="editorMovie" @close="closeEditor" />
-      </div>
+      <EditorPane :movie="editorMovie" @close="closeEditor" />
     </div>
+  </Teleport>
+  <Teleport to="body">
     <!-- Each stays open after a send, so its message (or what failed) can be read. -->
     <LogoEditorModal v-if="editing === 'logo'" :item="artItem" @close="closeEditor" />
     <BackdropEditorModal v-if="editing === 'backdrop'" :item="artItem" @close="closeEditor" />
@@ -1217,7 +1243,7 @@ watch(() => props.movie.key, async () => {
 
 <style>
 /* The title page stands in for the list, which stays mounted behind it. */
-.main-pane.title-page-open > :not(.tp) { display: none !important; }
+.main-pane.title-page-open > :not(.tp, .tw-editor-layer) { display: none !important; }
 </style>
 
 <style scoped>
@@ -1474,9 +1500,9 @@ watch(() => props.movie.key, async () => {
 .tw-refollow { align-self: flex-start; font-size: var(--fs-meta); }
 .tw-refollow:disabled { opacity: 0.5; cursor: default; }
 
-.tw-editor-layer { position: fixed; inset: 0; z-index: 900; display: flex; flex-direction: column; background: var(--bg); }
-.tw-editor-bar { padding: 8px 16px; border-bottom: 1px solid var(--border); }
-.tw-editor-body { flex: 1; overflow: auto; }
+.tp { position: relative; }
+.tp-steps { position: absolute; top: 0; right: 0; display: flex; gap: var(--space-1); }
+.tw-editor-layer { min-width: 0; }
 
 /* Narrow: one column. */
 @media (max-width: 1100px) {

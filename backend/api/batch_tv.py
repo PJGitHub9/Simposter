@@ -332,6 +332,8 @@ def _render_tv_series_poster(
             "reason": "No poster found with filter, fallback action is skip",
             "poster_fallback": False,
             "logo_fallback": False,
+            "needs_retry": True,
+            "retry_reason": db.RETRY_REASON_NO_POSTER if choice.skip_status == "skipped_no_poster" else "no_logo",
         }
 
     poster = choice.poster
@@ -577,6 +579,13 @@ def _render_all_tv_seasons(
                 logger.info("[BATCH TV] Series poster rendered successfully for %s", show_title)
             else:
                 logger.warning("[BATCH TV] No series poster found for %s", show_title)
+                if series_choice.skip_status:  # "Leave the current poster": tried again later
+                    results.append({
+                        "rating_key": rating_key, "season": "Series", "is_series": True,
+                        "status": series_choice.skip_status, "poster_fallback": False, "logo_fallback": False,
+                        "needs_retry": True,
+                        "retry_reason": db.RETRY_REASON_NO_POSTER if series_choice.skip_status == "skipped_no_poster" else "no_logo",
+                    })
         except Exception as e:
             logger.error("[BATCH TV] Failed to render series poster for %s: %s", show_title, e)
             _record_failed(rating_key, show_title, (show_details.get("first_air_date") or "")[:4] or None, req, source, e)
@@ -678,6 +687,7 @@ def _render_all_tv_seasons(
                 "status": season_choice.skip_status or "skipped_no_poster",
                 "poster_fallback": False,
                 "logo_fallback": False,
+                **({"needs_retry": True, "retry_reason": db.RETRY_REASON_NO_POSTER} if season_choice.skip_status else {}),
             })
             continue
 

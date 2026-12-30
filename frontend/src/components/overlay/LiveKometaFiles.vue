@@ -147,7 +147,7 @@ onMounted(load)
     <p class="intro">
       For overlay files another tool keeps rewriting, like the ones UMTK updates daily for Kometa. Simposter re-reads the file on a
       schedule, re-imports it into the same overlay when it changed, and can re-render the posters whose overlay now looks different
-      (Overlay Refresh). Use a path on the Simposter server (in Docker, mount the folder with the file into the container), or a link to
+      (Overlay check). Use a path on the Simposter server (in Docker, mount the folder with the file into the container), or a link to
       a file someone shares, such as a GitHub file or Kometa's <code>git: …</code> shorthand.
     </p>
 
@@ -211,7 +211,7 @@ onMounted(load)
       </label>
       <label class="check full">
         <input v-model="form.refresh_posters" type="checkbox" />
-        <span>When it changes, re-render posters whose overlay now looks different (Overlay Refresh, in every {{ form.library_type === 'show' ? 'TV' : form.library_type === 'both' ? 'movie and TV' : 'movie' }} library)</span>
+        <span>When it changes, re-render posters whose overlay now looks different (Overlay check, in every {{ form.library_type === 'show' ? 'TV' : form.library_type === 'both' ? 'movie and TV' : 'movie' }} library)</span>
       </label>
       <label class="check full">
         <input v-model="form.require_approval" type="checkbox" />
@@ -225,8 +225,8 @@ onMounted(load)
     </div>
     <button v-else type="button" class="btn add" @click="startAdd">+ Add a live file</button>
     <p class="muted small">
-      The overlay it creates works like any other: turn it on in a design, or in the editor's Extras tab. Overlay Refresh only
-      re-renders posters Simposter has sent since Overlay Refresh was added.
+      The overlay it creates works like any other: turn it on in a design, or in the editor's Extras tab. Overlay check only
+      re-renders posters Simposter has sent since Overlay check was added.
     </p>
   </div>
 </template>

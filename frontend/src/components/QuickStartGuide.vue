@@ -47,7 +47,7 @@ const SERVER_FEATURES = [
   },
   {
     name: 'Library tools',
-    desc: 'Batch Edit for a whole library, MediUX imports, Local Assets and Backup and restore.',
+    desc: 'Batch Edit, Media Mirror, Poster Import, Local Assets, and Backup and restore.',
     nav: 'Movies or TV Shows, Library tools',
   },
   {

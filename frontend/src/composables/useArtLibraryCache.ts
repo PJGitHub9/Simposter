@@ -16,6 +16,7 @@ export function useArtLibraryCache<T extends { key: string }>(namespace: string)
   let lastIsTV = false
   let lastLibraryId = ''
   let lastServerId = ''
+  let latest = 0
 
   const cacheKey = (isTV: boolean, libraryId: string, serverId?: string) =>
     `simposter-${namespace}-cache-${isTV ? 'tv' : 'movie'}-${libraryId || 'all'}${serverId ? `-${serverId}` : ''}-v${CACHE_VERSION}`
@@ -54,6 +55,7 @@ export function useArtLibraryCache<T extends { key: string }>(namespace: string)
       loading.value = true
       items.value = []
     }
+    const mine = ++latest  // a slower, older answer must not replace this one
     const apiBase = getApiBase()
     try {
       const endpoint = isTV ? 'tv-shows' : 'movies'
@@ -64,13 +66,14 @@ export function useArtLibraryCache<T extends { key: string }>(namespace: string)
       const res = await fetch(`${apiBase}/api/${endpoint}${params}`)
       if (res.ok) {
         const data = await res.json()
+        if (mine !== latest) return
         items.value = mapFn ? (data as any[]).map(mapFn) : (data as T[])
         saveToCache(isTV, libraryId, serverId)
       }
     } catch {
       /* keep whatever we had (cache or empty) on a failed revalidation */
     } finally {
-      loading.value = false
+      if (mine === latest) loading.value = false
     }
   }
 

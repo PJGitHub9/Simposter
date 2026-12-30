@@ -28,6 +28,12 @@
       <span v-for="(part, i) in summaryParts" :key="i" :class="{ 'summary-warn': part.warn }">{{ part.text }}</span>
     </p>
 
+    <p v-if="designSaved && !anyDirty" class="design-saved" role="status">
+      New titles use {{ designPresetName }}. The posters you already have stay until you send them again.
+      <router-link :to="updateLink">Preview and send them all</router-link>
+      <UiButton size="sm" variant="ghost" @click="designSaved = false">Not now</UiButton>
+    </p>
+
     <SettingsCard title="Libraries on your servers" description="The same library on each of your servers. Picking one adds it; Save keeps it." :unsaved="secDirty['lp-linked']">
       <div data-setting="Linked libraries" data-help="Link or unlink a Plex, Jellyfin, Emby or Silo library">
           <div class="linked-card">
@@ -101,7 +107,7 @@
         />
       </SettingsCard>
 
-      <SettingsCard title="Tag rules" description="Order: a choice on a title beats a tag rule, which beats the library default." :unsaved="secDirty['lp-rules']">
+      <SettingsCard title="Tag rules" description="Order: a followed MediUX set, then a choice on the title, then tag rules, then the library default. Don't touch or Server's poster on a title always wins." :unsaved="secDirty['lp-rules']">
         <div data-setting="Tag rules" :data-help="`A Plex label or a ${arrLabel} tag gives a title a different plan`">
           <PosterModeRules
             hide-order
@@ -156,7 +162,7 @@
         </div>
       </details>
 
-      <details class="fold" data-setting="Library advanced settings" data-help="If a poster changes on the server, labels to remove when sending to Plex, show a title on several servers as one card, the library map, Media Mirror, Overlay Refresh">
+      <details class="fold" data-setting="Library advanced settings" data-help="If a poster changes on the server, labels to remove when sending to Plex, show a title on several servers as one card, the library map, Media Mirror, Overlay check">
         <summary>
           <span class="fold-name">Advanced</span>
           <span class="fold-what">Server changes, labels, merging and the library map</span>
@@ -167,8 +173,8 @@
             <label class="auto-send-thumb on-change-field">
               <span class="label-text">If a poster changes on the server</span>
               <select :value="group.onServerChange || ''" @change="setGroupField('onServerChange', ($event.target as HTMLSelectElement).value || null)">
-                <option value="">Use the History setting</option>
-                <option value="list">Leave it, list it in History</option>
+                <option value="">Same as in Activity, Changed on server</option>
+                <option value="list">Leave it, list it in Activity</option>
                 <option value="notify">Leave it and tell me</option>
                 <option value="resend">Put Simposter's poster back</option>
                 <option value="off">Don't check</option>
@@ -209,7 +215,7 @@
               <router-link :to="pageLink('media-mirror')" class="group-status-link">Open</router-link>
             </div>
             <div class="group-status-row">
-              <span class="group-status-name">Overlay Refresh</span>
+              <span class="group-status-name">Overlay check</span>
               <span class="group-status-text">{{ refreshSummary }}</span>
               <router-link :to="pageLink('overlay-refresh')" class="group-status-link">Open</router-link>
             </div>
@@ -264,7 +270,6 @@
             <button @click="removeGroup" class="remove-btn">Remove group</button>
           </div>
           <p v-if="scanError" class="scan-error">{{ scanError }}</p>
-        <p v-if="scanError" class="scan-error">{{ scanError }}</p>
       </div>
     </SettingsCard>
   </div>
@@ -367,7 +372,7 @@ const props = defineProps<{
   // on specific fields (currently just "Merge items") -- the live `group`
   // prop above is always the current, possibly-unsaved, editable value.
   initialGroup?: LibraryGroup | null
-  // Media Mirror / Overlay Refresh status from /api/media-server/library-groups/status.
+  // Media Mirror / Overlay check status from /api/media-server/library-groups/status.
   status?: GroupStatus | null
   // Labels ticked for this group's Plex library, and the Kometa compatibility
   // setting (which always adds "Overlay").
@@ -379,7 +384,7 @@ const props = defineProps<{
   labelsLoading?: boolean
 }>()
 
-// Status line helpers (Media Mirror / Overlay Refresh).
+// Status line helpers (Media Mirror / Overlay check).
 const groupSaved = computed(() => !!props.initialGroup)
 
 // pr-116 edits: this group's own unsaved changes, section by section, so the
@@ -463,7 +468,8 @@ const summaryParts = computed<{ text: string; warn?: boolean }[]>(() => {
     parts.push({ text: 'A linked server is missing or disabled', warn: true })
   }
   const preset = props.allPresets.find(p => p.id === presetValue.value)
-  if (preset) parts.push({ text: `Design: ${preset.name}` })
+  const design = designPresetName.value || preset?.name
+  if (design) parts.push({ text: `Design: ${design}` })
   if (autoGenEnabled.value) {
     parts.push(preset
       ? { text: 'New titles: on' }
@@ -486,7 +492,7 @@ const summaryParts = computed<{ text: string; warn?: boolean }[]>(() => {
   }
   if (props.group.posterModeDefault) parts.push({ text: `Poster plan: ${MODE_LABELS[props.group.posterModeDefault]}` })
   const rules = (props.group.posterModeRules || []).length
-  if (rules) parts.push({ text: `${rules} poster mode rule${rules === 1 ? '' : 's'}` })
+  if (rules) parts.push({ text: `${rules} tag rule${rules === 1 ? '' : 's'}` })
   return parts
 })
 
@@ -815,6 +821,20 @@ const designPresetName = computed(() => {
   const id = `${po.templateId || 'uniformlogo'}:${po.presetId}`
   return props.allPresets.find(p => p.id === id)?.name || po.presetId
 })
+// A saved design change only reaches new titles: offer the ones already there.
+const savedDesign = (g?: LibraryGroup | null) => {
+  const po = g?.artPlan?.poster
+  return po?.source === 'design' && po.presetId ? `${po.templateId || 'uniformlogo'}:${po.presetId}` : ''
+}
+const designSaved = ref(false)
+watch(() => [props.initialGroup?.id, savedDesign(props.initialGroup)] as const, ([id, now], [oldId, before]) => {
+  designSaved.value = id === oldId && !!before && !!now && now !== before
+})
+const updateLink = computed(() => {
+  const m = plexMember.value || props.group.members[0]
+  return { path: isTv.value ? '/tv-shows' : '/movies',
+    query: { library: m?.libraryId || '', ...(m && m.serverId !== 'plex-1' ? { server: m.serverId } : {}), send: 'all' } }
+})
 function setGroupField(key: 'onServerChange', value: string | null) {
   setGroup({ [key]: value } as Partial<LibraryGroup>)
 }
@@ -895,6 +915,7 @@ async function removeGroup() {
 </script>
 
 <style scoped>
+.design-saved { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); margin: 0 0 var(--space-4); padding: var(--space-3) var(--space-4); border: 1px solid color-mix(in srgb, var(--info) 45%, transparent); border-radius: var(--radius-md); font-size: var(--fs-small); color: var(--text-primary); }
 .group-summary-text { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 var(--space-3); font-size: var(--fs-small); color: var(--text-secondary); }
 .arr-link-name { font-size: var(--fs-small); }
 .adv-fold { margin-top: 12px; }

@@ -13,7 +13,7 @@ watch(showAdvanced, v => {
 })
 
 /** A card counts its hidden advanced rows, so none is hidden silently. */
-export interface CardCounter { set: (id: string, hidden: boolean) => void }
+export interface CardCounter { set: (id: string, hidden: boolean) => void; drop: (id: string) => void }
 export const CARD_KEY: InjectionKey<CardCounter> = Symbol('settings-card')
 
 /** Sent (and bubbling) from a search result, so anything folded or hidden around it opens. */

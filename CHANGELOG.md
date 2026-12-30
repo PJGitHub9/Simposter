@@ -1,5 +1,43 @@
 # Changelog
 
+## v2.3.0-beta.4 (2026-12-30)
+
+Fixes and simplifications from a full design and workflow review.
+
+### Changed
+- **One poster designer look for movies and shows** (`DesignerBar.vue`): it opens in the page like the rest of the app, with Send at the top right and Save to disk, Send logo only and Try again later under More. Seasons are a row above a much larger preview: press a name to edit it, tick the ones to send. The poster plan is one line with Change.
+- **Designer on phones**: Send stays at the bottom of the screen and only the preview stays at the top.
+- **"Failed sends" is now "Waiting for art"**, since most of those posters were sent. It shows pictures, fits on a phone and has Retry all.
+- **"Overlay Refresh" is now "Overlay check"** everywhere. Schedules are the same.
+- **System, Tasks** folds away overlay checks that are off and have nothing to check.
+- **Settings**: a card with only advanced options is one line, and switches stay beside their label on phones.
+- **Batch Edit** starts with the library's design, says what is missing while its button is grey, and folds away the Plex labels. Batch Edit, Backup and Local Assets line up with the other pages, and Library tools is marked while one of them is open.
+- **Setup** uses the same plan names as the rest of the app, and puts "Shows" on one server and "TV Shows" on another in one library. The page tour no longer opens by itself after it (it's on Help).
+- Home shows either Finish setup or the first steps, not both.
+
+### Added
+- **Previous and Next on a title's page** (also the left and right arrow keys), in the order of the list you came from.
+- **Jump to a letter** and **poster size** (Small, Medium, Large, under More) on Movies and TV Shows. `/` goes to search and `S` starts Select.
+- **After changing a library's design**: a link that previews sending it to the titles you already have. Nothing goes out until you press Send.
+- **A title's page has its own address**, so a reload or a bookmark opens it again.
+- **The title page warns when a poster you sent by hand can be replaced**, with Keep mine.
+- **Help: What decides a poster**, the full order in two short tables, plus the keyboard shortcuts.
+- Movies without TMDb art (or a key) are drawn on the server's poster in the designer, as shows already were.
+- Preview and send reminds you to make a backup first, and names servers whose first scan isn't done.
+
+### Fixed
+- **A design whose fallback is "Leave the current poster" was never tried again**, though Settings said so (`tests/test_beta4_promises.py`).
+- **A waiting title was redone with the design you had since replaced.** It now follows the library's current one, and "Season posters: Keep the server's".
+- **The poster setup guide**: unticking automatic posters now stops webhooks too, and MediUX with "keep the server's poster" no longer fills gaps with your design.
+- The title page says when a followed boxset sends the poster.
+- Backdrops and Logos could show another library's titles after a quick switch.
+- The library card showed the old design after Save.
+- System listed raw log lines as warnings. They are one line now, and don't count.
+- Home's storage number leaves nothing out.
+- Logs keep an error's lines together, in order.
+- Activity's History no longer cuts off the When column. Light theme: button text is readable.
+- Many sentences that named old pages, or promised something else than what happens.
+
 ## v2.3.0-beta.3 (2026-12-30)
 
 ### Changed

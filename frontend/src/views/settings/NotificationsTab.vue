@@ -375,7 +375,7 @@ const testWebhook = async () => {
         <SettingsRow label="Discord: MediUX following" help="When followed MediUX sets get the creator's new art, and what MediUX titles got (from MediUX or your design)">
           <template #default="{ id }"><input :id="id" v-model="localDiscordNotifyMediuxFollow" type="checkbox" role="switch" /></template>
         </SettingsRow>
-        <SettingsRow label="Discord: Overlay Refresh" help="When an overlay refresh updates posters (scheduled runs only when something changed)">
+        <SettingsRow label="Discord: Overlay check" help="When an overlay refresh updates posters (scheduled runs only when something changed)">
           <template #default="{ id }"><input :id="id" v-model="localDiscordNotifyOverlayRefresh" type="checkbox" role="switch" /></template>
         </SettingsRow>
         <SettingsRow label="Discord: App updates" help="When a new Simposter version is available on your branch, with what it includes">
@@ -436,7 +436,7 @@ const testWebhook = async () => {
         <SettingsRow label="Apprise: MediUX following" help="When followed MediUX sets get the creator's new art, and what MediUX titles got (from MediUX or your design)">
           <template #default="{ id }"><input :id="id" v-model="localAppriseNotifyMediuxFollow" type="checkbox" role="switch" /></template>
         </SettingsRow>
-        <SettingsRow label="Apprise: Overlay Refresh" help="When an overlay refresh updates posters (scheduled runs only when something changed)">
+        <SettingsRow label="Apprise: Overlay check" help="When an overlay refresh updates posters (scheduled runs only when something changed)">
           <template #default="{ id }"><input :id="id" v-model="localAppriseNotifyOverlayRefresh" type="checkbox" role="switch" /></template>
         </SettingsRow>
         <SettingsRow label="Apprise: App updates" help="When a new Simposter version is available on your branch, with what it includes">

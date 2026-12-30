@@ -3590,7 +3590,7 @@ onMounted(() => {
         </button>
       </div>
       <p v-if="!showScheduler" class="section-note">
-        How often ratings and lists are fetched again, and each library's Overlay Refresh schedule. All scheduled work is under <router-link to="/system/tasks">System, Tasks</router-link>.
+        How often ratings and lists are fetched again, and each library's Overlay check schedule. All scheduled work is under <router-link to="/system/tasks">System, Tasks</router-link>.
       </p>
       <OverlayScheduler v-else />
     </div>
@@ -4408,7 +4408,7 @@ onMounted(() => {
                         <span>Countdown to</span>
                         <DateRangeInput :model-value="element.countdown_to || ''" :range="false" :allow-yearly="true" :yearly-default="true"
                           @update:model-value="(v: unknown) => { element.countdown_to = (typeof v === 'string' && v) ? v : null }" />
-                        <small class="text-var-hint">{countdown} shows the days left until this date. Posters only update when they're made again, so set a daily Overlay Refresh for libraries that use it.</small>
+                        <small class="text-var-hint">{countdown} shows the days left until this date. Posters only update when they're made again, so set a daily Overlay check for libraries that use it.</small>
                       </div>
                       </div></div>
                       <div class="look-sec"><div class="look-sec-title">Font</div><div class="look-sec-grid">

@@ -181,7 +181,7 @@ const moveApiDown = (api: string) => {
         <SettingsRow label="Simposter v2 tour" group help="What's new in v2: starter designs, Radarr and Sonarr webhooks and tags, and each library's artwork plan.">
           <UiButton @click="openV2Tour">Run the v2 tour</UiButton>
         </SettingsRow>
-        <div data-setting="Settings on other pages" data-help="Media Mirror, Overlay Refresh, rating refresh, Live Kometa files, Poster API, poster drift"><OtherPagesSettings /></div>
+        <div data-setting="Settings on other pages" data-help="Media Mirror, Overlay check, rating refresh, Live Kometa files, Poster API, poster drift"><OtherPagesSettings /></div>
       </SettingsCard>
     </template>
   </div>

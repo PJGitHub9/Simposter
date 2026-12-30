@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { posterThumbUrl } from '@/services/posterThumb'
 import { templateLabel } from '@/services/templateNames'
 import { ref, onMounted, computed, onUnmounted, watch, type Ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -86,7 +87,7 @@ const resolvePresetName = (templateId: string | null, presetId: string | null): 
 type Tab = 'history' | 'retry-queue' | 'drift' | 'runs'
 const TABS: Array<{ key: Tab; label: string }> = [
   { key: 'history', label: 'History' },
-  { key: 'retry-queue', label: 'Failed sends' },
+  { key: 'retry-queue', label: 'Waiting for art' },
   { key: 'drift', label: 'Changed on server' },
   { key: 'runs', label: 'Runs' },
 ]
@@ -377,6 +378,8 @@ const {
   getRetryReasonHelp,
   fetchRetryQueue,
   retryNow,
+  retryAll,
+  retryAllText,
   dismissItem,
   getRetryReasonLabel,
   getRetryReasonClass,
@@ -807,9 +810,9 @@ const tabCount = (tab: Tab) => tab === 'retry-queue' ? retryCount.value : tab ==
         </label>
 
         <label>
-          <span>Style</span>
+          <span>Kind</span>
           <select v-model="selectedTemplate" @change="fetchHistory">
-            <option value="all">All styles</option>
+            <option value="all">All kinds</option>
             <option v-for="tmpl in templates" :key="tmpl" :value="tmpl">
               {{ templateLabel(tmpl) }}
             </option>
@@ -961,49 +964,46 @@ const tabCount = (tab: Tab) => tab === 'retry-queue' ? retryCount.value : tab ==
 
     </template><!-- end history tab -->
 
-    <!-- Failed sends tab -->
+    <!-- Waiting for art tab -->
     <template v-if="activeTab === 'retry-queue'">
       <div class="retry-queue-header">
         <div class="retry-queue-info">
           <span v-if="retryCount > 0" class="retry-pending-count">
-            {{ retryCount }} item{{ retryCount !== 1 ? 's' : '' }} waiting for a retry
+            {{ retryCount }} title{{ retryCount !== 1 ? 's' : '' }} waiting for art
           </span>
-          <span v-else class="retry-pending-count retry-none">Nothing waiting for a retry</span>
+          <span v-else class="retry-pending-count retry-none">Nothing waiting</span>
           <span class="retry-info-hint">
-            <template v-if="retryNextRun">Next automatic check: {{ formatDate(retryNextRun) }}. Each item is redone with its own design when the missing artwork appears.</template>
-            <template v-else>Automatic retrying is off (Settings → Automation). Use Retry now to try an item.</template>
+            <template v-if="retryNextRun">Next automatic check: {{ formatDate(retryNextRun) }}. A title is redone when the missing artwork appears.</template>
+            <template v-else>Automatic retrying is off (System, Tasks). Use Retry now to try an item.</template>
           </span>
         </div>
+        <button v-if="retryItems.length > 1" class="btn-refresh retry-all" :disabled="!!retryActionInProgress" @click="retryAll">
+          {{ retryAllText || 'Retry all' }}
+        </button>
         <button @click="fetchRetryQueue" class="btn-refresh" :disabled="retryLoading">
           {{ retryLoading ? 'Loading...' : 'Refresh' }}
         </button>
       </div>
 
       <div v-if="retryLoading && retryItems.length === 0" class="loading">
-        Loading failed sends…
+        Loading…
       </div>
 
       <div v-else-if="retryItems.length === 0" class="empty-state">
-        <p>No failed sends waiting.</p>
-        <p class="hint">When auto-generate or webhooks create a poster using a fallback (no logo or no textless poster found), the item is queued here for automatic retry.</p>
+        <p>Nothing is waiting for art.</p>
+        <p class="hint">A title is listed here when its design couldn't be made yet, for example because no logo exists.</p>
       </div>
 
       <div v-else class="history-table-container">
-        <div class="results-count">
-          {{ retryItems.length }} item{{ retryItems.length !== 1 ? 's' : '' }} waiting
-        </div>
-        <table class="history-table retry-table">
+        <table class="history-table history-main-table retry-table">
           <thead>
             <tr>
               <th class="preview-th">Preview</th>
               <th>Title</th>
-              <th>Type</th>
               <th>Library</th>
-              <th>Reason</th>
-              <th>Attempts</th>
+              <th>Waiting for</th>
               <th>Last tried</th>
-              <th>Template / design</th>
-              <th>Status</th>
+              <th>Design</th>
               <th>Actions</th>
             </tr>
           </thead>
@@ -1011,11 +1011,14 @@ const tabCount = (tab: Tab) => tab === 'retry-queue' ? retryCount.value : tab ==
             <tr v-for="(item, i) in retryItems" :key="item.id" :style="{ '--row-i': Math.min(i, 14) }">
               <td class="preview-cell">
                 <button
-                  class="btn-preview"
+                  class="thumb-btn"
+                  :aria-label="`Preview ${item.title || 'poster'}`"
                   @click="toggleRetryPreview(item, $event)"
                   @mouseenter="!isMobile && showRetryPreview(item, $event)"
                   @mouseleave="!isMobile && hidePreview()"
-                >View</button>
+                >
+                  <img :src="posterThumbUrl(`/api/${item.media_type === 'tv' ? 'tv-show' : 'movie'}/${item.rating_key}/poster?w=200`)!" alt="" loading="lazy" decoding="async" />
+                </button>
               </td>
               <td class="title-cell">
                 <button
@@ -1024,7 +1027,6 @@ const tabCount = (tab: Tab) => tab === 'retry-queue' ? retryCount.value : tab ==
                   @click="openItem(item.rating_key, item.library_id, item.media_type)"
                 >{{ item.title || item.rating_key }}</button>
               </td>
-              <td class="year-cell">{{ item.media_type === 'tv' ? 'TV' : 'Movie' }}</td>
               <td class="library-cell">{{ getLibraryName(item.library_id) }}</td>
               <td>
                 <span :class="['reason-badge', getRetryReasonClass(item.reason)]">
@@ -1036,16 +1038,11 @@ const tabCount = (tab: Tab) => tab === 'retry-queue' ? retryCount.value : tab ==
                   {{ item.sent_creator || item.sent_source || 'none' }}
                 </div>
               </td>
-              <td class="year-cell">{{ item.retry_count }}</td>
               <td class="date-cell">
-                {{ item.last_attempted_at ? formatDate(item.last_attempted_at) : 'Not yet' }}
+                {{ item.last_attempted_at ? shortDate(item.last_attempted_at) : 'Not yet' }}
+                <span v-if="item.retry_count" class="cell-sub">{{ item.retry_count }} {{ item.retry_count === 1 ? 'try' : 'tries' }}</span>
               </td>
-              <td class="year-cell">{{ templateLabel(item.template_id) }} / {{ resolvePresetName(item.template_id, item.preset_id) }}</td>
-              <td>
-                <span :class="['action-badge', item.status === 'pending' ? 'action-plex' : 'action-local']">
-                  {{ item.status }}
-                </span>
-              </td>
+              <td class="preset-cell">{{ resolvePresetName(item.template_id, item.preset_id) }}</td>
               <td class="actions-cell">
                 <button
                   class="btn-retry-now"
@@ -1809,7 +1806,9 @@ const tabCount = (tab: Tab) => tab === 'retry-queue' ? retryCount.value : tab ==
 .drift-expand { background: none; border: none; color: var(--text-secondary, #9aa4b2); font-size: var(--fs-lead); cursor: pointer; padding: 4px 8px; }
 .drift-row-copies { padding: 0 10px 10px; }
 
+.retry-queue-header .retry-all { margin-left: auto; }
 .retry-queue-header {
+  gap: 8px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2164,6 +2163,9 @@ const tabCount = (tab: Tab) => tab === 'retry-queue' ? retryCount.value : tab ==
   .history-main-table .library-cell { order: 6; color: var(--text-secondary); }
   .history-main-table .preset-cell { order: 7; color: var(--text-secondary); }
   .history-main-table .fallback-cell { order: 8; }
+  .retry-table td:not([class]) { order: 4; flex-basis: 100%; }
+  .retry-table .actions-cell { order: 9; display: flex; gap: 8px; margin-left: auto; }
+  .retry-table .actions-cell button + button { margin-top: 0; }
 
   .history-main-table .year-cell,
   .history-main-table .template-cell,
@@ -2217,13 +2219,14 @@ const tabCount = (tab: Tab) => tab === 'retry-queue' ? retryCount.value : tab ==
 .cards-open { padding: 6px 12px; border: 1px solid var(--accent); border-radius: 6px; background: transparent; color: var(--accent); cursor: pointer; white-space: nowrap; }
 .cards-open:hover { background: rgba(61, 214, 183, 0.1); }
 .no-thumb { display: block; width: 32px; height: 48px; border: 1px dashed var(--border); border-radius: 4px; }
-.cell-sub { display: block; margin-top: 3px; font-size: var(--fs-meta); color: var(--text-secondary); max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cell-sub { display: block; margin-top: 3px; font-size: var(--fs-meta); color: var(--text-secondary); max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .history-main-table .action-cell .cell-sub.error-message-text { color: #f87171; }
-.history-main-table .fallback-text { color: #fbbf24; }
+.history-main-table .fallback-text { color: var(--warning); }
 .history-main-table .date-cell { white-space: nowrap; }
-.history-main-table .action-badge { white-space: normal; display: inline-block; max-width: 300px; line-height: 1.35; }
+.history-main-table .action-badge { white-space: normal; display: inline-block; max-width: 240px; line-height: 1.35; }
 .history-main-table .library-cell, .history-main-table .source-cell { white-space: nowrap; }
-.history-main-table .preset-cell { white-space: nowrap; }
+.history-main-table .preset-cell { max-width: 200px; overflow-wrap: anywhere; }
+.history-table.history-main-table { min-width: 0; }
 .history-table-container { overflow-x: auto; }
 /* Filters: one row, labels kept for screen readers. */
 @media (min-width: 769px) {
@@ -2244,6 +2247,7 @@ const tabCount = (tab: Tab) => tab === 'retry-queue' ? retryCount.value : tab ==
   .tab-bar { display: flex; flex-wrap: wrap; }
   .tab-bar > * { flex: 1 1 auto; }
   .retry-queue-header { flex-wrap: wrap; }
+  .retry-queue-header .retry-queue-info { flex-basis: 100%; }
 }
 </style>
 
@@ -2287,5 +2291,12 @@ const tabCount = (tab: Tab) => tab === 'retry-queue' ? retryCount.value : tab ==
   .history-main-table.history-table tbody .library-cell { grid-row: 3; grid-column: 3; }
   .history-main-table.history-table tbody .preset-cell { grid-row: 3; grid-column: 4; overflow: hidden; text-overflow: ellipsis; }
   .history-main-table.history-table tbody .preset-cell .cell-sub { display: none; }
+  .retry-table.history-main-table.history-table tbody tr { grid-template-columns: 40px auto 1fr; }
+  .retry-table.history-main-table.history-table tbody .preview-cell { grid-row: 1 / span 5; }
+  .retry-table.history-main-table.history-table tbody td:not([class]), .retry-table.history-main-table.history-table tbody .actions-cell { grid-column: 2 / -1; }
+  .retry-table.history-main-table.history-table tbody .library-cell { grid-column: 2; }
+  .retry-table.history-main-table.history-table tbody .preset-cell { grid-column: 3; }
+  .retry-table.history-main-table.history-table tbody .actions-cell { display: flex; gap: 8px; grid-row: 5; margin: 4px 0 0; }
+  .retry-queue-header .btn-refresh { flex: 1; width: auto; margin: 0; }
 }
 </style>

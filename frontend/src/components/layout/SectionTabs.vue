@@ -38,7 +38,7 @@ watch(() => [props.tabs, props.subTabs, props.libraries].map(l => l?.find(t => t
       </nav>
       <div class="bar-actions">
         <router-link v-if="action" :to="action.to" :class="['bar-btn', { active: action.active }]" :aria-current="action.active ? 'page' : undefined">{{ action.label }}</router-link>
-        <MoreMenu v-if="tools?.length" label="Library tools">
+        <MoreMenu v-if="tools?.length" label="Library tools" :active="tools.some(t => t.active)">
           <router-link v-if="action" :to="action.to" class="more-item phone-only" :class="{ on: action.active }" role="menuitem">{{ action.label }}</router-link>
           <router-link v-for="t in tools" :key="t.key" :to="t.to" class="more-item" :class="{ on: t.active }" role="menuitem">
             {{ t.label }}<small v-if="t.hint">{{ t.hint }}</small>

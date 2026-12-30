@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Shown after an overlay is saved when posters sent with it are tracked by
-// Overlay Refresh (backend/api/overlay_refresh.py /by-overlay, /run-overlay).
+// Overlay check (backend/api/overlay_refresh.py /by-overlay, /run-overlay).
 // Refreshing is a normal check-and-refresh: only posters whose overlay now
 // comes out differently are re-rendered and re-sent.
 import { computed, ref } from 'vue'
@@ -121,7 +121,7 @@ async function refreshNow() {
             Refresh started for {{ result.started.join(', ') }}. Follow it under System, Tasks.
           </p>
           <p v-if="result.busy.length" class="warn">
-            Already running, skipped: {{ result.busy.join(', ') }}. Run it again from Overlay Refresh once it finishes.
+            Already running, skipped: {{ result.busy.join(', ') }}. Run it again from Overlay check once it finishes.
           </p>
           <div class="orp-foot"><button class="btn primary" @click="emit('close')">Done</button></div>
         </div>

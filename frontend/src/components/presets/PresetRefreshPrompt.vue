@@ -75,7 +75,7 @@ async function refreshNow() {
             Refresh started for {{ result.started.join(', ') }}. Follow it under System, Tasks.
           </p>
           <p v-if="result.busy.length" class="warn">
-            Already running, skipped: {{ result.busy.join(', ') }}. Run it again from Overlay Refresh once it finishes.
+            Already running, skipped: {{ result.busy.join(', ') }}. Run it again from Overlay check once it finishes.
           </p>
           <div class="prp-foot"><button class="btn primary" @click="emit('close')">Done</button></div>
         </div>

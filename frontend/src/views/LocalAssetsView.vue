@@ -664,7 +664,7 @@ onMounted(() => {
 
 <style scoped>
 .local-assets-view {
-  padding: 1.5rem;
+  padding: 0;
   max-width: 100%;
 }
 
@@ -866,9 +866,9 @@ onMounted(() => {
   align-items: center;
   gap: 0.5rem;
   padding: 0.75rem 1.25rem;
-  background: var(--accent, #3dd6b7);
-  color: var(--accent-contrast);
-  border: none;
+  background: var(--surface-soft);
+  color: var(--text-primary);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 16%, transparent);
   border-radius: 4px;
   font-size: var(--fs-body);
   font-weight: 600;
@@ -1335,6 +1335,5 @@ onMounted(() => {
 :root[data-theme='light'] .modal-overlay { background: var(--surface-soft); }
 :root[data-theme='light'] .modal-close { color: var(--text-primary); }
 :root[data-theme='light'] .btn-delete-modal { color: color-mix(in srgb, #ff6b6b 55%, black); }
-:root[data-theme='light'] .btn-refresh { color: var(--accent-contrast); }
 :root[data-theme='light'] .btn-modal-action { color: var(--accent-contrast); }
 </style>

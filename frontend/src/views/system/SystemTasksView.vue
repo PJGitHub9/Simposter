@@ -31,6 +31,11 @@ const libraries = computed(() => {
 })
 // A library shows its own rows and the ones that cover every library.
 const rows = computed(() => tasks.value.filter(t => !filter.value || !t.library || t.library.id === filter.value))
+// Overlay checks that are off and have nothing to check are folded away.
+const showIdle = ref(false)
+const isIdle = (t: Task) => t.kind === 'overlay' && !t.enabled && !t.running && !t.last_run && !t.can_run
+const idle = computed(() => rows.value.filter(isIdle))
+const shownRows = computed(() => showIdle.value ? rows.value : rows.value.filter(t => !isIdle(t)))
 const running = computed(() => tasks.value.filter(t => t.running))
 
 async function load() {
@@ -104,7 +109,7 @@ onBeforeUnmount(() => { gone = true; if (timer) clearTimeout(timer) })
           <tr><th>Task</th><th>Library</th><th>Runs</th><th>Last run</th><th>Result</th><th>Next</th><th><span class="sr">Actions</span></th></tr>
         </thead>
         <tbody>
-          <template v-for="t in rows" :key="t.id">
+          <template v-for="t in shownRows" :key="t.id">
             <tr :class="{ open: open === t.id }">
               <td class="name">
                 <strong>{{ t.task }}</strong>
@@ -142,11 +147,16 @@ onBeforeUnmount(() => { gone = true; if (timer) clearTimeout(timer) })
       </table>
       <EmptyState v-else-if="loaded" title="No tasks" message="Tasks show here once a media server is set up." />
       <p v-else class="hint">Loading…</p>
+      <p v-if="idle.length" class="idle">
+        Overlay check is off for {{ idle.length }} {{ idle.length === 1 ? 'library' : 'libraries' }} with nothing to check yet.
+        <UiButton size="sm" variant="ghost" :aria-expanded="showIdle" @click="showIdle = !showIdle">{{ showIdle ? 'Hide' : 'Show' }}</UiButton>
+      </p>
     </SectionCard>
   </div>
 </template>
 
 <style scoped>
+.idle { margin: var(--space-3) 0 0; font-size: var(--fs-small); color: var(--text-secondary); }
 .page { display: flex; flex-direction: column; gap: var(--space-4); }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); margin-bottom: var(--space-3); }
 .filter { display: flex; align-items: center; gap: var(--space-2); font-size: var(--fs-small); color: var(--text-secondary); }

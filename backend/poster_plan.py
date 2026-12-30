@@ -39,7 +39,7 @@ LABELS = {
         "put_back": "Put ours back",
         "redraw": "Redraw the overlays on the new poster",
         "notify": "Tell me",
-        "list": "List it in History",
+        "list": "List it in Activity",
         "ignore": "Do nothing",
     },
 }
@@ -445,6 +445,13 @@ def _now(plan: Dict[str, Any], rating_key: str, group_id: str, media_type: str,
                 r = conn.execute("SELECT * FROM poster_retry_queue WHERE rating_key=? AND status='pending'",
                                  (rating_key,)).fetchone()
             if not r:
+                # Only a boxset's new title, and only until its poster has gone out.
+                if ikey and str(ikey).startswith("tmdb:"):
+                    from . import mediux_boxset
+                    box = mediux_boxset.claims(group_id, media_type, str(ikey).split(":", 1)[1])
+                    if box:
+                        name = box if box.startswith("a ") else f"The {box} boxset"
+                        return {"kind": "boxset", "text": f"{name[0].upper()}{name[1:]} you follow sends this title's poster."}
                 return None
             r = dict(r)
             from . import overlay_only
@@ -453,7 +460,7 @@ def _now(plan: Dict[str, Any], rating_key: str, group_id: str, media_type: str,
             parts = []
             why = _RETRY_WHY.get(r.get("reason") or "")
             if why:
-                parts.append(f"{name} can't be made yet ({why}), so its fallback was sent.")
+                parts.append(f"{name} can't be made yet ({why}), so its fallback is used.")
             sent = r.get("sent_creator")
             if sent:
                 parts.append(f"The poster used is {sent}'s from MediUX.")
@@ -470,7 +477,7 @@ def _now(plan: Dict[str, Any], rating_key: str, group_id: str, media_type: str,
                                  "AND item_key=? AND season_index=-1", (group_id, media_type, ikey)).fetchone()
             src = r[0] if r else None
             if src == "template":
-                preset = (plan.get("design_preset") or {}).get("preset_name") or "the library's auto-generate design"
+                preset = (plan.get("design_preset") or {}).get("preset_name") or "the library's design"
                 return {"kind": "mediux_fallback",
                         "text": f"None of your ranked MediUX creators has this yet, so {preset} was sent. "
                                 f"It switches to a ranked creator's poster when one posts."}

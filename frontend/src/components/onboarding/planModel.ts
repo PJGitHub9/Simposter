@@ -9,10 +9,10 @@ import type { SetupState } from './setupState'
 export type PlanChoice = 'keep_current' | 'mediux_overlay' | 'design' | 'server_overlay' | 'mediux'
 
 export const PLAN_OPTIONS: { value: PlanChoice; title: string; desc: string }[] = [
-  { value: 'mediux_overlay', title: 'MediUX first, with overlays', desc: 'Community poster sets where they exist. Your Simposter design fills the gaps. Overlays on both.' },
-  { value: 'design', title: 'Simposter design, with overlays', desc: 'Every poster made from TMDb art with your chosen design, plus any overlays you pick.' },
-  { value: 'server_overlay', title: 'Keep my posters, add overlays', desc: "Your server's current posters stay. Only overlays are added." },
-  { value: 'mediux', title: 'MediUX first, no overlays', desc: 'Community poster sets, untouched. Your Simposter design fills the gaps.' },
+  { value: 'mediux_overlay', title: 'MediUX + overlays', desc: 'Community poster sets where they exist. Your Simposter design fills the gaps. Overlays on both.' },
+  { value: 'design', title: 'Simposter design', desc: 'Every poster made from TMDb art with your chosen design, plus any overlays you pick.' },
+  { value: 'server_overlay', title: "Server's poster + overlays", desc: "Your server's current posters stay. Only overlays are added." },
+  { value: 'mediux', title: 'MediUX, no overlays', desc: 'Community poster sets, untouched. Your Simposter design fills the gaps.' },
 ]
 
 /** MediUX and keep-my-posters plans also apply to titles already in the library. */

@@ -10,6 +10,43 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.3.0-beta.4',
+    date: '2026-12-30',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'The poster designer looks the same for movies and shows, with a much larger preview, seasons in a row above it and Send in one place. On phones, Send stays at the bottom.',
+          '"Failed sends" in Activity is now "Waiting for art", with pictures and Retry all.',
+          '"Overlay Refresh" is now called "Overlay check". Your schedules are the same.',
+          'Shorter Settings and Tasks pages: empty cards and unused rows are folded away.',
+          'Batch Edit starts with the library\'s design and says what is still missing.',
+          'Setup uses the same names as the rest of the app.',
+        ],
+      },
+      {
+        title: 'New',
+        items: [
+          'Previous and Next on a title\'s page, also with the arrow keys.',
+          'Movies and TV Shows: jump to a letter, and pick a poster size under More.',
+          'After you change a library\'s design, one link previews sending it to the titles you already have.',
+          'A title\'s page warns when a poster you sent by hand can be replaced, with Keep mine.',
+          'Help explains what decides a poster, and lists the keyboard shortcuts.',
+        ],
+      },
+      {
+        title: 'Fixed',
+        items: [
+          'Titles whose design says "Leave the current poster" are now tried again when Retry is on.',
+          'Waiting titles use the library\'s current design, not the one you replaced.',
+          'Poster setup guide: with automatic posters off, webhooks no longer make posters.',
+          'Backdrops and Logos no longer show another library after a quick switch.',
+          'System no longer lists raw log lines as warnings.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.3.0-beta.3',
     date: '2026-12-30',
     sections: [

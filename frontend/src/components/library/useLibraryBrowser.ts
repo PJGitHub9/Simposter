@@ -3,7 +3,7 @@
 // used by both views, ticked titles, and the actions on them. Bulk actions that
 // can send always go through the preview (SendPreviewDialog.vue).
 import { computed, onMounted, ref, watch, type Ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { getApiBase } from '@/services/apiBase'
 import { useDriftKeys } from '@/composables/useDriftKeys'
 import { MODE_LABELS, type PosterMode, setPosterModes } from '@/services/posterModes'
@@ -201,6 +201,7 @@ export function useLibraryBrowser(opts: {
   // Links from Home: ?view=list shows the List for this visit (the saved view
   // stays as it is), ?overlays=missing sets the "Should have overlays" filter.
   const route = useRoute()
+  const router = useRouter()
   const routeOverlays = () => (route.query.overlays === 'missing' ? 'missing' : '')
   const routeView = computed<LibraryView | null>(() => (route.query.view === 'list' ? 'list' : null))
   const overlayFilter = ref(routeOverlays()) // '' | 'none' | 'missing' | 'p:<preset name>'
@@ -324,6 +325,15 @@ export function useLibraryBrowser(opts: {
     if (!items.length) return
     preview.value = { action, items: [...items], mode, base: requestBase() }
   }
+
+  // ?send=all (after a library's design changed): every title ticked, preview open.
+  watch(() => route.query.send === 'all' && loaded.value && !!groupId.value && opts.all.value.length > 0, on => {
+    if (!on) return
+    const { send: _send, ...query } = route.query
+    void router.replace({ query })
+    setPicked(opts.all.value.map(i => i.key), true)
+    ask('send', opts.all.value)
+  }, { immediate: true })
 
   async function afterSend(items: BrowserItem[]) {
     await Promise.all([loadRows(), loadActivity()])

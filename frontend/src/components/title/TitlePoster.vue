@@ -135,7 +135,7 @@ const hints = computed(() => {
 })
 const designText = computed(() => {
   const d = props.p.plan?.design_preset?.preset_name
-  return d ? `${d} (pick another in the designer)` : 'The one picked in the designer'
+  return d ? `${d} (the designer can send another one once)` : 'None. Pick one in Settings, Libraries.'
 })
 
 // ── On your servers ─────────────────────────────────────────────────────
@@ -156,7 +156,7 @@ function when(at?: string | null): string {
 }
 function state(f: CopyFacts): { text: string; tone: 'success' | 'warning' | 'danger' | 'neutral'; tip: string } {
   if (f.failed) return { text: 'Failed', tone: 'danger', tip: f.failed.error || 'The last send failed.' }
-  if (f.changed_at) return { text: 'Changed on the server', tone: 'warning', tip: `Noticed ${when(f.changed_at)}. See Activity, Drift.` }
+  if (f.changed_at) return { text: 'Changed on the server', tone: 'warning', tip: `Noticed ${when(f.changed_at)}. See Activity, Changed on server.` }
   if (!f.sent) return { text: 'Not sent', tone: 'neutral', tip: 'No send from Simposter is recorded.' }
   if (f.tracked) return { text: 'Matches', tone: 'success', tip: 'No change seen since it was sent.' }
   return { text: 'Sent', tone: 'neutral', tip: 'Simposter keeps nothing to compare it with.' }
@@ -170,6 +170,11 @@ function state(f: CopyFacts): { text: string; tone: 'success' | 'warning' | 'dan
       <span class="tpo-banner-text">{{ p.missingOverlays.text }}</span>
       <UiButton variant="primary" size="sm" :disabled="p.saving" @click="p.checkAction('fix-overlays')">Fix: add overlays</UiButton>
       <UiButton size="sm" :disabled="p.saving" title="Stop flagging it until its plan changes" @click="p.checkAction('overlays-fine')">This is fine</UiButton>
+    </div>
+    <div v-if="p.applicable && p.row?.conflict" class="tpo-banner">
+      <StatusBadge tone="warning">{{ p.row.conflict.label }}</StatusBadge>
+      <span class="tpo-banner-text">{{ p.row.conflict.why }}</span>
+      <UiButton size="sm" :disabled="p.saving" title="Keep the poster you sent by hand. Sends nothing" @click="p.keepMine()">Keep mine</UiButton>
     </div>
     <div v-if="p.pausedText" class="tpo-banner">
       <span class="tpo-banner-text">{{ p.pausedText }}</span>
@@ -239,7 +244,7 @@ function state(f: CopyFacts): { text: string; tone: 'success' | 'warning' | 'dan
                 </li>
               </ul>
             </details>
-            <p class="tpo-note tpo-order">Order: set on this title, then tag rules, then the library default.</p>
+            <p class="tpo-note tpo-order">Order: a followed MediUX set, then a choice on the title, then tag rules, then the library default. Don't touch or Server's poster on a title always wins.</p>
           </template>
         </SectionCard>
 
@@ -263,7 +268,7 @@ function state(f: CopyFacts): { text: string; tone: 'success' | 'warning' | 'dan
                 <td data-label="When" class="tpo-when">{{ when(f.sent?.at) || '-' }}</td>
                 <td data-label="Now">
                   <StatusBadge :tone="state(f).tone" :title="state(f).tip">{{ state(f).text }}</StatusBadge>
-                  <StatusBadge v-if="f.retry" tone="info" title="Waiting in Activity, Retry queue">In retry queue</StatusBadge>
+                  <StatusBadge v-if="f.retry" tone="info" title="Waiting in Activity, Waiting for art">Waiting for art</StatusBadge>
                 </td>
               </tr>
             </tbody>

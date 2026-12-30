@@ -144,8 +144,8 @@ const lines = computed<string[]>(() => {
               finish-label="Use these choices" @close="emit('close')" @back="back" @next="next" @finish="emit('apply', plan)">
     <template v-if="step === 'intro'">
       <h3>What should {{ libraryName || 'this library' }} get on its own?</h3>
-      <p>A few questions about this library's artwork: the poster, {{ isTv ? 'season posters, title cards, ' : '' }}{{ hasThumb ? 'the backdrop and thumb art' : 'and the backdrop' }}. Each answer fills in the Artwork box, so you can check it before you save.</p>
-      <p class="g-note">Nothing changes until you press Save Changes. A label or tag rule, or a plan set by hand in a title's window, still wins over this.</p>
+      <p>A few questions about this library's artwork: the poster, {{ isTv ? 'season posters, title cards, ' : '' }}{{ hasThumb ? 'the backdrop and thumb art' : 'and the backdrop' }}. Each answer fills in the library's plan, so you can check it before you save.</p>
+      <p class="g-note">Nothing changes until you press Save. A label or tag rule, or a plan set by hand on a title's page, still wins over this.</p>
     </template>
 
     <template v-else-if="step === 'poster'">
@@ -324,8 +324,8 @@ const lines = computed<string[]>(() => {
 
     <template v-else-if="step === 'rules'">
       <h3>Some {{ kind }} need something different?</h3>
-      <p>A rule gives the {{ kind }} with a {{ hasPlex ? 'Plex label or a ' : '' }}Radarr/Sonarr tag their own plan, for example Keep the server's poster for {{ kind }} another app looks after. Rules are in this window's Rules section, after Artwork.</p>
-      <p class="g-note">{{ ruleCount ? `This library has ${ruleCount} rule${ruleCount === 1 ? '' : 's'}. ` : '' }}A rule wins over the library for the pieces it sets, and a plan set by hand in a title's window wins over both.</p>
+      <p>A rule gives the {{ kind }} with a {{ hasPlex ? 'Plex label or a ' : '' }}Radarr/Sonarr tag their own plan, for example Keep the server's poster for {{ kind }} another app looks after. Add them under Tag rules, below the library default.</p>
+      <p class="g-note">{{ ruleCount ? `This library has ${ruleCount} rule${ruleCount === 1 ? '' : 's'}. ` : '' }}A rule wins over the library for the pieces it sets, and a plan set by hand on a title's page wins over both.</p>
     </template>
 
     <template v-else-if="step === 'summary'">
@@ -333,7 +333,7 @@ const lines = computed<string[]>(() => {
       <ul class="g-summary">
         <li v-for="(l, i) in lines" :key="i">{{ l }}</li>
       </ul>
-      <p class="g-note">"Use these choices" fills in the Artwork box. Press Save Changes to keep them. For {{ kind }} you already have, Batch Edit sends backdrops{{ hasThumb ? (isTv ? ', thumb art and title cards' : ' and thumb art') : isTv ? ' and title cards' : '' }} in one go.</p>
+      <p class="g-note">"Use these choices" fills in the library's plan. Press Save to keep it. For {{ kind }} you already have, Library tools, Batch Edit sends backdrops{{ hasThumb ? (isTv ? ', thumb art and title cards' : ' and thumb art') : isTv ? ' and title cards' : '' }} in one go.</p>
     </template>
   </GuideShell>
 </template>

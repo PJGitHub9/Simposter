@@ -88,7 +88,7 @@ onBeforeUnmount(() => { window.removeEventListener('keydown', onKey, true); back
           Next check: <template v-for="(g, i) in nextRuns" :key="g.id">{{ i ? '; ' : '' }}{{ g.name }} {{ when(g.next_run!) }}</template>.
         </p>
         <p v-if="unscheduled.length" class="ip-muted">
-          {{ list(unscheduled.map(g => g.name)) }} {{ unscheduled.length === 1 ? 'has' : 'have' }} no scheduled check: there the change waits until you run Overlay Refresh.
+          {{ list(unscheduled.map(g => g.name)) }} {{ unscheduled.length === 1 ? 'has' : 'have' }} no scheduled check: there the change waits until you run Overlay check.
         </p>
         <p class="ip-muted">Saving sends nothing by itself. Anything sent later for another reason, such as a new title or episode, uses the saved overlay.</p>
 

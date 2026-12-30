@@ -340,7 +340,7 @@ const hasFallbacks = computed(() => !!run.value && (run.value.poster_fallback + 
 
     <div v-if="batchRunning" class="run-note running">A batch is running. Its results appear here when it finishes.</div>
     <div v-if="run && run.state === 'interrupted'" class="run-note">
-      This run didn't finish: Simposter restarted (or hit an error) during it. {{ run.items?.length ? 'The titles below were done before that.' : 'Titles it reached are in History.' }}
+      This run didn't finish: Simposter restarted (or hit an error) during it. {{ run.items?.length ? 'The titles below were done before that.' : 'Titles it reached are in Activity.' }}
     </div>
     <div v-else-if="run && run.state === 'running' && !batchRunning" class="run-note">This run is still being recorded.</div>
 

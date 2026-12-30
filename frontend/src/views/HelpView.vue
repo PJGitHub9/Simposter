@@ -47,22 +47,22 @@ const POSTER_TIPS = computed<Tip[]>(() => [
     how: 'Run the poster setup guide, or set the library\'s default poster plan. New titles get it too.',
     where: 'Settings, Libraries, pick the library, Library default poster plan' },
   { title: 'One title done differently',
-    how: 'Open the title and change From in the Poster plan card. A plan set by hand always wins over tag rules and the library\'s default.',
+    how: 'Open the title and change From in the Poster plan card. It wins over tag rules and the library\'s default. A MediUX set you follow sends its own pieces, unless you pick Don\'t touch or Server\'s poster.',
     where: 'Click a poster, Poster plan card' },
   { title: 'Follow a MediUX set for one title',
-    how: 'Open the title window, pick the set and press Import + follow. When the creator updates the set, the new posters come in on their own.',
-    where: 'Click a poster, MediUX sets' },
+    how: 'Open the title, go to its MediUX import tab, pick the set and import it. You can follow one creator for the poster and another for the title cards. When the creator updates the set, the new posters come in on their own.',
+    where: 'Click a poster, MediUX import' },
   { title: 'Get pieces a set doesn\'t have yet',
     how: 'Pick the set, then tick a piece it lacks, such as title cards or a logo. It says Follow when added, and comes in when the creator adds it.',
-    where: 'Click a poster, MediUX sets, After import' },
+    where: 'Click a poster, MediUX import' },
   { title: settings.plexActive.value ? 'A group of titles by label or tag' : 'A group of titles by tag',
     how: 'Add a rule: titles with a ' + (settings.plexActive.value ? 'Plex label or a ' : '') + 'Radarr/Sonarr tag get another plan, for example Don\'t touch.',
     where: 'Settings, Libraries, pick the library, Tag rules' },
   { title: 'Many titles at once',
-    how: 'Tick the titles, then Set poster plan. Or make posters for all of them with one design.',
-    where: 'Movies or TV Shows, Library tools, Batch Edit' },
+    how: 'Press Select, tick the titles, then Set plan, or Preview and send.',
+    where: 'Movies or TV Shows, Select' },
   { title: 'See which plan each title has',
-    how: 'Use the Poster plan filter above the grid. The badge on each poster shows its plan; hover for details.',
+    how: 'Press Filters and pick a poster plan. The badge on each poster shows its plan; hover for details.',
     where: 'Movies or TV Shows grid' },
 ])
 interface Example { name: string; want: string; guide: string[]; settings: string; note?: string }
@@ -81,21 +81,36 @@ const EXAMPLES: Example[] = [
       'Priority: your design first, and tick "take the artwork from your MediUX creators first"',
       'When your design can\'t be made: Use a poster with text'],
     settings: 'Settings, Libraries: the library default\'s From set to Simposter design. Settings, Sources, API source priority (advanced): MediUX at the top.',
-    note: 'MediUX posters have text, so your design still takes its textless poster from TMDb, TVDB or Fanart. To switch to your design once it can be made, turn on Retry until the design can be met in Settings, Automation.' },
+    note: 'MediUX posters have text, so your design still takes its textless poster from TMDb, TVDB or Fanart. That poster stays until you send the title again. To have Simposter switch by itself, use "Use another design" with Settings, Automation, Retry titles waiting for art on.' },
   { name: 'A TV library with MediUX sets only',
     want: 'Shows and their seasons only ever get posters from MediUX sets. A show none of your creators has keeps the poster it has.',
     guide: ['Automatic posters: leave the TV library unticked',
       'Use MediUX: Yes, and list your creators',
       'Priority: MediUX',
       'Webhooks: set up Sonarr so new shows get theirs straight away'],
-    settings: 'Settings, Libraries: the TV library default\'s From set to MediUX, Check for new titles when a library scan runs unticked.',
+    settings: 'Settings, Libraries: the TV library default\'s From set to MediUX, If missing set to keep the server\'s poster.',
     note: 'To have one show follow a set you picked yourself, open it and press Import + follow.' },
+]
+
+// Which plan wins, first match first (poster_mode.resolve, mediux_follow, piece_plan).
+const ORDER: [string, string][] = [
+  ["You set the title to Don't touch or Server's poster", 'That is kept'],
+  ['The title follows a MediUX set you imported', 'The set sends its pieces'],
+  ['You set another plan on the title', 'That plan'],
+  ['Tag rules match', "The most hands-off one: Don't touch, then MediUX or Server's poster, then Simposter design. On a tie, the higher rule"],
+  ['Nothing above', 'The library default'],
+]
+const MISSING: [string, string, string][] = [
+  ['Simposter design', "The rule's design, else the library's", "The design's own fallback: a poster with text, another design, or nothing"],
+  ['MediUX', 'Your best-ranked creator who has it', "If missing: the title's choice, then the rule's, then the library's"],
+  ["Server's poster + overlays", "The server's poster with overlays", 'Nothing'],
+  ["Don't touch", 'Nothing', 'Nothing'],
 ]
 
 const MORE_TIPS: Tip[] = [
   { title: 'A design that can\'t be made yet',
-    how: 'Titles with no textless poster or logo wait to be tried again and switch to your design once one exists. Set what they get meanwhile in the design\'s fallback settings.',
-    where: 'Activity, Failed sends' },
+    how: 'Titles that got another design, no logo or nothing at all are tried again when Retry is on. A poster with text stays until you send again. Set what they get in the design\'s fallback settings.',
+    where: 'Activity, Waiting for art' },
   { title: 'Someone changed a poster on the server',
     how: 'Choose per library or per title: put our poster back, draw the overlays again, or leave it. Changes are listed so you can review them.',
     where: 'Activity, Changed on server' },
@@ -153,6 +168,20 @@ const MORE_TIPS: Tip[] = [
     </section>
 
     <section class="help-card">
+      <h2>What decides a poster</h2>
+      <p class="help-note">The first line that fits wins. Season posters, backdrops, thumb art and title cards are each decided the same way, on their own.</p>
+      <div class="help-scroll"><table class="help-table">
+        <thead><tr><th></th><th>If</th><th>Then</th></tr></thead>
+        <tbody><tr v-for="(o, i) in ORDER" :key="i"><td>{{ i + 1 }}</td><td>{{ o[0] }}</td><td>{{ o[1] }}</td></tr></tbody>
+      </table></div>
+      <h3 class="help-sub">And when the art isn't there</h3>
+      <div class="help-scroll"><table class="help-table">
+        <thead><tr><th>Plan</th><th>First choice</th><th>If that is missing</th></tr></thead>
+        <tbody><tr v-for="m in MISSING" :key="m[0]"><td>{{ m[0] }}</td><td>{{ m[1] }}</td><td>{{ m[2] }}</td></tr></tbody>
+      </table></div>
+    </section>
+
+    <section class="help-card">
       <h2>Good to know</h2>
       <div class="tips">
         <div v-for="t in MORE_TIPS" :key="t.title" class="tip">
@@ -160,6 +189,16 @@ const MORE_TIPS: Tip[] = [
           <p>{{ t.how }}</p>
           <span class="tip-where">{{ t.where }}</span>
         </div>
+      </div>
+    </section>
+
+    <section class="help-card">
+      <h2>Keyboard</h2>
+      <div class="tips">
+        <div class="tip"><strong><kbd>/</kbd> Search</strong><p>From any page.</p></div>
+        <div class="tip"><strong><kbd>S</kbd> Select titles</strong><p>On Movies and TV Shows.</p></div>
+        <div class="tip"><strong><kbd>←</kbd> <kbd>→</kbd> Previous or next title</strong><p>On a title's page, in the order of the list you came from.</p></div>
+        <div class="tip"><strong><kbd>Esc</kbd> Back</strong><p>Closes a title or a window. No shortcut sends anything.</p></div>
       </div>
     </section>
 
@@ -172,7 +211,7 @@ const MORE_TIPS: Tip[] = [
         <a class="help-btn" :href="`${REPO}/issues`" target="_blank" rel="noopener">See open issues</a>
         <button type="button" class="help-btn" @click="copyDetails">{{ copied ? 'Copied' : 'Copy version details' }}</button>
       </div>
-      <p class="help-note">You're on {{ APP_VERSION }}. For a bug, the lines from the Logs page around the time it happened help a lot. Check it for anything private before posting.</p>
+      <p class="help-note">You're on {{ APP_VERSION }}. For a bug, the lines from System, Logs around the time it happened help a lot. Check it for anything private before posting.</p>
     </section>
 
     <section class="help-card">
@@ -188,6 +227,12 @@ const MORE_TIPS: Tip[] = [
 </template>
 
 <style scoped>
+kbd { padding: 1px 6px; border: 1px solid var(--border); border-radius: 4px; font: inherit; font-size: var(--fs-meta); }
+.help-scroll { overflow-x: auto; }
+.help-table { width: 100%; min-width: 440px; border-collapse: collapse; font-size: var(--fs-small); }
+.help-table th, .help-table td { padding: 8px 12px 8px 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--border); }
+.help-table th { color: var(--text-secondary); font-weight: 500; }
+.help-sub { margin: var(--space-4) 0 var(--space-2); font-size: var(--fs-body); font-weight: 600; }
 .help-page { display: flex; flex-direction: column; gap: 16px; }
 .help-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; }
 .help-card h2 { margin: 0 0 8px; font-size: 1.05rem; }

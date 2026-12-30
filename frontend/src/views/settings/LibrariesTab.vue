@@ -647,7 +647,7 @@ const allPresets = computed(() => {
   return presets
 })
 
-// Media Mirror / Overlay Refresh status per group, shown on each card. Those
+// Media Mirror / Overlay check status per group, shown on each card. Those
 // settings live on each group's own pages; this only reads them.
 const groupStatus = ref<Record<string, any>>({})
 const loadGroupStatus = async () => {

@@ -39,7 +39,7 @@ const emit = defineEmits<{ openScheduler: []; openAdvanced: [] }>()
       </li>
       <li>
         <span class="num">4</span>
-        <p><strong>Keep them current:</strong> Overlay Refresh (System, Tasks) re-sends posters whose overlay would now look different. The
+        <p><strong>Keep them current:</strong> Overlay check (System, Tasks) re-sends posters whose overlay would now look different. The
           <button type="button" class="btn-link" @click="emit('openScheduler')">Scheduler</button> (under System, Tasks) sets how often ratings and lists are re-checked.</p>
       </li>
     </ol>

@@ -413,7 +413,7 @@ const webhookInstructions = computed(() => {
     </SettingsCard>
 
     <SettingsCard title="Items that already have a poster" :unsaved="automationChanged">
-      <SettingsRow label="When an item already has a Simposter poster" help="For webhooks and scans. Resend keeps a poster you tuned by hand.">
+      <SettingsRow label="When an item already has a Simposter poster" help="For webhooks and scans. Resend keeps a poster you made by hand only if it used the title's current design and that design has no overlays.">
         <template #default="{ id }">
           <select :id="id" v-model="localExistingContentMode">
             <option value="regenerate">Regenerate — always create a new poster</option>
@@ -428,8 +428,8 @@ const webhookInstructions = computed(() => {
       </SettingsRow>
     </SettingsCard>
 
-    <SettingsCard title="Retry queue" description="Try again later when a poster couldn't follow its design (say, no logo yet). Queued titles: Activity, Failed sends." :unsaved="automationChanged">
-      <SettingsRow label="Retry until the design can be met" help="A manual send stops retries for that title.">
+    <SettingsCard title="Waiting for art" description="Try again later when a poster couldn't follow its design (say, no logo yet). Those titles are in Activity, Waiting for art." :unsaved="automationChanged">
+      <SettingsRow label="Retry titles waiting for art" help="Tries again until the design can be made. A manual send stops retries for that title. Same switch as in System, Tasks.">
         <template #default="{ id }"><input :id="id" v-model="localRetryUntilTemplateMet" type="checkbox" role="switch" /></template>
       </SettingsRow>
       <template v-if="localRetryUntilTemplateMet">

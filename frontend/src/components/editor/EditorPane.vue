@@ -22,6 +22,8 @@ import AddToRetryQueueModal from '../AddToRetryQueueModal.vue'
 import SendToServerModal from './SendToServerModal.vue'
 import ImagePickerModal from './ImagePickerModal.vue'
 import UploadPosterModal from './UploadPosterModal.vue'
+import DesignerBar from './DesignerBar.vue'
+import UiButton from '@/components/ui/UiButton.vue'
 import ExternalLinksRow from './ExternalLinksRow.vue'
 import PosterModeLine from './PosterModeLine.vue'
 import MediuxFollowLine from './MediuxFollowLine.vue'
@@ -905,6 +907,7 @@ const filteredPosters = computed(() => {
     })
   }
   let items = posters.value
+  if (onServerPoster.value) return items
   if (posterFilter.value === 'textless') {
     items = items.filter((p) => p.source !== 'mediux' && (p.has_text === false || !p.language))
   } else if (posterFilter.value === 'text') {
@@ -1365,7 +1368,22 @@ const applyPosterFilter = () => {
   }
 }
 
+// A movie with no TMDb art (or no key) is drawn on the poster its server has, as a show is.
+const onServerPoster = ref(false)
+const noArtText = computed(() => posters.value.length ? 'No poster matches the filter. Show all posters, or upload one.' : 'No poster art found. Upload one, or paste a link.')
 const fetchTmdbAssets = async () => {
+  onServerPoster.value = false
+  const key = props.movie.key
+  await loadTmdbAssets()
+  if (key !== props.movie.key || posters.value.length || isApiMode.value || (props.movie.mediaType || 'movie') !== 'movie') return
+  const res = await fetch(`${apiBase}/api/movie/${key}/poster?meta=1`).then(r => r.ok ? r.json() : null).catch(() => null)
+  if (key !== props.movie.key || !res?.url || posters.value.length) return
+  const url = `${apiBase}/api/movie/${key}/poster`
+  posters.value = [{ url, thumb: url, source: 'server' }]
+  onServerPoster.value = true
+  selectedPoster.value = url
+}
+const loadTmdbAssets = async () => {
   posters.value = []
   backdrops.value = []
   bgAdjust.value = {}
@@ -2175,15 +2193,20 @@ watch(
 
 <template>
   <div class="editor-shell">
+    <DesignerBar :title="movie.title" :year="movie.year" @back="$emit('close')">
+      <template #links><ExternalLinksRow :media-type="movie.mediaType === 'collection' ? 'collection' : 'movie'" :tmdb-id="tmdbId" /></template>
+      <template v-if="!isApiMode" #more>
+        <button v-if="!overlayOnly" type="button" class="more-item" role="menuitem" :disabled="loading" @click="doSave">Save to disk</button>
+        <button v-if="!overlayOnly && logoUrl && !siloCollection" type="button" class="more-item" role="menuitem" :disabled="logoSending" @click="doSendLogoOnly">Send logo only</button>
+        <button v-if="props.movie.mediaType !== 'collection'" type="button" class="more-item" role="menuitem" @click="showRetryQueueModal = true">Try again later<small>Waits for a textless poster, then sends the design you pick</small></button>
+      </template>
+      <template #actions>
+        <UiButton v-if="isApiMode" variant="primary" title="Store this preview as the Poster API image for this title" :busy="pinning" :disabled="loading || !canPin" @click="pinToPosterApi">{{ pinning ? 'Pinning...' : 'Pin to Poster API' }}</UiButton>
+        <UiButton v-else-if="mxShowing" variant="primary" title="Send this title's MediUX posters now (the same as its next automatic run)" :busy="mxApplying" @click="mxApply">{{ mxApplying ? 'Starting...' : 'Apply MediUX now' }}</UiButton>
+        <UiButton v-else variant="primary" :busy="posterSending" :disabled="loading || (!overlayOnly && !lastPreview && !selectedPoster)" @click="onSendClick">{{ posterSending ? 'Sending...' : sendButtonLabel }}</UiButton>
+      </template>
+    </DesignerBar>
     <div class="controls-sidebar">
-      <div class="pane-header">
-        <div>
-          <p class="kicker">Editing</p>
-          <h2>{{ movie.title }} <span v-if="movie.year">({{ movie.year }})</span></h2>
-          <ExternalLinksRow :media-type="movie.mediaType === 'collection' ? 'collection' : 'movie'" :tmdb-id="tmdbId" />
-        </div>
-      </div>
-
       <div class="controls-scroll">
 
         <div class="preset-bar">
@@ -2319,6 +2342,10 @@ watch(
               <div v-if="p.mediux_creator" class="creator-badge">{{ p.mediux_creator }}</div>
             </div>
           </div>
+          <p v-if="onServerPoster" class="bg-adjust-note">
+            <span>{{ settings.tmdb.value.apiKey ? 'No art found for this title, so this uses the poster on your server.' : 'No TMDb key, so this uses the poster on your server.' }}
+              <router-link v-if="!settings.tmdb.value.apiKey" to="/settings?tab=sources">Add a key</router-link></span>
+          </p>
           <div class="asset-actions">
             <button v-if="filteredPosters.length" type="button" class="view-all-btn" @click="showImagePicker = true">View all {{ candidateKind === 'backdrops' ? 'backdrops' : 'posters' }} ({{ filteredPosters.length }})</button>
             <button type="button" class="view-all-btn" :disabled="posterUploading" title="Upload a local file or enter a URL. You can also drop an image on the thumbnails." @click="showPosterUploadModal = true">
@@ -2919,7 +2946,7 @@ watch(
             <img v-if="existingLogo" :key="logoRefreshKey" :src="existingLogo" alt="Existing logo" class="existing-logo-img" />
             <div v-else class="empty-preview small">No logo</div>
           </div>
-          <PosterModeLine :movie="props.movie" class="pm-left" @mode="posterMode = $event" />
+          <PosterModeLine :movie="props.movie" class="pm-left" compact @mode="posterMode = $event" />
         </div>
         </template>
 
@@ -2931,28 +2958,6 @@ watch(
               <span v-if="loading" class="status-badge">Rendering...</span>
               <span v-else-if="lastPreview && previewDirty" class="status-badge stale" title="Settings changed since this render. It re-renders on its own after a moment; click Preview if it does not.">Not up to date</span>
               <span v-else-if="lastPreview" class="status-badge success">Up to date</span>
-            </div>
-            <div v-if="isApiMode" class="preview-actions">
-              <button title="Store this preview as the Poster API image for this title" class="btn-plex btn-inline" :disabled="loading || pinning || !canPin" @click="pinToPosterApi">
-                <span class="btn-label">{{ pinning ? 'Pinning...' : 'Pin to Poster API' }}</span>
-              </button>
-            </div>
-            <div v-else class="preview-actions">
-              <button v-if="!overlayOnly" :title="siloCollection ? SILO_COLLECTION_MSG : 'Send Logo Only'" class="btn-send-logo btn-inline" :disabled="logoSending || !logoUrl || siloCollection" @click="doSendLogoOnly">
-                <svg v-if="logoSending" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="spin"><path d="M21 12a9 9 0 11-6.219-8.56"/></svg>
-                <span class="btn-label">{{ logoSending ? 'Sending...' : 'Send Logo Only' }}</span>
-              </button>
-              <button v-if="!overlayOnly" title="Save to Disk" class="btn-save btn-inline" :disabled="loading" @click="doSave"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span class="btn-label">Save to Disk</span></button>
-              <button v-if="props.movie.mediaType !== 'collection'" type="button" class="btn-save btn-inline" title="Queue this item to retry automatically with a design of your choice once a textless poster is available" @click="showRetryQueueModal = true"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 7v5l3 2"/></svg><span class="btn-label">Add to Retry Queue</span></button>
-              <button v-if="mxShowing" type="button" class="btn-plex btn-inline" title="Send this title's MediUX posters now (the same as its next automatic run)" :disabled="mxApplying" @click="mxApply">
-                <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
-                <span class="btn-label">{{ mxApplying ? 'Starting...' : 'Apply MediUX now' }}</span>
-              </button>
-              <button v-else :title="sendButtonLabel" class="btn-plex btn-inline" :disabled="loading || posterSending" @click="onSendClick">
-                <svg v-if="posterSending" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="spin"><path d="M21 12a9 9 0 11-6.219-8.56"/></svg>
-                <svg v-else class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
-                <span class="btn-label">{{ posterSending ? 'Sending...' : sendButtonLabel }}</span>
-              </button>
             </div>
           </div>
           <SendToServerModal
@@ -2992,7 +2997,7 @@ watch(
                 <circle cx="8.5" cy="8.5" r="1.5" />
                 <polyline points="21 15 16 10 5 21" />
               </svg>
-              <p>{{ overlayOnly ? overlayOnlyEmptyText : 'Select a poster to begin' }}</p>
+              <p>{{ overlayOnly ? overlayOnlyEmptyText : noArtText }}</p>
             </div>
 
             <!-- Loading Overlay -->
@@ -3048,7 +3053,8 @@ watch(
 <style scoped>
 .editor-shell {
   display: grid;
-  grid-template-columns: 480px 1fr;
+  grid-template-columns: 440px minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   gap: 0;
   height: calc(100vh - 60px);
   background: var(--surface);
@@ -4315,7 +4321,7 @@ button:disabled {
 /* Mobile responsive styles */
 @media (max-width: 1200px) {
   .editor-shell {
-    grid-template-columns: 380px 1fr;
+    grid-template-columns: 380px minmax(0, 1fr);
   }
 
   .btn-inline {
@@ -4327,7 +4333,8 @@ button:disabled {
 
 @media (max-width: 900px) {
   .editor-shell {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
     height: auto;
     min-height: calc(100vh - 60px);
   }
@@ -4658,60 +4665,13 @@ button:disabled {
     display: inline-flex;
   }
 
-  /* Two rows: [Send to media server | more] [Save to disk | Send logo only] */
-  .preview-actions {
-    display: flex;
-    flex-wrap: wrap;
-    width: 100%;
-    gap: 6px;
-    margin-top: 0;
-  }
-
-  .preview-actions .btn-inline {
-    min-width: 0;
-    max-width: none;
-    padding: 7px 6px;
-    font-size: var(--fs-meta);
-    white-space: normal;
-    line-height: 1.2;
-    justify-content: center;
-  }
-
-  .preview-actions .btn-plex {
-    order: 1;
-    flex: 1 1 calc(100% - 52px);
-  }
-
-  .preview-actions .more-menu {
-    order: 2;
-    flex: 0 0 40px;
-  }
-
-  .preview-actions .btn-save {
-    order: 3;
-    flex: 1 1 calc(50% - 6px);
-  }
-
-  .preview-actions .btn-send-logo {
-    order: 4;
-    flex: 1 1 calc(50% - 6px);
-  }
-
-  .preview-actions .more-menu .btn-more {
-    width: 100%;
-  }
-
-  .preview-actions .btn-label {
-    display: inline;
-  }
-
   .controls-sidebar,
   .controls-scroll {
     overflow: visible;
   }
 
   .controls-scroll {
-    padding-bottom: 16px;
+    padding-bottom: calc(var(--bottom-bar-h, 0px) + 16px);
   }
 
   /* These were pinned inside the controls' own scroll area; on phones the
@@ -4797,4 +4757,5 @@ button:disabled {
 :root[data-theme='light'] .pinned-labels-count { color: color-mix(in srgb, var(--accent) 75%, black); }
 :root[data-theme='light'] .acc-header:hover { color: color-mix(in srgb, var(--accent) 75%, black); }
 :root[data-theme='light'] .acc-header:hover .acc-chevron { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .existing-logo-img { padding: 8px; border-radius: var(--radius-sm); background: #1c1f26; }
 </style>

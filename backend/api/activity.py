@@ -114,7 +114,7 @@ def _jobs() -> List[Dict[str, Any]]:
             name = (find_group(gid) or {}).get("name") or gid
             verb = {"check": "checking", "remove": "removing overlays"}.get(s.get("mode") or "", "")
             summary = ", ".join(f"{s[k]} {k}" for k in ("updated", "changed", "removed", "failed") if s.get(k))
-            jobs.append(_job(f"overlay-refresh:{gid}", "overlay", f"Overlay Refresh: {name}" + (f" ({verb})" if verb else ""),
+            jobs.append(_job(f"overlay-refresh:{gid}", "overlay", f"Overlay check: {name}" + (f" ({verb})" if verb else ""),
                              s.get("state") == "running", s.get("processed"), s.get("total"), s.get("current") or "",
                              summary, s.get("error") or ""))
         return jobs

@@ -1,7 +1,7 @@
 // What Simposter is doing in the background, for the activity tray (v1.9.32).
 //
 // Server jobs come from GET /api/activity (backend/api/activity.py): MediUX
-// imports, title cards, Poster Import (Kometa YML), Overlay Refresh, Media
+// imports, title cards, Poster Import (Kometa YML), Overlay check, Media
 // Mirror, boxset scans, Batch Edit... Requests that do their work before they
 // answer (importing one MediUX set, a Kometa overlay import) are tracked here
 // while they wait. Both are found by watching fetch(), so no page has to

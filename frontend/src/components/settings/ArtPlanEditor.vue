@@ -299,7 +299,7 @@ function onCardWaiting(v: string) {
             </template>
           </div>
         </div>
-        <span v-if="plan.thumb.source === 'server' && plan.thumb.overlays" class="ap-help">This design's overlays are drawn on each title's own thumb art, on Jellyfin and Emby. Pick them in Designs, under the thumb art design (from your Thumb art overlays). Overlay Refresh keeps them up to date and adds them to new titles.</span>
+        <span v-if="plan.thumb.source === 'server' && plan.thumb.overlays" class="ap-help">This design's overlays are drawn on each title's own thumb art, on Jellyfin and Emby. Pick them in Designs, under the thumb art design (from your Thumb art overlays). Overlay check keeps them up to date and adds them to new titles.</span>
       </section>
 
       <!-- Title cards -->
@@ -349,8 +349,8 @@ function onCardWaiting(v: string) {
         <span v-if="card.source === 'design' && card.auto && !card.presetId" class="ap-help ap-warn">Pick a design, or no cards are made.</span>
         <span v-if="card.source === 'mediux' && !mediuxPoster && !card.auto" class="ap-help ap-warn">Turn on Auto-send to use it.</span>
         <span v-if="card.source === 'mediux' && !mediuxPoster && card.auto" class="ap-help">Each episode gets the best-ranked creator's title card, checked daily, for shows whose poster plan is Simposter design.</span>
-        <span v-if="card.source === 'mediux' && card.mediuxOverlayPresetId" class="ap-help">This design's overlays are drawn on each MediUX title card Simposter sends. Overlay Refresh keeps them up to date, like the overlays on MediUX posters.</span>
-        <span v-if="card.source === 'server' && card.overlays" class="ap-help">This design's overlays are drawn on each episode's own image. Pick them in Designs, under the title card design (from your Title card overlays). Overlay Refresh keeps them up to date, and new episodes get them a few minutes after Sonarr or Tautulli reports them.</span>
+        <span v-if="card.source === 'mediux' && card.mediuxOverlayPresetId" class="ap-help">This design's overlays are drawn on each MediUX title card Simposter sends. Overlay check keeps them up to date, like the overlays on MediUX posters.</span>
+        <span v-if="card.source === 'server' && card.overlays" class="ap-help">This design's overlays are drawn on each episode's own image. Pick them in Designs, under the title card design (from your Title card overlays). Overlay check keeps them up to date, and new episodes get them a few minutes after Sonarr or Tautulli reports them.</span>
       </section>
     </div>
 

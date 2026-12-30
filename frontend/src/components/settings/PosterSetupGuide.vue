@@ -18,7 +18,7 @@ const apiBase = getApiBase()
 
 type First = 'design' | 'mediux'
 type Fallback = 'continue' | 'template' | 'skip'
-type GroupAnswers = { auto: boolean; preset: string; first: First; ovOn: boolean; ovPreset: string; defaultBefore: string }
+type GroupAnswers = { auto: boolean; autoBefore: boolean; preset: string; first: First; ovOn: boolean; ovPreset: string; defaultBefore: string }
 
 const groups = computed<LibraryGroup[]>(() => settings.libraryGroups.value.filter(g => (g.members || []).length > 0))
 const answers = reactive<Record<string, GroupAnswers>>({})
@@ -75,6 +75,7 @@ onMounted(async () => {
     const d = g.posterModeDefault || ''
     answers[g.id] = {
       auto: !!src.autoGenerateEnabled,
+      autoBefore: !!src.autoGenerateEnabled,
       preset: key(src.autoGenerateTemplateId, src.autoGeneratePresetId) || (presets.value[0] ? `${presets.value[0].template_id}:${presets.value[0].preset_id}` : ''),
       first: d === 'mediux' || d === 'mediux_overlay' ? 'mediux' : 'design',
       ovOn: d === 'mediux_overlay',
@@ -178,7 +179,7 @@ function sentence(g: LibraryGroup): string {
   if (mediuxOn.value && a.first === 'mediux') {
     const ov = a.ovOn ? `, with ${a.ovPreset ? nameOf(a.ovPreset) : design}'s overlays` : ''
     const fb = a.auto ? `If none of your ranked creators has one, ${design} is used until one posts.`
-      : 'If none of your ranked creators has one, its poster stays as it is (tick automatic posters in the first step to use your design instead).'
+      : "If none of your ranked creators has one, it keeps the server's poster (tick automatic posters in the first step to use your design instead)."
     return `All ${k} get a poster from your best-ranked MediUX creator${ov}. ${fb} Existing ${k} get theirs when you save.`
   }
   const f = fallback[a.preset]
@@ -188,7 +189,8 @@ function sentence(g: LibraryGroup): string {
   const art = mediuxOn.value && preferMediuxArt.value ? ' MediUX artwork from your ranked creators comes first.' : ''
   return a.auto
     ? `New ${k} get a ${design} poster.${art} When ${design} can't be made (no textless poster or logo), ${fbText}. Existing ${k} are left as they are (use Batch Edit for them).`
-    : `Nothing is made for new ${k} on its own. You make posters in the editor or Batch Edit.`
+    : a.autoBefore || g.autoSendPoster === false ? `Nothing is made for new ${k} on its own, not by scans or webhooks. You make posters in the designer or with Select.`
+      : `Library scans make nothing for new ${k}. A Radarr or Sonarr webhook still does, if you have one.`
 }
 
 const saving = ref(false)
@@ -228,6 +230,12 @@ async function save() {
       else if (a.defaultBefore === 'leave_alone' || a.defaultBefore === 'overlay_only') mode = a.defaultBefore as RulePosterMode
       if ((mode || '') !== (a.defaultBefore || '')) changedDefault.push(g.id)
       const ov = mode === 'mediux_overlay' && a.ovPreset ? split(a.ovPreset) : null
+      // Unticking the box here stops webhooks too; ticking it turns sending back on.
+      if (a.first !== 'mediux' || !mediuxOn.value) {
+        if (a.autoBefore && !a.auto) next = { ...next, autoSendPoster: false }
+        else if (a.auto && !a.autoBefore && next.autoSendPoster === false) next = { ...next, autoSendPoster: true }
+      } else if (!a.auto) next = { ...next, mediuxFallbackPresetId: 'none' }
+      else if (next.mediuxFallbackPresetId === 'none') next = { ...next, mediuxFallbackPresetId: null }
       next = { ...next, posterModeDefault: mode,
         mediuxOverlayTemplateId: ov ? ov.template_id : (next.mediuxOverlayTemplateId ?? null),
         mediuxOverlayPresetId: ov ? ov.preset_id : (next.mediuxOverlayPresetId ?? null) }
@@ -347,7 +355,7 @@ async function save() {
         <label class="g-opt"><input v-model="answers[g.id]!.first" type="radio" value="mediux" />
           <span>MediUX: your best-ranked creator's poster{{ answers[g.id]!.auto ? `; ${nameOf(answers[g.id]!.preset)} when none of them has it` : '' }}</span></label>
         <p v-if="answers[g.id]!.first === 'mediux' && !answers[g.id]!.auto" class="g-warn">
-          With automatic posters off, a title none of your creators has keeps its current poster.
+          With automatic posters off, a title none of your creators has keeps the server's poster.
           <button type="button" class="g-link" @click="answers[g.id]!.auto = true">Use {{ nameOf(answers[g.id]!.preset) }} for those</button>
         </p>
         <label class="g-opt"><input v-model="answers[g.id]!.first" type="radio" value="design" />
@@ -375,7 +383,7 @@ async function save() {
         </div>
         <label class="g-opt"><input v-model="fallback[k]!.action" type="radio" value="skip" /> <span>Leave the current poster</span></label>
       </div>
-      <p class="g-note">With another design or Leave, Simposter keeps trying and switches to your design once it can be made.</p>
+      <p class="g-note">With another design or Leave, Simposter keeps trying and switches to your design once it can be made. A poster with text stays until you send again.</p>
     </template>
 
     <template v-else-if="step === 'overlays'">

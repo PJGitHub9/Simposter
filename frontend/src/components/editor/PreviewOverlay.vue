@@ -339,6 +339,9 @@ const toolbarStyle = computed(() => rect.value.width
 .edit-box.text2 .edit-box-handle {
   background: rgba(255, 110, 220, 0.95);
 }
+/* On the poster itself, so the same in every theme. */
+.overlay-btn, .overlay-btn:not(.active):hover { color: #fff !important; background: rgba(0, 0, 0, 0.72) !important; }
+.overlay-btn.active { color: #fff !important; background: rgba(0, 0, 0, 0.72) !important; outline: 2px solid var(--accent); }
 </style>
 
 <style scoped>

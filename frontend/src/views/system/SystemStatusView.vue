@@ -74,7 +74,7 @@ onBeforeUnmount(() => { if (timer) clearInterval(timer) })
     <SectionCard title="Needs attention">
       <ul v-if="health.items.value.length">
         <li v-for="item in health.items.value" :key="item.id">
-          <StatusBadge :tone="item.level === 'error' ? 'danger' : 'warning'">{{ item.level === 'error' ? 'Error' : 'Warning' }}</StatusBadge>
+          <StatusBadge :tone="item.level === 'error' ? 'danger' : item.level === 'info' ? 'neutral' : 'warning'">{{ item.level === 'error' ? 'Error' : item.level === 'info' ? 'Info' : 'Warning' }}</StatusBadge>
           <div class="text">
             <strong>{{ item.title }}</strong>
             <p>{{ item.text }}</p>

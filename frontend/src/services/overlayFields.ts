@@ -207,7 +207,7 @@ export const FIELDS: FieldDef[] = [
   },
   {
     value: 'today', label: "Today's date", group: 'Dates', kind: 'today',
-    hint: 'For seasonal overlays: "is between Dec 1 and Dec 26" shows it every year in that window. Uses the server time zone; a scheduled Overlay Refresh puts it on and takes it off.',
+    hint: 'For seasonal overlays: "is between Dec 1 and Dec 26" shows it every year in that window. Uses the server time zone; a scheduled Overlay check puts it on and takes it off.',
   },
   {
     value: 'added_date', label: 'Date added', group: 'Dates', kind: 'date',

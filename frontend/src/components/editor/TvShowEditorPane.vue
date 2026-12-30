@@ -19,6 +19,8 @@ import { LOOK_DEFAULTS, LOOK_TYPES, lookPayload, applyLookFromPreset, lookSummar
 import { cutoutInstalled, checkCutout } from '@/services/subjectCutout'
 checkCutout()
 import PreviewOverlay from './PreviewOverlay.vue'
+import DesignerBar from './DesignerBar.vue'
+import UiButton from '@/components/ui/UiButton.vue'
 import ExternalLinksRow from './ExternalLinksRow.vue'
 import PosterModeLine from './PosterModeLine.vue'
 import MediuxFollowLine from './MediuxFollowLine.vue'
@@ -65,14 +67,8 @@ const isApiMode = computed(() => !!props.movie?.apiMode)
 // safe to reference here since computed() getters are lazy and never
 // actually run until the whole module's top-level script has finished
 // executing (i.e. well after every const below is initialized).
-const currentPosterLabel = computed(() => {
-  if (showServerPreviewToggle.value) return `Current Poster (${serverTypeLabel(viewingServerId.value)})`
-  return isNonPlexItem.value ? 'Current Poster' : 'Current Plex Poster'
-})
-const currentLogoLabel = computed(() => {
-  if (showServerPreviewToggle.value) return `Current Logo (${serverTypeLabel(viewingServerId.value)})`
-  return isNonPlexItem.value ? 'Current Logo' : 'Current Plex Logo'
-})
+const currentPosterLabel = computed(() => `Current Poster (${serverTypeLabel(viewingServerId.value)})`)
+const currentLogoLabel = computed(() => `Current Logo (${serverTypeLabel(viewingServerId.value)})`)
 
 const tmdbId = ref<number | null>(null)
 const tvdbId = ref<number | null>(null)
@@ -234,7 +230,7 @@ function toggleMobilePreview() {
   try { localStorage.setItem('simposter-mobile-preview-small', mobilePreviewSmall.value ? '1' : '0') } catch { /* storage unavailable */ }
 }
 const currentCollapsed = ref((() => {
-  try { return localStorage.getItem(CURRENT_COLLAPSED_KEY) === '1' } catch { return false }
+  try { return localStorage.getItem(CURRENT_COLLAPSED_KEY) !== '0' } catch { return false }
 })())
 watch(currentCollapsed, (v) => {
   try { localStorage.setItem(CURRENT_COLLAPSED_KEY, v ? '1' : '0') } catch { /* storage unavailable */ }
@@ -4015,46 +4011,33 @@ watch(tmdbId, () => {
 
 <template>
   <div class="editor-shell">
+    <DesignerBar :title="movie.title" :year="movie.year" :badge="currentSeason ? currentSeason.title : ''" @back="$emit('close')">
+      <template #links><ExternalLinksRow media-type="tv" :tmdb-id="tmdbId" :tvdb-id="tvdbId" /></template>
+      <template v-if="!isApiMode" #more>
+        <button v-if="!overlayOnly" type="button" class="more-item" role="menuitem" :disabled="loading" @click="doSave">Save to disk</button>
+        <button v-if="!overlayOnly && logoUrl" type="button" class="more-item" role="menuitem" :disabled="logoSending" @click="doSendLogoOnly">Send logo only</button>
+        <button type="button" class="more-item" role="menuitem" @click="showRetryQueueModal = true">Try again later<small>Waits for a textless poster, then sends the design you pick</small></button>
+      </template>
+      <template #actions>
+        <UiButton v-if="isApiMode" variant="primary" :title="currentSeason?.isSeries === false ? `Store this preview as the Poster API image for ${currentSeason.title}` : 'Store this preview as the Poster API image for the series'" :busy="pinning" :disabled="loading || !canPin" @click="pinToPosterApi">{{ pinning ? 'Pinning...' : 'Pin to Poster API' }}</UiButton>
+        <UiButton v-else-if="mxShowing" variant="primary" title="Send this show's MediUX posters now (the same as its next automatic run)" :busy="mxApplying" @click="mxApply">{{ mxApplying ? 'Starting...' : 'Apply MediUX now' }}</UiButton>
+        <UiButton v-else variant="primary" :busy="posterSending" :disabled="loading" @click="onSendClick">{{ posterSending ? 'Sending...' : sendButtonLabel }}</UiButton>
+      </template>
+    </DesignerBar>
+    <!-- Seasons: press a name to edit it, tick the ones Send covers. -->
+    <div v-if="seasons.length" class="season-strip">
+      <div class="season-pills" role="group" aria-label="Seasons">
+        <div v-for="season in seasons" :key="season.key" class="season-pill" :class="{ active: currentSeason && currentSeason.key === season.key }">
+          <input type="checkbox" :checked="selectedSeasons.has(season.key)" :aria-label="`Send ${season.title}`" title="Send this one" @click.stop="toggleSelectionOnly(season.key)" />
+          <button type="button" :aria-pressed="!!currentSeason && currentSeason.key === season.key" @click="focusSeason(season.key)">{{ season.isSeries ? 'Series' : season.title || `Season ${season.index}` }}</button>
+        </div>
+      </div>
+      <div class="season-strip-actions">
+        <button type="button" class="season-ctrl-btn" title="Tick every season" @click="selectAllSeasons">All</button>
+        <button type="button" class="season-ctrl-btn" title="Tick only the series poster" @click="deselectAllSeasons">Series only</button>
+      </div>
+    </div>
     <div class="controls-sidebar">
-      <div class="pane-header">
-        <div>
-          <p class="kicker">Editing</p>
-          <h2>
-            {{ movie.title }} <span v-if="movie.year">({{ movie.year }})</span>
-            <span v-if="selectedPosterType === 'season'" class="poster-type-badge season-badge">Season Poster</span>
-            <span v-else class="poster-type-badge series-badge">Series Poster</span>
-          </h2>
-          <ExternalLinksRow media-type="tv" :tmdb-id="tmdbId" :tvdb-id="tvdbId" />
-        </div>
-      </div>
-
-      <!-- Mobile season strip (hidden on desktop, shown on mobile) -->
-      <div class="mobile-season-strip" v-if="seasons.length > 0">
-        <div class="mobile-season-strip-header">
-          <span class="mobile-season-strip-label">Seasons</span>
-          <div class="mobile-season-strip-actions">
-            <button class="mobile-season-ctrl-btn" @click="selectAllSeasons">All</button>
-            <button class="mobile-season-ctrl-btn" @click="deselectAllSeasons">Series Only</button>
-          </div>
-        </div>
-        <div class="mobile-season-pills">
-          <button
-            v-for="season in seasons"
-            :key="season.key"
-            class="mobile-season-pill"
-            :class="{
-              active: currentSeason && currentSeason.key === season.key,
-              selected: selectedSeasons.has(season.key)
-            }"
-            @click="focusSeason(season.key)"
-          >
-            <span v-if="season.isSeries">Series</span>
-            <span v-else>S{{ season.index }}</span>
-            <span v-if="selectedSeasons.has(season.key)" class="mobile-season-check">✓</span>
-          </button>
-        </div>
-      </div>
-
       <div class="controls-scroll">
 
         <div class="preset-bar">
@@ -4721,93 +4704,6 @@ watch(tmdbId, () => {
       </div>
     </div>
 
-    <!-- Season Selection Panel for TV Shows -->
-    <div class="season-panel">
-      <div class="season-header">
-        <div class="season-title">Seasons</div>
-        <div class="season-controls">
-          <button @click="selectAllSeasons" class="season-ctrl-btn" title="Select All">All</button>
-          <button @click="deselectAllSeasons" class="season-ctrl-btn" title="Deselect all except the series poster">Series Only</button>
-        </div>
-      </div>
-
-      <!-- Current Season Indicator -->
-      <div v-if="currentSeason" class="current-season-banner">
-        <div class="banner-icon">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
-            <circle cx="12" cy="13" r="3" />
-          </svg>
-        </div>
-        <div class="banner-text">
-          <div class="banner-label">Editing Posters For</div>
-          <div class="banner-title">{{ currentSeason.title }}</div>
-        </div>
-        <div class="banner-nav">
-          <button @click="prevSeason" class="nav-btn" title="Previous selected season">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <polyline points="15 18 9 12 15 6" />
-            </svg>
-          </button>
-          <button @click="nextSeason" class="nav-btn" title="Next selected season">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <polyline points="9 18 15 12 9 6" />
-            </svg>
-          </button>
-        </div>
-      </div>
-
-      <div class="season-list">
-        <div
-          v-for="season in seasons"
-          :key="season.key"
-          class="season-item"
-          :class="{
-            selected: selectedSeasons.has(season.key),
-            active: currentSeason && currentSeason.key === season.key
-          }"
-          @click="focusSeason(season.key)"
-        >
-          <div class="season-thumb-wrap">
-            <img
-              v-if="season.thumb"
-              :src="season.thumb"
-              :alt="season.title"
-              class="season-thumb"
-            />
-            <div v-else class="season-thumb-placeholder">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
-                <circle cx="8.5" cy="8.5" r="1.5" />
-                <polyline points="21 15 16 10 5 21" />
-              </svg>
-            </div>
-          </div>
-          <div class="season-info">
-            <div class="season-name-row">
-              <div class="season-title-text">
-                <span v-if="season.isSeries" class="season-badge">Series</span>
-                <span v-else class="season-number">Season {{ season.index }}</span>
-              </div>
-              <div class="season-checkbox">
-                <input
-                  type="checkbox"
-                  :checked="selectedSeasons.has(season.key)"
-                  @click.stop="toggleSelectionOnly(season.key)"
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-        <div v-if="seasons.length === 0" class="empty-seasons">
-          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-            <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
-          </svg>
-          <p>No seasons found</p>
-        </div>
-      </div>
-    </div>
-
     <div class="preview-pane" :class="{ 'mobile-preview-small': mobilePreviewSmall }">
       <div class="preview-inner">
         <template v-if="!isApiMode">
@@ -4848,7 +4744,7 @@ watch(tmdbId, () => {
             <div v-else class="empty-preview small">No logo</div>
           </div>
           <MediuxFollowLine :movie="props.movie" :refresh="followRefresh" />
-          <PosterModeLine :movie="props.movie" class="pm-left" @mode="posterMode = $event" />
+          <PosterModeLine :movie="props.movie" class="pm-left" compact @mode="posterMode = $event" />
         </div>
         </template>
 
@@ -4864,28 +4760,6 @@ watch(tmdbId, () => {
               <span v-if="loading" class="status-badge">Rendering...</span>
               <span v-else-if="lastPreview && previewDirty" class="status-badge stale" title="Settings changed since this render. It re-renders on its own after a moment; click Preview if it does not.">Not up to date</span>
               <span v-else-if="lastPreview" class="status-badge success">Up to date</span>
-            </div>
-            <div v-if="isApiMode" class="preview-actions">
-              <button :title="currentSeason?.isSeries === false ? `Store this preview as the Poster API image for ${currentSeason.title}` : 'Store this preview as the Poster API image for the series'" class="btn-plex btn-inline" :disabled="loading || pinning || !canPin" @click="pinToPosterApi">
-                <span class="btn-label">{{ pinning ? 'Pinning...' : 'Pin to Poster API' }}</span>
-              </button>
-            </div>
-            <div v-else class="preview-actions">
-              <button v-if="!overlayOnly" title="Send Logo Only" class="btn-send-logo btn-inline" :disabled="logoSending || !logoUrl" @click="doSendLogoOnly">
-                <svg v-if="logoSending" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="spin"><path d="M21 12a9 9 0 11-6.219-8.56"/></svg>
-                <span class="btn-label">{{ logoSending ? 'Sending...' : 'Send Logo Only' }}</span>
-              </button>
-              <button v-if="!overlayOnly" title="Save to Disk" class="btn-save btn-inline" :disabled="loading" @click="doSave"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span class="btn-label">Save to Disk</span></button>
-              <button type="button" class="btn-save btn-inline" title="Queue this show to retry automatically with a design of your choice once a textless poster is available (applies to the whole show)" @click="showRetryQueueModal = true"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 7v5l3 2"/></svg><span class="btn-label">Add to Retry Queue</span></button>
-              <button v-if="mxShowing" type="button" class="btn-plex btn-inline" title="Send this show's MediUX posters now (the same as its next automatic run)" :disabled="mxApplying" @click="mxApply">
-                <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
-                <span class="btn-label">{{ mxApplying ? 'Starting...' : 'Apply MediUX now' }}</span>
-              </button>
-              <button v-else :title="sendButtonLabel" class="btn-plex btn-inline" :disabled="loading || posterSending" @click="onSendClick">
-                <svg v-if="posterSending" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="spin"><path d="M21 12a9 9 0 11-6.219-8.56"/></svg>
-                <svg v-else class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
-                <span class="btn-label">{{ posterSending ? 'Sending...' : sendButtonLabel }}</span>
-              </button>
             </div>
           </div>
           <SendToServerModal
@@ -4925,7 +4799,7 @@ watch(tmdbId, () => {
                 <circle cx="8.5" cy="8.5" r="1.5" />
                 <polyline points="21 15 16 10 5 21" />
               </svg>
-              <p>{{ overlayOnly ? overlayOnlyEmptyText : 'Select a poster to begin' }}</p>
+              <p>{{ overlayOnly ? overlayOnlyEmptyText : 'No poster art found. Upload one, or paste a link.' }}</p>
             </div>
 
             <!-- Loading Overlay -->
@@ -5008,7 +4882,8 @@ watch(tmdbId, () => {
 <style scoped>
 .editor-shell {
   display: grid;
-  grid-template-columns: 480px 220px 1fr;
+  grid-template-columns: 440px minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
   gap: 0;
   height: calc(100vh - 60px);
   background: var(--surface);
@@ -5776,13 +5651,6 @@ button:disabled {
 }
 
 /* Season Selection Panel */
-.season-panel {
-  background: var(--surface);
-  border-right: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
 
 .season-header {
   padding: 12px;
@@ -6312,8 +6180,8 @@ button:disabled {
   background: var(--surface-strong);
   border-radius: 12px;
   border: 1px solid var(--border);
-  width: min(100%, 500px);
-  max-height: 70vh;
+  width: min(100%, 560px);
+  max-height: 76vh;
   aspect-ratio: 2 / 3;
 }
 
@@ -6330,7 +6198,7 @@ button:disabled {
 .preview-img {
   width: 100%;
   height: 100%;
-  max-height: 70vh;
+  max-height: 76vh;
   max-width: 100%;
   object-fit: contain;
   border-radius: 10px;
@@ -6642,102 +6510,17 @@ button:disabled {
   border-bottom: 1px solid color-mix(in srgb, var(--text-primary) 5%, transparent);
 }
 
-/* Mobile season strip */
-.mobile-season-strip {
-  display: none;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface);
-  flex-shrink: 0;
-}
-
-.mobile-season-strip-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 8px 14px 4px;
-}
-
-.mobile-season-strip-label {
-  font-size: var(--fs-caption);
-  font-weight: 600;
-  color: var(--muted);
-}
-
-.mobile-season-strip-actions {
-  display: flex;
-  gap: 6px;
-}
-
-.mobile-season-ctrl-btn {
-  padding: 3px 10px;
-  border-radius: 4px;
-  border: 1px solid var(--border);
-  background: color-mix(in srgb, var(--text-primary) 5%, transparent);
-  color: var(--muted);
-  font-size: var(--fs-caption);
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
-}
-
-.mobile-season-ctrl-btn:hover {
-  background: color-mix(in srgb, var(--text-primary) 10%, transparent);
-  color: var(--text-primary);
-}
-
-.mobile-season-pills {
-  display: flex;
-  gap: 6px;
-  padding: 6px 14px 10px;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  min-width: 0;
-}
-
-.mobile-season-pill {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 6px 12px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
-  color: var(--text-primary);
-  font-size: var(--fs-meta);
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.15s, box-shadow 0.15s;
-  white-space: nowrap;
-}
-
-.mobile-season-pill:hover {
-  background: color-mix(in srgb, var(--text-primary) 8%, transparent);
-}
-
-.mobile-season-pill.selected {
-  border-color: rgba(99, 179, 237, 0.5);
-  background: rgba(99, 179, 237, 0.08);
-}
-
-.mobile-season-pill.active {
-  border-color: var(--accent);
-  background: rgba(139, 92, 246, 0.15);
-  color: #fff;
-}
-
-.mobile-season-check {
-  font-size: var(--fs-caption);
-  color: #63b3ed;
-  font-weight: 700;
-}
-
-.mobile-season-pill.active {
-  background: color-mix(in srgb, var(--accent) 15%, transparent);
-  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
-  color: var(--accent);
-}
-
+/* Seasons above the controls and the preview. */
+.season-strip { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--space-3); min-width: 0; padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--border); background: var(--surface); }
+.season-pills { display: flex; flex: 1; gap: 6px; min-width: 0; overflow-x: auto; }
+.season-pill { flex: none; display: flex; align-items: center; gap: 6px; padding-left: 10px; border: 1px solid var(--border); border-radius: 999px; }
+.season-pill button { padding: 5px 12px 5px 0; border: 0; background: none; color: var(--text-secondary); font: inherit; font-size: var(--fs-small); white-space: nowrap; cursor: pointer; }
+.season-pill button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+.season-pill.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.season-pill.active button { color: var(--text-primary); font-weight: 600; }
+.season-pill input { margin: 0; cursor: pointer; }
+.season-strip-actions { display: flex; gap: 6px; flex: none; }
+@media (pointer: coarse) { .season-pill button { min-height: 36px; } .season-pill input { width: 20px; height: 20px; } }
 .rendered-previews-section {
   width: 100%;
   max-width: 800px;
@@ -6868,7 +6651,7 @@ button:disabled {
 /* Mobile responsive styles */
 @media (max-width: 1200px) {
   .editor-shell {
-    grid-template-columns: 380px 180px 1fr;
+    grid-template-columns: 380px minmax(0, 1fr);
   }
 
   .btn-inline {
@@ -6880,7 +6663,8 @@ button:disabled {
 
 @media (max-width: 900px) {
   .editor-shell {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
     height: auto;
     min-height: calc(100vh - 60px);
   }
@@ -6890,12 +6674,10 @@ button:disabled {
     border-bottom: 1px solid var(--border);
   }
 
-  .season-panel {
-    display: none;
-  }
-
-  .mobile-season-strip {
-    display: block;
+  .season-pills { flex-basis: 100%; }
+  .season-strip {
+    flex-wrap: wrap;
+    order: -2;
   }
 
   .controls-scroll {
@@ -7203,60 +6985,13 @@ button:disabled {
     display: inline-flex;
   }
 
-  /* Two rows: [Send to media server | more] [Save to disk | Send logo only] */
-  .preview-actions {
-    display: flex;
-    flex-wrap: wrap;
-    width: 100%;
-    gap: 6px;
-    margin-top: 0;
-  }
-
-  .preview-actions .btn-inline {
-    min-width: 0;
-    max-width: none;
-    padding: 7px 6px;
-    font-size: var(--fs-meta);
-    white-space: normal;
-    line-height: 1.2;
-    justify-content: center;
-  }
-
-  .preview-actions .btn-plex {
-    order: 1;
-    flex: 1 1 calc(100% - 52px);
-  }
-
-  .preview-actions .more-menu {
-    order: 2;
-    flex: 0 0 40px;
-  }
-
-  .preview-actions .btn-save {
-    order: 3;
-    flex: 1 1 calc(50% - 6px);
-  }
-
-  .preview-actions .btn-send-logo {
-    order: 4;
-    flex: 1 1 calc(50% - 6px);
-  }
-
-  .preview-actions .more-menu .btn-more {
-    width: 100%;
-  }
-
-  .preview-actions .btn-label {
-    display: inline;
-  }
-
   .controls-sidebar,
   .controls-scroll {
     overflow: visible;
   }
 
   .controls-scroll {
-    padding-bottom: 16px;
+    padding-bottom: calc(var(--bottom-bar-h, 0px) + 16px);
   }
 
   /* These were pinned inside the controls' own scroll area; on phones the
@@ -7353,10 +7088,9 @@ button:disabled {
 :root[data-theme='light'] .pinned-labels-count { color: color-mix(in srgb, var(--accent) 75%, black); }
 :root[data-theme='light'] .acc-header:hover { color: color-mix(in srgb, var(--accent) 75%, black); }
 :root[data-theme='light'] .acc-header:hover .acc-chevron { color: color-mix(in srgb, var(--accent) 75%, black); }
-:root[data-theme='light'] .mobile-season-pill.active { color: var(--text-primary); }
-:root[data-theme='light'] .mobile-season-check { color: color-mix(in srgb, #63b3ed 55%, black); }
 :root[data-theme='light'] .carousel-hint { color: var(--text-secondary); }
 :root[data-theme='light'] .carousel-item.active .carousel-item-label { color: var(--text-primary); }
 :root[data-theme='light'] .season-badge { color: var(--text-secondary); }
 :root[data-theme='light'] .series-badge { color: var(--text-primary); }
+:root[data-theme='light'] .existing-logo-img { padding: 8px; border-radius: var(--radius-sm); background: #1c1f26; }
 </style>

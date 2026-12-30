@@ -143,7 +143,7 @@ const emit = defineEmits<{
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(var(--tile, 160px), 1fr));
   gap: 14px;
 }
 
@@ -162,7 +162,7 @@ const emit = defineEmits<{
   }
 
   .grid {
-    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(var(--tile, 130px), 45%), 1fr));
     gap: 10px;
   }
 }
@@ -185,7 +185,7 @@ const emit = defineEmits<{
   }
 
   .grid {
-    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(calc(var(--tile, 160px) * 0.62), 1fr));
     gap: 8px;
   }
 }

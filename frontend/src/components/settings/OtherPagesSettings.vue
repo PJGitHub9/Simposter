@@ -96,7 +96,7 @@ const rows = computed<Row[]>(() => {
       linkText: 'Libraries',
     })
     out.push({
-      name: 'Overlay Refresh',
+      name: 'Overlay check',
       what: 'Re-sends posters whose overlay now looks different, on a schedule. Set per group.',
       value: groupStatus.value ? (c.total ? `Scheduled for ${c.refresh} of ${plural(c.total, 'group')}` : 'No library groups') : dash,
       to: { name: 'settings', query: { tab: 'libraries' } },
@@ -109,8 +109,8 @@ const rows = computed<Row[]>(() => {
     value: ratingsDays.value != null && listsHours.value != null
       ? `Ratings every ${plural(ratingsDays.value, 'day')}, lists every ${plural(listsHours.value, 'hour')}`
       : dash,
-    to: { name: 'overlay-config-manager', query: { section: 'scheduler' } },
-    linkText: 'Overlays → Scheduler',
+    to: '/system/tasks',
+    linkText: 'System, Tasks',
   })
   const files = liveFiles.value
   out.push({
@@ -139,7 +139,7 @@ const rows = computed<Row[]>(() => {
   <details class="fold">
     <summary>
       <span class="fold-name">Settings on other pages</span>
-      <span class="fold-what">Media Mirror, Overlay Refresh, rating refresh and more, with where to change them</span>
+      <span class="fold-what">Media Mirror, Overlay check, rating refresh and more, with where to change them</span>
     </summary>
     <div class="fold-body">
     <div class="other-list">

@@ -1030,7 +1030,7 @@ def _process_webhook_poster_generation(
                         send_apprise_notification(**_tv_notif_kwargs, poster_data=tv_poster_data)
                     except Exception as notif_err:
                         logger.debug(f"[WEBHOOK] Failed to send Apprise notification: {notif_err}")
-            elif result_status == "no_poster_available":
+            elif retry_queue.nothing_to_draw(result):
                 # No poster art on TMDb/Fanart yet: queue it so the retry job tries
                 # again (v2.1.4; before this the title was never queued).
                 _ui = db.get_ui_settings() or {}
@@ -1155,7 +1155,7 @@ def _process_webhook_poster_generation(
                     send_apprise_notification(**_movie_notif_kwargs, poster_data=result.get("poster_data"))
                 except Exception as notif_err:
                     logger.debug(f"[WEBHOOK] Failed to send Apprise notification: {notif_err}")
-            elif result_status == "no_poster_available":
+            elif retry_queue.nothing_to_draw(result):
                 # See the TV branch above.
                 _ui = db.get_ui_settings() or {}
                 retry_queue.queue_no_poster(

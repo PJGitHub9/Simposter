@@ -72,6 +72,7 @@ class _Run:
         self.servers: List[str] = []
         self.calls: List[Dict[str, Any]] = []
         self.keys: List[str] = []
+        self.maybe: Optional[List[str]] = None  # set by unread()
 
     def ids(self, it: Dict[str, Any]) -> Tuple[Any, Any]:
         return it.get("tmdb_id"), (it.get("tvdb_id") if self.is_tv else None)
@@ -89,6 +90,21 @@ class _Run:
         for c in copies:
             if c[0] not in self.servers:
                 self.servers.append(c[0])
+
+    def unread(self) -> None:
+        """Servers of the group whose library has no titles here yet (the first
+        scan is still running): the send finds the title there by its ids."""
+        if self.maybe is None:
+            self.maybe = []
+            table = "tv_cache" if self.is_tv else "movie_cache"
+            for s, lib in (poster_mode._group_shape(self.gid)[1] if self.gid else []):
+                try:
+                    with db.get_db() as conn:
+                        known = conn.execute(f"SELECT 1 FROM {table} WHERE server_id = ? AND library_id = ? LIMIT 1", (s, lib)).fetchone()
+                except Exception:
+                    known = True
+                if not known and s not in self.maybe:
+                    self.maybe.append(s)
 
     def call(self, copy, it: Dict[str, Any]) -> None:
         tmdb, tvdb = self.ids(it)
@@ -143,6 +159,7 @@ def _send(run: _Run, it: Dict[str, Any], row: Dict[str, Any]) -> Tuple[str, str]
     if not auto_extras.poster_on(first[0], first[3], run.is_tv):
         return "skip", "Sending posters is off for this library"
     run.on(copies)
+    run.unread()
     run.call(first, it)
     reason = f"Simposter design: {preset.get('preset_name') or preset.get('preset_id')}"
     if row.get("conflict"):
@@ -300,7 +317,8 @@ def api_send_preview(req: SendPreviewRequest):
             shared[s["name"]] = shared.get(s["name"], 0) + 1
     return {"items": out,
             "shared": [{"name": k, "titles": n} for k, n in sorted(shared.items())],
-            "servers": [{"id": s, "name": _server_name(s)} for s in run.servers],
+            "servers": [{"id": s, "name": _server_name(s)} for s in run.servers]
+                       + [{"id": s, "name": f"{_server_name(s)} (if it has the title)"} for s in run.maybe or [] if s not in run.servers],
             "calls": run.calls,
             "keys": run.keys,
             "group_id": run.gid or None,

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { libraryDesign } from '@/services/libraryDesign'
 import { confirmDialog } from '@/composables/useConfirm'
 import { noTmdbKeyNote } from '@/composables/useHealth'
 import { mediaServerLabel } from '@/services/mediaServerLabel'
@@ -551,6 +552,16 @@ function onBarProcess() {
   if (batchMode.value === 'mediux') mediuxRef.value?.run()
   else processBatch()
 }
+// What the grey button is waiting for.
+const runNeeds = computed(() => !selectedPreset.value ? 'Pick a design first.'
+  : !sendToPlex.value && !saveLocally.value && selectedTargets.value.size === 0 ? 'Pick a server, or Save to disk.'
+    : selectedShows.value.size === 0 ? 'Tick shows below.' : '')
+// Starts on the library's own design.
+watch([() => filteredPresets.value.length, currentLibrary], () => {
+  if (selectedPreset.value || !currentLibrary.value) return
+  const own = libraryDesign(currentServer.value || 'plex-1', currentLibrary.value)
+  if (own && filteredPresets.value.some((p: { id: string }) => p.id === own.preset)) selectedPreset.value = own.preset
+}, { immediate: true })
 const barPresetName = computed(() => filteredPresets.value.find((p: { id: string; name?: string }) => p.id === selectedPreset.value)?.name || '')
 
 const selectAll = () => {
@@ -1430,10 +1441,10 @@ onMounted(async () => {
 
 <template>
   <div class="batch-edit-view">
+    <PageHeader title="Batch Edit" subtitle="Make posters for many titles at once, or import them from MediUX." />
     <!-- Top Controls -->
     <div ref="controlsPanelRef" class="controls-panel">
-      <PageHeader title="Batch Edit" />
-      <div class="batch-mode" role="tablist" aria-label="What to do">
+            <div class="batch-mode" role="tablist" aria-label="What to do">
         <button type="button" role="tab" :aria-selected="batchMode === 'create'" :class="{ on: batchMode === 'create' }" @click="setBatchMode('create')">
           Create posters
           <small>Make them with a design</small>
@@ -1520,13 +1531,15 @@ onMounted(async () => {
       </fieldset>
 
       <fieldset v-if="sendToPlex && allLabels.length > 0" class="bt-group" :disabled="processing">
-        <legend>Plex labels to remove</legend>
-        <div class="bt-row">
-          <label v-for="label in allLabels" :key="label" class="bt-check">
-            <input type="checkbox" :checked="labelsToRemove.has(label)" @change="toggleLabelToRemove(label)" />
-            {{ label }}
-          </label>
-        </div>
+        <details :open="labelsToRemove.size > 0">
+          <summary>Plex labels to remove: {{ labelsToRemove.size ? [...labelsToRemove].join(', ') : 'none' }}</summary>
+          <div class="bt-row">
+            <label v-for="label in allLabels" :key="label" class="bt-check">
+              <input type="checkbox" :checked="labelsToRemove.has(label)" @change="toggleLabelToRemove(label)" />
+              {{ label }}
+            </label>
+          </div>
+        </details>
       </fieldset>
 
       <fieldset v-if="selectedOverlayOnlyCount > 0 || selectedLeaveAloneCount > 0" class="bt-group" :disabled="processing">
@@ -1550,6 +1563,7 @@ onMounted(async () => {
         <span v-if="!processing">Make posters for {{ selectedShows.size }} show{{ selectedShows.size === 1 ? '' : 's' }}</span>
         <span v-else>Processing {{ currentIndex }} / {{ selectedShows.size }}...</span>
       </button>
+      <p v-if="!processing && runNeeds" class="bt-sub">{{ runNeeds }}</p>
       </div>
       </template>
       <TitleCardBatch v-else-if="batchMode === 'cards'" :titles="selectedShowsList" :server-id="currentServer || 'plex-1'" :library-id="currentLibrary" @mediux="setBatchMode('mediux')" @choice="cardChoice = $event" />
@@ -1864,7 +1878,7 @@ onMounted(async () => {
 
 <style scoped>
 .batch-edit-view {
-  padding: 1.5rem;
+  padding: 0;
   max-width: 100%;
 }
 
@@ -2099,9 +2113,10 @@ onMounted(async () => {
 
 .content-area {
   display: grid;
-  grid-template-columns: 1fr 300px;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.5rem;
 }
+.content-area:has(> .preview-sidebar) { grid-template-columns: minmax(0, 1fr) 300px; }
 
 .grid-container {
   display: flex;
@@ -2622,8 +2637,9 @@ onMounted(async () => {
 
 /* Mobile responsive styles */
 @media (max-width: 1200px) {
-  .content-area {
-    grid-template-columns: 1fr;
+  .content-area,
+  .content-area:has(> .preview-sidebar) {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .preview-sidebar {
@@ -2642,7 +2658,7 @@ onMounted(async () => {
 
 @media (max-width: 900px) {
   .batch-edit-view {
-    padding: 1rem;
+    padding: 0;
   }
 
   .controls-panel {

@@ -621,8 +621,7 @@ onMounted(() => {
 
 <style scoped>
 .backup-view {
-  padding: 1.5rem;
-  max-width: 960px;
+  padding: 0;
 }
 
 .btn-refresh {
@@ -630,9 +629,9 @@ onMounted(() => {
   align-items: center;
   gap: 0.5rem;
   padding: 0.5rem 0.9rem;
-  background: var(--surface, #1a1f2e);
-  color: var(--text-primary, #fff);
-  border: 1px solid var(--border, #2a2f3e);
+  background: var(--surface-soft);
+  color: var(--text-primary);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 16%, transparent);
   border-radius: 6px;
   cursor: pointer;
   font-size: var(--fs-body);

@@ -310,7 +310,7 @@ def process_new_content_for_library(
                                     send_apprise_notification(**_notif_kwargs, poster_data=result.get("poster_data"))
                                 except Exception as notif_err:
                                     logger.debug(f"[AUTO_GEN] Apprise notification failed: {notif_err}")
-                            elif result.get("status") == "no_poster_available":
+                            elif retry_queue.nothing_to_draw(result):
                                 # No poster art yet: not a failure, queued for the retry job (v2.1.4).
                                 results["movies_skipped"] += 1
                                 retry_queue.queue_no_poster(
@@ -447,7 +447,12 @@ def process_new_content_for_library(
                                     remove_labels = list({*remove_labels, *lib_default_labels})
 
                             # Use the batch processing logic which includes fallback handling
-                            # include_seasons=True means it will generate posters for all seasons
+                            # Season posters go along unless the library keeps the server's
+                            # or draws them with their own design (then in their own pass below).
+                            from . import piece_plan
+                            _season = piece_plan.season("plex-1", rating_key, library_id, True)
+                            _own_seasons = _season["source"] == "design" and \
+                                (_season["template_id"], _season["preset_id"]) != (template_id, preset_id)
                             result = process_single_tv_show_poster(
                                 rating_key=rating_key,
                                 template_id=template_id,
@@ -455,10 +460,17 @@ def process_new_content_for_library(
                                 send_to_plex=auto_send,
                                 library_id=library_id,
                                 labels=remove_labels if auto_send else [],
-                                include_seasons=True,  # Generate all season posters
+                                include_seasons=_season["source"] != "server" and not _own_seasons,
                                 source='auto_generate',
                                 send_logos_to_plex=send_logos if auto_send else False
                             )
+
+                            if _own_seasons:
+                                from .api.webhooks import _process_webhook_poster_generation
+                                _process_webhook_poster_generation(
+                                    rating_key, _season["template_id"], _season["preset_id"], auto_send, auto_labels,
+                                    library_id, is_tv=True, include_seasons=True, source="auto_generate",
+                                    mode_checked=True, include_series=False, seasons_done=True)
 
                             if result.get("status") == "ok":
                                 results["tv_shows_succeeded"] += 1
@@ -494,7 +506,7 @@ def process_new_content_for_library(
                                     send_apprise_notification(**_notif_kwargs, poster_data=result.get("poster_data"))
                                 except Exception as notif_err:
                                     logger.debug(f"[AUTO_GEN] Apprise notification failed: {notif_err}")
-                            elif result.get("status") == "no_poster_available":
+                            elif retry_queue.nothing_to_draw(result):
                                 # No poster art yet: not a failure, queued for the retry job (v2.1.4).
                                 results["tv_shows_skipped"] += 1
                                 retry_queue.queue_no_poster(

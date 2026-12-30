@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { getApiBase } from '@/services/apiBase'
-import { dismissModeWarning, getOverlayOnlyPreset, groupIdFor, modeReasonText, OVERLAY_ONLY_SOURCE, setPosterModes, type OverlayOnlyPreset, type PosterMode } from '@/services/posterModes'
+import { dismissModeWarning, getOverlayOnlyPreset, groupIdFor, MODE_LABELS, modeReasonText, OVERLAY_ONLY_SOURCE, setPosterModes, type OverlayOnlyPreset, type PosterMode } from '@/services/posterModes'
 import { useSettingsStore } from '@/stores/settings'
 import { thumbSlot } from '@/services/thumbTargets'
 import type { MovieInput } from '@/services/types'
@@ -9,7 +9,8 @@ import { stopFollowing } from '@/services/mediuxFollow'
 import { getPosterPresets, type PosterPreset } from '@/services/titleWindow'
 import { confirmDialog } from '@/composables/useConfirm'
 
-const props = defineProps<{ movie: MovieInput }>()
+const props = defineProps<{ movie: MovieInput; /** One line with Change, until it's opened. */ compact?: boolean }>()
+const openBox = ref(false)
 
 const emit = defineEmits<{ (e: 'mode', mode: string): void }>()
 
@@ -126,8 +127,8 @@ const plan = ref<Plan | null>(null)
 const ON_CHANGE_TEXT: Record<string, string> = {
   put_back: 'put our poster back',
   redraw: 'draw the overlays on the new poster',
-  notify: 'tell me (and list it in History)',
-  list: 'list it in History',
+  notify: 'tell me (and list it in Activity)',
+  list: 'list it in Activity',
   ignore: 'nothing',
 }
 async function loadPlan() {
@@ -275,7 +276,7 @@ const onChangeChoice = computed(() => (onChangeValue.value ? choiceOf(onChangeVa
 const defaultChoiceText = computed(() => {
   const d = plan.value?.on_change_default || ''
   if (d === 'notify') return 'Leave it and tell me'
-  if (d === 'list') return 'Leave it (listed in History)'
+  if (d === 'list') return 'Leave it (listed in Activity)'
   return CHOICE_TEXT[choiceOf(d)] || d
 })
 // The box shows whenever the title ends up on Leave it, its own choice or the
@@ -499,6 +500,12 @@ watch(() => props.movie.key, () => {
 
 <template>
   <div v-if="applicable && hasIds" class="poster-mode-line poster-plan" :class="'pm-' + mode">
+    <button v-if="compact && !openBox" type="button" class="pp-short" title="See or change this title's poster plan" @click="openBox = true">
+      Plan: {{ plan?.origin === 'following' ? 'MediUX set' : MODE_LABELS[mode as PosterMode] || mode }}
+      <span v-if="pausedText || check || warning" class="pm-warn">Needs a look</span>
+      <u>Change</u>
+    </button>
+    <template v-if="!compact || openBox">
     <div class="pp-head">
       <span class="pp-title">Poster plan</span>
       <span class="pp-origin">{{ plan?.origin === 'following' ? 'following a MediUX set' : sourceText }}</span>
@@ -613,6 +620,7 @@ watch(() => props.movie.key, () => {
       {{ warning }}
       <button type="button" class="pm-dismiss" :disabled="!groupLoaded" @click="dismissWarning">Dismiss</button>
     </p>
+    </template>
   </div>
 </template>
 
@@ -624,6 +632,8 @@ watch(() => props.movie.key, () => {
   border-radius: 10px;
   background: var(--surface-strong, rgba(255, 255, 255, 0.03));
 }
+.pp-short { padding: 0; border: 0; background: none; color: var(--text-secondary); font: inherit; font-size: var(--fs-meta); text-align: left; cursor: pointer; }
+.pp-short u { color: var(--accent); }
 .pp-head { display: flex; flex-direction: column; gap: 1px; }
 .pp-title { color: var(--text); font-weight: 600; font-size: var(--fs-small); }
 .pp-origin { font-size: var(--fs-meta); }

@@ -177,8 +177,10 @@ const fallbackSummary = computed(() => {
     if (filter !== 'all' && pAct === 'template' && lAct !== 'continue')
       lines.push('If the poster fallback already switched designs, a missing logo just renders without one.')
   }
-  if ((filter !== 'all' && pAct !== 'skip') || (wantsLogo && lAct !== 'skip'))
-    lines.push(`Titles that used a fallback stay in the retry queue and are redone with ${self} once the missing artwork appears.`)
+  if ((filter !== 'all' && pAct !== 'continue') || wantsLogo)
+    lines.push(`With Retry on (Settings, Automation), titles that got another design, no logo or nothing at all are tried again and get ${self} once the art appears.`)
+  if (filter !== 'all' && pAct === 'continue')
+    lines.push('A poster with text stays until you send the title again.')
   for (const [act, key, what] of [[pAct, 'fallbackPosterPreset', 'poster'], [lAct, 'fallbackLogoPreset', 'logo']] as const) {
     const id = val(key)
     if (act === 'template' && id && !name(id)) warnings.push(`The ${what} fallback design "${id}" no longer exists, so that fallback does nothing.`)

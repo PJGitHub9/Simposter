@@ -172,7 +172,9 @@ function onOnboardingDone(info?: { cancelled?: boolean }) {
   // The wizard was the introduction; don't follow it with this version's notes.
   void markVersionSeen(APP_VERSION)
   showOnboarding.value = false
-  showQuickGuide.value = true
+  // Home's Finish setup list takes over; the tour of the pages is on Help.
+  if (serverless.value) showQuickGuide.value = true
+  else router.push({ name: 'home' })
   // v1.9.139: the poster setup guide no longer follows the wizard (it covers the
   // same ground); it stays in Settings → Libraries and Help.
   try { localStorage.removeItem(POSTER_GUIDE_PENDING) } catch { /* ignore */ }
@@ -661,7 +663,7 @@ watch(activeTab, (key) => {
   lastLibrary.value = { ...lastLibrary.value, [kind]: key }
   try { localStorage.setItem(LAST_LIBRARY + kind, key) } catch { /* private window */ }
 })
-const showBackButton = computed(() => !!ui.selectedMovie.value)
+const showBackButton = computed(() => ui.selectedMovie.value?.mediaType === 'collection' && (ui.selectedMovie.value as any).creatorMode === 'kometa')
 
 const handleSelect = (movie: { key: string; title: string; year?: number | string; poster?: string | null; tmdb_id?: string | number; tvdb_id?: string | number; mediaType?: 'movie' | 'tv-show' | 'collection'; creatorMode?: 'simposter' | 'kometa' }) => {
   // Guard against native DOM events being passed instead of movie objects
@@ -1204,7 +1206,7 @@ const handleSearchSelect = (item: SearchResultItem) => {
         <TvShowEditorPane
           v-if="ui.selectedMovie.value.mediaType === 'tv-show'"
           :movie="ui.selectedMovie.value"
-          @close="ui.setSelectedMovie(null)"
+          @close="handleBack"
         />
         <KometaCreatorPane
           v-else-if="ui.selectedMovie.value.mediaType === 'collection' && ui.selectedMovie.value.creatorMode === 'kometa'"
@@ -1214,7 +1216,7 @@ const handleSearchSelect = (item: SearchResultItem) => {
         <EditorPane
           v-else
           :movie="ui.selectedMovie.value"
-          @close="ui.setSelectedMovie(null)"
+          @close="handleBack"
         />
       </section>
     </div>

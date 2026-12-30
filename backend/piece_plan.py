@@ -480,7 +480,7 @@ def title_pieces(server_id: Optional[str], rating_key: str, library_id: Optional
             tov = None
         if tov:
             text = f"Server's, with overlays: {_pname('thumbart', tov)}"
-            note = "Drawn on Jellyfin and Emby. Overlay Refresh keeps them up to date."
+            note = "Drawn on Jellyfin and Emby. The overlay check keeps them up to date."
         rows.append({"piece": "thumb", "label": "Thumb art", "text": text,
                      "from": from_.get("thumb", "Library") if ov["thumb"] is not None else "Library",
                      "note": note})

@@ -1,5 +1,5 @@
 // After a preset save that changed its overlays, ask whether to refresh the
-// posters Overlay Refresh tracks for that preset. Used by Template Manager and
+// posters Overlay check tracks for that preset. Used by Template Manager and
 // both poster editors; render <PresetRefreshPrompt> when `prompt` is set.
 import { ref } from 'vue'
 import { getApiBase } from '@/services/apiBase'

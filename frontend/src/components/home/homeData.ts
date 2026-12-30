@@ -40,6 +40,7 @@ export type HomeData = {
     failed_waiting: number | null
     database_bytes: number
     cache_bytes: number | null
+    storage_bytes?: number | null
   }
   needs_you: {
     should_have_overlays: (Omit<HomeLibrary, 'titles'> & { count: number; drawing?: number })[]

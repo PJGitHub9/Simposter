@@ -234,7 +234,7 @@ onMounted(() => {
           <button
             v-if="assetChanged(item)"
             class="changed-badge"
-            title="This logo was changed on the server after Simposter sent it. Click to see it in History."
+            title="This logo was changed on the server after Simposter sent it. Click to see it in Activity."
             @click.stop="openDrift"
           >Changed</button>
           <img
@@ -369,6 +369,8 @@ onMounted(() => {
 /* Logo display area — 3:1 aspect, dark background */
 .logo-area {
   aspect-ratio: 3 / 1;
+  min-height: 0;
+  overflow: hidden;
   background: #0a0b12;
   display: flex;
   align-items: center;
@@ -414,6 +416,7 @@ onMounted(() => {
 }
 
 .logo-img {
+  max-height: 100%;
   width: 100%;
   height: 100%;
   object-fit: contain;

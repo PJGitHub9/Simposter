@@ -101,7 +101,13 @@ const fetchLogs = async (date?: string | null) => {
 const parsedLogs = computed(() => {
   if (!text.value) return []
 
-  const lines = text.value.split('\n').filter(line => line.trim())
+  // Lines without a time belong to the entry above (an error's trace).
+  const lines: string[] = []
+  for (const line of text.value.split('\n')) {
+    if (!line.trim()) continue
+    if (lines.length && !/^\d{4}-\d\d-\d\d \d\d:\d\d/.test(line)) lines[lines.length - 1] += `\n${line}`
+    else lines.push(line)
+  }
   return lines.map((line, index) => {
     // Try to parse timestamp, level, category, and message
     let level: LogLevel = 'info'

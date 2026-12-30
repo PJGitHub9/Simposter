@@ -24,7 +24,7 @@ const hidden = computed(() => !!props.advanced && !showAdvanced.value && !props.
 
 const card = inject(CARD_KEY, null)
 watchEffect(() => card?.set(uid, hidden.value))
-onBeforeUnmount(() => card?.set(uid, false))
+onBeforeUnmount(() => card?.drop(uid))
 
 const root = ref<HTMLElement | null>(null)
 const onReveal = () => { revealed.value = true }
@@ -68,5 +68,8 @@ watchEffect(() => root.value?.addEventListener(REVEAL_EVENT, onReveal))
 @media (max-width: 640px) {
   .sr :deep(.ui-setting-text), .sr :deep(.ui-setting-control) { flex: none; }
   .sr :deep(.ui-setting-control) { justify-content: flex-start; }
+  /* A lone switch stays beside its label. */
+  .sr:not(.sr-wide) :deep(.ui-setting:has(> .ui-setting-control > input[type='checkbox']:only-child)) { flex-direction: row; align-items: center; gap: var(--space-4); }
+  .sr:not(.sr-wide) :deep(.ui-setting:has(> .ui-setting-control > input[type='checkbox']:only-child) > .ui-setting-text) { flex: 1 1 0; }
 }
 </style>

@@ -296,6 +296,9 @@ def _process_single_movie(
                 "status": choice.skip_status,
                 "poster_fallback": False,
                 "logo_fallback": False,
+                # "Leave the current poster": tried again like the other fallbacks.
+                "needs_retry": True,
+                "retry_reason": db.RETRY_REASON_NO_POSTER if choice.skip_status == "skipped_no_poster" else "no_logo",
             }
         poster = choice.poster
         poster_url = choice.poster_url

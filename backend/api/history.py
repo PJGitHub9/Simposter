@@ -133,6 +133,8 @@ def api_poster_history_card(history_id: int, index: int):
 def api_get_retry_queue(include_resolved: bool = Query(default=False)):
     """Return the poster retry queue for UI display."""
     items = db.get_retry_queue(include_resolved=include_resolved)
+    for i in items:  # rows from before v2.3.0-beta.4 can have no title
+        i["title"] = i.get("title") or db.get_title_for_rating_key(str(i["rating_key"]))[0] or ""
     count = db.get_retry_queue_count()
     # When the retry job runs next (None when retrying is off), shown above the table.
     next_run = None
@@ -217,6 +219,8 @@ def api_retry_now(rating_key: str):
                 "reason": "No longer waiting for a better MediUX creator"}
 
     db.update_retry_attempt(rating_key)
+    from .. import retry_queue
+    template_id, preset_id, include_seasons = retry_queue.retry_with(item)
     _retry_start = time.time()
     require_textless_poster = item.get("reason") == db.RETRY_REASON_MANUAL_TEXTLESS
     logger.info("[RETRY] Manual retry-now for %s [%s] (%s)", rating_key, title, media_type)
@@ -224,12 +228,12 @@ def api_retry_now(rating_key: str):
         if media_type == "tv":
             result = process_single_tv_show_poster(
                 rating_key=rating_key,
-                template_id=item["template_id"],
-                preset_id=item["preset_id"],
+                template_id=template_id,
+                preset_id=preset_id,
                 send_to_plex=True,
                 library_id=item.get("library_id", ""),
                 labels=[],
-                include_seasons=True,
+                include_seasons=include_seasons,
                 source="auto_generate",
                 send_logos_to_plex=send_logos,
                 send_only_if_ideal=True,
@@ -249,8 +253,8 @@ def api_retry_now(rating_key: str):
         else:
             result = process_single_movie_poster(
                 rating_key=rating_key,
-                template_id=item["template_id"],
-                preset_id=item["preset_id"],
+                template_id=template_id,
+                preset_id=preset_id,
                 send_to_plex=True,
                 library_id=item.get("library_id", ""),
                 labels=[],

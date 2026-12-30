@@ -48,7 +48,7 @@ const sentNote = computed(() => {
   if (step.value === 1) return isRerun ? 'Nothing is saved or sent until you finish.'
     : 'Nothing is sent. Next saves your servers, libraries and keys, downloads the starter designs and reads your libraries.'
   if (step.value === 2) return planTouchesExisting(st.plan) || st.auraLabel
-    ? 'Nothing is sent now. On the next step only the titles you pick are sent. The rest follow this plan at a later library scan, after you confirm.'
+    ? 'Nothing is sent now. On the next step only the titles you pick are sent. The rest change after setup, once you confirm.'
     : 'Nothing is sent until the next step, and then only to the titles you pick.'
   return sentAny.value ? 'Only the titles listed as sent were changed.' : 'Nothing is sent until you press Send and confirm.'
 })

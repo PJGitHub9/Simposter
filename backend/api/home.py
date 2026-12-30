@@ -208,6 +208,12 @@ def cache_size() -> Optional[int]:
         return _size["bytes"]
 
 
+def _storage_bytes() -> Optional[int]:
+    """The whole config folder, as System -> Storage measures it (None until then)."""
+    from .system import _sizes
+    return (_sizes.get() or {}).get("total_bytes")
+
+
 def _database_size() -> int:
     total = 0
     for suffix in ("", "-wal"):
@@ -359,6 +365,7 @@ def api_home(since: Optional[datetime] = Query(default=None)):
             "failed_waiting": _safe("retry queue", db.get_retry_queue_count, None),
             "database_bytes": _database_size(),
             "cache_bytes": cache_size(),
+            "storage_bytes": _safe("storage", _storage_bytes, None),
         },
         "needs_you": {
             "should_have_overlays": _safe("missing overlays", lambda: _should_have_overlays(libraries), []),

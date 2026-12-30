@@ -4,7 +4,7 @@
 import { computed, ref } from 'vue'
 import { getApiBase } from '@/services/apiBase'
 
-export interface HealthItem { id: string; level: 'error' | 'warning'; title: string; text: string; to?: string }
+export interface HealthItem { id: string; level: 'error' | 'warning' | 'info'; title: string; text: string; to?: string }
 
 const items = ref<HealthItem[]>([])
 const loaded = ref(false)
@@ -20,7 +20,7 @@ async function refresh() {
 }
 
 export function useHealth() {
-  return { items, loaded, refresh, count: computed(() => items.value.length), hasError: computed(() => items.value.some(i => i.level === 'error')) }
+  return { items, loaded, refresh, count: computed(() => items.value.filter(i => i.level !== 'info').length), hasError: computed(() => items.value.some(i => i.level === 'error')) }
 }
 
 /** For a send's confirmation: what happens without a TMDb key ('' with one). */

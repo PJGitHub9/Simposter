@@ -171,7 +171,7 @@ const restore = async (scope: 'titles' | 'library' | 'all') => {
   }
   const ok = await confirmDialog({
     title: `Put back ${files} file${files === 1 ? '' : 's'}?`,
-    message: `From ${copyName(c)} (${when(c.created_at)}) for ${what}.\n\nThey replace what the media server shows now. Restored posters stop being tracked by Overlay Refresh. Your library settings still apply, so a title that gets Simposter posters can get one again on its next send.`,
+    message: `From ${copyName(c)} (${when(c.created_at)}) for ${what}.\n\nThey replace what the media server shows now. Restored posters stop being tracked by Overlay check. Your library settings still apply, so a title that gets Simposter posters can get one again on its next send.`,
     confirmLabel: 'Put back',
     danger: true,
   })

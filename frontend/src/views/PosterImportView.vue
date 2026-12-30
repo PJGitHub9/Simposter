@@ -82,7 +82,7 @@ const MODE_LABELS: Record<Mode, string> = {
 }
 const MODE_HELP: Record<Mode, string> = {
   template: 'The imported poster becomes the background of a normal render (logo, text, effects and overlays from the design). Later renders keep using it.',
-  overlay: 'Sets the title to Server\'s poster + overlays: the design\'s overlays are drawn on the imported poster, and Overlay Refresh keeps them current.',
+  overlay: 'Sets the title to Server\'s poster + overlays: the design\'s overlays are drawn on the imported poster, and Overlay check keeps them current.',
   as_is: 'Uploads the poster unchanged and sets the title to Don\'t touch, so webhooks, scans and refreshes never replace it.',
 }
 

@@ -163,10 +163,16 @@ def api_system_health():
                      str(f.get("last_message") or ""), "/system/tasks")
 
     def log():
-        for g in _log_cache.get()[:3]:
+        # An error with advice is something to act on; the raw log lines share one row.
+        groups = _log_cache.get()
+        for g in [g for g in groups if g["help"]][:3]:
             item(f"log:{g['key']}"[:120], "warning", g["title"],
                  f"{_plural(g['count'], 'time')} in today's log, last at {g['last'][11:16]}. {g['help']}".strip(),
                  "/system/logs")
+        raw = [g for g in groups if not g["help"]]
+        if raw:
+            item("log:other", "info", f"{_plural(len(raw), 'other kind')} of error in today's log",
+                 "The log lists them under Problems.", "/system/logs")
 
     def links():
         from .. import shared_files
