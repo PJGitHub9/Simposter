@@ -114,6 +114,8 @@ export async function setPosterModes(
   mode: PosterMode | null,
   waitForApply = false,
   sendNow = false,
+  // The overlay design and If missing picked with the plan (usePlanDraft.picksOf), and resend.
+  picks: Record<string, unknown> = {},
 ): Promise<number> {
   const res = await fetch(`${getApiBase()}/api/poster-modes/set`, {
     method: 'POST',
@@ -125,6 +127,7 @@ export async function setPosterModes(
       mode,
       wait_for_apply: waitForApply,
       send_now: sendNow,
+      ...picks,
     }),
   })
   if (!res.ok) throw new Error(await res.text())

@@ -776,6 +776,7 @@ def on_external_poster(server_id: str, rating_key: str, season_index: Optional[i
 _first_lock = threading.Lock()
 _first_queue: List[Tuple[float, str, str]] = []  # (due time, server_id, rating_key)
 _first_seen: set = set()
+_first_design: Dict[Tuple[str, str], Dict[str, Any]] = {}  # the overlay design picked with the plan (plan_change)
 _first_worker: Optional[threading.Thread] = None
 _FIRST_NOTIFY_MAX = 3  # more titles at once than this: one log line, no per-title notifications
 # A webhook or scan that made the change usually draws the overlays itself within
@@ -799,6 +800,7 @@ def stop_first_draw() -> int:
         n = len(_first_seen)
         _first_seen.difference_update((sid, rk) for _due, sid, rk in _first_queue)
         _first_queue.clear()
+        _first_design.clear()
         _first_stop = bool(_first_seen)  # the worker is in the middle of a batch
     return n
 
@@ -811,17 +813,29 @@ def has_drawn(server_id: str, rating_key: str) -> bool:
         return False
 
 
-def queue_first_draw(copies: List[Tuple[str, str]], delay: float = FIRST_DRAW_DELAY) -> int:
+def queue_first_draw(copies: List[Tuple[str, str]], delay: float = FIRST_DRAW_DELAY,
+                     design: Optional[Dict[str, Any]] = None) -> int:
     """Draw overlays on each (server_id, rating_key) copy's current poster, in
     the background after `delay` seconds, one at a time, unless Simposter has
-    drawn on it by then. Returns how many were queued."""
+    drawn on it by then. `design` {template_id, preset_id}: draw this one, also
+    where overlays were drawn before. Returns how many were queued."""
     global _first_worker
     added = 0
     due = time.time() + max(0.0, delay)
     with _first_lock:
         for sid, rk in copies:
             k = (sid or "plex-1", str(rk))
+            if design:
+                _first_design[k] = design
             if k in _first_seen:
+                if design:  # already waiting: with this design, and sooner
+                    waiting = [q for q in _first_queue if (q[1], q[2]) == k]
+                    _first_queue[:] = [q for q in _first_queue if (q[1], q[2]) != k]
+                    if waiting:
+                        _first_queue.append((min(due, waiting[0][0]), k[0], k[1]))
+                    else:  # being drawn right now: once more after it
+                        _first_queue.append((due, k[0], k[1]))
+                        _first_progress["total"] += 1
                 continue
             _first_seen.add(k)
             _first_queue.append((due, k[0], k[1]))
@@ -857,16 +871,24 @@ def _first_run() -> None:
                     _first_seen.difference_update(batch[i:])
                 logger.info("[OVERLAY_ONLY] Stopped: %d title(s) keep their posters without overlays", len(batch) - i)
                 break
+            with _first_lock:
+                design = _first_design.pop((sid, rk), None)
             try:
                 _first_progress["current"] = db.get_title_for_rating_key(rk)[0] or ""
                 from . import poster_mode
-                if has_drawn(sid, rk):
+                if not design and has_drawn(sid, rk):
                     skipped += 1
                     continue
                 if poster_mode.effective_for_item(sid, rk, None, _is_tv(rk))[0] != "overlay_only":
                     skipped += 1  # the plan changed again meanwhile
                     continue
-                res = on_external_poster(sid, rk, None, notify=notify, skip_if_ours=True)
+                if design:
+                    res = apply_for_title(sid, rk, db.get_library_id_for_rating_key(rk), _is_tv(rk),
+                                          design.get("template_id") or "uniformlogo", design["preset_id"],
+                                          "overlay_refresh", include_series=True, include_seasons=_is_tv(rk),
+                                          other_copies=False)
+                else:
+                    res = on_external_poster(sid, rk, None, notify=notify, skip_if_ours=True)
                 if res.get("status") == "ok":
                     drawn += 1
                 else:
@@ -876,7 +898,8 @@ def _first_run() -> None:
                 logger.warning("[OVERLAY_ONLY] First draw failed for %s on %s: %s", rk, sid, e)
             finally:
                 with _first_lock:
-                    _first_seen.discard((sid, rk))
+                    if (sid, rk) not in _first_design:  # else picked again while this one was drawn
+                        _first_seen.discard((sid, rk))
                     _first_progress["done"] += 1
         logger.info("[OVERLAY_ONLY] Overlays drawn on %d server poster(s) that had none yet; %d skipped",
                     drawn, skipped)

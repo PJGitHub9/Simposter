@@ -954,7 +954,7 @@ watch(() => props.movie.key, async () => {
         <template v-if="tab === 'poster'" #actions>
           <UiButton @click="edit('poster')">Open in designer</UiButton>
           <UiButton v-if="canRecheck" :busy="checking" title="Check this title's overlays. Nothing is sent." @click="recheck">Re-check now</UiButton>
-          <UiButton v-if="posterPlan.applicable && posterPlan.canApply" variant="primary" :disabled="posterPlan.saving || checking" @click="previewAndSend">
+          <UiButton v-if="posterPlan.applicable && posterPlan.canApply" variant="primary" :disabled="posterPlan.saving || checking || !!posterPlan.draft" :title="posterPlan.draft ? 'Finish the plan change first' : undefined" @click="previewAndSend">
             {{ canPreviewSend ? 'Preview and send' : 'Send poster now' }}
           </UiButton>
         </template>

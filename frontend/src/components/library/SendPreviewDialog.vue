@@ -8,9 +8,12 @@ import { noTmdbKeyNote } from '@/composables/useHealth'
 //   recheck       /api/overlay-refresh/run for the ticked posters
 //   set-plan      /api/poster-modes/set
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import PlanBox, { type PlanValue } from '@/components/common/PlanBox.vue'
+import { modeOf, picksOf } from '@/composables/usePlanDraft'
+import { getPosterPresets, type PosterPreset } from '@/services/titleWindow'
 import UiButton from '@/components/ui/UiButton.vue'
 import { getApiBase } from '@/services/apiBase'
-import { MODE_LABELS, setPosterModes } from '@/services/posterModes'
+import { setPosterModes, type PosterMode } from '@/services/posterModes'
 import { useNotification } from '@/composables/useNotification'
 import { useSettingsStore } from '@/stores/settings'
 import { MAX_SET, type PreviewRequest } from './useLibraryBrowser'
@@ -37,18 +40,38 @@ const HEADINGS: Record<Group, string> = { change: 'Will change', check: 'Will be
 const FIRST = 5
 
 const action = computed(() => props.request.action)
-const planName = computed(() => (props.request.mode ? MODE_LABELS[props.request.mode] : 'back to rules'))
+// Set plan: From, Overlays and If missing are picked here, then sent once.
+const FROM: Record<PosterMode, PlanValue['from']> = { full: 'design', mediux: 'mediux', mediux_overlay: 'mediux', overlay_only: 'server', leave_alone: 'leave' }
+const AS_NOW = 'keep'
+const start = props.request.mode
+const plan = ref<PlanValue | null>(props.request.action === 'set-plan' && start
+  ? { from: FROM[start], overlay: start === 'mediux_overlay' || start === 'overlay_only' ? 'inherit' : '', missing: AS_NOW, design: '' } : null)
+const presets = ref<PosterPreset[]>([])
+if (plan.value) getPosterPresets().then(l => { presets.value = l })
+const boxPresets = computed(() => [...presets.value].map(p => ({ id: `${p.template_id || 'uniformlogo'}:${p.preset_id}`, name: p.preset_name, overlays: p.has_overlays })))
+const mode = computed<PosterMode | null>(() => (plan.value ? modeOf(plan.value) : props.request.mode ?? null))
+const picks = computed<Record<string, unknown>>(() => {
+  if (!plan.value) return {}
+  const { if_missing, ...rest } = picksOf(plan.value)
+  return plan.value.missing === AS_NOW || if_missing === undefined ? rest : { ...rest, if_missing }
+})
+function editPlan(v: PlanValue) {
+  const next = { ...v }
+  if (next.from === 'mediux' && plan.value?.from !== 'mediux' && plan.value?.from !== 'server') next.overlay = 'inherit'
+  plan.value = next
+  void load()
+}
 const title = computed(() => ({
   send: 'Preview and send',
   'fix-overlays': 'Fix overlays',
   recheck: 'Re-check overlays',
-  'set-plan': `Set plan: ${planName.value}`,
+  'set-plan': !plan.value ? 'Set plan: back to rules' : `Set the poster plan of ${props.request.items.length} title${props.request.items.length === 1 ? '' : 's'}`,
 }[action.value]))
 const intro = computed(() => ({
   send: 'Carries out each title\'s current poster plan now. For shows, only the main poster goes: season posters and title cards are not sent from here.',
   'fix-overlays': 'Gives the titles that are missing overlays the ones their plan wants.',
   recheck: 'Draws the overlays again and sends a poster only if it would now look different. An overlay check covers the posters Simposter has on record.',
-  'set-plan': 'Saves the plan by hand. MediUX plans and "Server\'s poster + overlays" start on their own; the others send nothing until the next automatic send.',
+  'set-plan': plan.value ? 'Pick where the posters come from and the overlays. Nothing is saved or sent until you press the button.' : 'The tag rules and the library default decide again.',
 }[action.value]))
 
 const sections = computed(() => (['change', 'check', 'same', 'skip'] as Group[]).map(g => {
@@ -85,7 +108,12 @@ const wire = (keys?: Set<string>) => props.request.items.filter(i => !keys || ke
   .map(i => ({ key: i.key, tmdb_id: i.tmdb_id ?? null, tvdb_id: i.tvdb_id ?? null, title: i.title }))
 
 const checked = ref('')
+let loads = 0
 async function load() {
+  const mine = ++loads
+  data.value = null
+  error.value = ''
+  checked.value = ''
   try {
     const all = wire()
     const out: Preview = { items: [], servers: [], calls: [], keys: [], group_id: null, sends: false }
@@ -93,8 +121,9 @@ async function load() {
     for (let i = 0; i < all.length; i += STEP) {
       if (all.length > STEP) checked.value = `${i} of ${all.length}`
       const part = await post<Preview>('/api/send-preview', {
-        ...props.request.base, action: action.value, mode: props.request.mode ?? null, items: all.slice(i, i + STEP),
+        ...props.request.base, action: action.value, mode: mode.value, ...picks.value, items: all.slice(i, i + STEP),
       })
+      if (mine !== loads) return // picked something else meanwhile
       out.items.push(...part.items)
       out.calls.push(...part.calls)
       out.keys.push(...part.keys)
@@ -109,6 +138,7 @@ async function load() {
     }
     data.value = out
   } catch (e) {
+    if (mine !== loads) return
     console.error('[LIBRARY] preview failed', e)
     error.value = "Couldn't work out the preview, so nothing was sent. The log has the details."
   }
@@ -160,7 +190,7 @@ async function send() {
       let n = 0
       for (let i = 0; i < items.length; i += MAX_SET) {
         n += await setPosterModes(props.groupId!, props.request.base.media_type,
-          items.slice(i, i + MAX_SET).map(it => ({ tmdb_id: it.tmdb_id, tvdb_id: it.tvdb_id })), props.request.mode ?? null)
+          items.slice(i, i + MAX_SET).map(it => ({ tmdb_id: it.tmdb_id, tvdb_id: it.tvdb_id })), mode.value, false, false, picks.value)
       }
       success(n ? `Plan saved for ${n} title${n === 1 ? '' : 's'}` : 'Nothing to change')
     }
@@ -189,6 +219,9 @@ onBeforeUnmount(() => { stop = true; dialog.value?.close() })
       <p>{{ intro }}</p>
     </header>
     <div class="pv-body">
+      <PlanBox v-if="plan" rows :value="plan" :presets="boxPresets.filter(p => p.overlays)" :missing-presets="boxPresets"
+        inherit-overlay-label="Each title's own (rule or library)" inherit-missing-label="Each title's rule or library choice" keep-missing-label="No change"
+        design-read-only="The library's design" :disabled="sending" aria-prefix="Poster" @change="editPlan" />
       <p v-if="error" class="pv-error" role="alert">{{ error }}</p>
       <p v-if="!data && !error" class="pv-muted" role="status">Working out what would happen…{{ checked ? ` ${checked}` : '' }}</p>
       <template v-if="data">

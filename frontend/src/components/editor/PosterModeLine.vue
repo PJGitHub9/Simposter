@@ -8,6 +8,8 @@ import type { MovieInput } from '@/services/types'
 import { stopFollowing } from '@/services/mediuxFollow'
 import { getPosterPresets, type PosterPreset } from '@/services/titleWindow'
 import { confirmDialog } from '@/composables/useConfirm'
+import { modeOf, picksOf, usePlanDraft } from '@/composables/usePlanDraft'
+import type { PlanValue } from '@/components/common/PlanBox.vue'
 
 const props = defineProps<{ movie: MovieInput; /** One line with Change, until it's opened. */ compact?: boolean }>()
 const openBox = ref(false)
@@ -108,6 +110,8 @@ type Plan = {
   origin: string
   overlay_preset?: { preset_name?: string; preset_id?: string; template_id?: string } | null
   design_preset?: { preset_name?: string; preset_id?: string; template_id?: string } | null
+  overlay_start?: { preset_name?: string; preset_id?: string; template_id?: string; source?: string } | null
+  design_start?: { preset_name?: string } | null
   on_change_options?: string[]
   on_change_default?: string
   on_change_custom?: boolean
@@ -154,54 +158,10 @@ const overlaysOn = computed(() => (plan.value ? !!plan.value.overlays : mode.val
 const followingCreator = computed(() => plan.value?.mediux?.pick === 'set' ? (plan.value.mediux.creator || 'a creator') : '')
 const saving = ref(false)
 const saveMsg = ref('')
-function modeFor(poster: string, overlays: boolean): PosterMode | null {
-  if (poster === 'design') return 'full'
-  if (poster === 'server') return overlays ? 'overlay_only' : 'leave_alone'
-  if (poster === 'leave') return 'leave_alone'
-  if (poster === 'mediux') return overlays ? 'mediux_overlay' : 'mediux'
-  return null // 'set': changed from the follow line
-}
-async function choose(poster: string, overlays: boolean, ev?: Event) {
-  const next = modeFor(poster, overlays)
-  if (!next || !groupLoaded.value) return
-  // Following a MediUX set: a different source means the set stops sending
-  // this poster (v1.9.42). Before, the pick did nothing while the set was followed.
-  if (posterChoice.value === 'set') {
-    const who = followingCreator.value
-    const select = ev?.target as HTMLSelectElement | undefined
-    const key = props.movie.key
-    const title = { server_id: serverId.value, library_id: libraryId.value, media_type: mediaType.value,
-      tmdb_id: props.movie.tmdb_id ? Number(props.movie.tmdb_id) : null, tvdb_id: props.movie.tvdb_id ? Number(props.movie.tvdb_id) : null }
-    const ok = await confirmDialog({
-      title: `Stop following ${who}'s MediUX set for this poster?`,
-      message: 'The poster on your servers stays as it is until the new plan sends one.',
-      confirmLabel: 'Stop following',
-    })
-    if (!ok || props.movie.key !== key) {
-      if (select) select.value = 'set'
-      return
-    }
-    saving.value = true
-    try {
-      await stopFollowing(title, 'poster', null)
-    } catch {
-      saving.value = false
-      saveMsg.value = 'Could not stop following'
-      await loadPlan()
-      return
-    }
-    saving.value = false
-    if (next === mode.value) { await loadPlan(); saveMsg.value = 'Saved'; return }
-  } else if (next === mode.value) {
-    return
-  }
-  await setMode(next)
-}
 async function setMode(next: PosterMode | null) {
   saving.value = true
   saveMsg.value = ''
   try {
-    // v2.1.19: no Apply step. The plan starts at once, and a Simposter design is sent now.
     await setPosterModes(groupId.value, mediaType.value, modeItems.value, next, false, true)
     await reloadMode()
     await loadPlan()
@@ -343,8 +303,8 @@ const ovAuto = computed(() => {
 const ovList = ref<PosterPreset[]>([])
 getPosterPresets().then(l => { ovList.value = l.filter(p => p.has_overlays) }).catch(() => { ovList.value = [] })
 const keyOfPreset = (p: { template_id?: string; preset_id: string }) => `${p.template_id || 'uniformlogo'}:${p.preset_id}`
-const showOverlayPick = computed(() => posterChoice.value === 'mediux' || posterChoice.value === 'server'
-  || (posterChoice.value === 'set' && overlaysOn.value))
+const showOverlayPick = computed(() => shown.value.from === 'mediux' || shown.value.from === 'server'
+  || ((shown.value.from as string) === 'set' && overlaysOn.value))
 const overlayPickValue = computed(() => {
   if (!overlaysOn.value) return ''
   return ovChoice.value ? keyOfPreset(ovChoice.value) : 'plan'
@@ -354,17 +314,8 @@ const overlayExtra = computed(() => {
   return c && !ovList.value.some(p => keyOfPreset(p) === keyOfPreset(c)) ? c : null
 })
 // v2.1.22: the full preset name on hover (the card is narrow).
-const overlayPickTitle = computed(() => !overlaysOn.value ? 'None'
-  : ovChoice.value?.preset_name || 'No design with overlays yet')
-async function onOverlayPick(ev: Event) {
-  const v = (ev.target as HTMLSelectElement).value
-  if (v === 'plan') return
-  if (!v) { await choose(posterChoice.value, false); return }
-  const p = ovList.value.find(x => keyOfPreset(x) === v) || (overlayExtra.value && keyOfPreset(overlayExtra.value) === v ? overlayExtra.value : null)
-  if (!p) return
-  if (!overlaysOn.value) await choose(posterChoice.value, true)
-  await pickOverlays(p)
-}
+const overlayPickTitle = computed(() => !shown.value.overlay ? 'None'
+  : [...ovList.value, ...(overlayExtra.value ? [overlayExtra.value] : [])].find(p => keyOfPreset(p) === shown.value.overlay)?.preset_name || 'No design with overlays yet')
 // "If missing" (v2.2.0): the title's own choice, else the tag rule's or the library's.
 const missingInherited = computed(() => {
   const d = (plan.value as { if_missing_inherited?: string | null } | null)?.if_missing_inherited
@@ -373,23 +324,59 @@ const missingInherited = computed(() => {
 const designList = ref<PosterPreset[]>([])
 getPosterPresets().then(l => { designList.value = l }).catch(() => { designList.value = [] })
 const missingValue = computed(() => (plan.value as { if_missing_title?: string | null } | null)?.if_missing_title || '')
-async function onMissingPick(ev: Event) {
-  const v = (ev.target as HTMLSelectElement).value || null
+// v2.3.0-beta.10: From, Overlays and If missing are picked first and sent once.
+const stored = computed<PlanValue>(() => ({
+  from: posterChoice.value as PlanValue['from'], overlay: overlayPickValue.value,
+  missing: missingValue.value.replace(/^preset:/, ''), design: '',
+}))
+const pick = usePlanDraft(() => stored.value, () => {
+  const o = plan.value?.overlay_preset || plan.value?.overlay_start
+  const first = ovList.value[0]
+  return { id: o?.preset_id ? keyOfPreset({ template_id: o.template_id, preset_id: o.preset_id }) : first ? keyOfPreset(first) : '',
+    named: !!plan.value?.overlay_preset || ['chosen', 'rule', 'library'].includes(plan.value?.overlay_start?.source || '') }
+})
+const { draft, value: shown, ready: draftReady } = pick
+const draftSends = computed(() => pick.sends.value && !(draft.value?.from === 'design' && !plan.value?.design_start))
+function edit(patch: Partial<PlanValue>) { pick.edit({ ...shown.value, ...patch }) }
+const picked = (ev: Event) => (ev.target as HTMLSelectElement).value
+async function applyDraft() {
+  const v = draft.value
+  const next = v && modeOf(v)
+  if (!v || !next || !draftReady.value || !groupLoaded.value || saving.value) return
+  const m = props.movie
+  const title = { server_id: serverId.value, library_id: libraryId.value, media_type: mediaType.value,
+    tmdb_id: m.tmdb_id ? Number(m.tmdb_id) : null, tvdb_id: m.tvdb_id ? Number(m.tvdb_id) : null }
+  const [group, list, sends, wasSet] = [groupId.value, modeItems.value, draftSends.value, posterChoice.value === 'set']
+  let saved = false
   saving.value = true
   saveMsg.value = ''
   try {
-    const res = await fetch(`${apiBase}/api/poster-plan/if-missing`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ group_id: groupId.value, media_type: mediaType.value, items: modeItems.value, value: v }),
-    })
-    if (!res.ok) throw new Error()
-    await loadPlan()
-    saveMsg.value = 'Saved'
-  } catch {
-    saveMsg.value = 'Could not save'
+    if (wasSet) await stopFollowing(title, 'poster', null)
+    await setPosterModes(group, title.media_type, list, next, false, false, { ...picksOf(v), resend: sends })
+    saved = true
+    let said = sends ? 'Saved, sending now' : 'Saved'
+    if (sends && next === 'full') {
+      const res = await fetch(`${apiBase}/api/poster-plan/apply`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...title, rating_key: String(m.key), poster_only: true }),
+      })
+      const d = await res.json().catch(() => ({}))
+      if (!res.ok || d.status === 'skipped' || d.status === 'failed') throw new Error(d.reason || d.detail || 'the log has the details')
+      said = d.status === 'partial' ? `Not sent to ${d.reason}` : 'Saved and sent'
+    }
+    if (props.movie.key === m.key) saveMsg.value = said
+  } catch (e) {
+    if (props.movie.key === m.key) saveMsg.value = saved ? `Saved, but nothing was sent: ${(e as Error).message}` : 'Could not save'
   } finally {
+    if (props.movie.key === m.key) {
+      if (saved) pick.clear()
+      await reloadMode()
+      await loadPlan()
+      loadCheck()
+      setTimeout(() => { loadPlan() }, 6000)
+      setTimeout(() => { saveMsg.value = '' }, 6000)
+    }
     saving.value = false
-    setTimeout(() => { saveMsg.value = '' }, 2500)
   }
 }
 
@@ -439,29 +426,6 @@ async function checkAction(action: 'fix-overlays' | 'overlays-fine') {
     setTimeout(() => { saveMsg.value = '' }, 4000)
   }
 }
-async function pickOverlays(p: PosterPreset | null) {
-  if (!p || saving.value) return
-  saving.value = true
-  saveMsg.value = ''
-  try {
-    const res = await fetch(`${apiBase}/api/poster-plan/overlays`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ server_id: serverId.value, rating_key: String(props.movie.key), library_id: libraryId.value,
-        media_type: mediaType.value, tmdb_id: props.movie.tmdb_id ? Number(props.movie.tmdb_id) : null,
-        tvdb_id: props.movie.tvdb_id ? Number(props.movie.tvdb_id) : null,
-        template_id: p.template_id, preset_id: p.preset_id }),
-    })
-    if (!res.ok) throw new Error()
-    saveMsg.value = `Drawing the ${p.preset_name} overlays on your servers`
-    setTimeout(() => { loadPlan() }, 4000)
-  } catch {
-    saveMsg.value = 'Could not change the overlays'
-  } finally {
-    saving.value = false
-    setTimeout(() => { saveMsg.value = '' }, 4000)
-  }
-}
-
 // Overlay only: which preset Simposter redraws on its own (v1.9.13).
 const ooPreset = ref<OverlayOnlyPreset | null>(null)
 const ooLoaded = ref(false)
@@ -489,6 +453,7 @@ const ooText = computed(() => {
 watch(mode, m => emit('mode', m), { immediate: true })
 
 watch(() => props.movie.key, () => {
+  pick.clear()
   mode.value = props.movie.poster_mode || 'full'
   reason.value = props.movie.poster_mode_reason || ''
   warning.value = props.movie.poster_mode_warning || ''
@@ -514,8 +479,8 @@ watch(() => props.movie.key, () => {
     <div class="pp-box">
       <label class="pp-field">
         <span class="pp-label">From</span>
-        <select class="pp-select" :value="posterChoice" :disabled="!groupLoaded || saving" aria-label="Poster from"
-          @change="choose(($event.target as HTMLSelectElement).value, ($event.target as HTMLSelectElement).value === 'server' || overlaysOn, $event)">
+        <select class="pp-select" :value="shown.from" :disabled="!groupLoaded || saving" aria-label="Poster from"
+          @change="edit({ from: picked($event) as PlanValue['from'] })">
           <option value="mediux" title="Your highest-ranked MediUX creator who has it, upgraded when a better one posts it">MediUX</option>
           <option v-if="followingCreator" value="set">MediUX: {{ followingCreator }}'s set</option>
           <option value="design" title="Simposter makes the poster with one of your poster designs, overlays included">Simposter design</option>
@@ -525,24 +490,32 @@ watch(() => props.movie.key, () => {
       </label>
       <label v-if="showOverlayPick" class="pp-field">
         <span class="pp-label">Overlays</span>
-        <select class="pp-select" :value="overlayPickValue" :disabled="!groupLoaded || saving || posterChoice === 'set'"
-          aria-label="Overlays" :title="overlayPickTitle" @change="onOverlayPick">
-          <option v-if="posterChoice === 'mediux'" value="">None</option>
-          <option v-if="overlaysOn && !ovChoice" value="plan" disabled>No design with overlays yet</option>
+        <select class="pp-select" :value="shown.overlay" :disabled="!groupLoaded || saving || (shown.from as string) === 'set'"
+          aria-label="Overlays" :title="overlayPickTitle" @change="edit({ overlay: picked($event) })">
+          <option v-if="shown.from === 'mediux'" value="">None</option>
+          <option v-if="shown.overlay === 'plan' || (shown.from === 'server' && !shown.overlay)" :value="shown.overlay" disabled>No design with overlays yet</option>
           <option v-if="overlayExtra" :value="keyOfPreset(overlayExtra)">{{ overlayExtra.preset_name }}</option>
           <option v-for="p in ovList" :key="keyOfPreset(p)" :value="keyOfPreset(p)">{{ p.preset_name }}{{ ovAuto && keyOfPreset(ovAuto) === keyOfPreset(p) ? ' (library default)' : '' }}</option>
         </select>
       </label>
-      <p v-else-if="posterChoice === 'design'" class="pp-line">Design: the one picked in the editor, overlays included</p>
-      <label v-if="posterChoice === 'mediux'" class="pp-field">
+      <p v-else-if="shown.from === 'design'" class="pp-line">Design: the one picked in the editor, overlays included</p>
+      <label v-if="shown.from === 'mediux'" class="pp-field">
         <span class="pp-label">If missing</span>
-        <select class="pp-select" :value="missingValue" :disabled="!groupLoaded || saving" aria-label="If missing"
-          title="What this title gets while none of your ranked MediUX creators has its poster" @change="onMissingPick">
+        <select class="pp-select" :value="shown.missing" :disabled="!groupLoaded || saving" aria-label="If missing"
+          title="What this title gets while none of your ranked MediUX creators has its poster" @change="edit({ missing: picked($event) })">
           <option value="">{{ missingInherited ? `${missingInherited} (rule or library)` : "Keep the server's (rule or library)" }}</option>
           <option value="server">Keep the server's</option>
-          <option v-for="p in designList" :key="keyOfPreset(p)" :value="`preset:${p.template_id || 'uniformlogo'}:${p.preset_id}`">Simposter design: {{ p.preset_name }}</option>
+          <option v-for="p in designList" :key="keyOfPreset(p)" :value="keyOfPreset(p)">Simposter design: {{ p.preset_name }}</option>
         </select>
       </label>
+    </div>
+
+    <div v-if="draft" class="pp-paused">
+      <span>{{ posterChoice === 'set' ? `Stops following ${followingCreator}'s set. ` : '' }}{{ draftSends ? 'Not sent yet.' : draft.from === 'design' ? 'No design is set for this library, so nothing is sent.' : 'The posters stay as they are.' }}</span>
+      <div class="pp-paused-actions">
+        <button type="button" class="pp-btn" :disabled="saving || !draftReady || !groupLoaded" @click="applyDraft">{{ saving ? 'Sending…' : draftSends ? 'Change and send' : 'Change' }}</button>
+        <button type="button" class="pp-btn subtle" :disabled="saving" @click="pick.clear()">Cancel</button>
+      </div>
     </div>
 
     <template v-if="plan && (plan.on_change_options?.length || 0) > 1">
@@ -584,7 +557,7 @@ watch(() => props.movie.key, () => {
 
     <p v-if="whyText && !pausedText" class="pm-note pp-now"><b>Why this poster:</b> {{ whyText }} {{ lastSendText }}</p>
     <p v-else-if="plan?.now && !pausedText" class="pm-note pp-now">{{ plan.now.text }}</p>
-    <button v-if="isManual" type="button" class="pp-btn subtle pp-back" :disabled="saving || !groupLoaded"
+    <button v-if="isManual" type="button" class="pp-btn subtle pp-back" :disabled="saving || !groupLoaded || !!draft"
       title="Clear the plan set by hand, so the tag rules or the library default decide again" @click="backToRules">Back to rules</button>
 
     <div v-if="plan?.pieces_plan?.pieces?.length" class="pp-pieces">

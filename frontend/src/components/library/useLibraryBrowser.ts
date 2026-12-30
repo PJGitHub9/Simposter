@@ -6,7 +6,7 @@ import { computed, onMounted, ref, watch, type Ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getApiBase } from '@/services/apiBase'
 import { useDriftKeys } from '@/composables/useDriftKeys'
-import { MODE_LABELS, type PosterMode, setPosterModes } from '@/services/posterModes'
+import type { PosterMode } from '@/services/posterModes'
 import { useNotification } from '@/composables/useNotification'
 
 export type BrowserItem = {
@@ -340,29 +340,6 @@ export function useLibraryBrowser(opts: {
     report(items)
   }
 
-  // One title's plan, from its row's menu (as before: saved right away).
-  async function setPlan(items: BrowserItem[], mode: PosterMode | null) {
-    if (!groupId.value || !items.length) return
-    busy.value = true
-    try {
-      let n = 0
-      for (let i = 0; i < items.length; i += MAX_SET) {
-        n += await setPosterModes(groupId.value, mediaType,
-          items.slice(i, i + MAX_SET).map(it => ({ tmdb_id: it.tmdb_id ?? null, tvdb_id: it.tvdb_id ?? null })), mode)
-      }
-      const what = mode ? MODE_LABELS[mode] : 'the library rules'
-      if (n) success(`${n} title${n === 1 ? '' : 's'} now on ${what}`)
-      else info('Nothing to change')
-      await loadRows()
-      report(items)
-    } catch (e) {
-      console.error('[LIBRARY] plan change failed', e)
-      notifyError("Couldn't change the plan. The log has the details.")
-    } finally {
-      busy.value = false
-    }
-  }
-
   // "This is fine" and "Keep mine": neither sends anything.
   async function quiet(action: 'overlays-fine' | 'keep-mine', items: BrowserItem[]) {
     const list = items.filter(it => action === 'keep-mine' ? rows.value[it.key]?.conflict : rows.value[it.key]?.overlays?.missing)
@@ -399,7 +376,7 @@ export function useLibraryBrowser(opts: {
     chip, chips, recordFilter, overlayFilter, overlayPresets, matches, waitingForRows, routeView,
     isChanged, isFailed, isWaiting, isLeftAlone, copies, failedKeys,
     picked, pickedItems, selecting, toggle, setPicked, clearPicked, keepOnly,
-    busy, preview, ask, afterSend, setPlan, quiet,
+    busy, preview, ask, afterSend, quiet,
   }
 }
 

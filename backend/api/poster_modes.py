@@ -23,6 +23,11 @@ class PosterModeSetRequest(BaseModel):
     send_now: bool = False
     # v2.2.0: who sets it ("editor", "list", "batch"), for the overlay check.
     set_by: Optional[str] = None
+    # v2.3.0-beta.10: picked together with the plan and stored before anything is sent.
+    overlay_template_id: Optional[str] = None
+    overlay_preset_id: Optional[str] = None  # None: each title's own, its rule's or the library's
+    if_missing: Optional[str] = None  # as in /poster-plan/if-missing; used only when it's in the request
+    resend: bool = False  # carry the plan out also where nothing changed
 
 
 class PosterModeReevaluateRequest(BaseModel):
@@ -58,8 +63,17 @@ def api_set_poster_modes(req: PosterModeSetRequest):
         raise HTTPException(status_code=400, detail=f"Invalid poster mode: {req.mode}")
     if len(req.items) > MAX_SET_ITEMS:
         raise HTTPException(status_code=400, detail=f"At most {MAX_SET_ITEMS} items per request")
+    picked = req.mode is not None and (req.overlay_preset_id or "if_missing" in req.model_fields_set or req.resend)
     try:
-        if req.wait_for_apply:
+        if picked:
+            from .. import plan_change
+            overlay = ({"template_id": req.overlay_template_id or "uniformlogo", "preset_id": req.overlay_preset_id}
+                       if req.overlay_preset_id else None)
+            updated = plan_change.change(
+                req.group_id, media_type, req.items, req.mode, overlay=overlay, resend=req.resend,
+                missing=req.if_missing if "if_missing" in req.model_fields_set else plan_change.KEEP,
+                set_by=(req.set_by or "editor")[:20])
+        elif req.wait_for_apply:
             from .. import mediux_first
             with mediux_first.deferring():
                 updated = poster_mode.set_manual(req.group_id, media_type, req.items, req.mode, draw_overlays=True,
@@ -71,7 +85,7 @@ def api_set_poster_modes(req: PosterModeSetRequest):
         raise HTTPException(status_code=400, detail=str(e))
     logger.info("[MODE] %s: %d title(s) set to %s by hand", req.group_id, updated, req.mode or "rule/default")
     queued = 0
-    if req.send_now and updated:
+    if req.send_now and (updated or req.resend):
         queued = poster_mode.send_now(req.group_id, media_type, req.items)
     return {"updated": updated, "queued": queued}
 
@@ -140,6 +154,20 @@ def api_poster_plan(server_id: str = "plex-1", rating_key: str = "", library_id:
     plan = poster_plan.plan_for(server_id, rating_key, library_id, _media_type(media_type) == "tv",
                                 tmdb_id=tmdb_id, tvdb_id=tvdb_id)
     plan["summary"] = poster_plan.describe(plan)
+    plan["overlay_start"] = None
+    # The design this title gets when it is switched to Simposter design.
+    from .. import design_preset, overlay_only
+    mt = plan["media_type"]
+    d = design_preset.library_preset(server_id, library_id, mt) or design_preset.stand_in(server_id, library_id, mt)
+    if d and d.get("preset_id"):
+        d = {"template_id": d.get("template_id") or "uniformlogo", "preset_id": d["preset_id"],
+             "preset_name": overlay_only.preset_name(d.get("template_id") or "uniformlogo", d["preset_id"])}
+    plan["design_start"] = plan["design_preset"] if plan.get("mode") == "full" and plan.get("design_preset") else d or None
+    if not plan.get("overlay_preset") and plan.get("group_id") and plan.get("item_key"):
+        # What the Overlays box starts on when another source is picked.
+        from .. import mediux_first
+        plan["overlay_start"] = mediux_first.overlay_preset(
+            plan["group_id"], plan["media_type"], plan["item_key"], server_id, library_id, rating_key, tmdb_id)
     return plan
 
 

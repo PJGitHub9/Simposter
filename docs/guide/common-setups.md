@@ -28,6 +28,6 @@ Poster box: **From** MediUX, **Overlays** None, and **If missing** as you like. 
 
 ## One show on another plan {#one-show-on-another-plan}
 
-Open the show and use its **Poster plan** card (or the row's plan menu in the library's **List** view). Pick **From**, **Overlays** and **If missing**; the plan acts at once. **Back to rules** returns it to the rules and the library default.
+Open the show and use its **Poster plan** card (or the row's plan menu in the library's **List** view). Pick **From**, **Overlays** and **If missing**, then press **Change and send**. **Back to rules** returns it to the rules and the library default.
 
-For several shows at once, tick them in the List view or Batch Edit and use **Set poster plan...**. For every show with one label or tag, add a rule instead.
+For several shows at once, tick them in the List view and use **Set plan**, or in Batch Edit **Set poster plan...**. For every show with one label or tag, add a rule instead.

@@ -46,6 +46,8 @@ const props = defineProps<{
   inheritDesignId?: string
   inheritOverlayId?: string
   inheritMissing?: string
+  // Several titles at once: "If missing" can stay as each title has it (value 'keep').
+  keepMissingLabel?: string
   // One line under From that says what the choice does.
   explain?: boolean
   inheritFromHint?: string
@@ -88,7 +90,7 @@ const sel = (e: Event) => (e.target as HTMLSelectElement).value
 // v2.1.22: the full choice on hover, in case a long preset name still doesn't fit.
 const overlayTitle = computed(() => v.value.overlay === 'inherit' ? props.inheritOverlayLabel || ''
   : v.value.overlay ? name(v.value.overlay) : 'None')
-const missingTitle = computed(() => !v.value.missing ? props.inheritMissingLabel || ''
+const missingTitle = computed(() => v.value.missing === 'keep' ? props.keepMissingLabel || '' : !v.value.missing ? props.inheritMissingLabel || ''
   : v.value.missing === 'server' ? "Keep the server's"
   : v.value.missing === 'design' ? `Simposter design: ${props.inheritDesignLabel || ''}`
   : `Simposter design: ${missingList.value.find(p => p.id === v.value.missing)?.name || name(v.value.missing)}`)
@@ -136,6 +138,7 @@ const missingTitle = computed(() => !v.value.missing ? props.inheritMissingLabel
       <span v-if="missingReadOnly" class="pb-text">{{ missingReadOnly }}</span>
       <select v-else class="pb-select pb-wide" :value="value.missing" :title="missingTitle" :disabled="disabled" :aria-label="label('If missing')"
         @change="pick({ missing: sel($event) })">
+        <option v-if="keepMissingLabel" value="keep">{{ keepMissingLabel }}</option>
         <option v-if="inheritMissingLabel" value="">{{ inheritMissingLabel }}</option>
         <option v-if="offerMissing('server')" value="server">Keep the server's</option>
         <option v-if="(inheritDesignLabel && offerMissing('design')) || value.missing === 'design'" value="design">Simposter design: {{ inheritDesignLabel || 'no design set' }}</option>

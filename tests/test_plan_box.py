@@ -114,7 +114,7 @@ def test_one_plan_box_everywhere():
         assert "<PlanBox" in (ROOT / "frontend/src/components" / f).read_text(encoding="utf-8"), f
     line = (ROOT / "frontend/src/components/editor/PosterModeLine.vue").read_text(encoding="utf-8")
     # v2.2.0: If missing is a row of its own here too, set per title.
-    for word in (">From<", ">Overlays<", ">If missing<", "/api/poster-plan/if-missing", "Don't touch", "Back to rules"):
+    for word in (">From<", ">Overlays<", ">If missing<", "picksOf", "Don't touch", "Back to rules"):
         assert word in line, word
     assert "until you click Apply" not in line
     lst = (ROOT / "frontend/src/components/common/LibraryList.vue").read_text(encoding="utf-8")

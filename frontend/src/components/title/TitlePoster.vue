@@ -26,7 +26,7 @@ const server = (id: string) => mediaServerLabel(id, settings.mediaServers.value)
 // on the poster that is (or stays) on the server.
 const canPreview = computed(() => {
   const p = props.p
-  if (!p.applicable || !p.overlayPreset) return false
+  if (!p.applicable || !p.overlayPreset || p.draft) return false
   if (p.posterChoice === 'server') return p.overlaysOn
   return !!p.missingOverlays && (p.posterChoice === 'mediux' || p.posterChoice === 'set') && p.overlaysOn
 })
@@ -127,14 +127,15 @@ const hints = computed(() => {
     design: 'Simposter makes the poster with a poster design.',
     server: 'The poster on the server stays; overlays are drawn on it, and again when another app changes it.',
   }
+  const now = p.shown.from as string
   return {
-    from: from[p.posterChoice] || '',
-    overlays: p.posterChoice === 'server' ? p.ooText : p.posterChoice === 'set' ? "Comes with the set's import." : '',
-    missing: p.posterChoice === 'mediux' ? 'Used when MediUX has no poster for this title.' : '',
+    from: from[now] || '',
+    overlays: now === 'server' && !p.draft ? p.ooText : now === 'set' ? "Comes with the set's import." : '',
+    missing: now === 'mediux' ? 'Used when MediUX has no poster for this title.' : '',
   }
 })
 const designText = computed(() => {
-  const d = props.p.plan?.design_preset?.preset_name
+  const d = (props.p.draft ? props.p.plan?.design_start : props.p.plan?.design_preset)?.preset_name
   return d ? `${d} (the designer can send another one once)` : 'None. Pick one in Settings, Library groups.'
 })
 
@@ -208,14 +209,19 @@ function state(f: CopyFacts): { text: string; tone: 'success' | 'warning' | 'dan
         <SectionCard title="Poster plan">
           <template #actions>
             <StatusBadge>{{ p.sourceText }}</StatusBadge>
-            <UiButton v-if="p.isManual" size="sm" variant="ghost" :disabled="p.saving || !p.loaded" @click="p.backToDefault()">Back to library default</UiButton>
+            <UiButton v-if="p.isManual" size="sm" variant="ghost" :disabled="p.saving || !p.loaded || !!p.draft" @click="p.backToDefault()">Back to library default</UiButton>
           </template>
           <p v-if="!p.plan" class="tpo-note">Loading the plan…</p>
           <template v-else>
-            <PlanBox :key="p.revision" rows :value="p.planValue" :presets="p.overlayPresets" :missing-presets="p.missingPresets"
+            <PlanBox rows :value="p.shown" :presets="p.overlayPresets" :missing-presets="p.missingPresets"
               :inherit-missing-label="`${p.missingInherited} (rule or library)`" :set-label="p.following ? `MediUX: ${p.following}'s set` : undefined"
-              :design-read-only="designText" :hints="hints" :disabled="!p.loaded || p.saving" aria-prefix="Poster" @change="p.onPlanChange" />
-            <div class="tpo-change">
+              :design-read-only="designText" :hints="hints" :disabled="!p.loaded || p.saving" aria-prefix="Poster" @change="p.editPlan" />
+            <div v-if="p.draft" class="tpo-draft" role="group" aria-label="Unsent plan change">
+              <span role="status">{{ p.draftText }}</span>
+              <UiButton :disabled="p.saving" @click="p.clearDraft()">Cancel</UiButton>
+              <UiButton variant="primary" :busy="p.saving" :disabled="!p.draftReady || !p.loaded" @click="p.applyDraft()">{{ p.draftSends ? 'Change and send' : 'Change' }}</UiButton>
+            </div>
+            <div v-if="!p.draft" class="tpo-change">
               <span class="tpo-label">If it changes on the server</span>
               <template v-if="p.onChange.editable">
                 <select class="tpo-select" :value="p.onChange.value" :disabled="!p.loaded || p.saving" aria-label="If it changes on the server"
@@ -303,6 +309,8 @@ function state(f: CopyFacts): { text: string; tone: 'success' | 'warning' | 'dan
 .tpo-seg button.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--text-primary); font-weight: 600; }
 .tpo-main { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
 .tpo-note { margin: 0; font-size: var(--fs-small); color: var(--text-secondary); line-height: 1.5; }
+.tpo-draft { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-top: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border)); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); font-size: var(--fs-small); }
+.tpo-draft > span { flex: 1 1 200px; }
 .tpo-change { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: var(--space-3) 0; border-bottom: 1px solid var(--border); }
 .tpo-label { width: 110px; font-size: var(--fs-small); color: var(--text-secondary); }
 .tpo-select { max-width: 100%; min-height: 36px; padding: 5px 8px; border-radius: var(--radius-md); border: 1px solid var(--border); background: var(--surface); color: var(--text-primary); font-size: var(--fs-small); }

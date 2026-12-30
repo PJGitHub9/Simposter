@@ -50,7 +50,7 @@ flowchart TD
 | Where | What it sets |
 |---|---|
 | The editor's **Poster plan** card, under the current poster | One title |
-| The library page's **List** view: a row's plan menu, or tick titles and **Set poster plan...** | Those titles |
+| The library page's **List** view: a row's plan menu, or tick titles and **Set plan** | Those titles |
 | **Batch Edit**, **Set poster plan...** | The ticked titles |
 | Step 3, **Artwork**, of a group in Settings → Library groups | The library default |
 | The same window, **Rules** | Titles with a Plex label or a Radarr/Sonarr tag |
@@ -133,7 +133,7 @@ Each title gets its backdrop and thumb art **once**, so later webhooks for it do
 
 1. Open the title (or find it in the library's **List** view).
 2. In the **Poster plan** card (or the row's plan menu), pick **From**, **Overlays** and **If missing**.
-3. That's it: the plan acts now. **Back to rules** undoes it.
+3. Press **Change and send**. The plan is saved and one poster goes out with the overlays you picked. Until then nothing changes, and **Cancel** puts it back. **Back to rules** undoes a saved plan.
 
 A title can be on another plan than its library and its rules. That's how one show gets a MediUX poster in a library of Simposter designs, or keeps an Aura poster in a MediUX library.
 

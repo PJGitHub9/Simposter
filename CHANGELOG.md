@@ -1,5 +1,20 @@
 # Changelog
 
+## v2.3.0-beta.10 (2026-12-30)
+
+Changing a poster plan lets you pick everything first, then sends once. Saved settings don't change, and nothing is sent by updating.
+
+### Changed
+- **Title page, Poster plan**: pick From, Overlays and If missing first. Nothing is saved or sent until **Change and send**; **Cancel** puts it back. Before, picking MediUX asked to send before the overlays could be chosen (`tests/test_beta10.py`).
+- **Set plan on several titles** has the same boxes at the top of its window, with an updated list of what will change below. One title's **Plan** button in List view opens it too, instead of saving at once.
+- **Batch Edit** shows an Overlays choice and a **Set plan** button after you pick a plan, which says when it also sends.
+- The plan card in the designer works the same way.
+
+### Fixed
+- Changing the plan and its overlays together could send the poster twice, the first time with the old overlays.
+- Changing If missing did nothing for a title that already had its If missing poster.
+- A title switched to Simposter design on the title page wasn't sent when its group's Auto-send was off.
+
 ## v2.3.0-beta.9 (2026-12-30)
 
 Settings sections switch properly on wide screens, Overlay data is easier to read, and a confusing design choice on a library group is gone. Saved settings don't change, and nothing is sent by updating.

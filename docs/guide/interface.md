@@ -76,8 +76,8 @@ Every library group opens on a grid of its posters (the screenshot above).
 
 #### Changing plans from the list
 
-- **One title**: click its plan and pick another. **Back to rules** forgets a plan set by hand, so the library rules and default decide again. The change is made at once.
-- **Many titles**: tick their boxes (the box in the heading ticks every title shown), then use **Set poster plan…** in the bar at the bottom. **Clear** unticks them.
+- **One title**: press **Plan** and pick another. A window opens with **From**, **Overlays** and **If missing** and says what will be sent; nothing changes until you press its button. **Back to rules** forgets a plan set by hand, so the library rules and default decide again.
+- **Many titles**: tick their boxes (the box in the heading ticks every title shown), then use **Set plan** in the bar at the bottom. The same window opens for all of them, and lists what changes, what stays and what is skipped for the choices you make. **Clear** unticks them.
 - Picking a MediUX plan starts MediUX on those titles, as it does in Batch Edit and the editor: posters you sent by hand earlier are replaced.
 
 #### Posters sent by hand that the plan replaces
@@ -107,7 +107,7 @@ Each piece shows what's on the server now and a tag:
 - **Removed by the creator**: the creator took it out of the set; you keep the last one.
 - A piece no server in the group can take says why, for example "Square art is Plex only".
 
-On the **Poster** tab, **Open in designer** opens the poster editor full screen (**Back** returns to the title); sending from there stops the poster following. **Send poster now** (or **Preview and send**) sends the poster the title's plan makes, also when the group's Auto-send is off. With a Simposter design only the poster goes out; on a MediUX plan it is whatever that plan takes from MediUX.
+On the **Poster** tab, the **Poster plan** box is where you change this title's poster: pick **From**, **Overlays** and **If missing**, then press **Change and send**. Nothing is saved or sent before that, and **Cancel** puts it back. **Open in designer** opens the poster editor full screen (**Back** returns to the title); sending from there stops the poster following. **Send poster now** (or **Preview and send**) sends the poster the title's plan makes, also when the group's Auto-send is off. With a Simposter design only the poster goes out; on a MediUX plan it is whatever that plan takes from MediUX.
 
 The **Backdrop**, **Logo**, **Square art** and **Thumb art** tabs show each server's current one side by side at the top, with a box to tick for every server that should get the next one. Below are the ones you can use: MediUX's, one made with a design (square and thumb art), and everything your artwork sources have. Pick one, or upload your own, and press **Send**. Nothing is sent before that. On square and thumb art, **More options** opens the full editor.
 

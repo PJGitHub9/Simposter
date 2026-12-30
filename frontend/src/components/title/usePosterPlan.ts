@@ -1,17 +1,18 @@
 // The title page's poster plan: the same settings, checks and endpoints as the
-// editor's "Poster plan" card (components/editor/PosterModeLine.vue). Anything
-// that sends asks first, naming the servers.
+// editor's "Poster plan" card (components/editor/PosterModeLine.vue). The plan is
+// picked first and sent with one button that names the servers.
 import { noTmdbKeyNote } from '@/composables/useHealth'
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { getApiBase } from '@/services/apiBase'
 import {
   dismissModeWarning, getOverlayOnlyPreset, groupIdFor, modeReasonText, OVERLAY_ONLY_SOURCE, setPosterModes,
-  type OverlayOnlyPreset, type PosterMode,
+  type OverlayOnlyPreset,
 } from '@/services/posterModes'
 import { stopFollowing } from '@/services/mediuxFollow'
 import { getPosterPresets, type PosterPreset } from '@/services/titleWindow'
 import { confirmDialog } from '@/composables/useConfirm'
 import type { MovieInput } from '@/services/types'
+import { modeOf, picksOf, usePlanDraft } from '@/composables/usePlanDraft'
 import type { PlanValue } from '@/components/common/PlanBox.vue'
 
 export type Plan = {
@@ -22,6 +23,8 @@ export type Plan = {
   origin: string
   reason?: string
   overlay_preset?: { preset_name?: string; preset_id?: string; template_id?: string } | null
+  overlay_start?: { preset_name?: string; preset_id?: string; template_id?: string; source?: string } | null
+  design_start?: { preset_name?: string } | null
   design_preset?: { preset_name?: string; preset_id?: string; template_id?: string } | null
   on_change_options?: string[]
   on_change_default?: string
@@ -71,8 +74,6 @@ export function usePosterPlan(
   const plan = ref<Plan | null>(null)
   const row = ref<ListRow | null>(null)
   const saving = ref(false)
-  // Bumped when a confirm is cancelled, so the selects show the stored value again.
-  const revision = ref(0)
   let seq = 0
   let timers: number[] = []
   const later = (fn: () => void, ms = 5000) => { timers.push(window.setTimeout(fn, ms)) }
@@ -199,86 +200,56 @@ export function usePosterPlan(
   const isManual = computed(() => reason.value === 'manual')
 
   // ── Changes ───────────────────────────────────────────────────────────
-  function modeFor(poster: string, overlays: boolean): PosterMode | null {
-    if (poster === 'design') return 'full'
-    if (poster === 'server') return overlays ? 'overlay_only' : 'leave_alone'
-    if (poster === 'leave') return 'leave_alone'
-    if (poster === 'mediux') return overlays ? 'mediux_overlay' : 'mediux'
-    return null
+  // Picked first, sent once: nothing is saved until Change and send.
+  const overlayStart = computed(() => {
+    const o = plan.value?.overlay_preset || plan.value?.overlay_start
+    const named = !!plan.value?.overlay_preset || ['chosen', 'rule', 'library'].includes(plan.value?.overlay_start?.source || '')
+    return { id: o?.preset_id ? keyOfPreset({ template_id: o.template_id, preset_id: o.preset_id }) : (overlayPresets.value[0]?.id || ''), named }
+  })
+  const pick = usePlanDraft(() => planValue.value, () => overlayStart.value)
+  const draft = pick.draft
+  const draftText = computed(() => {
+    const v = draft.value
+    if (!v) return ''
+    const stop = posterChoice.value === 'set' ? `Stops following ${following.value}'s set. ` : ''
+    if (v.from === 'leave') return `${stop}The posters on ${where()} stay as they are.`
+    if (v.from === 'design' && !plan.value?.design_start) return `${stop}No design is set for this library, so nothing is sent. Pick one in Settings, Library groups.`
+    if (!pick.ready.value) return 'No design with overlays yet. Add overlays to one in Designs.'
+    return `${stop}Not sent yet. Goes to ${where()}.`
+  })
+  const draftSends = computed(() => pick.sends.value && !(draft.value?.from === 'design' && !plan.value?.design_start))
+  /** Carry out a plan that now is a Simposter design: the poster alone. */
+  async function sendDesign(title: ReturnType<typeof ids>): Promise<string> {
+    const d = await post('/api/poster-plan/apply', { ...title, poster_only: true })
+    if (d.status === 'skipped' || d.status === 'failed') throw new Error(d.reason || 'the log has the details')
+    const to = (d.sent || []).join(', ')
+    return d.status === 'partial' ? `Sent to ${to}. Not sent to ${d.reason}` : to ? `Sent to ${to}.` : 'Sent.'
   }
-  async function setMode(next: PosterMode | null) {
-    saving.value = true
-    try {
-      // The plan starts at once, and a Simposter design is sent now.
-      await setPosterModes(groupId.value, mediaType.value, items(), next, false, true)
-      await reloadMode()
-      await reload()
-      hooks.changed()
-      hooks.say('Plan saved.')
-      later(reload)
-    } catch {
-      hooks.say("Couldn't save the plan.", true)
-    } finally {
-      saving.value = false
-    }
-  }
-  /** False when it was cancelled or nothing changed. */
-  async function choose(poster: string, overlays: boolean): Promise<boolean> {
-    const next = modeFor(poster, overlays)
-    if (!next || !loaded.value || saving.value) return false
+  async function applyDraft() {
+    const v = draft.value
+    const next = v && modeOf(v)
+    if (!v || !next || !pick.ready.value || !loaded.value || saving.value) return
     const key = movie().key
-    const wasSet = posterChoice.value === 'set'
-    if (!wasSet && next === mode.value) return false
-    const sends = next !== 'leave_alone'
-    const ok = await confirmDialog({
-      title: wasSet ? `Stop following ${following.value}'s MediUX set for this poster?` : 'Change the poster plan for this title?',
-      message: sends ? `The new plan starts at once and can send a new poster to ${where()}.`
-        : `The posters on ${where()} stay as they are. Simposter stops changing this one on its own.`,
-      confirmLabel: sends ? 'Change and send' : 'Change',
-    })
-    if (!ok || movie().key !== key) { revision.value++; return false }
-    if (wasSet) {
-      saving.value = true
-      try {
-        await stopFollowing(followTitle(), 'poster', null)
-      } catch {
-        hooks.say("Couldn't stop following.", true)
-        await reload()
-        return false
-      } finally {
-        saving.value = false
-      }
-      if (next === mode.value) { await reload(); hooks.changed(); return true }
-    }
-    await setMode(next)
-    return true
-  }
-  async function pickOverlays(id: string) {
-    if (id === 'plan') return
-    if (!id) { await choose(posterChoice.value, false); return }
-    const p = overlayPresets.value.find(x => x.id === id)
-    if (!p) return
-    if (!overlaysOn.value) {
-      if (!(await choose(posterChoice.value, true))) return
-    } else {
-      const ok = await confirmDialog({
-        title: `Draw overlays from ${p.name}?`,
-        message: `They are drawn on this title's poster now and sent to ${where()}.`,
-        confirmLabel: 'Draw and send',
-      })
-      if (!ok) { revision.value++; return }
-    }
+    // This title's ids: another one can be opened while it is being sent.
+    const [title, group, list, stop, to] = [ids(), groupId.value, items(), posterChoice.value === 'set' ? followTitle() : null, where()]
+    const sends = draftSends.value
+    let saved = false
     saving.value = true
     try {
-      const [template_id = 'uniformlogo', ...rest] = id.split(':')
-      await post('/api/poster-plan/overlays', { ...ids(), template_id, preset_id: rest.join(':') })
-      hooks.say(`Drawing overlays from ${p.name} on ${where()}.`)
-      hooks.changed()
-      later(reload, 4000)
+      if (stop) await stopFollowing(stop, 'poster', null)
+      await setPosterModes(group, title.media_type, list, next, false, false, { ...picksOf(v), resend: sends })
+      saved = true
+      const sent = sends && next === 'full' ? await sendDesign(title) : sends ? `Plan saved. Sending to ${to}.` : 'Plan saved.'
+      if (movie().key === key) hooks.say(sent)
     } catch (e) {
-      hooks.say(`Couldn't change the overlays: ${(e as Error).message}`, true)
-      revision.value++
+      if (movie().key === key) hooks.say(saved ? `Plan saved, but nothing was sent: ${(e as Error).message}` : "Couldn't save the plan.", true)
     } finally {
+      if (movie().key === key) {
+        if (saved) pick.clear()
+        await reload()
+        hooks.changed()
+        later(reload, 6000)
+      }
       saving.value = false
     }
   }
@@ -301,33 +272,6 @@ export function usePosterPlan(
       saving.value = false
     }
   }
-  async function pickMissing(value: string) {
-    const v = !value ? null : value === 'server' ? 'server' : `preset:${value}`
-    const ok = await confirmDialog({
-      title: 'Change what happens when MediUX has no poster?',
-      message: `If none of your ranked creators has it now, the new choice can send a poster to ${where()}.`,
-      confirmLabel: 'Change',
-    })
-    if (!ok) { revision.value++; return }
-    saving.value = true
-    try {
-      await post('/api/poster-plan/if-missing', { group_id: groupId.value, media_type: mediaType.value, items: items(), value: v })
-      await reload()
-      hooks.say('Saved.')
-    } catch {
-      hooks.say("Couldn't save.", true)
-      revision.value++
-    } finally {
-      saving.value = false
-    }
-  }
-  /** PlanBox's one change event: act on the box that changed. */
-  async function onPlanChange(v: PlanValue) {
-    const cur = planValue.value
-    if (v.from !== cur.from) await choose(v.from, v.from === 'server' || overlaysOn.value)
-    else if (v.overlay !== cur.overlay) await pickOverlays(v.overlay)
-    else if (v.missing !== cur.missing) await pickMissing(v.missing)
-  }
   async function backToDefault() {
     const key = movie().key
     const ok = await confirmDialog({
@@ -336,7 +280,22 @@ export function usePosterPlan(
       confirmLabel: 'Go back and send',
     })
     if (!ok || movie().key !== key) return
-    await setMode(null)
+    const title = ids()
+    saving.value = true
+    try {
+      await setPosterModes(groupId.value, title.media_type, items(), null)
+      await reload()
+      if (movie().key !== key) return
+      const own = plan.value?.poster === 'design' && !!plan.value.design_preset
+      hooks.say(own ? await sendDesign(title) : 'Back on the library default.')
+    } catch (e) {
+      hooks.say(`Couldn't finish: ${(e as Error).message}`, true)
+    } finally {
+      await reload()
+      hooks.changed()
+      later(reload)
+      saving.value = false
+    }
   }
 
   // "If it changes on the server", per title. '' = the default.
@@ -485,6 +444,7 @@ export function usePosterPlan(
 
   watch(() => movie().key, () => {
     seq++
+    pick.clear()
     mode.value = movie().poster_mode || 'full'
     reason.value = movie().poster_mode_reason || ''
     warning.value = movie().poster_mode_warning || ''
@@ -497,10 +457,10 @@ export function usePosterPlan(
   }, { immediate: true })
 
   return reactive({
-    applicable, loaded, plan, row, saving, revision, mode, warning, groupId, posterChoice, overlaysOn, overlayPreset,
+    applicable, loaded, plan, row, saving, mode, warning, groupId, posterChoice, overlaysOn, overlayPreset,
     following, planValue, overlayPresets, missingPresets, missingInherited, sourceText, isManual, onChange, pausedText,
     missingOverlays, canApply, ooText,
-    onPlanChange, backToDefault, pickOnChange, setOnChange, pauseAction, checkAction, keepMine, dismissWarning, apply, reload,
+    shown: pick.value, draft, draftText, draftSends, draftReady: pick.ready, editPlan: pick.edit, clearDraft: pick.clear, applyDraft, backToDefault, pickOnChange, setOnChange, pauseAction, checkAction, keepMine, dismissWarning, apply, reload,
   })
 }
 export type PosterPlan = ReturnType<typeof usePosterPlan>

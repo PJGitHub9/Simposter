@@ -98,7 +98,7 @@ onMounted(() => { document.addEventListener('click', onDocClick); document.addEv
 onBeforeUnmount(() => { document.removeEventListener('click', onDocClick); document.removeEventListener('keydown', onKey) })
 function pickPlan(it: T, mode: PosterMode | null) {
   menuKey.value = null
-  b.setPlan([it], mode)
+  b.ask('set-plan', [it], mode)
 }
 
 // --- What a row says ----------------------------------------------------------------
@@ -350,7 +350,7 @@ function toggleRules(key: string) {
                           @click="pickPlan(it, null)">
                     <span class="menu-check"></span>Back to rules
                   </button>
-                  <p class="menu-note">Saved right away. MediUX plans and "Server's poster + overlays" also start sending.</p>
+                  <p class="menu-note">Opens the choices first: overlays, If missing, and what is sent.</p>
                 </div>
               </td>
             </template>

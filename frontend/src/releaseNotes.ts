@@ -10,6 +10,26 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.3.0-beta.10',
+    date: '2026-12-30',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Poster plan: pick From, Overlays and If missing first, then press Change and send once.',
+          'Set plan on several titles, and in Batch Edit, lets you pick the overlays first too.',
+        ],
+      },
+      {
+        title: 'Fixed',
+        items: [
+          'Changing a plan and its overlays sends one poster, with the right overlays.',
+          'Changing If missing now also reaches titles that already had their If missing poster.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.3.0-beta.9',
     date: '2026-12-30',
     sections: [

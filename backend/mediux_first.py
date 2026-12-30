@@ -186,6 +186,17 @@ def _forget(group_id: str, media_type: str, item_key: str) -> None:
                      (group_id, media_type, item_key))
 
 
+def start_over(group_id: str, media_type: str, item_key: str) -> None:
+    """A plan picked by hand is sent now: earlier hand changes stop holding it
+    back, and pieces that got "If missing" are made again, since that choice or
+    the overlay design can be new."""
+    _unpause(group_id, media_type, item_key)
+    with db.get_db() as conn:
+        conn.execute(_TABLE)
+        conn.execute("DELETE FROM mediux_first_pieces WHERE group_id=? AND media_type=? AND item_key=? "
+                     "AND source IN (?,?)", (group_id, media_type, item_key, TEMPLATE, SERVER_OV))
+
+
 def on_manual(group_id: str, media_type: str, item_key: str, season_index: int) -> None:
     """The user sent this poster by hand (mediux_follow.on_history): keep it."""
     try:
@@ -309,7 +320,7 @@ def on_mode_change(group_id: str, media_type: str, id_type: str, item_id: str, n
             if getattr(_defer, "on", False):
                 # Set in the editor: nothing is sent until Apply MediUX first now.
                 _set_pending(group_id, media_type, ikey, True)
-                logger.info("[MEDIUX_FIRST] %s %s: waiting for Apply in the editor", group_id, ikey)
+                logger.debug("[MEDIUX_FIRST] %s %s: held until its picks are saved or applied", group_id, ikey)
                 return
             _set_pending(group_id, media_type, ikey, False)
             if tmdb_id:
@@ -350,9 +361,11 @@ def queue(group_id: str, media_type: str, tmdb_id: int, tvdb_id=None, delay: flo
     library-wide pass (see refresh); merged with a targeted call, it isn't."""
     k = (group_id, media_type, int(tmdb_id))
     with _timers_lock:
-        if k in _timers:
+        if k in _timers and not resend:
             _sweeps[k] = _sweeps.get(k, True) and sweep
             return
+        if k in _timers:  # a send asked for now replaces the check that was waiting
+            _timers.pop(k).cancel()
         _sweeps[k] = sweep
 
         def run():

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { getPosterPresets, type PosterPreset } from '@/services/titleWindow'
 import { MODE_HELP, MODE_LABELS, setPosterModes, type ModeItem, type PosterMode } from '@/services/posterModes'
 import { confirmDialog } from '@/composables/useConfirm'
 
@@ -25,12 +26,20 @@ const emit = defineEmits<{
 const busy = ref(false)
 const message = ref('')
 const choice = ref('')
+// v2.3.0-beta.10: the plan and its overlays are picked first; Set plan saves both.
+const designs = ref<PosterPreset[]>([])
+onMounted(() => { void getPosterPresets().then(l => { designs.value = l.filter(p => p.has_overlays) }) })
+const overlay = ref('')
+// MediUX and the server's poster + overlays start as soon as they are set.
+const starts = computed(() => withOverlays.value || choice.value === 'mediux')
+const withOverlays = computed(() => choice.value === 'mediux_overlay' || choice.value === 'overlay_only')
 
 async function apply() {
   const value = choice.value
   if (!value) return
   const mode = value === 'rules' ? null : (value as PosterMode)
-  choice.value = ''
+  const [template_id = 'uniformlogo', ...rest] = overlay.value.split(':')
+  const picks = withOverlays.value && overlay.value ? { overlay_template_id: template_id, overlay_preset_id: rest.join(':') } : {}
   // What was picked when the menu was used; the selection can change while asking.
   const { groupId, mediaType } = props
   const items = [...props.items]
@@ -47,7 +56,9 @@ async function apply() {
   busy.value = true
   message.value = ''
   try {
-    const updated = await setPosterModes(groupId, mediaType, items, mode, !!props.waitForApply, !!props.sendNow)
+    const updated = await setPosterModes(groupId, mediaType, items, mode, !!props.waitForApply, !!props.sendNow, picks)
+    choice.value = ''
+    overlay.value = ''
     const n = `${updated} title${updated === 1 ? '' : 's'} updated`
     message.value = !updated ? 'Nothing to change'
       : props.sendNow ? `${n}, sending now`
@@ -66,7 +77,7 @@ async function apply() {
 
 <template>
   <span class="mode-menu">
-    <select aria-label="Set poster plan" v-model="choice" class="mode-select" :disabled="disabled || busy || !items.length" @change="apply">
+    <select aria-label="Set poster plan" v-model="choice" class="mode-select" :disabled="disabled || busy || !items.length">
       <option value="">Set poster plan...</option>
       <option value="mediux_overlay" :title="MODE_HELP.mediux_overlay">{{ MODE_LABELS.mediux_overlay }}</option>
       <option value="full" :title="MODE_HELP.full">{{ MODE_LABELS.full }}</option>
@@ -76,6 +87,14 @@ async function apply() {
       <option disabled>──────────</option>
       <option value="rules">Back to rules (tag rule or library default)</option>
     </select>
+    <select v-if="withOverlays" v-model="overlay" aria-label="Overlays for these titles" class="mode-select" :disabled="disabled || busy">
+      <option value="">Overlays: each title's own (rule or library)</option>
+      <option v-for="p in designs" :key="`${p.template_id}:${p.preset_id}`" :value="`${p.template_id || 'uniformlogo'}:${p.preset_id}`">Overlays: {{ p.preset_name }}</option>
+    </select>
+    <template v-if="choice">
+      <button type="button" class="btn-small mode-go" :disabled="disabled || busy || !items.length" @click="apply">{{ starts ? 'Set plan and send' : 'Set plan' }} ({{ items.length }})</button>
+      <button type="button" class="btn-small" :disabled="busy" @click="choice = ''; overlay = ''">Cancel</button>
+    </template>
     <span v-if="message" class="mode-msg">{{ message }}</span>
   </span>
 </template>
@@ -83,6 +102,7 @@ async function apply() {
 <style scoped>
 .mode-menu {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
@@ -99,6 +119,10 @@ async function apply() {
 .mode-select:disabled {
   opacity: 0.5;
 }
+
+.btn-small { padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border); background: transparent; color: inherit; font-size: var(--fs-small); cursor: pointer; }
+.btn-small:disabled { opacity: 0.5; cursor: default; }
+.mode-go { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); font-weight: 600; }
 
 .mode-msg {
   font-size: var(--fs-meta);

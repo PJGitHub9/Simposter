@@ -33,6 +33,10 @@ class SendPreviewRequest(BaseModel):
     media_type: str = "movie"
     action: str = "send"
     mode: Optional[str] = None  # set-plan: the new plan; None = back to the rules
+    # set-plan: picked together with the plan (as in /poster-modes/set)
+    overlay_template_id: Optional[str] = None
+    overlay_preset_id: Optional[str] = None
+    if_missing: Optional[str] = None
     items: List[Dict[str, Any]] = Field(default_factory=list)  # [{key, tmdb_id?, tvdb_id?, title?}]
 
 
@@ -238,8 +242,13 @@ def _set_plan(run: _Run, it: Dict[str, Any], row: Dict[str, Any]) -> Tuple[str, 
     """Set plan: (group, reason, whether it sends), going by poster_mode.set_manual
     and on_mode_change. MediUX plans and "Server's poster + overlays" start on the
     change; the others send nothing until the next automatic send."""
-    from .. import overlay_only
+    from .. import overlay_only, plan_change
     mode = run.req.mode
+    overlay = ({"template_id": run.req.overlay_template_id or "uniformlogo", "preset_id": run.req.overlay_preset_id}
+               if run.req.overlay_preset_id else None)
+    picked = mode is not None and bool(run.gid) and plan_change.differs(
+        run.gid, run.mt, dict(it, tvdb_id=run.ids(it)[1]), mode, overlay,
+        run.req.if_missing if "if_missing" in run.req.model_fields_set else plan_change.KEEP)
     tmdb, tvdb = run.ids(it)
     key = poster_mode.item_key(run.mt, tmdb, tvdb)
     if not key or not run.gid:
@@ -252,16 +261,19 @@ def _set_plan(run: _Run, it: Dict[str, Any], row: Dict[str, Any]) -> Tuple[str, 
             target = poster_mode.rule_plan(poster_mode._row(conn, run.gid, run.mt, key), run.gid)[0]
     else:
         target = mode
-        if manual and current == mode:
+        if manual and current == mode and not picked:
             return "same", "Already set to this", False
     name = MODE_NAMES.get(target, target)
     follows = row["poster"]["source"] == "mediux_set"
-    if target == current:
+    if target == current and not picked:
         return "change", f"Stays {name}, now {'by the rules' if mode is None else 'set by hand'}", False
     copies = run.copies(it)
     if target in poster_mode.MEDIUX_MODES:
         run.on(copies)
         return "check", f"{name}: MediUX then sends what it has", True
+    if target == "overlay_only" and overlay:
+        run.on(copies)
+        return "change", f"{name}: overlays from {overlay_only.preset_name(overlay['template_id'], overlay['preset_id'])}", True
     if target == "overlay_only":
         undrawn = [c for c in copies if not overlay_only.has_drawn(c[0], c[1])]
         ready = [c for c in undrawn if run.overlay_preset(c, it)]
