@@ -59,7 +59,7 @@ const summary = computed(() => {
     <template v-if="$slots.title" #title><slot name="title" /></template>
     <template #subtitle>
       {{ summary }}
-      <RouterLink class="settings-link" :to="{ path: '/settings', query: { tab: 'libraries' } }">Library settings</RouterLink>
+      <RouterLink class="settings-link" :to="{ path: '/settings', query: { tab: 'libraries', ...(group ? { group: group.id } : {}) } }">Library settings</RouterLink>
     </template>
     <template v-if="$slots.actions" #actions><slot name="actions" /></template>
   </PageHeader>

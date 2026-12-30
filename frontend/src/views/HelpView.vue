@@ -45,7 +45,7 @@ interface Tip { title: string; how: string; where: string }
 const POSTER_TIPS = computed<Tip[]>(() => [
   { title: 'Same poster plan for a whole library',
     how: 'Run the poster setup guide, or set the library\'s default poster plan. New titles get it too.',
-    where: 'Settings, Libraries, pick the library, Library default poster plan' },
+    where: 'Settings, Libraries, pick the group, 3. Artwork' },
   { title: 'One title done differently',
     how: 'Open the title and change From in the Poster plan card. It wins over tag rules and the library\'s default. A MediUX set you follow sends its own pieces, unless you pick Don\'t touch or Server\'s poster.',
     where: 'Click a poster, Poster plan card' },
@@ -57,7 +57,7 @@ const POSTER_TIPS = computed<Tip[]>(() => [
     where: 'Click a poster, MediUX import' },
   { title: settings.plexActive.value ? 'A group of titles by label or tag' : 'A group of titles by tag',
     how: 'Add a rule: titles with a ' + (settings.plexActive.value ? 'Plex label or a ' : '') + 'Radarr/Sonarr tag get another plan, for example Don\'t touch.',
-    where: 'Settings, Libraries, pick the library, Tag rules' },
+    where: 'Settings, Libraries, pick the group, 4. Tag rules' },
   { title: 'Many titles at once',
     how: 'Press Select, tick the titles, then Set plan, or Preview and send.',
     where: 'Movies or TV Shows, Select' },

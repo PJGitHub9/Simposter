@@ -52,22 +52,33 @@ History and your saved poster files are kept. If you remove Plex, Simposter stop
 
 ## Library groups
 
-A **library group** says "these libraries hold the same content". For example, Plex "Movies" plus Jellyfin "Movies", or Plex "4K Movies" plus Jellyfin "4k-Movies". Manage them in **Settings → Libraries**: each group is one line there, and **Edit** opens its window, where **Linked libraries** has a row for each server type. Pick a library from a row's dropdown to add it, and use ✕ to remove it. Changes are kept when you click **Save Changes**.
+A **library group** says "these libraries hold the same content". For example, Plex "Movies" plus Jellyfin "Movies", or Plex "4K Movies" plus Jellyfin "4k-Movies". Everything else hangs off the group: which Radarr or Sonarr feeds it, what art its titles get, and the tag rules that make exceptions.
+
+**Settings → Libraries** lists every group on one line: its library on each server, its Radarr or Sonarr, its artwork and its tag rules. Under **Same library?** Simposter points out two groups that look like one library, such as *Shows* and *TV Shows*; **Put together** joins them. Click a group to open it:
+
+| Step | What you set |
+|---|---|
+| **1. Libraries** | The library on each server that belongs to this group |
+| **2. Radarr** or **2. Sonarr** | The one that adds titles to this group, and whether scans look for new titles too. With several, a 4K group starts on the one with 4K in its name |
+| **3. Artwork** | What every title gets: poster, season posters, title cards, backdrop and thumb art |
+| **4. Tag rules** | Exceptions for titles with a Plex label or a Radarr/Sonarr tag |
+
+**What titles end up with** shows the result, for each rule and for every other title. Changes are kept when you click **Save Changes**.
 
 ![Settings → Libraries](../images/settings-libraries.png)
 
 A group can contain any mix of servers, including just a single Jellyfin library. Each group appears as its own entry in the sidebar.
 
-Each group also holds its **artwork plan** (the **Artwork** section of its window): the poster plan, the design, and which pieces are sent on their own for new titles. See [Get posters automatically](../guide/poster-plans.md#the-boxes).
+Each group also holds its **artwork plan** (step 3, **Artwork**): the poster plan, the design, and which pieces are sent on their own for new titles. See [Get posters automatically](../guide/poster-plans.md#the-boxes).
 
 #### Merged browsing
 
 When the same title exists on more than one server in a group (matched by TMDb/TVDB ID), it shows as **one card** in Movies, TV Shows, Logos, Backdrops and Batch Edit. Small icons on the card show which servers have it.
 
-![A library group opened with Edit](../images/settings-library-edit.png)
+![A library group opened from the list](../images/settings-library-edit.png)
 
 - **Show posters from** (top of the grid): picks which server's poster is shown for those merged cards.
-- **Merge items** (in the group's window in Settings → Libraries): turn it off to show each server's copy as its own card. "Show posters from" then becomes a filter ("All", or one server).
+- **Show a title found on more than one server as one card** (under **Advanced** on the group's page): turn it off to show each server's copy as its own card. "Show posters from" then becomes a filter ("All", or one server).
 
 #### Sending to more than one server
 

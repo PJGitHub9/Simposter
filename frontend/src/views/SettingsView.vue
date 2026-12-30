@@ -2219,7 +2219,7 @@ onMounted(() => {
 .settings-pick { display: none; width: 100%; }
 .settings-content { min-width: 0; }
 /* One column stays readable; two columns (v-columns) use the whole width. */
-.settings-content > :not(.two-columns, [data-section='media-servers']) { max-width: 1240px; }
+.settings-content > :not(.two-columns, [data-section='media-servers'], [data-section='libraries']) { max-width: 1240px; }
 .adv-switch { display: flex; align-items: center; gap: var(--space-2); font-size: var(--fs-small); color: var(--text-secondary); cursor: pointer; }
 @media (max-width: 900px) {
   .settings-body { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }

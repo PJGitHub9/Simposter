@@ -200,6 +200,6 @@ export function buildMap(group: LibraryGroup, plan: ArtPlan, rules: PosterModeRu
     rows.push(row(`rule-${i}`, `${src} "${r.value}"`, own ? MODE_LABELS[own] : `Poster: same as library (${MODE_LABELS[libMode]})`,
       own || libMode, r, counts[i]))
   })
-  rows.push(row('library', 'Every other title', `Library default: ${MODE_LABELS[libMode]}`, libMode, null))
+  rows.push(row('library', rows.length ? 'Every other title' : 'Every title', `Library default: ${MODE_LABELS[libMode]}`, libMode, null))
   return rows
 }

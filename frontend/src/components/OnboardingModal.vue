@@ -29,15 +29,15 @@ const busyText = ref('')
 const error = ref('')
 const labels = computed(() => noServer.value
   ? ['Connect servers', 'API key', 'Choose a design', 'Poster API']
-  : ['Connect servers', 'Pick libraries', 'Choose a poster plan', 'Try it'])
+  : ['Connect servers', 'Libraries and groups', 'Choose a poster plan', 'Try it'])
 const headings = computed(() => noServer.value
   ? ['Connect your media servers', 'Add your TMDb key', 'How should your posters look?', 'Share posters with other apps']
-  : ['Connect your media servers', 'Pick your libraries', 'How should your posters look?', 'Try it on a few titles'])
+  : ['Connect your media servers', 'Pick your libraries and group them', 'How should your posters look?', 'Try it on a few titles'])
 
 const subtitle = computed(() => [
   'Plex, Jellyfin, Emby and Silo work together.',
-  noServer.value ? 'Posters and logos come from TMDb.' : 'Pick the libraries Simposter makes posters for.',
-  noServer.value ? 'Other apps get posters in this design.' : 'This becomes the default for your movie and TV libraries. You can change one library, a tag, or a single title later.',
+  noServer.value ? 'Posters and logos come from TMDb.' : 'The same library on several servers becomes one group. Artwork, Radarr or Sonarr and tag rules are set per group.',
+  noServer.value ? 'Other apps get posters in this design.' : 'This becomes the artwork of every library group. You can change one group, a tag, or a single title later.',
   noServer.value ? 'Apps ask for a poster by TMDb id.' : 'Pick up to 3 titles and see the result, or skip.',
 ][step.value])
 

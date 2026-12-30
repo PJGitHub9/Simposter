@@ -36,3 +36,13 @@ export function withCardSource(plan: ArtPlan, v: string): ArtPlan {
   }
   return withPiece(plan, 'titlecard', v === 'server' ? { source: v } : { source: v, overlays: false })
 }
+
+/** The plan a group with none shows. */
+export const defaultArtPlan = (): ArtPlan => ({
+  scan: false, fillFollowedGaps: false, oneCreator: false,
+  poster: { auto: true, source: 'design', templateId: null, presetId: null, overlays: false, waiting: 'server' },
+  season: { source: 'series', templateId: null, presetId: null, waiting: 'server', overlays: false },
+  thumb: { auto: false, source: 'design', presetId: null, waiting: 'server', overlays: false },
+  backdrop: { auto: false, source: 'tmdb', waiting: 'tmdb', overlays: false },
+  titlecard: { auto: false, source: 'design', presetId: null, waiting: 'server', overlays: false },
+})

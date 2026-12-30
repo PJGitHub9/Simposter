@@ -13,6 +13,7 @@ unknown (sync_ok() False), not as "no tags".
 """
 import json
 import logging
+import re
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -69,10 +70,14 @@ def _instances() -> List[Dict[str, Any]]:
     return [i for i in (ui.get("arrInstances") or []) if isinstance(i, dict)]
 
 
+def _is_4k(name: Any) -> bool:
+    return bool(re.search(r"4k|uhd|2160", str(name or ""), re.I))
+
+
 def library_arr_id(group: Dict[str, Any], instances: List[Dict[str, Any]]) -> str:
     """The one Radarr (movie library) or Sonarr (TV library) a library uses
     (v1.9.145): its link while that one still exists, else the first enabled
-    one of that kind, else "" (none). Webhooks, tag rules and tag syncing all
+    one of that kind (4K with 4K), else "" (none). Webhooks, tag rules and tag syncing all
     go by this, so a library never has two. A library unticked on every
     Radarr/Sonarr card (arrInstanceId "none", v1.9.156) uses none."""
     want = "sonarr" if (group or {}).get("mediaType") == "tv" else "radarr"
@@ -82,8 +87,13 @@ def library_arr_id(group: Dict[str, Any], instances: List[Dict[str, Any]]) -> st
         return ""
     if link and any(str(i.get("id")) == link for i in insts):
         return link
-    first = next((i for i in insts if i.get("enabled") is not False), None)
-    return str(first.get("id")) if first else ""
+    on = [i for i in insts if i.get("enabled") is not False]
+    # Several of them: a 4K library takes the one called 4K, any other library one that isn't.
+    names = " ".join([str((group or {}).get("name") or "")] + [str(m.get("libraryName") or "")
+                     for m in (group or {}).get("members") or [] if isinstance(m, dict)])
+    same = [i for i in on if _is_4k(i.get("name")) == _is_4k(names)]
+    pick = (same or on or [None])[0]
+    return str(pick.get("id")) if pick else ""
 
 
 def get_instance(instance_id: Optional[str]) -> Optional[Dict[str, Any]]:

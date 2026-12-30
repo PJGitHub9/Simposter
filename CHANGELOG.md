@@ -1,5 +1,23 @@
 # Changelog
 
+## v2.3.0-beta.6 (2026-12-30)
+
+Settings → Libraries is built around the library group.
+
+### Changed
+- **One list of library groups** (`LibraryGroupsTable.vue`): each line shows the group's library on every server, its Radarr or Sonarr, its artwork and how many tag rules it has.
+- **A group opens on its own page, in order**: 1. Libraries, 2. Radarr or Sonarr, 3. Artwork (poster, season posters, title cards, backdrop and thumb art together), 4. Tag rules. **What titles end up with** shows the result beside them. Every option is still there; the rare ones are under Advanced.
+- **Radarr or Sonarr can be picked on the group**, not only on its card in Media servers. Both change the same setting. The group also says whether its webhook is set up.
+- With several Radarrs or Sonarrs, a 4K group with none picked uses the one with 4K in its name, and other groups one without. A saved choice doesn't change.
+- **Library settings** on a library's page opens that group. The browser's Back button returns to the list.
+- The setup wizard explains groups the same way.
+
+### Added
+- **Same library?** points out groups that look like one library split in two, such as "Shows" on Jellyfin and "TV Shows" on Plex. **Put together** joins them; nothing changes until you save.
+
+### Fixed
+- Matching library names across servers: "Shows" and "TV Shows", "movies-sd" and "Movies", "Movies4K" and "4k Movies" are now seen as the same library (`tests/test_beta6_groups.py`).
+
 ## v2.3.0-beta.5 (2026-12-30)
 
 Changes from the first hands-on feedback on v2.3.

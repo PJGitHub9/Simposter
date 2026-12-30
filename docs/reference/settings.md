@@ -55,21 +55,23 @@ Theme, posters per page, timezone (for schedules and History times), hiding dupl
 
 ![Settings → Libraries](../images/settings-libraries.png)
 
-- **Library groups** link the same library across Plex, Jellyfin and Emby (see [Media servers](../servers/index.md)). Each shows as a one-line summary.
+- **Library groups** link the same library across Plex, Jellyfin and Emby (see [Media servers](../servers/index.md)). Each is one line: its libraries, Radarr or Sonarr, artwork and tag rules.
 - **Kometa compatibility** always removes the "Overlay" label for every Plex library.
 - **Add or remove libraries**. Removing one purges that library's cache and database rows, keeping History.
 
-Click **Edit** on a library group to see all its settings:
+Click a group to open it. Its page has four steps, with **What titles end up with** beside them:
 
-![A library group opened with Edit](../images/settings-library-edit.png)
+![A library group opened from the list](../images/settings-library-edit.png)
 
 | Section | What's in it |
 |---|---|
-| **Linked libraries** | Which libraries belong together, and merging a title found on more than one server into one card |
-| **Artwork** | The Library default: poster plan, design, what is sent on its own (poster, backdrop, thumb art), making posters for new titles. Explained in [Poster plans and automatic posters](../guide/poster-plans.md#the-boxes) |
-| **Rules** | Poster plan rules from Plex labels or Radarr/Sonarr tags (see [Poster plans](../guide/poster-plans.md#the-plan-box)) |
-| **Server changes** | What happens when art changes on the server, and Plex labels to remove |
-| **Scan and remove** | Scanning and removing the group |
+| **1. Libraries** | The library on each server that belongs to this group |
+| **2. Radarr** / **2. Sonarr** | Which one feeds the group, its webhook, and checking for new titles when a library scan runs |
+| **3. Artwork** | Poster, season posters, title cards, backdrop and thumb art: where each comes from, its design, overlays, and what to use when it's missing. Explained in [Poster plans and automatic posters](../guide/poster-plans.md#the-boxes) |
+| **4. Tag rules** | Exceptions from Plex labels or Radarr/Sonarr tags (see [Poster plans](../guide/poster-plans.md#the-plan-box)) |
+| **Advanced** | What happens when art changes on the server, Plex labels to remove, one card for a title on several servers |
+
+**Scan** and **Remove group** are at the top of the page.
 
 More in [Library groups](../servers/index.md#library-groups).
 
@@ -79,7 +81,7 @@ More in [Library groups](../servers/index.md#library-groups).
 
 - **Plex, Jellyfin, Emby and Silo**: add, name, test and remove. Only the servers you have are shown, each on one line; **Edit** opens it. Add more with the **Add a server** buttons. Removing a server purges its cached data on save.
 - **Radarr and Sonarr** (**+ Radarr** / **+ Sonarr**):
-    - **Libraries**: tick the libraries each one serves.
+    - **Libraries**: tick the libraries each one serves (the same choice as step 2 on the group's page).
     - Their tags, for poster plan rules.
     - **Webhooks**: add and remove Simposter's webhooks (one for each library).
     - **Tag the titles Simposter manages**.

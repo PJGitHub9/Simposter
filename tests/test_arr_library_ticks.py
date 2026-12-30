@@ -124,9 +124,10 @@ def test_settings_card_and_library_page():
     hooks = (ROOT / "frontend/src/components/settings/ArrWebhooks.vue").read_text()
     assert "<select" not in hooks and "Each {{ type" not in hooks and "__each__" not in hooks
     page = (ROOT / "frontend/src/components/settings/LibraryGroupCard.vue").read_text()
-    rules = page[page.index('<SettingsCard title="Triggers"'):]
-    rules = rules[:rules.index("</SettingsCard>")]
-    assert "<select" not in rules and "editArr" in rules
+    # v2.3.0-beta.6: the group picks its Radarr/Sonarr too, through the same link.
+    arr = page[page.index(':title="`2. ${arrLabel}`"'):]
+    arr = arr[:arr.index("</SettingsCard>")]
+    assert "setArr(" in arr and "ARR_NONE" in arr and "editArr" in arr
     svc = (ROOT / "frontend/src/services/arrWebhook.ts").read_text()
     assert "export const ARR_NONE = 'none'" in svc and "if (group.arrInstanceId === ARR_NONE) return ''" in svc
     wiz = (ROOT / "frontend/src/components/onboarding/GroupRulesStep.vue").read_text()

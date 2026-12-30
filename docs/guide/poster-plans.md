@@ -3,7 +3,7 @@
 Every title has a **poster plan**: where its poster comes from, whether it gets overlays, and what it gets while MediUX has nothing for it. This page is the one place that explains plans. [Common setups](common-setups.md) has ready-made examples.
 
 !!! tip "Quickest start"
-    The [setup wizard](../getting-started/setup-wizard.md) gives each library a plan. To change one later, use **Walk me through it** in a library's **Artwork** section (Settings → Libraries → **Edit**).
+    The [setup wizard](../getting-started/setup-wizard.md) gives each library a plan. To change one later, use **Walk me through it** in a library group's step 3, **Artwork** (Settings → Libraries).
 
 ## The plan box {#the-plan-box}
 
@@ -52,7 +52,7 @@ flowchart TD
 | The editor's **Poster plan** card, under the current poster | One title |
 | The library page's **List** view: a row's plan menu, or tick titles and **Set poster plan...** | Those titles |
 | **Batch Edit**, **Set poster plan...** | The ticked titles |
-| A library's **Artwork** section in Settings → Libraries | The library default |
+| Step 3, **Artwork**, of a group in Settings → Libraries | The library default |
 | The same window, **Rules** | Titles with a Plex label or a Radarr/Sonarr tag |
 
 **Back to rules** on the card (and in the List view's menu) clears a plan set by hand, so the rules or the library default decide again.
@@ -86,7 +86,7 @@ flowchart TD
 
 ## Rules {#rules}
 
-Add rules in a library's **Rules** section (Settings → Libraries → **Edit**). A rule says: when a title has this Plex label or Radarr/Sonarr tag, use this plan.
+Add rules in a library group's step 4, **Tag rules** (Settings → Libraries). A rule says: when a title has this Plex label or Radarr/Sonarr tag, use this plan.
 
 | Rule setting | What it does |
 |---|---|

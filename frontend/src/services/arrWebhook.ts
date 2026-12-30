@@ -124,12 +124,17 @@ export const ARR_NONE = 'none'
  *  (v1.9.145): its link while that one exists, else the first enabled one of
  *  its kind; "" when it was unticked everywhere (v1.9.156). Matches the
  *  backend's arr_client.library_arr_id. */
-export function libraryArrId(group: { mediaType?: string; arrInstanceId?: string | null }, instances: ArrLike[]): string {
+const is4k = (name?: string) => /4k|uhd|2160/i.test(name || '')
+
+export function libraryArrId(group: { name?: string; mediaType?: string; arrInstanceId?: string | null; members?: unknown[] }, instances: ArrLike[]): string {
   if (group.arrInstanceId === ARR_NONE) return ''
   const want = group.mediaType === 'tv' ? 'sonarr' : 'radarr'
   const list = instances.filter(i => i.type === want)
   if (group.arrInstanceId && list.some(i => i.id === group.arrInstanceId)) return group.arrInstanceId
-  return list.find(i => i.enabled !== false)?.id || ''
+  // Several of them: a 4K library takes the one called 4K, any other library one that isn't.
+  const on = list.filter(i => i.enabled !== false)
+  const four = is4k([group.name, ...(group.members || []).map(m => (m as { libraryName?: string }).libraryName)].join(' '))
+  return (on.find(i => is4k(i.name) === four) || on[0])?.id || ''
 }
 
 /** One row of a Radarr/Sonarr card's Libraries list (v1.9.156). */

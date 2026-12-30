@@ -37,11 +37,36 @@ const newGroup = (mediaType: 'movie' | 'tv', members: LibraryGroupMember[], name
 
 let newCounter = 0
 
-/** "Shows", "TV" and "TV Shows" are the same library to people. */
-const bucketKey = (c: LibCandidate) => {
-  const key = nameKey(c.libraryName || c.libraryId)
-  if (c.mediaType !== 'tv') return key
-  return `${key.replace(/\b(tv|television|shows?|series)\b/g, ' ').replace(/\s+/g, ' ').trim()} tv`
+/** What a library is, whatever its name's style: "Movies", "movies-sd" and
+ *  "Films" are one, "Movies4K", "4k Movies" and "UHD movies" another; "Shows",
+ *  "TV" and "TV Shows" too. "HD" stays a word of its own. */
+export const bucketKey = (c: Pick<LibCandidate, 'libraryName' | 'libraryId' | 'mediaType'>) => {
+  const kind = c.mediaType === 'tv' ? /^(tv|television|shows?|series)$/ : /^(movies?|films?)$/
+  const words = nameKey(c.libraryName || c.libraryId)
+    .replace(/[()[\].,]/g, ' ')
+    .replace(/(4k|uhd|2160p)/g, ' 4k ')
+    .split(/\s+/)
+    .filter(w => w && w !== 'sd' && !kind.test(w))
+  return `${[...new Set(words)].sort().join(' ')} ${c.mediaType}`.trim()
+}
+
+/** Groups that look like one library split in two ("Shows" on Jellyfin beside
+ *  "TV Shows" on Plex): `from` can go into `into`. Never two from one server. */
+export const splitGroups = (groups: LibraryGroup[]): { from: LibraryGroup; into: LibraryGroup }[] => {
+  const keys = (g: LibraryGroup) => new Set(g.members.map(m => bucketKey({ libraryName: m.libraryName || '', libraryId: m.libraryId, mediaType: g.mediaType })))
+  const out: { from: LibraryGroup; into: LibraryGroup }[] = []
+  for (const from of groups) {
+    if (!from.members.length || from.members.some(m => m.serverId === 'plex-1')) continue
+    const mine = keys(from)
+    const at = groups.indexOf(from)
+    const into = groups.find((g, i) => g.id !== from.id && g.mediaType === from.mediaType
+      && (g.members.some(m => m.serverId === 'plex-1') || i < at)
+      && !out.some(o => o.from.id === g.id)
+      && !g.members.some(m => from.members.some(x => x.serverId === m.serverId))
+      && [...keys(g)].some(k => mine.has(k)))
+    if (into) out.push({ from, into })
+  }
+  return out
 }
 
 /** New groups for the candidates that aren't in an existing group yet. */
@@ -54,7 +79,8 @@ export const proposeGroups = (candidates: LibCandidate[], existing: LibraryGroup
     const key = `${c.mediaType}:${bucketKey(c)}`
     const groups = buckets.get(key) || []
     // Same name but this server already in the group: start another group.
-    const slot = groups.find(g => !g.some(x => x.serverId === c.serverId))
+    const free = groups.filter(g => !g.some(x => x.serverId === c.serverId))
+    const slot = free.find(g => g.some(x => nameKey(x.libraryName) === nameKey(c.libraryName))) || free[0]
     if (slot) slot.push(c)
     else groups.push([c])
     buckets.set(key, groups)

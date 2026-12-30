@@ -12,7 +12,7 @@ const states = new WeakMap<HTMLElement, State>()
 const cards = (root: HTMLElement) => ([...root.children] as HTMLElement[])
   .flatMap(k => k.classList.contains('tab-content') ? [...k.children] as HTMLElement[] : [k])
 
-const isCard = (el: Element) => el.classList.contains('sc') || el.matches('details.fold')
+const isCard = (el: Element) => (el.classList.contains('sc') && !el.classList.contains('sc-wide')) || el.matches('details.fold')
 
 function layout(root: HTMLElement) {
   const s = states.get(root)

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, onMounted, watch } from 'vue'
+import { computed, nextTick, ref, onMounted, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { getApiBase } from '@/services/apiBase'
 import { useSettingsStore, type LibraryGroup } from '@/stores/settings'
 import LibraryGroupCard from '@/components/settings/LibraryGroupCard.vue'
@@ -8,6 +9,7 @@ import SettingsRow from '@/components/settings/SettingsRow.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import PosterSetupGuide from '@/components/settings/PosterSetupGuide.vue'
 import { confirmDialog } from '@/composables/useConfirm'
+import LibraryGroupsTable from '@/components/settings/LibraryGroupsTable.vue'
 
 interface DiscoveredLibrary {
   serverId: string
@@ -698,20 +700,56 @@ function onPosterGuideClose(saved: boolean) {
   if (saved) window.location.reload()
 }
 
-// One library at a time; the pick survives Discard (which remounts the page).
-const selected = ref(sessionStorage.getItem('simposter-settings-library') || '')
-const listKinds = computed(() => [
-  { type: 'movie' as const, label: 'Movies', cards: movieUnifiedCards.value },
-  { type: 'tv' as const, label: 'TV shows', cards: tvUnifiedCards.value },
-])
-watch(() => [...movieUnifiedCards.value, ...tvUnifiedCards.value].map(c => c.group.id), ids => {
-  if (ids.length && !ids.includes(selected.value)) selected.value = ids[0]!
-}, { immediate: true })
-watch(selected, v => sessionStorage.setItem('simposter-settings-library', v))
+// The list of groups, or one group's page (?group=<id>, so Back returns to the list).
+const route = useRoute()
+const router = useRouter()
+const selected = computed<string>({
+  get: () => {
+    const id = String(route.query.group || '')
+    return settingsStore.libraryGroups.value.some(g => g.id === id) ? id : ''
+  },
+  set: id => {
+    if (id === selected.value) return
+    const query: Record<string, any> = { ...route.query, tab: 'libraries' }
+    if (id) query.group = id
+    else delete query.group
+    void router.push({ query })
+    nextTick(() => { for (const el of [document.scrollingElement, document.querySelector('.main-pane')]) if (el) el.scrollTop = 0 })
+  },
+})
+// A search hit on the list's own cards leaves the group's page.
+function onReveal(e: Event) {
+  if (!(e.target as HTMLElement).closest('.lib-detail')) selected.value = ''
+}
 function addAndSelect(type: 'movie' | 'tv') {
   addNewGroup(type)
   selected.value = settingsStore.libraryGroups.value[settingsStore.libraryGroups.value.length - 1]?.id || selected.value
 }
+
+// Libraries put into a group from the table. The Plex mapping goes with a Plex library.
+function addToGroup(group: LibraryGroup, libs: { serverId: string; libraryId: string; libraryName?: string }[]) {
+  settingsStore.libraryGroups.value = settingsStore.libraryGroups.value.map(g => g.id === group.id ? { ...g, name: g.name || libs[0]?.libraryName || '', members: [...g.members, ...libs] } : g)
+  const plex = libs.find(m => m.serverId === 'plex-1')
+  if (plex) onLinkPlex(group.mediaType, group, plex.libraryId, plex.libraryName || plex.libraryId)
+}
+function createGroup(group: LibraryGroup) {
+  settingsStore.libraryGroups.value = [...settingsStore.libraryGroups.value, group]
+  const plex = group.members.find(m => m.serverId === 'plex-1')
+  if (plex) onLinkPlex(group.mediaType, group, plex.libraryId, plex.libraryName || plex.libraryId)
+}
+async function joinGroups(from: LibraryGroup, into: LibraryGroup) {
+  if (!(await confirmDialog({
+    title: `Put "${from.name}" into "${into.name}"?`,
+    message: `They become one group that uses the design and rules of "${into.name}". The settings of "${from.name}" go. Nothing is sent, and nothing changes until you save.`,
+    confirmLabel: 'Put together',
+  }))) return
+  settingsStore.libraryGroups.value = settingsStore.libraryGroups.value
+    .filter(g => g.id !== from.id)
+    .map(g => g.id === into.id ? { ...g, members: [...g.members, ...from.members] } : g)
+}
+const cardsInOrder = computed(() => [...movieUnifiedCards.value, ...tvUnifiedCards.value].map(c => c.group))
+const dirtyIds = computed(() => cardsInOrder.value.filter(isGroupDirty).map(g => g.id))
+
 function isGroupDirty(group: LibraryGroup): boolean {
   const saved = (props.initialLibraryGroups || []).find(g => g && g.id === group.id)
   return !saved || JSON.stringify(saved) !== JSON.stringify(group)
@@ -719,22 +757,22 @@ function isGroupDirty(group: LibraryGroup): boolean {
 </script>
 
 <template>
-  <div class="tab-content">
-    <p class="note">
-      Manage your media servers in <router-link to="/settings?tab=media-servers">Settings → Media servers</router-link>.
-    </p>
-
-    <!-- The library list first, then the picked library's settings. -->
-    <SettingsCard title="Your libraries" :unsaved="movieLibrariesChanged || tvLibrariesChanged">
-      <div data-setting="Libraries" data-help="Pick a library, or add a movie or TV library group">
-        <div v-for="kind in listKinds" :key="kind.type" class="lib-list">
-          <span class="lib-kind">{{ kind.label }}</span>
-          <button v-for="card in kind.cards" :key="card.key" type="button" class="lib-chip" :aria-pressed="selected === card.group.id" @click="selected = card.group.id">
-            {{ card.group.name || 'New group' }}<span v-if="isGroupDirty(card.group)" class="lib-dot" title="Not saved yet"> ●</span>
-          </button>
-          <span v-if="!kind.cards.length" class="note">None yet.</span>
-          <UiButton size="sm" variant="ghost" @click="addAndSelect(kind.type)">+ New group</UiButton>
-        </div>
+  <div class="tab-content" @settings-reveal="onReveal">
+    <button v-if="selected" type="button" class="lib-back" @click="selected = ''">‹ All library groups</button>
+    <SettingsCard :off="!!selected" wide title="Library groups" description="A group is one library across your servers, like Movies on Plex and Movies on Jellyfin. Its design and rules apply on all of them." :unsaved="movieLibrariesChanged || tvLibrariesChanged">
+      <div data-setting="Libraries" data-help="Library groups: which library on each server belong together. Pick, add or join groups">
+        <LibraryGroupsTable
+          :groups="cardsInOrder"
+          :presets="allPresets"
+          :dirty="dirtyIds"
+          :discovered="discoveredLibraries"
+          :plex-libraries="plexConfigured ? plexLibraries : []"
+          @select="id => selected = id"
+          @new-group="addAndSelect"
+          @create="createGroup"
+          @add="addToGroup"
+          @join="joinGroups"
+        />
       </div>
     </SettingsCard>
 
@@ -742,6 +780,7 @@ function isGroupDirty(group: LibraryGroup): boolean {
       <div v-for="card in movieUnifiedCards" v-show="selected === card.group.id" :key="card.key" @settings-reveal="selected = card.group.id">
   <LibraryGroupCard
           :group="card.group"
+          :open="selected === card.group.id"
           :initial-group="(props.initialLibraryGroups || []).find(g => g && g.id === card.group.id) || null"
           media-type="movie"
           :discovered="discoveredLibraries"
@@ -770,6 +809,7 @@ function isGroupDirty(group: LibraryGroup): boolean {
       <div v-for="card in tvUnifiedCards" v-show="selected === card.group.id" :key="card.key" @settings-reveal="selected = card.group.id">
   <LibraryGroupCard
           :group="card.group"
+          :open="selected === card.group.id"
           :initial-group="(props.initialLibraryGroups || []).find(g => g && g.id === card.group.id) || null"
           media-type="tv"
           :discovered="discoveredLibraries"
@@ -797,7 +837,7 @@ function isGroupDirty(group: LibraryGroup): boolean {
       </div>
     </div>
 
-    <SettingsCard title="All libraries" :unsaved="changed?.labels">
+    <SettingsCard :off="!!selected" title="Every group" :unsaved="changed?.labels">
       <SettingsRow v-if="plexConfigured" label="Kometa compatibility" help="Plex only. Removes Kometa's &quot;Overlay&quot; label when a poster is sent to Plex. Other labels to remove: each library, under Advanced.">
         <template #default="{ id }"><input :id="id" v-model="localKometaCompatibility" type="checkbox" role="switch" /></template>
       </SettingsRow>
@@ -811,7 +851,7 @@ function isGroupDirty(group: LibraryGroup): boolean {
     </SettingsCard>
     <PosterSetupGuide v-if="showPosterGuide" @close="onPosterGuideClose" />
 
-    <SettingsCard title="Scheduled scans" :unsaved="schedulerChanged">
+    <SettingsCard :off="!!selected" title="Scheduled scans" :unsaved="schedulerChanged">
       <p class="note"><router-link to="/system/tasks">Schedules are in System &gt; Tasks</router-link></p>
       <p v-if="!anyServerConfigured" class="note">Connect a media server (Settings → Media servers) before setting up a scan schedule.</p>
       <template v-else>
@@ -852,12 +892,7 @@ function isGroupDirty(group: LibraryGroup): boolean {
 <style scoped>
 .note a { color: var(--accent); }
 .note { margin: 0 0 var(--space-3); font-size: var(--fs-small); color: var(--text-secondary); }
-.lib-list { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: 4px 0; }
-.lib-list .note { margin: 0; }
-.lib-kind { min-width: 72px; font-size: var(--fs-small); color: var(--text-tertiary); }
-.lib-chip { padding: 6px 14px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--text-secondary); cursor: pointer; font-size: var(--fs-small); }
-.lib-chip[aria-pressed='true'] { border-color: var(--accent); color: var(--text-primary); background: color-mix(in srgb, var(--accent) 12%, transparent); }
-.lib-dot { color: var(--warning); }
+.lib-back { justify-self: start; margin: 0 0 var(--space-2); padding: 0; border: 0; background: none; color: var(--accent); cursor: pointer; font-size: var(--fs-small); }
 .lib-detail { margin-bottom: var(--space-4); }
 .library-selection { width: 100%; }
 .library-checkboxes-horizontal { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }

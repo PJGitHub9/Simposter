@@ -10,6 +10,26 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.3.0-beta.6',
+    date: '2026-12-30',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Settings, Libraries is one list of library groups: the library on each server, its Radarr or Sonarr, its artwork and its tag rules.',
+          'A group opens on its own page in four steps: Libraries, Radarr or Sonarr, Artwork, Tag rules. Beside them you see what titles end up with.',
+          'Pick a group\'s Radarr or Sonarr on the group itself. With several, a 4K group starts on the 4K one.',
+        ],
+      },
+      {
+        title: 'Added',
+        items: [
+          'Same library? points out groups that look like one library, like Shows and TV Shows, and puts them together.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.3.0-beta.5',
     date: '2026-12-30',
     sections: [

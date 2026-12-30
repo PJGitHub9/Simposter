@@ -40,12 +40,15 @@ const scanNote = computed(() => props.plan.scan
 
 <template>
   <div class="lib-map">
+    <details class="lm-wins"><summary>What wins when several apply</summary>
     <ol class="lm-order" aria-label="What wins">
       <li><span class="lm-step">1</span><span><b>A MediUX set you follow</b> sends its pieces, unless the title is on Don't touch or Server's poster.</span></li>
       <li><span class="lm-step">2</span><span><b>Set by hand</b> on a title comes next.</span></li>
       <li><span class="lm-step">3</span><span><b>Rules</b> come next. When several match a title: Don't touch, then MediUX or Server's poster, then Simposter design. If they still tie, the higher rule wins; for the poster, a Plex label rule beats a tag rule first.</span></li>
       <li><span class="lm-step">4</span><span><b>Library default</b> covers every title no rule matches.</span></li>
     </ol>
+    <p class="lm-more">Each piece is sent once per new title; Batch Edit and the editor send whatever you pick, whatever this says. A <span class="lm-tag">rule</span> tag marks what a rule sets itself; the rest comes from the group's artwork.</p>
+    </details>
 
     <div class="lm-grid">
       <section v-for="r in rows" :key="r.key" class="lm-box" :class="{ 'lm-lib': r.key === 'library' }">
@@ -67,15 +70,16 @@ const scanNote = computed(() => props.plan.scan
         </dl>
       </section>
     </div>
-    <p class="lm-foot">
-      {{ scanNote }} Each piece is sent once per new title; Batch Edit and the editor send whatever you pick, whatever this says.
-      A <span class="lm-tag">rule</span> tag marks what a rule sets itself (its plan, If missing, or Other pieces); the rest comes from the Library default.
-    </p>
+    <p class="lm-foot">{{ scanNote }}</p>
   </div>
 </template>
 
 <style scoped>
 .lib-map { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
+.lm-wins { order: 2; font-size: var(--fs-small); color: var(--text-secondary); }
+.lm-wins summary { cursor: pointer; margin-bottom: 6px; }
+.lm-foot { order: 1; }
+.lm-more { margin: 8px 0 0; line-height: 1.4; }
 .lm-order { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: var(--fs-caption); color: var(--text-secondary); }
 .lm-order li { display: flex; align-items: flex-start; gap: 8px; line-height: 1.35; }
 .lm-step { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: rgba(61, 214, 183, 0.15); color: var(--accent); font-size: 11px; font-weight: 600; flex: none; }

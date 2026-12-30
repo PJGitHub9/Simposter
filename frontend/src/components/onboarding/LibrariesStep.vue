@@ -31,7 +31,7 @@ watch(picked, buildGroupDraft, { immediate: true })
     <p v-if="!sections.length" class="ob-hint-text">No movie or TV libraries were found. You can add them later in Settings, Libraries.</p>
 
     <template v-if="severalServers && groupDraft.length">
-      <h2 class="ls-h">The same library on several servers</h2>
+      <h2 class="ls-h">Your library groups</h2>
       <GroupsStep v-model:groups="groupDraft" :existing-ids="groupExistingIds" :locked-members="groupLockedMembers" />
     </template>
 

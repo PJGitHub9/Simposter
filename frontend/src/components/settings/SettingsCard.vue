@@ -4,7 +4,11 @@ import { computed, provide, reactive } from 'vue'
 import SectionCard from '@/components/ui/SectionCard.vue'
 import { CARD_KEY, showAdvanced } from './rows'
 
-const props = defineProps<{ title?: string; description?: string; unsaved?: boolean }>()
+const props = defineProps<{
+  title?: string; description?: string; unsaved?: boolean
+  // off: not on this page now. wide: both columns.
+  off?: boolean; wide?: boolean
+}>()
 
 const hidden = reactive<Record<string, boolean>>({})
 const rows = reactive<Record<string, true>>({})
@@ -18,10 +22,10 @@ const folded = computed(() => !!props.title && count.value > 0 && count.value ==
 </script>
 
 <template>
-  <p v-if="folded" class="sc-fold">
+  <p v-if="folded && !off" class="sc-fold">
     {{ title }}: advanced <button type="button" class="link-btn" :aria-label="`Show ${title}`" @click="showAdvanced = true">Show</button>
   </p>
-  <SectionCard v-show="!folded" class="sc" :class="{ 'sc-unsaved': unsaved }" :data-card="props.title" :title="title" :description="description">
+  <SectionCard v-show="!folded && !off" class="sc" :class="{ 'sc-unsaved': unsaved, 'sc-wide': wide }" :data-card="props.title" :title="title" :description="description">
     <template v-if="$slots.actions" #actions><slot name="actions" /></template>
     <slot />
     <p v-if="count && !folded" class="sc-hidden">

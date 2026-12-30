@@ -1,5 +1,5 @@
 <template>
-  <div v-columns class="group-card" :data-library="group.name || 'New group'">
+  <div class="group-card" :data-library="group.name || 'New group'">
     <!-- The group's own name, with a pencil button to edit it. It is mirrored
          into the Plex mapping's displayName through update:mapping. -->
     <div class="group-heading-row">
@@ -14,7 +14,7 @@
         @keydown.enter="($event.target as HTMLInputElement).blur()"
       />
       <template v-else>
-        <h4 class="group-heading">{{ group.name || 'New Group' }}</h4>
+        <h4 class="group-heading">{{ group.name || 'New group' }}</h4>
         <button type="button" class="icon-btn" title="Rename" @click="startEditingName">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z" />
@@ -22,11 +22,23 @@
         </button>
       </template>
       <span v-if="anyDirty" class="unsaved-dot" title="Not saved yet">● Unsaved</span>
+      <div class="library-actions" data-setting="Scan or remove this library" data-help="Scan this group now, or remove it from Simposter">
+        <!-- One scan at a time, server-wide. A group with a main-Plex library scans
+             through the parent (Plex and its linked libraries), others directly. -->
+        <button
+          v-if="hasAnyMember"
+          @click="plexMember ? emit('scan-plex') : scanNonPlex()"
+          :disabled="scanCooldown || anyScanRunning"
+          class="scan-btn"
+          :title="anyScanRunning && !thisGroupScanning ? 'Another scan is running' : `Scan ${group.name || 'this group'}`"
+        >
+          {{ thisGroupScanning ? 'Scanning...' : 'Scan' }}
+        </button>
+        <button @click="removeGroup" class="remove-btn">Remove group</button>
+      </div>
     </div>
-    <p class="group-summary-text">
-      <span>{{ isTv ? 'TV library' : 'Movie library' }}</span>
-      <span v-for="(part, i) in summaryParts" :key="i" :class="{ 'summary-warn': part.warn }">{{ part.text }}</span>
-    </p>
+    <p v-if="scanError" class="scan-error">{{ scanError }}</p>
+    <p v-if="warnings.length" class="group-summary-text"><span v-for="w in warnings" :key="w" class="summary-warn">{{ w }}</span></p>
 
     <p v-if="designSaved && !anyDirty" class="design-saved" role="status">
       New titles use {{ designPresetName }}. The posters you already have stay until you send them again.
@@ -34,7 +46,9 @@
       <UiButton size="sm" variant="ghost" @click="designSaved = false">Not now</UiButton>
     </p>
 
-    <SettingsCard title="Libraries on your servers" description="The same library on each server." :unsaved="secDirty['lp-linked']">
+    <div class="gc-flow">
+    <div class="gc-steps">
+    <SettingsCard title="1. Libraries" description="The same library on each of your servers. A title gets the same art on all of them." :unsaved="secDirty['lp-linked']">
       <div data-setting="Linked libraries" data-help="Link or unlink a Plex, Jellyfin, Emby or Silo library">
           <div class="linked-card">
             <div v-for="row in serverRows" :key="row.type" class="server-row">
@@ -75,12 +89,43 @@
       </div>
     </SettingsCard>
 
+    <p v-if="!hasAnyMember" class="gc-first">Link a library first. The other steps show up after that.</p>
     <template v-if="hasAnyMember">
-      <SettingsCard title="Library default poster plan" description="What each new title gets." :unsaved="secDirty['lp-art']">
+      <SettingsCard :title="`2. ${arrLabel}`" :description="`The ${arrLabel} that adds ${isTv ? 'shows' : 'movies'} to this group. It tells Simposter about new ones, and tag rules read its tags.`" :unsaved="secDirty['lp-arr']">
+        <SettingsRow v-if="arrChoices.length" :label="`Assigned ${arrLabel}`" group :help="arrHookText">
+          <select :value="arrLinkedId || ARR_NONE" :aria-label="`${arrLabel} of this group`" @change="setArr(($event.target as HTMLSelectElement).value)">
+            <option v-for="i in arrChoices" :key="i.id" :value="i.id">{{ arrOption(i) }}</option>
+            <option :value="ARR_NONE">None</option>
+          </select>
+          <UiButton v-if="arrLinked" size="sm" @click="editArr">{{ arrHook === false ? 'Set up webhook' : 'Open' }}</UiButton>
+        </SettingsRow>
+        <SettingsRow v-else :label="`${arrLabel} webhook`" group :help="`No ${arrLabel} connected. New titles are found by library scans.`">
+          <UiButton size="sm" @click="editArr">Add a {{ arrLabel }}</UiButton>
+        </SettingsRow>
+        <SettingsRow label="Check for new titles when a library scan runs"
+          help="For new titles that no webhook reports, or as a backup if a webhook is missed.">
+          <template #default="{ id }"><input :id="id" type="checkbox" role="switch" :checked="plan.scan" @change="onArtPlan({ ...plan, scan: ($event.target as HTMLInputElement).checked })" /></template>
+        </SettingsRow>
+      </SettingsCard>
+
+      <SettingsCard title="3. Artwork" :description="`What every title gets: poster, ${isTv ? 'season posters, title cards, ' : ''}backdrop${hasThumb ? ' and thumb art' : ''}. Auto-send makes it for new titles by itself.`" :unsaved="secDirty['lp-art']">
         <template #actions><UiButton size="sm" @click="showArtGuide = true">Walk me through it</UiButton></template>
         <div data-setting="Library default poster plan" data-help="From, Overlays and If missing: MediUX, Simposter design or the server's poster">
           <ArtPlanEditor
             part="poster"
+            :model-value="plan"
+            :is-tv="isTv"
+            :poster-presets="allPresets"
+            :thumb-presets="thumbPresets"
+            :card-presets="cardPresets"
+            :backdrop-presets="backdropPresets"
+            :has-thumb="hasThumb"
+            @update:model-value="onArtPlan"
+          />
+        </div>
+        <div class="other-art" data-setting="Other art" data-help="Season posters, backdrop, thumb art, title cards, MediUX pieces from one creator">
+          <ArtPlanEditor
+            part="other"
             :model-value="plan"
             :is-tv="isTv"
             :poster-presets="allPresets"
@@ -107,7 +152,7 @@
         />
       </SettingsCard>
 
-      <SettingsCard title="Tag rules" :description="`Give titles with a ${plexMember ? 'Plex label or ' : ''}${arrLabel} tag a different plan.`" :unsaved="secDirty['lp-rules']">
+      <SettingsCard title="4. Tag rules" :description="`Exceptions: give titles with a ${plexMember ? 'Plex label or ' : ''}${arrLabel} tag a different plan.`" :unsaved="secDirty['lp-rules']">
         <div data-setting="Tag rules" :data-help="`A Plex label or a ${arrLabel} tag gives a title a different plan`">
           <PosterModeRules
             hide-order
@@ -130,42 +175,14 @@
         </div>
       </SettingsCard>
 
-      <SettingsCard title="Triggers" description="How Simposter hears about new titles in this library.">
-        <SettingsRow :label="`${arrLabel} webhook`" group
-          :help="`Each library uses one ${arrLabel}, ticked under Libraries on its card in Settings → Media servers. It sends this library's webhook, and rules can use its tags. Simposter only reads tags.`">
-          <span class="arr-link-name">{{ arrLinked ? arrDisplayName(arrLinked) : arrChoices.length ? `None: ticked on no ${arrLabel}` : 'None connected' }}</span>
-          <UiButton size="sm" @click="editArr">{{ arrLinked ? 'Edit' : arrChoices.length ? `Pick a ${arrLabel}` : `Add a ${arrLabel}` }}</UiButton>
-        </SettingsRow>
-        <SettingsRow label="Check for new titles when a library scan runs"
-          help="For new titles on Jellyfin, Emby or Silo that no webhook reports, or as a backup if a webhook is missed.">
-          <template #default="{ id }"><input :id="id" type="checkbox" role="switch" :checked="plan.scan" @change="onArtPlan({ ...plan, scan: ($event.target as HTMLInputElement).checked })" /></template>
-        </SettingsRow>
-      </SettingsCard>
 
-      <details class="fold" data-setting="Other art" data-help="Season posters, backdrop, thumb art, title cards, MediUX pieces from one creator">
-        <summary>
-          <span class="fold-name">Other art</span>
-          <span class="fold-what">{{ isTv ? 'Season posters, backdrops, thumb art and title cards' : 'Backdrops and thumb art' }}</span>
-        </summary>
-        <div class="fold-body">
-          <ArtPlanEditor
-            part="other"
-            :model-value="plan"
-            :is-tv="isTv"
-            :poster-presets="allPresets"
-            :thumb-presets="thumbPresets"
-            :card-presets="cardPresets"
-            :backdrop-presets="backdropPresets"
-            :has-thumb="hasThumb"
-            @update:model-value="onArtPlan"
-          />
-        </div>
-      </details>
 
-      <details class="fold" data-setting="Library advanced settings" data-help="If a poster changes on the server, labels to remove when sending to Plex, show a title on several servers as one card, the library map, Media Mirror, Overlay check">
+
+
+      <details class="fold" data-setting="Library advanced settings" data-help="If a poster changes on the server, labels to remove when sending to Plex, show a title on several servers as one card, Media Mirror, Overlay check">
         <summary>
           <span class="fold-name">Advanced</span>
-          <span class="fold-what">Server changes, labels, merging and the library map</span>
+          <span class="fold-what">Server changes, labels and merging</span>
           <span v-if="advChanged" class="fold-status on">Advanced · changed</span>
         </summary>
         <div class="fold-body">
@@ -228,50 +245,28 @@
             </label>
             <span class="help-text">On by default. Off shows each server's copy as its own card in the Movies and TV grids.</span>
           </div>
-          <details class="fold" @toggle="showMap = ($event.target as HTMLDetailsElement).open">
-            <summary>
-              <span class="fold-name">The library map</span>
-              <span class="fold-what">Every rule and the library default as one table</span>
-            </summary>
-            <div class="fold-body">
-              <LibraryMap
-                v-if="showMap"
-                :group="group"
-                :plan="plan"
-                :rules="group.posterModeRules || []"
-                :is-tv="isTv"
-                :poster-presets="allPresets"
-                :thumb-presets="thumbPresets"
-                :card-presets="cardPresets"
-                :counts="ruleMatchCounts[group.id] || []"
-              />
-            </div>
-          </details>
         </div>
       </details>
     </template>
+    </div>
 
-    <SettingsCard title="Scan and remove">
-      <div data-setting="Scan or remove this library" data-help="Scan this library now, or remove the group from Simposter">
-          <div class="library-actions">
-            <!-- One Scan button for every group, disabled while ANY scan is running
-                 (one scan at a time, server-wide). A group with a main-Plex library
-                 scans through the parent (Plex scan + its linked libraries); any
-                 other group scans each of its libraries directly. -->
-            <button
-              v-if="hasAnyMember"
-              @click="plexMember ? emit('scan-plex') : scanNonPlex()"
-              :disabled="scanCooldown || anyScanRunning"
-              class="scan-btn"
-              :title="anyScanRunning && !thisGroupScanning ? 'Another scan is running' : `Scan ${group.name || 'this group'}`"
-            >
-              {{ thisGroupScanning ? 'Scanning...' : 'Scan' }}
-            </button>
-            <button @click="removeGroup" class="remove-btn">Remove group</button>
-          </div>
-          <p v-if="scanError" class="scan-error">{{ scanError }}</p>
-      </div>
-    </SettingsCard>
+    <aside v-if="hasAnyMember" class="gc-result">
+      <SettingsCard title="What titles end up with" :description="plan.scan || arrLinked ? 'With the settings on this page.' : 'With the settings on this page. Nothing tells Simposter about new titles yet: see step 2.'">
+        <div data-setting="The library map" data-help="What each kind of title gets, piece by piece, from the library's artwork and the tag rules">
+          <LibraryMap
+            :group="group"
+            :plan="plan"
+            :rules="group.posterModeRules || []"
+            :is-tv="isTv"
+            :poster-presets="allPresets"
+            :thumb-presets="thumbPresets"
+            :card-presets="cardPresets"
+            :counts="ruleMatchCounts[group.id] || []"
+          />
+        </div>
+      </SettingsCard>
+    </aside>
+    </div>
   </div>
 </template>
 
@@ -290,13 +285,13 @@ import { extraArtFor } from '@/services/thumbTargets'
 // webhooks.py, scheduler.py) reads that array directly, not LibraryGroup
 // (CLAUDE.md's own documented, deliberate scope limit -- rewiring those
 // consumers to LibraryGroup directly is real, separate, larger work).
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { KOMETA_LABEL } from '@/services/labelsToRemove'
 import { isSiloServer, siloGroupNames, siloSharedImageNote } from '@/services/siloGroups'
-import { useSettingsStore, type LibraryGroup, type LibraryGroupMember, type PosterModeRule, type RulePosterMode, type ArtPlan } from '@/stores/settings'
+import { useSettingsStore, type LibraryGroup, type LibraryGroupMember, type ArrInstance, type PosterModeRule, type RulePosterMode, type ArtPlan } from '@/stores/settings'
 import { mediaServerLabel } from '@/services/mediaServerLabel'
-import { arrDisplayName, libraryArrId } from '@/services/arrWebhook'
+import { ARR_NONE, arrDisplayName, checkArrWebhook, libraryArrId } from '@/services/arrWebhook'
 import PosterModeRules from './PosterModeRules.vue'
 import ArtPlanEditor from './ArtPlanEditor.vue'
 import SettingsCard from './SettingsCard.vue'
@@ -304,6 +299,7 @@ import SettingsRow from './SettingsRow.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import LibraryArtGuide from './LibraryArtGuide.vue'
 import LibraryMap from './LibraryMap.vue'
+import { defaultArtPlan } from '@/services/artPlanEdit'
 import { buildMap } from '@/services/libraryMap'
 import { loadThumbPresets, loadCardPresets, loadBackdropPresets } from '@/services/thumbPresets'
 import { MODE_LABELS, ruleMatchCounts } from '@/services/posterModes'
@@ -382,6 +378,8 @@ const props = defineProps<{
   savedRemoveLabels?: string[]
   kometaCompatibility?: boolean
   labelsLoading?: boolean
+  // This group's page is showing.
+  open?: boolean
 }>()
 
 // Status line helpers (Media Mirror / Overlay check).
@@ -411,7 +409,8 @@ function norm(v: unknown): string {
 const SECTION_FIELDS: Record<string, (keyof LibraryGroup)[]> = {
   'lp-linked': ['name', 'members', 'mergeItems'],
   'lp-art': ['artPlan', 'posterModeDefault'],
-  'lp-rules': ['posterModeRules', 'arrInstanceId'],
+  'lp-arr': ['arrInstanceId'],
+  'lp-rules': ['posterModeRules'],
   'lp-server': ['onServerChange'],
 }
 // v1.9.161: Labels to remove live in the page's settings, not in the group, so
@@ -455,45 +454,15 @@ const labelChoices = computed(() => {
   return [...set].sort((a, b) => a.localeCompare(b))
 })
 
-// Plex, then Jellyfin, Emby and Silo, as in the edit view.
-const summaryMembers = computed(() => {
-  const order = ['plex', 'jellyfin', 'emby', 'silo']
-  const rank = (m: LibraryGroupMember) => { const i = order.indexOf(serverTypeFor(m.serverId)); return i === -1 ? 9 : i }
-  return [...props.group.members].sort((x, y) => rank(x) - rank(y))
-})
-
-const summaryParts = computed<{ text: string; warn?: boolean }[]>(() => {
-  const parts: { text: string; warn?: boolean }[] = []
-  if (props.group.members.some(m => !memberAvailable(m))) {
-    parts.push({ text: 'A linked server is missing or disabled', warn: true })
-  }
-  const preset = props.allPresets.find(p => p.id === presetValue.value)
-  const design = designPresetName.value || preset?.name
-  if (design) parts.push({ text: `Design: ${design}` })
-  if (autoGenEnabled.value) {
-    parts.push(preset
-      ? { text: 'New titles: on' }
-      : { text: 'New titles on, no design', warn: true })
-  } else {
-    parts.push({ text: 'New titles: off' })
-    // v1.9.165: a webhook draws with the design preset too.
-    if (needsWebhookPreset.value) parts.push({ text: `No design for its ${arrLabel.value} webhook`, warn: true })
-  }
-  const extras = [
-    props.group.autoSendBackdrop ? 'backdrop' : '',
-    props.group.autoSendThumbArt ? 'thumb art' : '',
-  ].filter(Boolean)
-  if (props.group.autoSendPoster === false) parts.push({ text: extras.length ? `Sends ${extras.join(' and ')}, no poster` : 'Sends no poster' })
-  else if (extras.length) parts.push({ text: `Also sends ${extras.join(' and ')}` })
-  if (hasMultipleMembers.value && !mergeEnabled.value) parts.push({ text: 'Not merged' })
-  if (plexMember.value) {
-    const n = new Set([...(props.removeLabels || []), ...(props.kometaCompatibility ? [KOMETA_LABEL] : [])]).size
-    if (n) parts.push({ text: `Removes ${n} Plex label${n === 1 ? '' : 's'}` })
-  }
-  if (props.group.posterModeDefault) parts.push({ text: `Poster plan: ${MODE_LABELS[props.group.posterModeDefault]}` })
-  const rules = (props.group.posterModeRules || []).length
-  if (rules) parts.push({ text: `${rules} tag rule${rules === 1 ? '' : 's'}` })
-  return parts
+// Only what is wrong; the steps say the rest.
+const warnings = computed(() => {
+  const out: string[] = []
+  if (props.group.members.some(m => !memberAvailable(m))) out.push('A linked server is missing or disabled')
+  const preset = props.allPresets.some(p => p.id === presetValue.value)
+  if (autoGenEnabled.value && !preset) out.push('Auto-send is on, but no design is set (step 3)')
+  // v1.9.165: a webhook draws with the design preset too.
+  else if (!autoGenEnabled.value && needsWebhookPreset.value) out.push(`No design for its ${arrLabel.value} webhook (step 3)`)
+  return out
 })
 
 const whenText = (iso: string | null): string => {
@@ -633,7 +602,7 @@ function linkPlex(key: string) {
   if (!opt) return
   groups.value = groups.value.map(g =>
     g.id === props.group.id
-      ? { ...g, members: [...g.members, { serverId: 'plex-1', libraryId: opt.key, libraryName: opt.title }] }
+      ? { ...g, name: g.name || opt.title, members: [...g.members, { serverId: 'plex-1', libraryId: opt.key, libraryName: opt.title }] }
       : g
   )
   emit('link-plex', opt.key, opt.title)
@@ -690,7 +659,7 @@ function addPicked() {
   if (!lib) return
   groups.value = groups.value.map(g =>
     g.id === props.group.id
-      ? { ...g, members: [...g.members, { serverId: lib.serverId, libraryId: lib.libraryId, libraryName: lib.libraryName }] }
+      ? { ...g, name: g.name || lib.libraryName, members: [...g.members, { serverId: lib.serverId, libraryId: lib.libraryId, libraryName: lib.libraryName }] }
       : g
   )
 }
@@ -744,8 +713,31 @@ const arrLinked = computed(() => arrChoices.value.find(i => i.id === arrLinkedId
 // titles, and there's no design preset to draw them with (v1.9.165).
 const needsWebhookPreset = computed(() => !!arrLinked.value && !props.group.posterModeDefault
   && props.group.autoSendPoster !== false && !presetValue.value)
-// v1.9.156: the link is changed on the Radarr/Sonarr card. Edit closes this
-// pop-out (its changes stay staged for Save) and opens that card.
+// The address only where two share a name.
+const arrOption = (i: ArrInstance) => (i.name && arrChoices.value.filter(x => x.name === i.name).length === 1
+  ? `${i.name}${i.enabled === false ? ', switched off' : ''}` : arrDisplayName(i))
+function setArr(id: string) {
+  groups.value = groups.value.map(g => g.id === props.group.id ? { ...g, arrInstanceId: id } : g)
+}
+// Is this group's webhook in its Radarr/Sonarr? null: not known (or not saved yet).
+const arrHook = ref<boolean | null>(null)
+const arrUnsaved = computed(() => !!secDirty.value['lp-arr'] || !groupSaved.value)
+async function loadArrHook() {
+  arrHook.value = null
+  const id = arrLinkedId.value
+  if (!props.open || !id || arrUnsaved.value) return
+  const st = await checkArrWebhook(id, [props.group.id])
+  if (id === arrLinkedId.value) arrHook.value = st?.libraries?.find(l => l.id === props.group.id)?.has_hook ?? null
+}
+watch([() => props.open, arrLinkedId, arrUnsaved], loadArrHook, { immediate: true })
+onMounted(() => window.addEventListener('simposter-arr-webhooks-synced', loadArrHook))
+onBeforeUnmount(() => window.removeEventListener('simposter-arr-webhooks-synced', loadArrHook))
+const arrHookText = computed(() => !arrLinked.value ? 'Nothing tells Simposter about new titles, except library scans.'
+  : arrUnsaved.value ? 'Save to use it.'
+  : arrHook.value ? 'Its webhook is set up: new titles are handled right away.'
+  : arrHook.value === false ? 'It has no webhook for this group yet, so new titles wait for a scan.'
+  : '')
+// Opens that Radarr/Sonarr's card, with its webhooks (changes here stay staged for Save).
 const router = useRouter()
 function editArr() {
   const id = arrLinked.value?.id || arrChoices.value[0]?.id || ''
@@ -788,14 +780,6 @@ const presetValue = computed(() => {
 // one back after Save, so the Artwork box was empty. Show the plan the server
 // gives a group with no settings (art_plan.from_legacy); editing it sets
 // artPlan, and leaving it alone saves exactly that.
-const defaultArtPlan = (): ArtPlan => ({
-  scan: false, fillFollowedGaps: false, oneCreator: false,
-  poster: { auto: true, source: 'design', templateId: null, presetId: null, overlays: false, waiting: 'server' },
-  season: { source: 'series', templateId: null, presetId: null, waiting: 'server', overlays: false },
-  thumb: { auto: false, source: 'design', presetId: null, waiting: 'server', overlays: false },
-  backdrop: { auto: false, source: 'tmdb', waiting: 'tmdb', overlays: false },
-  titlecard: { auto: false, source: 'design', presetId: null, waiting: 'server', overlays: false },
-})
 const plan = computed<ArtPlan>(() => props.group.artPlan || defaultArtPlan())
 // "Try a title": what each piece gets from the Library default (the library map's last row).
 const libraryDefaults = computed(() => {
@@ -811,7 +795,6 @@ function onArtPlan(next: ArtPlan) {
   setGroup({ artPlan: next, posterModeDefault: mode as RulePosterMode | null })
 }
 const isTv = computed(() => props.group.mediaType === 'tv')
-const showMap = ref(false)  // v1.9.106: the library map
 const showArtGuide = ref(false)  // pr-116 edits: the Artwork walkthrough
 
 // v1.9.107: the Library default's design preset (the Poster box's Preset), by name.
@@ -915,6 +898,18 @@ async function removeGroup() {
 </script>
 
 <style scoped>
+/* The four steps, with the outcome beside them where there is room. */
+.gc-flow { container-type: inline-size; }
+.gc-steps { min-width: 0; }
+.gc-first { margin: 0; font-size: var(--fs-small); color: var(--text-secondary); }
+.other-art { margin-top: var(--space-4); }
+.gc-flow > .gc-result { min-width: 0; margin-top: var(--space-4); }
+@media (min-width: 1500px) {
+  .gc-flow { container-type: normal; display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 30%); gap: var(--space-4); align-items: start; }
+  .gc-flow > .gc-result { position: sticky; top: 12px; margin-top: 0; max-height: calc(100vh - 110px); overflow-y: auto; }
+}
+.gc-result :deep(.lm-grid) { grid-template-columns: minmax(0, 1fr); }
+.group-heading-row .library-actions { margin: 0 0 0 auto; padding: 0; border: 0; }
 .design-saved { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); margin: 0 0 var(--space-4); padding: var(--space-3) var(--space-4); border: 1px solid color-mix(in srgb, var(--info) 45%, transparent); border-radius: var(--radius-md); font-size: var(--fs-small); color: var(--text-primary); }
 .group-summary-text { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 var(--space-3); font-size: var(--fs-small); color: var(--text-secondary); }
 .arr-link-name { font-size: var(--fs-small); }
@@ -936,7 +931,7 @@ async function removeGroup() {
   margin-bottom: 10px;
   min-height: 30px;
 }
-.group-heading { margin: 0; font-size: var(--fs-body); font-weight: 600; color: var(--text-primary); }
+.group-heading { margin: 0; font-size: 1.25rem; font-weight: 600; color: var(--text-primary); }
 .group-heading-input {
   display: block;
   width: 100%;
