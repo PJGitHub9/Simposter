@@ -31,7 +31,7 @@ const done = reactive({ presets: 0, tags: false, libraries: false, silo: false }
 const arrAtStart = settings.arrInstances.value.length
 
 const HIGHLIGHTS = [
-  { icon: '🗂️', title: 'An artwork plan per library', text: 'Settings, Library groups: pick the poster plan, and the season posters, backdrop, thumb art and title cards under Other art.' },
+  { icon: '🗂️', title: 'An artwork plan per library', text: 'Settings, Library groups: pick where each library\'s posters, season posters, title cards, backdrop and thumb art come from.' },
   { icon: '⭐', title: 'MediUX', text: 'Posters, backdrops and title cards from your ranked MediUX creators, followed and upgraded when a better one appears.' },
   { icon: '🎞️', title: 'Title cards', text: 'Episode title cards from MediUX or your own title card designs, sent to Plex, Jellyfin, Emby and Silo.' },
   { icon: '🖼️', title: 'Thumb art', text: 'A 16:9 thumb designer and a Thumb Art page with a Missing filter. Thumb art is shown by Jellyfin and Emby (and by Silo as its backdrop, if you turn that on); Plex has none.' },

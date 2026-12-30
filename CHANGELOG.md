@@ -17,6 +17,7 @@ Adding a library group shows what is required and what is still missing. Saved s
 - Opening Library groups before adding a server left that server's libraries out until the page was reloaded.
 - A new group left without a name or library is no longer kept as an unsaved change.
 - A broken link in the troubleshooting page stopped the docs site from building.
+- The welcome tour named a settings box that no longer exists.
 
 ## v2.3.0-beta.6 (2026-12-30)
 
