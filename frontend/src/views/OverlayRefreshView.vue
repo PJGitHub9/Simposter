@@ -484,7 +484,7 @@ onUnmounted(() => {
     <div v-if="loading && !group" class="state-msg">Loading...</div>
 
     <div v-else-if="!group" class="state-msg">
-      This library isn't in a library group yet. Open Settings → Libraries and save once to create it.
+      This library isn't in a library group yet. Open Settings → Library groups and save once to create it.
     </div>
 
     <template v-else>

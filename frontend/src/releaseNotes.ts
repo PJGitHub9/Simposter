@@ -16,15 +16,25 @@ export const releaseNotes: ReleaseNote[] = [
       {
         title: 'Changed',
         items: [
-          'Settings, Libraries is one list of library groups: the library on each server, its Radarr or Sonarr, its artwork and its tag rules.',
+          'The Settings menu follows the order you set things up, from Connections to General and security. Every option is still there and your settings carry over.',
+          'Webhooks are set up on the library group, next to its Radarr or Sonarr. Schedules are only in System, Tasks.',
+          'Ratings and lists have their own section, Kometa has one card, and the Poster API switch is on its page in System.',
+          'Settings, Library groups is one list of library groups: the library on each server, its Radarr or Sonarr, its artwork and its tag rules.',
           'A group opens on its own page in four steps: Libraries, Radarr or Sonarr, Artwork, Tag rules. Beside them you see what titles end up with.',
-          'Pick a group\'s Radarr or Sonarr on the group itself. With several, a 4K group starts on the 4K one.',
+          'Pick a group\'s Radarr or Sonarr on the group itself. With several, a new 4K group starts on the 4K one.',
         ],
       },
       {
         title: 'Added',
         items: [
           'Same library? points out groups that look like one library, like Shows and TV Shows, and puts them together.',
+        ],
+      },
+      {
+        title: 'Fixed',
+        items: [
+          'In the light theme, switches that are on no longer look off.',
+          'A group only says new titles are sent by themselves when they really are.',
         ],
       },
     ],

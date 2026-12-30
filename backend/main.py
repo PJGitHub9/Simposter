@@ -81,7 +81,7 @@ app.add_middleware(
     window_seconds=60
 )
 
-# Optional login (Settings -> Security, off by default; backend/auth.py). Inside the
+# Optional login (Settings -> General and security, off by default; backend/auth.py). Inside the
 # cross-site guard below, so a refused cross-site change never reaches it.
 app.add_middleware(AuthGuardMiddleware)
 

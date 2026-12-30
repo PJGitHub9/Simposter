@@ -358,7 +358,7 @@ _bad_timezone_logged: Optional[str] = None
 
 
 def schedule_timezone():
-    """The zone schedules run in: Settings > General > Timezone. "UTC" is also the
+    """The zone schedules run in: Settings > General and security > Timezone. "UTC" is also the
     untouched default every install starts with, so with UTC (or nothing) saved
     the container's own zone is used, and installs that set TZ on the container
     but never picked a timezone keep the times they had."""
@@ -720,13 +720,13 @@ def _run_library_scan(library_ids: Optional[List[str]] = None):
         # every scheduled run (often nightly) was real, repeated, avoidable
         # CPU/network cost for a library that rarely changes wholesale between
         # runs. A genuine "re-sync everything" need is covered by the manual
-        # "Force Refresh All Art" action (Settings -> Libraries) instead.
+        # "Force Refresh All Art" action (Settings -> Library groups) instead.
         from .config import settings as _cfg
         from . import database as _db
         plex_configured = bool(_cfg.PLEX_URL and _cfg.PLEX_TOKEN)
 
         # What to scan. Entries are either "group:<id>" (a Library Group --
-        # every server in it; what Settings -> Libraries saves now) or a bare
+        # every server in it; what Settings -> Library groups saves now) or a bare
         # Plex library id (selections saved before groups were selectable,
         # still honored). Empty = everything on every server.
         groups = (_db.get_ui_settings() or {}).get("libraryGroups") or []

@@ -64,7 +64,7 @@ export function presetsCopiedText(list: CopiedPreset[]): string {
 export function noPresetText(names: string[]): string {
   if (!names.length) return ''
   const one = new Set(names).size === 1
-  return `${listNames(names)} ${one ? 'has' : 'have'} no design, so ${one ? "its webhook can't" : "their webhooks can't"} make posters. Pick one in Settings → Libraries.`
+  return `${listNames(names)} ${one ? 'has' : 'have'} no design, so ${one ? "its webhook can't" : "their webhooks can't"} make posters. Pick one in Settings → Library groups.`
 }
 
 /** One line for the result of adding the per-library webhooks. */
@@ -124,15 +124,20 @@ export const ARR_NONE = 'none'
  *  (v1.9.145): its link while that one exists, else the first enabled one of
  *  its kind; "" when it was unticked everywhere (v1.9.156). Matches the
  *  backend's arr_client.library_arr_id. */
-const is4k = (name?: string) => /4k|uhd|2160/i.test(name || '')
-
-export function libraryArrId(group: { name?: string; mediaType?: string; arrInstanceId?: string | null; members?: unknown[] }, instances: ArrLike[]): string {
+export function libraryArrId(group: { mediaType?: string; arrInstanceId?: string | null }, instances: ArrLike[]): string {
   if (group.arrInstanceId === ARR_NONE) return ''
   const want = group.mediaType === 'tv' ? 'sonarr' : 'radarr'
   const list = instances.filter(i => i.type === want)
   if (group.arrInstanceId && list.some(i => i.id === group.arrInstanceId)) return group.arrInstanceId
-  // Several of them: a 4K library takes the one called 4K, any other library one that isn't.
-  const on = list.filter(i => i.enabled !== false)
+  return list.find(i => i.enabled !== false)?.id || ''
+}
+
+const is4k = (name?: string) => /4k|uhd|2160/i.test(name || '')
+/** The Radarr/Sonarr a NEW library group starts with: a 4K library takes the one
+ *  called 4K, any other library one that isn't. Matches arr_client.fitting_arr_id. */
+export function fittingArrId(group: { name?: string; mediaType?: string; members?: unknown[] }, instances: ArrLike[]): string {
+  const want = group.mediaType === 'tv' ? 'sonarr' : 'radarr'
+  const on = instances.filter(i => i.type === want && i.enabled !== false)
   const four = is4k([group.name, ...(group.members || []).map(m => (m as { libraryName?: string }).libraryName)].join(' '))
   return (on.find(i => is4k(i.name) === four) || on[0])?.id || ''
 }

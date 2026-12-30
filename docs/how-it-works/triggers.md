@@ -6,7 +6,7 @@
 | **Tautulli webhook** | The events you pick: added, updated, watched | Yes |
 | **Library scan** | New titles a scan finds, when the library makes posters for them | Yes |
 | **Batch Edit** | You, for the ticked titles | Yes (see [Batch Edit](#batch-edit)) |
-| **Retry queue** | Its schedule (Settings → Automation) | Yes; titles that aren't Simposter design leave the queue |
+| **Retry queue** | Its schedule (System → Tasks) | Yes; titles that aren't Simposter design leave the queue |
 | **Overlay Refresh** | Its schedule, or you | Redraws only what already has overlays |
 | **The editor** | You press Send | No: what you send is what goes |
 
@@ -39,7 +39,7 @@ flowchart TD
 - **Sonarr** works out which seasons the episodes are in. A show that's new (or added in the last 24 hours with no series poster yet) gets the series poster and every season; an existing show gets only the affected seasons.
 - **Per-library webhooks** (`?group_id=`) look the title up in that group's libraries, Plex first. An [older webhook](../automation/webhooks.md#older-webhooks) with no library waits for the library webhooks and runs only if none of them holds the title.
 - **The webhook secret**, when set, is checked before anything else.
-- **Send webhook posters to your media servers** (Settings → Automation) off: webhooks make and save the poster but send nothing.
+- **Send webhook posters to your media servers** (Settings → New titles) off: webhooks make and save the poster but send nothing.
 - A **Server's poster + overlays** title gets its overlays from the design chosen as in [The plan box](../guide/poster-plans.md#the-plan-box); the webhook's own design is used only when no other is known.
 
 ## Library scans
@@ -164,7 +164,7 @@ flowchart LR
 
 ### The retry queue
 
-A poster that couldn't follow its design goes into the retry queue instead of staying a compromise forever. It needs **Retry until the design can be met** on (Settings → Automation).
+A poster that couldn't follow its design goes into the retry queue instead of staying a compromise forever. It needs **Retry until the design can be met** on (System → Tasks).
 
 | Goes in when | Example |
 |---|---|

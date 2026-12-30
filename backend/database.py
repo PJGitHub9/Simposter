@@ -4767,7 +4767,7 @@ def set_library_group_preferred_server(server_id: str, library_id: str, media_ty
     immediately -- backs the Movies/TV grid toolbar's live "prefer" dropdown
     (Quirk #85), which persists on every change like the page's other
     controls, unlike every other Library Group field (name, auto-generate,
-    labels), which is only edited via Settings -> Libraries and saved on that
+    labels), which is only edited via Settings -> Library groups and saved on that
     page's own Save button. Returns the updated group dict, or None if no
     group matches the given (server_id, library_id, media_type)."""
     settings_row = _ui_settings_for_write()
@@ -6443,7 +6443,7 @@ def clear_retry_queue_for_library(library_id: str) -> int:
 
 def purge_server_cache(server_id: str) -> Dict[str, Any]:
     """Delete every cache-layer DB row belonging to one media server -- used when
-    a server is removed in Settings → Media servers. Covers movie/TV/collection
+    a server is removed in Settings → Connections. Covers movie/TV/collection
     cache rows, their label-cache rows, the server's pending retry-queue entries
     and any Media Mirror sync state where it was the source or a target.
 
@@ -6784,7 +6784,7 @@ def _media_server_id(server_type: str, url: str) -> str:
 @_invalidates_run_cache
 def seed_jellyfin_from_env():
     """JELLYFIN_URL + JELLYFIN_API_KEY (e.g. from an Unraid template) add a
-    Jellyfin server to Settings > Media servers, once. After that the server
+    Jellyfin server to Settings > Connections, once. After that the server
     is the user's: edits and removal in the UI stick (a removed server isn't
     added back on restart), and changing JELLYFIN_URL adds the new server."""
     import os

@@ -34,7 +34,7 @@ def run_ts(name, call):
 
 def test_the_same_library_has_the_same_key():
     names = ["Movies", "movies-sd", "Films", "Movies4K", "movies-4k", "4k Movies", "TV", "tv-sd", "TV Shows", "Shows", "tv-4k", "4k-tv", "4k Shows"]
-    keys = run_ts("components/onboarding/groupProposals.ts", f"{json.dumps(names)}.map(n => bucketKey(n))")
+    keys = run_ts("components/onboarding/groupProposals.ts", json.dumps(names) + ".map(n => bucketKey({ libraryName: n, libraryId: n, mediaType: /tv|show/i.test(n) ? 'tv' : 'movie' }))")
     if keys is None:
         return
     k = dict(zip(names, keys))
@@ -45,22 +45,43 @@ def test_the_same_library_has_the_same_key():
     assert k["Movies"] != k["Movies4K"] and k["TV"] != k["tv-4k"], k
 
 
-def test_a_group_gets_the_radarr_that_fits():
-    from backend.arr_client import library_arr_id as pick
+def test_a_new_group_gets_the_radarr_that_fits():
+    from backend.arr_client import fitting_arr_id as pick, library_arr_id
     hd, uhd = {"id": "a", "type": "radarr", "name": "Radarr"}, {"id": "b", "type": "radarr", "name": "Radarr 4K"}
     both = [hd, uhd]
     movies, four = {"mediaType": "movie", "name": "Movies"}, {"mediaType": "movie", "name": "4k Movies"}
     assert (pick(movies, both), pick(four, both)) == ("a", "b")
     assert pick(movies, [uhd, hd]) == "a"
     assert pick({"mediaType": "movie", "name": "Best", "members": [{"libraryName": "movies-4k"}]}, both) == "b"
-    # One Radarr serves everything, a switched-off one nothing, a choice always wins.
+    # One Radarr serves everything, a switched-off one nothing.
     assert pick(four, [hd]) == "a" and pick(movies, [uhd]) == "b"
     assert pick(four, [hd, {**uhd, "enabled": False}]) == "a"
-    assert pick({**four, "arrInstanceId": "a"}, both) == "a"
-    assert pick({**four, "arrInstanceId": "none"}, both) == ""
-    # The page shows the same pick.
+    # A group from before keeps the first one, and a choice always wins.
+    assert library_arr_id(four, both) == "a"
+    assert library_arr_id({**four, "arrInstanceId": "none"}, both) == ""
     s = src("services/arrWebhook.ts")
     assert "/4k|uhd|2160/i" in s and "is4k(i.name) === four" in s
+
+
+def test_saving_gives_only_new_groups_the_one_that_fits():
+    from fastapi.testclient import TestClient
+    from backend import database as db
+    from backend.main import app
+    hd = {"id": "a", "type": "radarr", "name": "Radarr", "url": "http://radarr", "apiKey": "k", "enabled": True}
+    uhd = {**hd, "id": "b", "name": "Radarr 4K", "url": "http://radarr4k"}
+    group = lambda i, name: {"id": i, "name": name, "mediaType": "movie", "members": [{"serverId": "j", "libraryId": i, "libraryName": name}]}
+    c = TestClient(app)
+    def save(groups, arrs, start=None):
+        if start is not None:
+            db.save_ui_settings({**(db.get_ui_settings() or {}), **start})
+        ui = {**c.get("/api/ui-settings").json(), "libraryGroups": groups, "arrInstances": arrs}
+        assert c.post("/api/ui-settings", json=ui).status_code == 200
+        return {g["id"]: g.get("arrInstanceId") for g in db.get_ui_settings()["libraryGroups"]}
+    # "Old 4K" worked with the first Radarr before the update: it stays there. "New 4K" is new.
+    old = {"libraryGroups": [group("old", "Old 4K")], "arrInstances": [hd, uhd]}
+    assert save([group("old", "Old 4K"), group("new", "New 4K")], [hd, uhd], old) == {"old": "a", "new": "b"}
+    # No Radarr until now: nothing to keep, so the 4K group gets the 4K one.
+    assert save([group("old", "Old 4K")], [hd, uhd], {"libraryGroups": [group("old", "Old 4K")], "arrInstances": []}) == {"old": "b"}
 
 
 def test_the_group_page_is_in_order():
@@ -82,5 +103,6 @@ def test_the_list_answers_the_same_questions():
 
 
 if __name__ == "__main__":
-    _harness.run([test_the_same_library_has_the_same_key, test_a_group_gets_the_radarr_that_fits,
+    _harness.run([test_the_same_library_has_the_same_key, test_a_new_group_gets_the_radarr_that_fits,
+                  test_saving_gives_only_new_groups_the_one_that_fits,
                   test_the_group_page_is_in_order, test_the_list_answers_the_same_questions])

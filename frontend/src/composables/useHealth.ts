@@ -26,7 +26,7 @@ export function useHealth() {
 /** For a send's confirmation: what happens without a TMDb key ('' with one). */
 export function noTmdbKeyNote() {
   return items.value.some(i => i.id === 'tmdb-key')
-    ? "No TMDb key is set, so the design goes on top of each title's poster on the server now, title and all. Add a free key in Settings, Sources first for clean art."
+    ? "No TMDb key is set, so the design goes on top of each title's poster on the server now, title and all. Add a free key in Settings, Artwork sources first for clean art."
     : ''
 }
 

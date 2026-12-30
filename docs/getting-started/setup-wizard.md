@@ -6,7 +6,7 @@ The first time you open Simposter, a setup wizard walks you through everything. 
 - a **TMDb API key** (free, [themoviedb.org](https://www.themoviedb.org/settings/api)); and optionally a **TVDB key** (extra show artwork) and a **Fanart.tv key**
 - optionally, your Radarr/Sonarr address and API key
 
-Every step can be changed later in **Settings**, and Settings → Advanced → **Run setup wizard** opens it again. **Skip setup** on the first page imports the starter designs and closes it without changing anything else.
+Every step can be changed later in **Settings**, and Settings → General and security → **Run setup wizard** opens it again. **Skip setup** on the first page imports the starter designs and closes it without changing anything else.
 
 ??? abstract "The 14 steps at a glance"
     | # | Step | You decide |
@@ -79,7 +79,7 @@ Add Radarr and/or Sonarr; each shows its address (host and port) so you can tell
 | **Simposter's address** | As Radarr sees it: in Docker that's usually the container name, e.g. `http://simposter:8003`. |
 
 - The webhooks work as soon as they're added, so a movie or episode Radarr or Sonarr downloads before you press **Finish** may already get a poster.
-- **If Radarr/Sonarr can't reach that address**, the Group settings step says so and which ones failed. Go Back to fix the address, or press Next to carry on and add them later in Settings → Media Servers (the Finish page reminds you).
+- **If Radarr/Sonarr can't reach that address**, the Group settings step says so and which ones failed. Go Back to fix the address, or press Next to carry on and add them later in Settings → Connections (the Finish page reminds you).
 - Simposter also reads their tags for poster plan rules. More in [Webhooks](../automation/webhooks.md).
 
 ## 8. Group settings
@@ -89,7 +89,7 @@ Add Radarr and/or Sonarr; each shows its address (host and port) so you can tell
 Each library group is one line that sums up its plan.
 
 - **Walk me through it** opens a short guide for that library.
-- **Edit** shows its **artwork plan**, the same boxes as Settings → Libraries: Poster, Backdrop, Thumb art and Title cards (TV), each with **Auto-send** and where it comes from (Simposter design with a design, MediUX, TMDb for backdrops, or keep the server's). It starts on Simposter design with the design from the look step, plus whatever you ticked under Also for new titles.
+- **Edit** shows its **artwork plan**, the same boxes as Settings → Library groups: Poster, Backdrop, Thumb art and Title cards (TV), each with **Auto-send** and where it comes from (Simposter design with a design, MediUX, TMDb for backdrops, or keep the server's). It starts on Simposter design with the design from the look step, plus whatever you ticked under Also for new titles.
 - **MediUX creators** (shown if any group uses MediUX) ranks up to 5 creators. With none ranked, each title gets its most popular MediUX set.
 - **Radarr or Sonarr**: each library uses the one ticked on the step before (the first one unless you tick another), shown here with its address; it sends that library's webhook.
 - **Poster plan rules** (optional): titles with a certain Plex label or Radarr/Sonarr tag get another plan, for example **Server's poster + overlays** (keep another app's poster, add your overlays) or **Don't touch**. Skip this if no other app manages your posters. The rules are explained in [Poster plans](../guide/poster-plans.md#the-plan-box); see also [Posters from another app](../guide/poster-plans.md#posters-from-another-app).
@@ -98,7 +98,7 @@ Each library group is one line that sums up its plan.
 
 <img src="../images/wizard-extras.png" alt="Extras" width="420">
 
-Connections for overlays: **Maintainerr** ("leaving soon" dates), **MDBList** (ratings from IMDb, Rotten Tomatoes and more, plus lists), and **WeTrakr**, **SIMKL** and **Floppy** lists. Skip any you don't use; they're all in Settings → Sources later.
+Connections for overlays: **Maintainerr** ("leaving soon" dates), **MDBList** (ratings from IMDb, Rotten Tomatoes and more, plus lists), and **WeTrakr**, **SIMKL** and **Floppy** lists. Skip any you don't use; they're all in Settings → Overlay data later.
 
 ## 10. Automation
 
@@ -159,7 +159,7 @@ flowchart LR
 
 ## 14. Finish
 
-The last page shows what was set up, lists what else Simposter v2 can do (title cards in Batch Edit, Import from MediUX, thumb art, backdrops and rules in Settings → Libraries), and lists the designs now in Designs. The library scan started earlier, when you left the Libraries step; on a re-run the wizard doesn't scan.
+The last page shows what was set up, lists what else Simposter v2 can do (title cards in Batch Edit, Import from MediUX, thumb art, backdrops and rules in Settings → Library groups), and lists the designs now in Designs. The library scan started earlier, when you left the Libraries step; on a re-run the wizard doesn't scan.
 
 <img src="../images/wizard-finish.png" alt="Finished" width="420">
 

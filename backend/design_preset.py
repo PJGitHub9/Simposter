@@ -7,7 +7,7 @@ One answer for webhooks, auto-generate and the overlay paths:
 2. For a webhook, the preset named in an old webhook URL
    (/webhook/radarr/{template}/{preset}), when that preset still exists
    (v1.9.139: a webhook made for one preset keeps drawing with it).
-3. The library's design preset (Settings -> Libraries, the "Library default"
+3. The library's design preset (Settings -> Library groups, the "Library default"
    block; stored as the group's auto-generate template/preset, read whether or
    not "make posters for new titles a scan finds" is on).
 

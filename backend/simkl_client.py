@@ -76,9 +76,9 @@ def owns(key: str) -> bool:
 
 def missing_setup(key: str) -> Optional[str]:
     if not _client_id():
-        return "no SIMKL client id in Settings > Sources"
+        return "no SIMKL client id in Settings > Overlay data"
     if not _auth().get("access_token"):
-        return "SIMKL isn't connected (Settings > Sources > Connect account)"
+        return "SIMKL isn't connected (Settings > Overlay data > Connect account)"
     return None
 
 

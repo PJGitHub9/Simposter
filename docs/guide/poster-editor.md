@@ -66,7 +66,7 @@ The **Poster plan** card sets what Simposter does with this title's poster (see 
 
 Buttons above the preview:
 - **Send to Media Server**: renders and uploads the poster. If the title is on more than one server, you pick which ones get it.
-- **Save to Disk**: writes the poster to your output folder (Settings → Output).
+- **Save to Disk**: writes the poster to your output folder (Settings → Files and Kometa).
 - **Send Logo Only**: uploads just the logo.
 - **⋯**: add the title to the retry queue (try again later, for example when a textless poster appears on TMDb).
 
@@ -122,7 +122,7 @@ The main subject of the art (a person, a car, a creature) is drawn in front of t
 
 ### Turn it on
 
-**Settings → Advanced → Title behind the subject**, pick a model, then **Install**.
+**Settings → General and security → Title behind the subject**, pick a model, then **Install**.
 
 | Step | What happens | Needs |
 | --- | --- | --- |

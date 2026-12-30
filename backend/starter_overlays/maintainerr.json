@@ -4,8 +4,8 @@
     {
       "id": "starter-maintainerr-leaving-soon",
       "name": "Maintainerr - Leaving Soon",
-      "description": "A red border and \"Leaving <day>\" text on titles a Maintainerr collection will remove. To be used with a Maintainerr instance (Settings, Sources).",
-      "notes": "Needs Maintainerr (Settings, Sources). Border image by netplexflix: https://github.com/netplexflix/Overlays",
+      "description": "A red border and \"Leaving <day>\" text on titles a Maintainerr collection will remove. To be used with a Maintainerr instance (Settings, Overlay data).",
+      "notes": "Needs Maintainerr (Settings, Overlay data). Border image by netplexflix: https://github.com/netplexflix/Overlays",
       "credit": {
         "author": "netplexflix (border image)",
         "url": "https://github.com/netplexflix/Overlays"

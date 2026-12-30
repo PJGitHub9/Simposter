@@ -14,7 +14,7 @@ router = APIRouter(prefix="/media-server", tags=["media-server"])
 @router.delete("/{server_id}/cache")
 def api_purge_media_server_cache(server_id: str):
     """Purge everything cached for a media server that's been removed in
-    Settings → Media servers: its movie/TV/collection DB cache rows, label
+    Settings → Connections: its movie/TV/collection DB cache rows, label
     cache, retry-queue entries, Media Mirror sync state, and the on-disk
     poster/logo/backdrop/square-art files (plus thumbnails and the resend
     render cache) for each of its items.
@@ -674,7 +674,7 @@ def api_scan_media_server(server_id: str, library_id: Optional[str] = None, medi
 
     Deliberately scoped to ONE library when `library_id`+`media_type` are
     given -- the real, always-used UI path is now the "Scan" button on a
-    Plex library's row in Settings -> Libraries, which only ever scans
+    Plex library's row in Settings -> Library groups, which only ever scans
     libraries the user has actually linked (see scan-linked below and
     CLAUDE.md's Quirk on this). Scanning a whole server unconditionally
     (every library it has, whether tracked or not) would silently import and
@@ -686,7 +686,7 @@ def api_scan_media_server(server_id: str, library_id: Optional[str] = None, medi
     anymore.
 
     Plex is intentionally rejected here -- it already has its own scan flow
-    (Settings -> Libraries -> Scan, /api/scan-library) which this does not
+    (Settings -> Library groups -> Scan, /api/scan-library) which this does not
     replace or duplicate.
 
     `library_name` (optional): a display name for the shared scan-progress
@@ -702,7 +702,7 @@ def api_scan_media_server(server_id: str, library_id: Optional[str] = None, medi
     if not client:
         raise HTTPException(404, f"No mediaServers entry with id='{server_id}', or its type isn't supported yet")
     if isinstance(client, PlexClient):
-        raise HTTPException(400, "Plex libraries already scan via Settings -> Libraries -- this endpoint is for Jellyfin/Emby only")
+        raise HTTPException(400, "Plex libraries already scan via Settings -> Library groups -- this endpoint is for Jellyfin/Emby only")
 
     if library_id:
         if not media_type:
@@ -1227,7 +1227,7 @@ class PreferredServerUpdate(BaseModel):
 def api_set_library_group_preferred_server(payload: PreferredServerUpdate):
     """The write side of the toolbar dropdown above -- persists immediately
     on every change (like the grid's other toolbar controls), not gated
-    behind Settings -> Libraries' own Save button, since this is edited from
+    behind Settings -> Library groups' own Save button, since this is edited from
     a different page now (Quirk #85 moved it out of Settings entirely)."""
     from .. import database as db
     updated = db.set_library_group_preferred_server(
@@ -1247,7 +1247,7 @@ class MergeItemsUpdate(BaseModel):
 
 @router.post("/library-group/merge-items")
 def api_set_library_group_merge_items(payload: MergeItemsUpdate):
-    """The write side of the Merge Items checkbox (Settings -> Libraries) --
+    """The write side of the Merge Items checkbox (Settings -> Library groups) --
     persists immediately on every change instead of waiting for Settings'
     own page-wide Save button, matching the preferred-server endpoint above.
     Added specifically to remove any dependency on remembering to click Save
@@ -1266,7 +1266,7 @@ def api_set_library_group_merge_items(payload: MergeItemsUpdate):
 @router.get("/library-groups/status")
 def api_library_groups_status():
     """Media Mirror and Overlay Refresh status per library group, for the
-    summary line on each group card in Settings → Libraries. Both are set on
+    summary line on each group card in Settings → Library groups. Both are set on
     their own pages and saved straight to the DB, so they're read fresh here."""
     from .. import database as db
     from .. import scheduler as scheduler_module

@@ -4541,7 +4541,7 @@ watch(tmdbId, () => {
               <input v-model.number="options.subjectMaxHidden" type="range" min="0" max="100" step="5" />
               <div class="field-hint">When the subject would hide more of any line of the logo, the whole logo is drawn in front instead.</div>
             </div>
-              <div v-if="cutoutInstalled === false" class="field-hint">Needs the subject cut-out add-on: Settings &gt; General &gt; Title behind the subject. Until then the poster renders as usual.</div>
+              <div v-if="cutoutInstalled === false" class="field-hint">Needs the subject cut-out add-on: Settings &gt; General and security &gt; Title behind the subject. Until then the poster renders as usual.</div>
               <div v-else class="field-hint">The main subject of the art (a person, a car) is drawn in front. Art with no clear subject renders as usual.</div>
           </EditorCard>
         </div>
@@ -4581,7 +4581,7 @@ watch(tmdbId, () => {
               <input v-model.number="options.subjectMaxHidden" type="range" min="0" max="100" step="5" />
               <div class="field-hint">When the subject would hide more of any line of the text, the whole text is drawn in front instead.</div>
             </div>
-                <div v-if="cutoutInstalled === false" class="field-hint">Needs the subject cut-out add-on: Settings &gt; General &gt; Title behind the subject. Until then the poster renders as usual.</div>
+                <div v-if="cutoutInstalled === false" class="field-hint">Needs the subject cut-out add-on: Settings &gt; General and security &gt; Title behind the subject. Until then the poster renders as usual.</div>
                 <div v-else class="field-hint">The main subject of the art (a person, a car) is drawn in front. Art with no clear subject renders as usual.</div>
             </EditorCard>
             <EditorCard v-if="isUniformLogo" title="Text box" :default-open="true" :summary="`${textBox.maxW}×${textBox.maxH} at ${textBox.offsetX}%, ${textBox.offsetY}%`">

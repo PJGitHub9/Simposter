@@ -5,7 +5,6 @@ import UiButton from '@/components/ui/UiButton.vue'
 import { computed, ref } from 'vue'
 import { launchOnboarding, launchV2Tour } from '@/composables/useOnboardingLauncher'
 import OtherPagesSettings from '@/components/settings/OtherPagesSettings.vue'
-import SubjectCutoutSettings from '@/components/settings/SubjectCutoutSettings.vue'
 import { useSettingsStore } from '@/stores/settings'
 import { confirmDialog } from '@/composables/useConfirm'
 
@@ -20,7 +19,7 @@ const props = defineProps<{
   // Per-section unsaved flags from SettingsView.vue (sectionsWithChanges)
   changed?: Record<string, boolean>
   // Which Settings section this instance is in.
-  part: 'sources' | 'output' | 'general'
+  part: 'sources' | 'general'
 }>()
 
 // The wizard and the tour save settings themselves and this page then reloads
@@ -56,7 +55,7 @@ const availableAPIs: APISource[] = [
 ]
 
 const settingsStore = useSettingsStore()
-// MediUX is skipped until it's switched on (Settings → Sources).
+// MediUX is skipped until it's switched on (Settings → Artwork sources).
 const mediuxNeedsKey = computed(() => !settingsStore.mediux.value.enabled)
 
 const startDrag = (api: string) => {
@@ -107,8 +106,7 @@ const moveApiDown = (api: string) => {
 
 <template>
   <div class="tab-content">
-    <SettingsCard v-if="part === 'sources'" title="API source priority" :unsaved="changed?.apiKeys">
-      <SettingsRow label="API source priority" group wide advanced :changed="apiOrder.join() !== 'tmdb,tvdb,fanart,mediux'"
+      <SettingsRow v-if="part === 'sources'" label="API source priority" group wide advanced :changed="apiOrder.join() !== 'tmdb,tvdb,fanart,mediux'"
         help="The order every poster pick tries (editor, Batch Edit, webhooks, automation). Logos keep their own.">
         <div class="api-order">
       <div class="api-order-header">
@@ -159,21 +157,8 @@ const moveApiDown = (api: string) => {
       </div>
         </div>
       </SettingsRow>
-    </SettingsCard>
-
-    <SettingsCard v-if="part === 'output'" title="Add-ons">
-      <SettingsRow label="Title behind the subject" group wide advanced help="An add-on that finds the main subject of the art (a person, a car) and draws it in front of the logo or text, for designs with 'Behind the subject' on." more="It isn't in the Docker image: installing puts ONNX Runtime and one model in your config folder, so it stays through container updates. It needs pypi.org and github.com once.">
-        <SubjectCutoutSettings />
-      </SettingsRow>
-    </SettingsCard>
 
     <template v-if="part === 'general'">
-      <SettingsCard title="Backup">
-        <SettingsRow label="Settings backup and full database" group help="Download or restore your settings, or everything in one file.">
-          <RouterLink to="/system/backups">Open System, Backups</RouterLink>
-        </SettingsRow>
-      </SettingsCard>
-
       <SettingsCard title="Guides">
         <SettingsRow label="Setup wizard" group help="Step through servers, libraries, keys and starter designs again. Nothing is cleared.">
           <UiButton @click="openWizard">Run setup wizard</UiButton>

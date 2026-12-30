@@ -182,7 +182,7 @@ def missing_setup(key: str) -> Optional[str]:
     provider = provider_of(key)
     if provider == "mdblist":
         from .mdblist_client import has_key
-        return None if has_key() else "no MDBList API key in Settings > Sources"
+        return None if has_key() else "no MDBList API key in Settings > Overlay data"
     module = _providers().get(provider or "")
     if not module:
         return "not a list link Simposter recognizes"

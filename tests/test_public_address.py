@@ -1,4 +1,4 @@
-"""v2.2.0-beta.8: the Public address in Settings -> Security feeds the address check."""
+"""v2.2.0-beta.8: the Public address in Settings -> General and security feeds the address check."""
 import os
 
 import _harness  # noqa: F401  (sets up the test config folder)

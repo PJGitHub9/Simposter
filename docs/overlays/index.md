@@ -265,7 +265,7 @@ Notes on some fields:
 - Content rating and network are stored for 30 days and streaming services for 7, so renders don't ask TMDb each time.
 - **TMDb ID / TVDB ID** with "is any of" takes a list of IDs. This is how tools like UMTK and TSSK pick items.
 - **Label** and **edition** come from Plex only. On Jellyfin/Emby, match the file name instead (most edition tags are in the file name).
-- Audience and critic rating are always listed; the other rating fields only appear once an MDBList key is set in Settings → Sources; "On a list" appears once any list service is set up there.
+- Audience and critic rating are always listed; the other rating fields only appear once an MDBList key is set in Settings → Overlay data; "On a list" appears once any list service is set up there.
 - A rule that can't be checked (missing data) doesn't match, so the layer stays off.
 - **TV shows and seasons** have no file of their own, so resolution, codec and audio come from the best episode (highest resolution, then most audio channels).
     - A show with one 4K episode counts as 4K, matching Kometa; each season uses its own episodes.

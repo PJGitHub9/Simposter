@@ -30,7 +30,7 @@ const SERVERLESS_FEATURES = [
   {
     name: 'Add a media server later',
     desc: 'Connect Plex, Jellyfin, Emby or Silo any time to unlock libraries, Batch Edit and sending posters to your server.',
-    nav: 'Settings, Media servers',
+    nav: 'Settings, Connections',
   },
 ] as const
 

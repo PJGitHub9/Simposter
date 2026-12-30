@@ -597,11 +597,11 @@ def why(plan: Dict[str, Any], server_id: str, rating_key: str) -> str:
                 parts.append(f"keeps the server's poster and adds overlays from {name}.")
                 if not drawn:
                     parts.append("Overlays aren't drawn on it yet." if ov
-                                 else "No overlays can be drawn until a design is picked in Settings, Libraries.")
+                                 else "No overlays can be drawn until a design is picked in Settings, Library groups.")
         elif poster == "mediux":
             from . import mediux_client
             if not mediux_client.is_enabled():
-                parts.append("the poster would come from MediUX, but MediUX is off in Settings, Sources, "
+                parts.append("the poster would come from MediUX, but MediUX is off in Settings, Artwork sources, "
                              "so the poster stays as it is.")
             elif (plan.get("mediux") or {}).get("pick") == "set":
                 parts.append("the set sends its poster" + (", with overlays." if overlays else "."))

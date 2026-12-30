@@ -69,7 +69,7 @@ const signedIn = (v: { url: string; token: string }) => {
           <UiButton :busy="servers[t].testing" :disabled="!servers[t].url || !servers[t].key" @click="testServer(servers[t])">Test connection</UiButton>
         </div>
       </section>
-      <p class="ob-hint-text">Connect at least one. A picked server you leave empty is skipped; add it later in Settings, Media servers.</p>
+      <p class="ob-hint-text">Connect at least one. A picked server you leave empty is skipped; add it later in Settings, Connections.</p>
     </template>
   </div>
 </template>

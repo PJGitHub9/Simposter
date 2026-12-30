@@ -29,8 +29,8 @@ def test_advanced_folds():
     assert "Try a title" in src("components/settings/PosterModeRules.vue")
     assert "switchToRanked" in src("views/settings/GeneralTab.vue")
     assert "localConcurrentRenders" in src("views/settings/PerformanceTab.vue")
-    # Webhooks have one home: the Radarr & Sonarr card.
-    assert "/settings?tab=media-servers" in src("views/settings/AutomationTab.vue")
+    # Webhooks have one home: the library group's page.
+    assert "/settings?tab=libraries" in src("views/settings/AutomationTab.vue")
 
 
 def test_rule_that_sets_a_piece_keeps_showing_it():
@@ -41,7 +41,7 @@ def test_rule_that_sets_a_piece_keeps_showing_it():
 def test_wizard_trim():
     # v2.3.0: four steps; the rest is on Home's "Finish setup".
     s = src("components/OnboardingModal.vue")
-    assert "['Connect servers', 'Pick libraries', 'Choose a poster plan', 'Try it']" in s
+    assert "['Connect servers', 'Libraries and groups', 'Choose a poster plan', 'Try it']" in s
     f = src("components/home/FinishSetup.vue")
     assert "Connect Radarr and Sonarr" in f and "through Apprise" in f
 

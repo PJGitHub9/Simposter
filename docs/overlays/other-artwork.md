@@ -12,7 +12,7 @@ A TV library can keep the title cards the media server already has (each episode
 
 1. In **📐 Overlays**, open **Title card overlays** and click **New title card overlay**. It previews at 16:9 (the 2000x1125 card).
 2. In **Designs**, open a title card design (or make one) and add the overlays on its **Overlays** tab. Only title card overlays are offered there, and only poster overlays in poster designs. The top of the list is drawn on top.
-3. In **Settings → Libraries**, edit the TV group, and in **Artwork** set **Title cards** to **From: Keep the server's** and **Overlays** to that design. Or give it to some shows only with a label or tag rule: **Title cards: Keep the server's, with overlays** and the design.
+3. In **Settings → Library groups**, edit the TV group, and in **Artwork** set **Title cards** to **From: Keep the server's** and **Overlays** to that design. Or give it to some shows only with a label or tag rule: **Title cards: Keep the server's, with overlays** and the design.
 
 Title cards Simposter designs with the design get the same overlays. In the **title card designer** they're on the **Extras** tab (**Overlays**), and the preview draws them on the episode you pick, with that episode's values. Each card made with the design is drawn for its own episode, and Overlay Refresh keeps it current (below).
 
@@ -133,7 +133,7 @@ The preview's **Example values** use the **Watched the episode** test value, not
 | --- | --- | --- |
 | Plex | Every account on the server (Settings → Users) | The owner: Plex's watched mark. Anyone else: their play history on the server |
 | Jellyfin / Emby | Every user | Their played mark |
-| Silo | Every profile | The profile's watched mark. A profile with a PIN can't be read, except the main profile when its PIN is in Settings → Media Servers |
+| Silo | Every profile | The profile's watched mark. A profile with a PIN can't be read, except the main profile when its PIN is in Settings → Connections |
 
 If Simposter can't tell (the person isn't on that server, or the server can't be reached), the card is **not** blurred, and the render log says why.
 
@@ -155,7 +155,7 @@ Install **Webhook** from Jellyfin's plugin catalog (Dashboard → Plugins → Ca
 
 1. **Server Url**: your Jellyfin address (any value works for Simposter).
 2. **Add Generic Destination**:
-    - **Webhook Url**: `http://your-simposter:8003/api/webhook/jellyfin` (Settings → Automation → Webhooks → Jellyfin makes it for you).
+    - **Webhook Url**: `http://your-simposter:8003/api/webhook/jellyfin` (Settings → New titles → Webhooks → Jellyfin makes it for you).
     - **Notification Type**: tick **Playback Stop** and **User Data Saved**.
     - **Item Type**: tick **Episodes**.
     - Tick **Send All Properties (ignores template)**.

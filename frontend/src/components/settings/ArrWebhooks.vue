@@ -209,7 +209,7 @@ watch(() => [props.unsaved, props.saved], ([u, s]) => { if (!u && s) load() })
         </div>
       </div>
       <p v-if="adding" class="scan-hint">Waiting for {{ app }}: it tests the Simposter address below before saving. This can take up to two minutes.</p>
-      <p class="scan-hint">A library's webhook draws its titles with the library's design (Settings → Libraries), or a rule's design when its tag matches. Once {{ app }} has webhooks, saving after you tick or untick a library adds or removes its webhook.</p>
+      <p class="scan-hint">A library's webhook draws its titles with the library's design (Settings → Library groups), or a rule's design when its tag matches. Once {{ app }} has webhooks, saving after you tick or untick a library adds or removes its webhook.</p>
       <label class="arr-hook-address">
         <span class="scan-hint">Simposter address, as {{ app }} sees it (in Docker usually the container name, for example http://simposter:8003)</span>
         <input v-model="address" placeholder="http://simposter:8003" @input="onAddressInput" />

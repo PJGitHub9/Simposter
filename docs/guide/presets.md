@@ -143,7 +143,7 @@ flowchart TD
 
 - **Textless posters** look best with matte and fade effects — filter for them in the poster picker
 - **Save designs** before running a batch so you can reproduce the same look later
-- **Overlay cache** gives the biggest batch speed boost — keep it on (Settings → Performance)
+- **Overlay cache** gives the biggest batch speed boost — keep it on (Settings → General and security → Performance)
 - **Concurrent Rendering** can go much higher than you'd expect (up to 10) — see the tip in [Getting Started](../reference/settings.md)
 - **Retry queue** means a missing logo today won't be missing forever — Fanart.tv gets new logos regularly
 - **A Fanart.tv key matters more than it looks like** if you make Collection posters — it's the only automatic logo source for them

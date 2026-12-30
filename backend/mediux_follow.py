@@ -1669,7 +1669,7 @@ def pick_set(sets: List[Dict[str, Any]], creator: str = "", pieces: Optional[Lis
 
 def pick_ranked(sets: List[Dict[str, Any]], ranking: List[str], pieces: Optional[List[str]] = None,
                 fallback_popular: bool = True) -> Optional[Dict[str, Any]]:
-    """The set from the best-ranked creator (Settings → Sources) that has a
+    """The set from the best-ranked creator (Settings → Artwork sources) that has a
     ticked piece; else, if allowed, the most popular set."""
     def has(s):
         return not pieces or any(_has_piece(s, p) for p in pieces)

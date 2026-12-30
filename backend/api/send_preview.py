@@ -155,7 +155,7 @@ def _send(run: _Run, it: Dict[str, Any], row: Dict[str, Any]) -> Tuple[str, str]
     plan = poster_plan.plan_for(first[0], str(first[1]), first[3], run.is_tv, tmdb_id=tmdb, tvdb_id=tvdb)
     preset = plan.get("design_preset")
     if not preset:
-        return "skip", "This library has no design. Pick one in Settings, Libraries"
+        return "skip", "This library has no design. Pick one in Settings, Library groups"
     if not auto_extras.poster_on(first[0], first[3], run.is_tv):
         return "skip", "Sending posters is off for this library"
     run.on(copies)

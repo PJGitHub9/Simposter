@@ -1,6 +1,6 @@
 """Followed sets switch to a better-ranked creator (pr-116 edits).
 
-Settings → Sources, Preferred MediUX creators: "Switch followed sets to a
+Settings → Artwork sources, Preferred MediUX creators: "Switch followed sets to a
 higher-ranked creator" (mediux.switchToRanked). A title that follows a MediUX
 set (from Batch Edit, the no-set watch, or the title window) is looked at by
 the daily follow check. When a creator higher in the ranking than the one it

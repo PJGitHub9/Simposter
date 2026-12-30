@@ -33,7 +33,7 @@ export interface WaitingPiece {
 }
 
 /** Imports "with overlays" draw this library's design preset's overlays
- *  (Settings → Libraries). null: the library has none, so there's nothing to draw. */
+ *  (Settings → Library groups). null: the library has none, so there's nothing to draw. */
 export interface OverlayPreset {
   template_id: string
   preset_id: string
@@ -76,7 +76,7 @@ export const NO_POSTER_PRESET =
   'No poster design has overlays yet. Add overlays to a poster design in Designs.'
 
 export const NO_OVERLAY_PRESET =
-  "This library has no design, so there are no overlays to add. Pick one in Settings → Libraries."
+  "This library has no design, so there are no overlays to add. Pick one in Settings → Library groups."
 
 /** The collection a movie belongs to (TMDb's, which MediUX shares), with its MediUX link. */
 export interface TitleCollection { tmdb_id: number; title: string; url: string }

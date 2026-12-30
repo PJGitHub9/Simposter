@@ -273,7 +273,7 @@ class BatchRequest(BaseModel):
     with_overlays: bool = False
     overlay_template_id: Optional[str] = None
     overlay_preset_id: Optional[str] = None
-    # v1.9.20: "creator" (default, as before), "ranking" (Settings → Sources
+    # v1.9.20: "creator" (default, as before), "ranking" (Settings → Artwork sources
     # creator order) or "popular"; and whether to leave followed titles alone.
     source: str = "creator"
     fallback_popular: bool = True
@@ -560,7 +560,7 @@ def api_check(full: bool = False):
 def _boxset_or_error(boxset_id: str, force: bool = False):
     from .. import mediux_boxset
     if not mediux_client.is_enabled():
-        raise HTTPException(400, "MediUX is off. Switch it on in Settings → Sources")
+        raise HTTPException(400, "MediUX is off. Switch it on in Settings → Artwork sources")
     try:
         bid = int(str(boxset_id))
     except ValueError:
@@ -618,7 +618,7 @@ def api_boxset_find(link: str):
         b = _boxset_or_error(str(target["id"]))
         return {"kind": "boxset", "boxset": {k: b[k] for k in ("id", "title", "creator", "description", "poster", "counts")}}
     if not mediux_client.is_enabled():
-        raise HTTPException(400, "MediUX is off. Switch it on in Settings → Sources")
+        raise HTTPException(400, "MediUX is off. Switch it on in Settings → Artwork sources")
     try:
         c = mediux_boxset.collection_sets(target["id"])
     except mediux_client._Failed as e:
@@ -651,7 +651,7 @@ def api_boxset_scan(req: BoxsetScanRequest):
     if req.media_type not in ("movie", "tv") or not req.library_id:
         raise HTTPException(400, "library_id and media_type (movie or tv) are needed")
     if not mediux_client.is_enabled():
-        raise HTTPException(400, "MediUX is off. Switch it on in Settings → Sources")
+        raise HTTPException(400, "MediUX is off. Switch it on in Settings → Artwork sources")
     if not mediux_boxset.start_scan(req.server_id, req.library_id, req.media_type, req.force):
         raise HTTPException(409, "A boxset scan is already running")
     return {"started": True}
@@ -911,7 +911,7 @@ def api_title_cards_import(req: TitleCardImportRequest):
     """Send a set's title cards to the show's episodes and follow them (background)."""
     from .. import title_cards
     if not mediux_client.is_enabled():
-        raise HTTPException(400, "MediUX is off. Switch it on in Settings → Sources")
+        raise HTTPException(400, "MediUX is off. Switch it on in Settings → Artwork sources")
     only = None
     if req.episodes is not None:
         try:

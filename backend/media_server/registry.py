@@ -65,7 +65,7 @@ def get_enabled_clients() -> List[MediaServerClient]:
 
 def get_server_label(server_id: str) -> str:
     """Python mirror of frontend/src/services/mediaServerLabel.ts's
-    mediaServerLabel() -- a custom `name` (Settings -> Media Servers) when
+    mediaServerLabel() -- a custom `name` (Settings -> Connections) when
     one's set, else a generic type label. Used anywhere backend log/status
     text needs to say WHICH server, human-readably (Media Mirror's per-item
     sync log, Quirk #123's follow-up) -- consolidated here so it can't drift

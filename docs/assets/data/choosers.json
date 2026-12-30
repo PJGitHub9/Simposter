@@ -22,7 +22,7 @@
       },
       "r-design": {
         "r": "Simposter design",
-        "d": "In Settings → Libraries → Edit → Artwork, set the Poster box to Simposter design and pick a design. Turn on Auto-send so new titles get one as soon as Radarr or Sonarr imports them.",
+        "d": "In Settings → Library groups → Edit → Artwork, set the Poster box to Simposter design and pick a design. Turn on Auto-send so new titles get one as soon as Radarr or Sonarr imports them.",
         "links": [["The Poster box", "guide/poster-plans.md#the-boxes"], ["Designs", "guide/presets.md"], ["Your first poster", "getting-started/setup-wizard.md#your-first-poster"]]
       },
       "r-overlays": {
@@ -37,7 +37,7 @@
       },
       "r-mediux": {
         "r": "MediUX",
-        "d": "Rank up to 5 creators in Settings → Sources. Each piece comes from the highest-ranked creator that has it, and moves up when a better-ranked one posts it. If missing says what a title gets while none of them has it: keep the server's poster, or make it with a design.",
+        "d": "Rank up to 5 creators in Settings → Artwork sources. Each piece comes from the highest-ranked creator that has it, and moves up when a better-ranked one posts it. If missing says what a title gets while none of them has it: keep the server's poster, or make it with a design.",
         "links": [["MediUX", "guide/mediux.md"], ["Rank your creators", "guide/mediux.md#turn-it-on-and-rank-your-creators"], ["MediUX paths", "guide/mediux.md#mediux-paths"]]
       },
       "r-rules": {
@@ -76,7 +76,7 @@
       },
       "r-arr": {
         "r": "A Radarr or Sonarr webhook for the library",
-        "d": "One webhook per library, added by the setup wizard or in Settings → Media Servers. Radarr or Sonarr calls it on import and upgrade, and the title gets its library's design a moment later. Turn on Auto-send in the library's artwork plan.",
+        "d": "One webhook per library, added by the setup wizard or in Settings → Connections. Radarr or Sonarr calls it on import and upgrade, and the title gets its library's design a moment later. Turn on Auto-send in the library's artwork plan.",
         "links": [["Webhooks", "automation/webhooks.md"], ["One webhook for each library", "automation/webhooks.md#one-webhook-for-each-library"], ["What a webhook checks", "how-it-works/triggers.md#radarr-and-sonarr-webhooks"]]
       },
       "r-tautulli": {
@@ -292,12 +292,12 @@
       },
       "r-notfound": {
         "r": "Simposter couldn't find the title on the server",
-        "d": "It waits 30 seconds, then looks up to 5 more times, 15 seconds apart. Check that the library group is saved in Settings → Libraries and the server is turned on in Settings → Media Servers, and that the server has finished adding the file.",
+        "d": "It waits 30 seconds, then looks up to 5 more times, 15 seconds apart. Check that the library group is saved in Settings → Library groups and the server is turned on in Settings → Connections, and that the server has finished adding the file.",
         "links": [["Radarr and Sonarr webhooks", "how-it-works/triggers.md#radarr-and-sonarr-webhooks"], ["Library groups", "servers/index.md#library-groups"]]
       },
       "r-preset": {
         "r": "Check the library's design",
-        "d": "A library with no design has nothing to draw with, and Settings → Libraries marks it. Give the library's Poster box a design and turn on Auto-send.",
+        "d": "A library with no design has nothing to draw with, and Settings → Library groups marks it. Give the library's Poster box a design and turn on Auto-send.",
         "links": [["The boxes", "guide/poster-plans.md#the-boxes"], ["Troubleshooting", "reference/troubleshooting.md#automatic-posters"]]
       },
       "r-fallback": {
@@ -307,7 +307,7 @@
       },
       "r-double": {
         "r": "Two webhooks for the same library",
-        "d": "An older webhook (from before v1.9.140, or with a design in its address) and a per-library webhook may both be in Radarr or Sonarr. Remove the older one in Settings → Media Servers. A matching Simposter design rule's design always wins over the library's.",
+        "d": "An older webhook (from before v1.9.140, or with a design in its address) and a per-library webhook may both be in Radarr or Sonarr. Remove the older one in Settings → Connections. A matching Simposter design rule's design always wins over the library's.",
         "links": [["Older webhooks", "automation/webhooks.md#older-webhooks"], ["Which design draws a title", "automation/webhooks.md#which-design-draws-a-title"]]
       },
       "r-scan": {
@@ -317,12 +317,12 @@
       },
       "r-kometa": {
         "r": "Another app wrote over it",
-        "d": "With Kometa, turn on Kometa compatibility in Settings → Libraries so Simposter removes Kometa's Overlay label when it sends. History lists posters changed outside Simposter.",
+        "d": "With Kometa, turn on Kometa compatibility in Settings → Files and Kometa so Simposter removes Kometa's Overlay label when it sends. History lists posters changed outside Simposter.",
         "links": [["Changed outside Simposter", "guide/history.md#changed-outside-simposter"], ["Retries, upgrades and changes", "how-it-works/triggers.md#retries-upgrades-and-changes"]]
       },
       "r-connect": {
         "r": "Use an address the container can reach",
-        "d": "In Docker that's often the server's LAN IP, not localhost, or the container name on the same Docker network (like http://plex:32400). Test connection in Settings → Media Servers says whether it got through.",
+        "d": "In Docker that's often the server's LAN IP, not localhost, or the container name on the same Docker network (like http://plex:32400). Test connection in Settings → Connections says whether it got through.",
         "links": [["Connecting servers", "servers/index.md#connecting-servers"]]
       },
       "r-fanart": {

@@ -17,7 +17,6 @@ interface Preset {
 const props = defineProps<{
   webhookAutoSend: boolean
   webhookAutoLabels: string
-  labelToAdd: string
   webhookAlwaysRegenerateSeason: boolean
   webhookSecret: string
   existingContentMode: 'resend' | 'regenerate'
@@ -25,8 +24,6 @@ const props = defineProps<{
   retryIntervalHours: number
   retryMaxAttempts: number
   reuseCachedPosterDays: number
-  sendLogosToPlex: boolean
-  logoDefaultsChanged?: boolean
   unsavedChanges: boolean
   automationChanged?: boolean
 }>()
@@ -34,15 +31,10 @@ const props = defineProps<{
 const emit = defineEmits<{
   'update:webhookAutoSend': [value: boolean]
   'update:webhookAutoLabels': [value: string]
-  'update:labelToAdd': [value: string]
   'update:webhookAlwaysRegenerateSeason': [value: boolean]
   'update:webhookSecret': [value: string]
   'update:existingContentMode': [value: 'resend' | 'regenerate']
-  'update:retryUntilTemplateMet': [value: boolean]
-  'update:retryIntervalHours': [value: number]
-  'update:retryMaxAttempts': [value: number]
   'update:reuseCachedPosterDays': [value: number]
-  'update:sendLogosToPlex': [value: boolean]
   'save': []
 }>()
 
@@ -54,11 +46,6 @@ const localWebhookAutoSend = computed({
 const localWebhookAutoLabels = computed({
   get: () => props.webhookAutoLabels,
   set: (val) => emit('update:webhookAutoLabels', val)
-})
-
-const localLabelToAdd = computed({
-  get: () => props.labelToAdd,
-  set: (val) => emit('update:labelToAdd', val)
 })
 
 const localReuseCachedPosterDays = computed({
@@ -79,21 +66,6 @@ const localWebhookSecret = computed({
 const localExistingContentMode = computed({
   get: () => props.existingContentMode,
   set: (val) => emit('update:existingContentMode', val)
-})
-
-const localRetryUntilTemplateMet = computed({
-  get: () => props.retryUntilTemplateMet,
-  set: (val) => emit('update:retryUntilTemplateMet', val)
-})
-
-const localRetryIntervalHours = computed({
-  get: () => props.retryIntervalHours,
-  set: (val) => emit('update:retryIntervalHours', val)
-})
-
-const localRetryMaxAttempts = computed({
-  get: () => props.retryMaxAttempts,
-  set: (val) => emit('update:retryMaxAttempts', val)
 })
 
 // --- Webhook URL Generator ---
@@ -127,13 +99,13 @@ const webhookType = ref<'radarr' | 'sonarr' | 'tautulli' | 'jellyfin'>('radarr')
 // only, per this app's own Testing Checklist precedent for the Retry Queue
 // picker) is excluded from webhookTemplates below rather than offered.
 const webhookTemplate = ref('uniformlogo')
-// '' (v1.9.89): each library's design preset (Settings → Libraries) draws the poster.
+// '' (v1.9.89): each library's design preset (Settings → Library groups) draws the poster.
 const webhookPreset = ref('')
 const webhookIncludeSeasons = ref(true)
 const webhookEventTypes = ref('added,watched')
 const copiedWebhook = ref(false)
 
-// The webhook's target is a Library Group (Settings -> Libraries), not an
+// The webhook's target is a Library Group (Settings -> Library groups), not an
 // individual server library: a group's whole point is "these libraries are
 // the same content", so a webhook for it looks the item up across the
 // group's libraries and delivers the poster to every one of them (see
@@ -197,7 +169,7 @@ const webhookPresets = computed((): Preset[] => {
 
 const generatedWebhookUrl = computed(() => {
   const baseUrl = window.location.origin.replace(':5173', ':8003') // Replace frontend port with API port
-  // ?group_id=<id> (v1.9.141), the same address Settings -> Media Servers
+  // ?group_id=<id> (v1.9.141), the same address Settings -> Connections
   // makes, so Simposter recognises it there and renaming the library keeps it.
   let extraSuffix = ''
   const g = selectedWebhookGroup.value
@@ -259,11 +231,9 @@ const webhookInstructions = computed(() => {
 
 <template>
   <div class="tab-content">
-    <SettingsCard title="Webhooks" :unsaved="automationChanged">
+    <SettingsCard title="When a title arrives" :unsaved="automationChanged">
       <template #default>
-        <p class="card-note">Radarr, Sonarr and Tautulli tell Simposter when something is added, and it makes the poster.
-          Connect Radarr and Sonarr, and pick each library's, on their card in
-          <router-link to="/settings?tab=media-servers">Settings → Media servers</router-link>. That card sets up their webhooks for you.</p>
+        <p class="card-note">Radarr and Sonarr tell Simposter about it with a webhook. Set that up on each <router-link to="/settings?tab=libraries">library group</router-link>, step 2.</p>
         <SettingsRow label="Send webhook posters to your media servers" help="Off: the poster is only made and saved.">
           <template #default="{ id }"><input :id="id" v-model="localWebhookAutoSend" type="checkbox" role="switch" /></template>
         </SettingsRow>
@@ -312,7 +282,7 @@ const webhookInstructions = computed(() => {
                 {{ preset.name }} (only for libraries without one)
               </option>
             </select>
-            <span class="help-text">Each title is drawn with its library's design (Settings → Libraries), or a rule's design for its label or tag. Make one webhook for each library.</span>
+            <span class="help-text">Each title is drawn with its library's design (Settings → Library groups), or a rule's design for its label or tag. Make one webhook for each library.</span>
           </label>
 
           <!-- Radarr/Sonarr only -- Tautulli covers both media types in one
@@ -323,8 +293,8 @@ const webhookInstructions = computed(() => {
               <option v-if="!webhookGroupOptions.length" value="">No {{ webhookType === 'radarr' ? 'movie' : 'TV' }} library yet</option>
               <option v-for="g in webhookGroupOptions" :key="g.id" :value="g.id">{{ g.label }}</option>
             </select>
-            <span v-if="webhookGroupOptions.length" class="help-text" title="Libraries are managed in Settings → Libraries.">Posters go to every server in this library.</span>
-            <span v-else class="help-text">Add a {{ webhookType === 'radarr' ? 'movie' : 'TV' }} library in Settings → Libraries first. Each webhook is for one library.</span>
+            <span v-if="webhookGroupOptions.length" class="help-text" title="Libraries are managed in Settings → Library groups.">Posters go to every server in this library.</span>
+            <span v-else class="help-text">Add a {{ webhookType === 'radarr' ? 'movie' : 'TV' }} library in Settings → Library groups first. Each webhook is for one library.</span>
           </label>
 
           <div v-if="(webhookType === 'radarr' || webhookType === 'sonarr') && selectedWebhookGroup" class="webhook-cross-server-note">
@@ -412,12 +382,12 @@ const webhookInstructions = computed(() => {
       </template>
     </SettingsCard>
 
-    <SettingsCard title="Items that already have a poster" :unsaved="automationChanged">
-      <SettingsRow label="When an item already has a Simposter poster" help="For webhooks and scans. Resend keeps a poster you made by hand only if it used the title's current design and that design has no overlays.">
+    <SettingsCard title="When it already has a poster" :unsaved="automationChanged">
+      <SettingsRow label="If Simposter made its poster before" help="For webhooks and scans. Resend keeps a poster you made by hand only if it used the title's current design and that design has no overlays.">
         <template #default="{ id }">
           <select :id="id" v-model="localExistingContentMode">
-            <option value="regenerate">Regenerate — always create a new poster</option>
-            <option value="resend">Resend — reuse the last sent poster if available</option>
+            <option value="regenerate">Regenerate: make a new one</option>
+            <option value="resend">Resend the last one</option>
           </select>
         </template>
       </SettingsRow>
@@ -428,29 +398,9 @@ const webhookInstructions = computed(() => {
       </SettingsRow>
     </SettingsCard>
 
-    <SettingsCard title="Waiting for art" description="Try again later when a poster couldn't follow its design (say, no logo yet). Those titles are in Activity, Waiting for art." :unsaved="automationChanged">
-      <SettingsRow label="Retry titles waiting for art" help="Tries again until the design can be made. A manual send stops retries for that title. Same switch as in System, Tasks.">
-        <template #default="{ id }"><input :id="id" v-model="localRetryUntilTemplateMet" type="checkbox" role="switch" /></template>
-      </SettingsRow>
-      <template v-if="localRetryUntilTemplateMet">
-        <SettingsRow label="Retry interval (hours)" advanced :changed="localRetryIntervalHours !== 24">
-          <template #default="{ id }"><input :id="id" v-model.number="localRetryIntervalHours" type="number" min="1" max="720" step="1" /></template>
-        </SettingsRow>
-        <SettingsRow label="Max retry attempts (0 = unlimited)" advanced :changed="localRetryMaxAttempts !== 0">
-          <template #default="{ id }"><input :id="id" v-model.number="localRetryMaxAttempts" type="number" min="0" max="9999" step="1" /></template>
-        </SettingsRow>
-      </template>
-    </SettingsCard>
-
-    <SettingsCard title="When sending" :unsaved="logoDefaultsChanged || automationChanged">
-      <SettingsRow label="Send the logo with each poster" help="From the editor and Batch Edit (which has its own box starting from this).">
-        <template #default="{ id }">
-          <input :id="id" type="checkbox" role="switch" :checked="sendLogosToPlex" @change="emit('update:sendLogosToPlex', ($event.target as HTMLInputElement).checked)" />
-        </template>
-      </SettingsRow>
-      <SettingsRow v-if="settingsStore.plexActive.value" label="Plex label to add" help="Plex only. Tags each title Simposter sends a poster for. Blank: off."
-        more="Applies to every send: manual, batch, webhook, auto-generate and resend. Labels to remove are set per library in Settings → Libraries.">
-        <template #default="{ id }"><input :id="id" v-model="localLabelToAdd" type="text" placeholder="e.g. Simposter" /></template>
+    <SettingsCard title="When its art isn't there yet" description="Say a design needs a logo and there is none yet. Those titles are in Activity, Waiting for art.">
+      <SettingsRow label="Retry titles waiting for art" group :help="retryUntilTemplateMet ? `On, every ${retryIntervalHours} hour${retryIntervalHours === 1 ? '' : 's'}${retryMaxAttempts ? `, up to ${retryMaxAttempts} times` : ''}.` : 'Off.'" more="Tries again until the design can be made. A manual send stops retries for that title.">
+        <router-link to="/system/tasks">Change in Tasks</router-link>
       </SettingsRow>
     </SettingsCard>
   </div>

@@ -481,7 +481,7 @@ watch([mode, () => props.movie.key], loadOverlayOnlyPreset, { immediate: true })
 const ooText = computed(() => {
   if (!ooLoaded.value) return ''
   const p = ooPreset.value
-  if (!p) return "When another app changes the poster, no overlays are drawn yet: no design is known. Send it once from here, or pick a design in Settings → Libraries."
+  if (!p) return "When another app changes the poster, no overlays are drawn yet: no design is known. Send it once from here, or pick a design in Settings → Library groups."
   return `When another app changes the poster, Simposter draws the ${p.preset_name} overlays on it (${OVERLAY_ONLY_SOURCE[p.source]}).`
 })
 

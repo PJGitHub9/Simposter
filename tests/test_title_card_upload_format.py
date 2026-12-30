@@ -1,5 +1,5 @@
 """v2.2.0-beta.18: title cards have their own upload format, apart from posters.
-Settings -> Output -> "Title card uploads": JPEG (default) at its own quality
+Settings -> Files and Kometa -> "Title card uploads": JPEG (default) at its own quality
 (85 by default) or PNG. Posters keep serverUploadFormat (PNG by default)."""
 import io
 import _harness

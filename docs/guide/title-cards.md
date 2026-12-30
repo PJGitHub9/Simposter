@@ -137,7 +137,7 @@ If a followed card is replaced on a server (by Kometa, another app or by hand), 
 
 ## Title cards for new episodes
 
-Each TV library's [artwork plan](poster-plans.md#the-boxes) (**Settings → Libraries → Edit → Artwork**) has a **Title cards** box that decides what new shows and episodes get:
+Each TV library's [artwork plan](poster-plans.md#the-boxes) (**Settings → Library groups → Edit → Artwork**) has a **Title cards** box that decides what new shows and episodes get:
 
 - **Simposter design** with a title card design: a new show gets cards for every episode, and later episodes of a show Simposter carded get one too. Older episodes without a card aren't touched.
 - **Keep the server's**, with or without the overlays of a title card design (**Overlays from**) drawn on each episode's own image.

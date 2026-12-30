@@ -1712,7 +1712,7 @@ def plex_remove_label(rating_key: str, label: str, content_type: Optional[str] =
 
 
 def get_label_to_add() -> str:
-    """Reads Settings → Automation's "Label to add after sending" fresh from the DB (not
+    """Reads Settings → Library groups's "Label to add after sending" fresh from the DB (not
     the pydantic `settings` object — that one is only kept in sync for a handful of fields
     by `_apply_runtime_settings()`, and `labelToAdd` isn't among them, matching how
     plexsend.py/scheduler.py already read `webhookAutoLabels` fresh from
@@ -1749,7 +1749,7 @@ def plex_add_label(rating_key: str, label: str, content_type: Optional[str] = No
     This is a distinct feature from `defaultLabelsToRemove`/`webhookAutoLabels` — those
     exist to strip a label an external tool (Kometa, a Radarr/Sonarr custom format) applies
     *before* Simposter runs, so Simposter doesn't keep reprocessing an already-handled item.
-    `labelToAdd` (Settings → Automation) is the opposite direction: an optional label
+    `labelToAdd` (Settings → Library groups) is the opposite direction: an optional label
     Simposter applies *after* successfully sending, purely so a user can see at a glance
     (or filter/smart-collection on) which Plex items got a Simposter-generated poster.
     """
@@ -2033,7 +2033,7 @@ def purge_stale_render_cache_by_tmdb(max_age_days: float) -> None:
 
 
 def get_reuse_cached_poster_days() -> float:
-    """Reads Settings → Automation's "Reuse Cached Poster For (days)" fresh from
+    """Reads Settings → New titles's "Reuse Cached Poster For (days)" fresh from
     the DB. 0 (default) disables the feature entirely -- every item is always
     freshly rendered, matching pre-existing behavior."""
     try:

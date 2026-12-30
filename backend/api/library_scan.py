@@ -149,7 +149,7 @@ def api_scan_library(library_id: Optional[str] = Query(None), force_poster_refre
     every single scan vs. only the handful that are actually new. User-
     reported as a real CPU spike + 5+ minute scan time for 2k movies -- see
     CLAUDE.md's scan-performance Quirk. Pass force_poster_refresh=true
-    explicitly (the "Force Refresh All Art" action, Settings -> Libraries) to
+    explicitly (the "Force Refresh All Art" action, Settings -> Library groups) to
     get the old always-refetch behavior when actually wanted (e.g. after
     bulk-changing posters directly in Plex)."""
     # Prevent multiple simultaneous scans (outside the try: the error handler

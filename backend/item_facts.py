@@ -763,7 +763,7 @@ def awards(imdb_id: str) -> Tuple[Dict[str, Any], str]:
         return {}, "no IMDb ID for this item"
     key = omdb_key()
     if not key:
-        return {}, "no OMDb API key in Settings > Sources"
+        return {}, "no OMDb API key in Settings > Overlay data"
     cache_key = f"omdb:{imdb_id}"
     stale = None
     try:
@@ -870,8 +870,8 @@ def awards_for(media_type: str, tmdb_id: Any, imdb_id: Any) -> Tuple[Dict[str, A
             if data:
                 return data, ""
             whys.append(why or "OMDb has no awards for this title")
-    if not whys or whys == ["no OMDb API key in Settings > Sources"]:
-        return {}, "no MDBList or OMDb API key in Settings > Sources"
+    if not whys or whys == ["no OMDb API key in Settings > Overlay data"]:
+        return {}, "no MDBList or OMDb API key in Settings > Overlay data"
     return {}, "; ".join(whys)
 
 

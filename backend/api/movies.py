@@ -264,7 +264,7 @@ def api_movies(force_refresh: bool = False, max_age: int = 900, library_id: str 
         library_id = None
 
     # If this library is linked to another server's library via a Library Group
-    # (Quirk #62/#64 -- Settings -> Libraries -> "Linked Libraries"), union in
+    # (Quirk #62/#64 -- Settings -> Library groups -> "Linked Libraries"), union in
     # every linked member's items instead of just this one library's rows. A
     # library with no links returns None here and falls through to the normal,
     # unmodified single-library path -- zero behavior change for every install

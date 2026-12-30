@@ -6,7 +6,7 @@ It also works with no media server at all, but **we strongly recommend connectin
 
 ## Enable it
 
-Turn it on in **Settings → Sources → Poster API**. The **🔌 Poster API** page then appears in the sidebar; open it for the rest:
+Open **System → Poster API** and tick **Turn on the Poster API**. The rest is on the same page:
 
 ![The Poster API page](images/poster-api.png)
 
@@ -102,11 +102,11 @@ On the Poster API page every cached poster is a tile.
 - **Pin**: in API mode the editor shows a Pin button instead of Save/Send. Pinning stores the poster you see in the preview and serves it from then on. For TV, pin the focused season or the series. Pinning also removes the old rendered copy for that title (or that season), since the pin is served instead; renders for an explicit `preset=` are kept.
 - **Select several**: tick the box on each tile (or click its image), or use **Select page** / **Select all**, then **Regenerate** or **Clear** them in one go. Regenerate only applies to rendered posters; Clear removes each tile's own entry, same as the single button.
 
-Rendered posters that haven't been served for **retention days** (default 90) are removed by Cleanup (Settings → Cleanup, "Poster API renders"). Pinned posters are included in database export/import.
+Rendered posters that haven't been served for **retention days** (default 90) are removed by Cleanup (System → Storage, "Poster API renders"). Pinned posters are included in database export/import.
 
 ## Why connect a media server
 
-The Poster API runs without a server, but it can only use what TMDb knows about a title. Connect Plex, Jellyfin or Emby in **Settings → Media Servers** (and add a library in Settings → Libraries) and it gets:
+The Poster API runs without a server, but it can only use what TMDb knows about a title. Connect Plex, Jellyfin or Emby in **Settings → Connections** (and add a library in Settings → Library groups) and it gets:
 
 | | With a media server | Without one |
 |---|---|---|
@@ -127,7 +127,7 @@ On first launch the setup wizard asks whether to connect a media server. Choose 
 3. asks you to enable the Poster API, generate a key and pick default designs,
 4. lands you on the Poster API page.
 
-In this mode the sidebar shows only Poster API, Designs, Overlays, Logs and Settings (Settings hides Libraries, Output and Automation). Back up designs, overlays, settings and pinned posters from Settings → Advanced. Designs and Overlay Manager previews use TMDb titles (trending and search) instead of your library, and the global search finds TMDb titles. Connect a server later in Settings → Media Servers and the full navigation appears; remove the last one and you are back in this mode. See [Why connect a media server](#why-connect-a-media-server) for what that adds.
+In this mode the sidebar shows only Poster API, Designs, Overlays, Logs and Settings (Settings hides Library groups, New titles and Files and Kometa). Back up designs, overlays, settings and pinned posters from System → Backups. Designs and Overlay Manager previews use TMDb titles (trending and search) instead of your library, and the global search finds TMDb titles. Connect a server later in Settings → Connections and the full navigation appears; remove the last one and you are back in this mode. See [Why connect a media server](#why-connect-a-media-server) for what that adds.
 
 ## Ether and other clients
 

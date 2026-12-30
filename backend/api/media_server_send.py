@@ -937,7 +937,7 @@ def api_send_thumb_art(req: MediaServerSendRequest):
         return api_send_backdrop(req)
     if _server_type_of(server_id) == "silo":
         raise HTTPException(400, "Silo has no thumb art. To send it as Silo's backdrop, turn on "
-                                 "\"Send thumb art as the backdrop\" for Silo in Settings, Media Servers.")
+                                 "\"Send thumb art as the backdrop\" for Silo in Settings, Connections.")
     image_bytes, content_type = _resolve_image_bytes(req)
 
     from .save import normalize_backdrop_for_plex

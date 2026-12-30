@@ -1,6 +1,6 @@
 """A library's artwork plan (v1.9.93): one place that says, per piece, whether
 Simposter sends it automatically, where it comes from, and what it's drawn
-with. Settings, Libraries shows it as the Library default.
+with. Settings, Library groups shows it as the Library default.
 
 Pieces and their sources:
   poster    design | mediux | server   (+ overlays for mediux/server; waiting for mediux)

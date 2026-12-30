@@ -86,11 +86,11 @@ export const FIELDS: FieldDef[] = [
   },
   {
     value: 'audience_rating', label: 'Audience rating (0-10)', group: 'Ratings', kind: 'number', placeholder: '7.5',
-    note: "Your media server's rating (read during scans); pick the source in Settings → Sources.",
+    note: "Your media server's rating (read during scans); pick the source in Settings → Overlay data.",
   },
   {
     value: 'critic_rating', label: 'Critic rating (0-10)', group: 'Ratings', kind: 'number', placeholder: '7.5',
-    note: "Your media server's rating (read during scans); pick the source in Settings → Sources.",
+    note: "Your media server's rating (read during scans); pick the source in Settings → Overlay data.",
   },
   { value: 'mdb_rating', label: 'MDBList score (0-100)', group: 'Ratings', kind: 'number', placeholder: '75', note: 'Needs an MDBList API key.' },
   { value: 'mdb_imdb_rating', label: 'IMDb rating (0-10)', group: 'Ratings', kind: 'number', placeholder: '7.5', note: 'Needs an MDBList API key.' },
@@ -179,7 +179,7 @@ export const FIELDS: FieldDef[] = [
   {
     value: 'list', label: 'On a list', group: 'Lists', kind: 'list',
     placeholder: 'Paste a MDBList, WeTrakr, SIMKL or Floppy list link',
-    note: 'Lists from MDBList, WeTrakr, SIMKL or Floppy (set them up in Settings → Sources).',
+    note: 'Lists from MDBList, WeTrakr, SIMKL or Floppy (set them up in Settings → Overlay data).',
   },
   {
     value: 'watched_by', label: 'Watched by', group: 'Item', kind: 'text', placeholder: 'a person on your server',
@@ -472,8 +472,8 @@ export const TEXT_VARIABLES: TextVariable[] = [
   { key: 'audio_language', label: 'Audio language', group: 'Audio', example: 'en' },
   { key: 'audio_language_text', label: 'Audio language (EN)', group: 'Audio', example: 'EN' },
   { key: 'hdr_text', label: 'HDR (Dolby Vision, HDR10+)', group: 'Video', example: 'Dolby Vision', note: 'Movies and title cards' },
-  { key: 'audience_rating', label: 'Audience rating (0-10)', group: 'Ratings', example: '8.4', note: "Your media server's rating (read during scans); pick the source in Settings → Sources." },
-  { key: 'critic_rating', label: 'Critic rating (0-10)', group: 'Ratings', example: '9.1', note: "Your media server's rating (read during scans); pick the source in Settings → Sources." },
+  { key: 'audience_rating', label: 'Audience rating (0-10)', group: 'Ratings', example: '8.4', note: "Your media server's rating (read during scans); pick the source in Settings → Overlay data." },
+  { key: 'critic_rating', label: 'Critic rating (0-10)', group: 'Ratings', example: '9.1', note: "Your media server's rating (read during scans); pick the source in Settings → Overlay data." },
   { key: 'mdb_rating', label: 'MDBList score (0-100)', group: 'Ratings', example: '82', note: 'Needs an MDBList API key' },
   { key: 'mdb_imdb_rating', label: 'IMDb rating', group: 'Ratings', example: '8.0', note: 'Needs an MDBList API key' },
   { key: 'mdb_tomatoes_rating', label: 'Rotten Tomatoes', group: 'Ratings', example: '83', note: 'Needs an MDBList API key' },

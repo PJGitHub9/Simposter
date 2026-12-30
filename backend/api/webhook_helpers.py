@@ -518,7 +518,7 @@ def _handle_poster_mode(mode: str, server_id: Optional[str], rating_key: str, li
 
 
 def webhook_auto_send() -> bool:
-    """Settings > Automation, "Send webhook posters to your media servers"
+    """Settings > New titles, "Send webhook posters to your media servers"
     (v2.2.0: before, only the WEBHOOK_AUTO_SEND environment variable was read
     and the switch did nothing). The environment variable still wins when it
     is set."""

@@ -32,7 +32,6 @@ import PageHeader from '@/components/ui/PageHeader.vue'
 import SettingsSearch from '@/components/settings/SettingsSearch.vue'
 import SaveBar from '@/components/settings/SaveBar.vue'
 import SettingsCard from '@/components/settings/SettingsCard.vue'
-import SettingsRow from '@/components/settings/SettingsRow.vue'
 import { showAdvanced } from '@/components/settings/rows'
 
 interface LibraryMapping {
@@ -66,27 +65,29 @@ const scan = useScanStore()
 const route = useRoute()
 const router = useRouter()
 
-// The eight sections, in order. Old ?tab= addresses still open the right place.
-type Section = 'media-servers' | 'libraries' | 'sources' | 'automation' | 'output' | 'notifications' | 'security' | 'general'
+// The sections, in the order you set things up. The ids are the old addresses, so
+// old links and bookmarks still open the right place.
+type Section = 'media-servers' | 'libraries' | 'sources' | 'automation' | 'overlay-data' | 'output' | 'notifications' | 'general'
 const SECTIONS: { id: Section; label: string }[] = [
-  { id: 'media-servers', label: 'Media servers' },
-  { id: 'libraries', label: 'Libraries' },
-  { id: 'sources', label: 'Sources' },
-  { id: 'automation', label: 'Automation' },
-  { id: 'output', label: 'Output' },
+  { id: 'media-servers', label: 'Connections' },
+  { id: 'libraries', label: 'Library groups' },
+  { id: 'sources', label: 'Artwork sources' },
+  { id: 'automation', label: 'New titles' },
+  { id: 'overlay-data', label: 'Overlay data' },
+  { id: 'output', label: 'Files and Kometa' },
   { id: 'notifications', label: 'Notifications' },
-  { id: 'security', label: 'Security' },
-  { id: 'general', label: 'General' },
+  { id: 'general', label: 'General and security' },
 ]
 const OLD_TABS: Record<string, { section: Section; card?: string }> = {
-  ratings: { section: 'sources' },
-  performance: { section: 'general', card: 'Animations' },
-  advanced: { section: 'general', card: 'Backup' },
+  ratings: { section: 'overlay-data' },
+  security: { section: 'general', card: 'Login' },
+  performance: { section: 'general', card: 'Performance' },
+  advanced: { section: 'general', card: 'Guides' },
 }
 function fromQuery(tab: unknown): { section: Section; card?: string } {
   const t = typeof tab === 'string' ? tab : ''
   if (OLD_TABS[t]) return OLD_TABS[t]
-  return { section: SECTIONS.some(x => x.id === t) ? (t as Section) : 'general' }
+  return { section: SECTIONS.some(x => x.id === t) ? (t as Section) : 'media-servers' }
 }
 const activeTab = ref<Section>(fromQuery(route.query.tab).section)
 
@@ -160,13 +161,13 @@ const sectionsWithChanges = ref({
   // saved snapshot (so a value changed back to what's saved clears it again).
   libraryDisplay: false,
   ratings: false,
-  logoDefaults: false,
-  labels: false,
+  mediux: false,
+  sending: false,
+  kometa: false,
   discord: false,
   apprise: false,
   cleanupSchedule: false,
   rateLimits: false,
-  posterApi: false,
 })
 
 // Cooldown state to prevent rapid clicking
@@ -554,7 +555,6 @@ const captureSettingsSnapshot = () => {
     maintainerr: JSON.parse(JSON.stringify(settings.maintainerr.value)),
     seerr: JSON.parse(JSON.stringify(settings.seerr.value)),
     mediux: JSON.parse(JSON.stringify(settings.mediux.value)),
-    // Poster API on/off (MediaServersTab), bound to the store.
     posterApiEnabled: !!settings.posterApi.value.enabled
   })
   hasUnsavedChanges.value = false
@@ -797,18 +797,18 @@ const checkForChanges = () => {
   sectionsWithChanges.value.appearance = differs(['theme', 'posterDensity', 'timezone'])
   sectionsWithChanges.value.animations = differs(['uiAnimations'])
   sectionsWithChanges.value.libraryDisplay = differs(['deduplicateMovies', 'defaultSort'])
-  sectionsWithChanges.value.apiKeys = differs(['tmdbApiKey', 'tvdbApiKey', 'fanartApiKey', 'apiOrder', 'mediux'])
+  sectionsWithChanges.value.apiKeys = differs(['tmdbApiKey', 'tvdbApiKey', 'fanartApiKey', 'apiOrder'])
+  sectionsWithChanges.value.mediux = differs(['mediux'])
   sectionsWithChanges.value.ratings = differs(['mdblist', 'omdb', 'wetrakr', 'simkl', 'floppy', 'maintainerr', 'seerr'])
-  sectionsWithChanges.value.posterApi = differs(['posterApiEnabled'])
   sectionsWithChanges.value.imageQuality = differs(['outputFormat', 'jpgQuality', 'pngCompression', 'webpQuality', 'serverUploadFormat', 'titleCardUploadFormat', 'titleCardJpgQuality'])
   sectionsWithChanges.value.performance = differs(['concurrentRenders', 'useOverlayCache', 'memoryLimit'])
   sectionsWithChanges.value.rateLimits = differs(['tmdbRateLimit', 'tvdbRateLimit', 'trustedProxies'])
   sectionsWithChanges.value.automation = differs([
-    'webhookAutoSend', 'webhookAutoLabels', 'labelToAdd', 'webhookAlwaysRegenerateSeason', 'webhookSecret',
-    'existingContentMode', 'retryUntilTemplateMet', 'retryIntervalHours', 'retryMaxAttempts', 'reuseCachedPosterDays',
+    'webhookAutoSend', 'webhookAutoLabels', 'webhookAlwaysRegenerateSeason', 'webhookSecret',
+    'existingContentMode', 'reuseCachedPosterDays',
   ])
-  sectionsWithChanges.value.logoDefaults = differs(['sendLogosToPlex'])
-  sectionsWithChanges.value.labels = differs(['defaultLabelsToRemove', 'defaultTvLabelsToRemove', 'kometaCompatibility'])
+  sectionsWithChanges.value.kometa = differs(['kometaCompatibility', 'saveToAssetFolderOnSend'])
+  sectionsWithChanges.value.sending = differs(['sendLogosToPlex', 'labelToAdd', 'defaultLabelsToRemove', 'defaultTvLabelsToRemove'])
   sectionsWithChanges.value.discord = differs([
     'discordEnabled', 'discordWebhookUrl', 'discordNotifyLibraries', 'discordNotifyBatch', 'discordNotifyManual',
     'discordNotifyWebhook', 'discordNotifyAutoGenerate', 'discordNotifyMediaMirror', 'discordNotifyMediuxFollow', 'discordNotifyAppUpdates',
@@ -1029,10 +1029,6 @@ const saveSettings = async () => {
   // The save drops a masked Plex token whose address changed; the field follows.
   if (!settings.error.value && localPlexToken.value !== settings.plex.value.token) {
     localPlexToken.value = settings.plex.value.token
-  }
-
-  if (!settings.error.value) {
-    await updateScheduler()
   }
 
   if (!settings.error.value && webhookSecretChanged && (settings.arrInstances.value || []).length) {
@@ -1411,46 +1407,6 @@ const fetchSchedulerStatus = async () => {
   }
 }
 
-const updateScheduler = async () => {
-  try {
-    const apiBase = getApiBase()
-
-    if (localSchedulerEnabled.value) {
-      const res = await fetch(`${apiBase}/api/scheduler/library-scan`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          cron_expression: localSchedulerCronExpression.value,
-          library_ids: localSchedulerLibraryIds.value
-        })
-      })
-
-      if (!res.ok) {
-        const error = await res.json()
-        throw new Error(error.detail || 'Failed to schedule scan')
-      }
-
-      const data = await res.json()
-      schedulerNextRun.value = data.schedule?.next_run_time || null
-      saved.value = 'Library scan scheduled successfully'
-    } else {
-      const res = await fetch(`${apiBase}/api/scheduler/library-scan`, {
-        method: 'DELETE'
-      })
-
-      if (!res.ok) throw new Error('Failed to cancel schedule')
-
-      schedulerNextRun.value = null
-      saved.value = 'Library scan schedule cancelled'
-    }
-
-    setTimeout(() => (saved.value = ''), 2000)
-  } catch (e) {
-    saved.value = `Scheduler error: ${e instanceof Error ? e.message : 'Unknown error'}`
-    setTimeout(() => (saved.value = ''), 3000)
-  }
-}
-
 const clearBackendCache = async () => {
   if (scan.running.value || scan.checking.value) {
     saved.value = 'Scan in progress - cannot clear cache'
@@ -1702,13 +1658,15 @@ function buildAll() { for (const x of shownSections.value) visited.value.add(x.i
 
 async function scrollToCard(title?: string) {
   if (!title) return
-  // The page loads its settings first; the card may take a moment.
-  for (let i = 0; i < 20; i++) {
+  // The cards above it still grow while they load: stay on it for a moment, unless you scroll.
+  const stop = new AbortController()
+  for (const e of ['wheel', 'touchstart', 'keydown', 'pointerdown']) window.addEventListener(e, () => stop.abort(), { passive: true, signal: stop.signal })
+  for (let i = 0; i < 20 && !stop.signal.aborted; i++) {
     await nextTick()
-    const el = contentRef.value?.querySelector(`[data-card="${title}"]`)
-    if (el) { el.scrollIntoView({ block: 'start' }); return }
+    contentRef.value?.querySelector(`[data-card="${title}"]`)?.scrollIntoView({ block: 'start' })
     await new Promise(r => setTimeout(r, 150))
   }
+  stop.abort()
 }
 
 watch(() => route.query.tab, tab => {
@@ -1782,6 +1740,55 @@ const saveNote = computed(() => {
 // reverted at the user's own request: they preferred the edit staying
 // visible with a clear "still unsaved" marker over it silently vanishing
 // the moment you navigate away, even with a confirm dialog in between.
+const generalTab = computed(() => ({
+  changed: sectionsWithChanges.value,
+  apiOrder: apiOrder.value,
+  theme: localTheme.value,
+  posterDensity: localPosterDensity.value,
+  deduplicateMovies: localDeduplicateMovies.value,
+  defaultSort: localDefaultSort.value,
+  timezone: localTimezone.value,
+  uiAnimations: localUiAnimations.value,
+  tmdbApiKey: localTmdbApiKey.value,
+  tvdbApiKey: localTvdbApiKey.value,
+  fanartApiKey: localFanartApiKey.value,
+  testingKeys: testingApiKeys.value,
+  apiKeyTestResults: apiKeyTestResults.value,
+  unsavedChanges: hasUnsavedChanges.value,
+  'onUpdate:theme': (v: string) => { localTheme.value = v as Theme },
+  'onUpdate:posterDensity': (v: number) => { localPosterDensity.value = v },
+  'onUpdate:deduplicateMovies': (v: boolean) => { localDeduplicateMovies.value = v },
+  'onUpdate:defaultSort': (v: string) => { localDefaultSort.value = v },
+  'onUpdate:timezone': (v: string) => { localTimezone.value = v },
+  'onUpdate:uiAnimations': (v: boolean) => { localUiAnimations.value = v },
+  'onUpdate:tmdbApiKey': (v: string) => { localTmdbApiKey.value = v },
+  'onUpdate:tvdbApiKey': (v: string) => { localTvdbApiKey.value = v },
+  'onUpdate:fanartApiKey': (v: string) => { localFanartApiKey.value = v },
+}))
+const advancedTab = computed(() => ({
+  changed: sectionsWithChanges.value,
+  apiOrder: apiOrder.value,
+  unsavedChanges: hasUnsavedChanges.value,
+  'onUpdate:apiOrder': (v: string[]) => { apiOrder.value = v; hasUnsavedChanges.value = true },
+}))
+const performanceTab = computed(() => ({
+  changed: sectionsWithChanges.value,
+  concurrentRenders: localConcurrentRenders.value,
+  useOverlayCache: localUseOverlayCache.value,
+  unsavedChanges: hasUnsavedChanges.value,
+  scanRunning: scan.running.value,
+  tmdbRateLimit: localTmdbRateLimit.value,
+  tvdbRateLimit: localTvdbRateLimit.value,
+  memoryLimit: localMemoryLimit.value,
+  trustedProxies: localTrustedProxies.value,
+  'onUpdate:concurrentRenders': (v: number) => { localConcurrentRenders.value = v; hasUnsavedChanges.value = true },
+  'onUpdate:useOverlayCache': (v: boolean) => { localUseOverlayCache.value = v; hasUnsavedChanges.value = true },
+  'onUpdate:tmdbRateLimit': (v: number) => { localTmdbRateLimit.value = v; hasUnsavedChanges.value = true },
+  'onUpdate:tvdbRateLimit': (v: number) => { localTvdbRateLimit.value = v; hasUnsavedChanges.value = true },
+  'onUpdate:memoryLimit': (v: number) => { localMemoryLimit.value = v; hasUnsavedChanges.value = true },
+  'onUpdate:trustedProxies': (v: string) => { localTrustedProxies.value = v; hasUnsavedChanges.value = true },
+}))
+
 onBeforeRouteLeave(async () => {
   // Deliberately no longer stops scan polling here -- that's owned by
   // App.vue now (see its own comment), specifically so a scan started from
@@ -1814,7 +1821,7 @@ onMounted(() => {
 <template>
   <div class="settings-page">
     <PageHeader title="Settings">
-      <template #subtitle>Everything here applies to the whole app or one library. Schedules live in System &gt; Tasks.</template>
+      <template #subtitle>In the order you set things up. Schedules are in <router-link to="/system/tasks">System &gt; Tasks</router-link>.</template>
       <template #actions>
         <label class="adv-switch">
           <input v-model="showAdvanced" type="checkbox" role="switch" />
@@ -1849,39 +1856,12 @@ onMounted(() => {
         :siloServersChanged="sectionsWithChanges.mediaServersSilo"
         :radarrChanged="sectionsWithChanges.arrRadarr"
         :sonarrChanged="sectionsWithChanges.arrSonarr"
-        :posterApiChanged="sectionsWithChanges.posterApi"
         @update:plexUrl="localPlexUrl = $event"
         @update:plexToken="localPlexToken = $event"
         @test-connection="testPlexConnection"
         @save="saveSettings"
         @server-removed="pendingServerCachePurge.add($event)"
         @primary-plex-removed="onPrimaryPlexRemoved"
-      />
-      <GeneralTab
-        part="servers"
-        :changed="sectionsWithChanges"
-        :apiOrder="apiOrder"
-        :theme="localTheme"
-        :posterDensity="localPosterDensity"
-        :deduplicateMovies="localDeduplicateMovies"
-        :defaultSort="localDefaultSort"
-        :timezone="localTimezone"
-        :tmdbApiKey="localTmdbApiKey"
-        :tvdbApiKey="localTvdbApiKey"
-        :fanartApiKey="localFanartApiKey"
-        :testingKeys="testingApiKeys"
-        :apiKeyTestResults="apiKeyTestResults"
-        :unsavedChanges="hasUnsavedChanges"
-        @update:theme="localTheme = $event as Theme"
-        @update:posterDensity="localPosterDensity = $event"
-        @update:deduplicateMovies="localDeduplicateMovies = $event"
-        @update:defaultSort="localDefaultSort = $event"
-        @update:timezone="localTimezone = $event"
-        @update:tmdbApiKey="localTmdbApiKey = $event"
-        @update:tvdbApiKey="localTvdbApiKey = $event"
-        @update:fanartApiKey="localFanartApiKey = $event"
-        @test-api-key="testSingleApiKey"
-        @save="saveSettings"
       />
         </div>
         <div v-if="built('libraries')" v-columns v-show="activeTab === 'libraries'" data-section="libraries" :key="`libraries-${formKey}`">
@@ -1897,25 +1877,22 @@ onMounted(() => {
         :scanCooldown="scanCooldown"
         :scanningLibraryId="scanningLibraryId"
         :schedulerEnabled="localSchedulerEnabled"
-        :schedulerCronExpression="localSchedulerCronExpression"
-        :schedulerLibraryIds="localSchedulerLibraryIds"
         :schedulerNextRun="schedulerNextRun"
         :defaultLabelsToRemove="localDefaultLabelsToRemove"
         :defaultTvLabelsToRemove="localDefaultTvLabelsToRemove"
         :unsavedChanges="hasUnsavedChanges"
-        :schedulerChanged="sectionsWithChanges.scheduler"
         :movieLibrariesChanged="sectionsWithChanges.movieLibraries"
         :tvLibrariesChanged="sectionsWithChanges.tvLibraries"
         :initialLibraryGroups="initialLibraryGroups"
         :initialLabelsToRemove="initialLabelsToRemove"
         :initialTvLabelsToRemove="initialTvLabelsToRemove"
         :kometaCompatibility="localKometaCompatibility"
-        @update:kometaCompatibility="localKometaCompatibility = $event; sectionsWithChanges.automation = true; hasUnsavedChanges = true"
+        :labelToAdd="localLabelToAdd"
+        :sendLogosToPlex="localSendLogosToPlex"
+        @update:labelToAdd="localLabelToAdd = $event; hasUnsavedChanges = true"
+        @update:sendLogosToPlex="localSendLogosToPlex = $event; hasUnsavedChanges = true"
         @update:libraries="localLibraries = $event; hasUnsavedChanges = true"
         @update:tvShowLibraries="localTvShowLibraries = $event; hasUnsavedChanges = true"
-        @update:schedulerEnabled="localSchedulerEnabled = $event"
-        @update:schedulerCronExpression="localSchedulerCronExpression = $event"
-        @update:schedulerLibraryIds="localSchedulerLibraryIds = $event"
         @update:defaultLabelsToRemove="localDefaultLabelsToRemove = $event; hasUnsavedChanges = true"
         @update:defaultTvLabelsToRemove="localDefaultTvLabelsToRemove = $event; hasUnsavedChanges = true"
         @scan-library="scanLibrary"
@@ -1924,70 +1901,16 @@ onMounted(() => {
       />
         </div>
         <div v-if="built('sources')" v-columns v-show="activeTab === 'sources'" data-section="sources" :key="`sources-${formKey}`">
-      <GeneralTab
-        part="sources"
-        :changed="sectionsWithChanges"
-        :apiOrder="apiOrder"
-        :theme="localTheme"
-        :posterDensity="localPosterDensity"
-        :deduplicateMovies="localDeduplicateMovies"
-        :defaultSort="localDefaultSort"
-        :timezone="localTimezone"
-        :tmdbApiKey="localTmdbApiKey"
-        :tvdbApiKey="localTvdbApiKey"
-        :fanartApiKey="localFanartApiKey"
-        :testingKeys="testingApiKeys"
-        :apiKeyTestResults="apiKeyTestResults"
-        :unsavedChanges="hasUnsavedChanges"
-        @update:theme="localTheme = $event as Theme"
-        @update:posterDensity="localPosterDensity = $event"
-        @update:deduplicateMovies="localDeduplicateMovies = $event"
-        @update:defaultSort="localDefaultSort = $event"
-        @update:timezone="localTimezone = $event"
-        @update:tmdbApiKey="localTmdbApiKey = $event"
-        @update:tvdbApiKey="localTvdbApiKey = $event"
-        @update:fanartApiKey="localFanartApiKey = $event"
-        @test-api-key="testSingleApiKey"
-        @save="saveSettings"
-      />
-      <AdvancedTab
-        :changed="sectionsWithChanges"
-        part="sources"
-        :apiOrder="apiOrder"
-        :unsavedChanges="hasUnsavedChanges"
-        @update:apiOrder="apiOrder = $event; sectionsWithChanges.apiKeys = true; hasUnsavedChanges = true"
-        @save="saveSettings"
-      />
-      <PerformanceTab
-        :changed="sectionsWithChanges"
-        part="sources"
-        :concurrentRenders="localConcurrentRenders"
-        :useOverlayCache="localUseOverlayCache"
-        :unsavedChanges="hasUnsavedChanges"
-        :scanRunning="scan.running.value"
-        :tmdbRateLimit="localTmdbRateLimit"
-        :tvdbRateLimit="localTvdbRateLimit"
-        :memoryLimit="localMemoryLimit"
-        :trustedProxies="localTrustedProxies"
-        :performanceChanged="sectionsWithChanges.performance"
-        :uiAnimations="localUiAnimations"
-        @update:uiAnimations="localUiAnimations = $event"
-        @update:concurrentRenders="localConcurrentRenders = $event; sectionsWithChanges.performance = true; hasUnsavedChanges = true"
-        @update:useOverlayCache="localUseOverlayCache = $event; sectionsWithChanges.performance = true; hasUnsavedChanges = true"
-        @update:tmdbRateLimit="localTmdbRateLimit = $event; sectionsWithChanges.performance = true; hasUnsavedChanges = true"
-        @update:tvdbRateLimit="localTvdbRateLimit = $event; sectionsWithChanges.performance = true; hasUnsavedChanges = true"
-        @update:memoryLimit="localMemoryLimit = $event; sectionsWithChanges.performance = true; hasUnsavedChanges = true"
-        @update:trustedProxies="localTrustedProxies = $event; sectionsWithChanges.rateLimits = true; hasUnsavedChanges = true"
-        @clear-frontend-cache="clearCache"
-        @clear-backend-cache="clearBackendCache"
-        @save="saveSettings"
-      />
+      <GeneralTab part="sources" v-bind="generalTab" @test-api-key="testSingleApiKey" />
+      <SettingsCard title="Order and limits" :unsaved="sectionsWithChanges.apiKeys || sectionsWithChanges.rateLimits">
+        <AdvancedTab part="sources" v-bind="advancedTab" />
+        <PerformanceTab part="sources" v-bind="performanceTab" />
+      </SettingsCard>
         </div>
         <div v-if="built('automation')" v-columns v-show="activeTab === 'automation'" data-section="automation" :key="`automation-${formKey}`">
       <AutomationTab
         :webhookAutoSend="localWebhookAutoSend"
         :webhookAutoLabels="localWebhookAutoLabels"
-        :labelToAdd="localLabelToAdd"
         :webhookAlwaysRegenerateSeason="localWebhookAlwaysRegenerateSeason"
         :webhookSecret="localWebhookSecret"
         :existingContentMode="localExistingContentMode"
@@ -1995,23 +1918,19 @@ onMounted(() => {
         :retryIntervalHours="localRetryIntervalHours"
         :retryMaxAttempts="localRetryMaxAttempts"
         :reuseCachedPosterDays="localReuseCachedPosterDays"
-        :sendLogosToPlex="localSendLogosToPlex"
-        :logoDefaultsChanged="sectionsWithChanges.logoDefaults"
         :automationChanged="sectionsWithChanges.automation"
         :unsavedChanges="hasUnsavedChanges"
         @update:webhookAutoSend="localWebhookAutoSend = $event; sectionsWithChanges.automation = true; hasUnsavedChanges = true"
         @update:webhookAutoLabels="localWebhookAutoLabels = $event; sectionsWithChanges.automation = true; hasUnsavedChanges = true"
-        @update:labelToAdd="localLabelToAdd = $event; sectionsWithChanges.automation = true; hasUnsavedChanges = true"
         @update:webhookAlwaysRegenerateSeason="localWebhookAlwaysRegenerateSeason = $event; sectionsWithChanges.automation = true; hasUnsavedChanges = true"
         @update:webhookSecret="localWebhookSecret = $event; sectionsWithChanges.automation = true; hasUnsavedChanges = true"
         @update:existingContentMode="localExistingContentMode = $event; sectionsWithChanges.automation = true; hasUnsavedChanges = true"
-        @update:retryUntilTemplateMet="localRetryUntilTemplateMet = $event; sectionsWithChanges.automation = true; hasUnsavedChanges = true"
-        @update:retryIntervalHours="localRetryIntervalHours = $event; sectionsWithChanges.automation = true; hasUnsavedChanges = true"
-        @update:retryMaxAttempts="localRetryMaxAttempts = $event; sectionsWithChanges.automation = true; hasUnsavedChanges = true"
         @update:reuseCachedPosterDays="localReuseCachedPosterDays = $event; sectionsWithChanges.automation = true; hasUnsavedChanges = true"
-        @update:sendLogosToPlex="localSendLogosToPlex = $event; hasUnsavedChanges = true"
         @save="saveSettings"
       />
+        </div>
+        <div v-if="built('overlay-data')" v-columns v-show="activeTab === 'overlay-data'" data-section="overlay-data" :key="`overlay-data-${formKey}`">
+      <GeneralTab part="overlay-data" v-bind="generalTab" />
         </div>
         <div v-if="built('output')" v-columns v-show="activeTab === 'output'" data-section="output" :key="`output-${formKey}`">
       <OutputTab
@@ -2030,6 +1949,8 @@ onMounted(() => {
         :titleCardUploadFormat="localTitleCardUploadFormat"
         :titleCardJpgQuality="localTitleCardJpgQuality"
         :imageQualityChanged="sectionsWithChanges.imageQuality"
+        :kometaCompatibility="localKometaCompatibility"
+        @update:kometaCompatibility="localKometaCompatibility = $event; hasUnsavedChanges = true"
         :unsavedChanges="hasUnsavedChanges"
         @update:movieSaveLocation="localMovieSaveLocation = $event"
         @update:tvShowSaveLocation="localTvShowSaveLocation = $event"
@@ -2044,14 +1965,6 @@ onMounted(() => {
         @update:serverUploadFormat="localServerUploadFormat = $event; sectionsWithChanges.imageQuality = true; hasUnsavedChanges = true"
         @update:titleCardUploadFormat="localTitleCardUploadFormat = $event; sectionsWithChanges.imageQuality = true; hasUnsavedChanges = true"
         @update:titleCardJpgQuality="localTitleCardJpgQuality = $event; sectionsWithChanges.imageQuality = true; hasUnsavedChanges = true"
-        @save="saveSettings"
-      />
-      <AdvancedTab
-        :changed="sectionsWithChanges"
-        part="output"
-        :apiOrder="apiOrder"
-        :unsavedChanges="hasUnsavedChanges"
-        @update:apiOrder="apiOrder = $event; sectionsWithChanges.apiKeys = true; hasUnsavedChanges = true"
         @save="saveSettings"
       />
         </div>
@@ -2108,100 +2021,11 @@ onMounted(() => {
         @save="saveSettings"
       />
         </div>
-        <div v-if="built('security')" v-columns v-show="activeTab === 'security'" data-section="security">
-      <SecurityTab />
-      <PerformanceTab
-        :changed="sectionsWithChanges"
-        part="security"
-        :concurrentRenders="localConcurrentRenders"
-        :useOverlayCache="localUseOverlayCache"
-        :unsavedChanges="hasUnsavedChanges"
-        :scanRunning="scan.running.value"
-        :tmdbRateLimit="localTmdbRateLimit"
-        :tvdbRateLimit="localTvdbRateLimit"
-        :memoryLimit="localMemoryLimit"
-        :trustedProxies="localTrustedProxies"
-        :performanceChanged="sectionsWithChanges.performance"
-        :uiAnimations="localUiAnimations"
-        @update:uiAnimations="localUiAnimations = $event"
-        @update:concurrentRenders="localConcurrentRenders = $event; sectionsWithChanges.performance = true; hasUnsavedChanges = true"
-        @update:useOverlayCache="localUseOverlayCache = $event; sectionsWithChanges.performance = true; hasUnsavedChanges = true"
-        @update:tmdbRateLimit="localTmdbRateLimit = $event; sectionsWithChanges.performance = true; hasUnsavedChanges = true"
-        @update:tvdbRateLimit="localTvdbRateLimit = $event; sectionsWithChanges.performance = true; hasUnsavedChanges = true"
-        @update:memoryLimit="localMemoryLimit = $event; sectionsWithChanges.performance = true; hasUnsavedChanges = true"
-        @update:trustedProxies="localTrustedProxies = $event; sectionsWithChanges.rateLimits = true; hasUnsavedChanges = true"
-        @clear-frontend-cache="clearCache"
-        @clear-backend-cache="clearBackendCache"
-        @save="saveSettings"
-      />
-        </div>
         <div v-if="built('general')" v-columns v-show="activeTab === 'general'" data-section="general" :key="`general-${formKey}`">
-      <GeneralTab
-        part="general"
-        :changed="sectionsWithChanges"
-        :apiOrder="apiOrder"
-        :theme="localTheme"
-        :posterDensity="localPosterDensity"
-        :deduplicateMovies="localDeduplicateMovies"
-        :defaultSort="localDefaultSort"
-        :timezone="localTimezone"
-        :tmdbApiKey="localTmdbApiKey"
-        :tvdbApiKey="localTvdbApiKey"
-        :fanartApiKey="localFanartApiKey"
-        :testingKeys="testingApiKeys"
-        :apiKeyTestResults="apiKeyTestResults"
-        :unsavedChanges="hasUnsavedChanges"
-        @update:theme="localTheme = $event as Theme"
-        @update:posterDensity="localPosterDensity = $event"
-        @update:deduplicateMovies="localDeduplicateMovies = $event"
-        @update:defaultSort="localDefaultSort = $event"
-        @update:timezone="localTimezone = $event"
-        @update:tmdbApiKey="localTmdbApiKey = $event"
-        @update:tvdbApiKey="localTvdbApiKey = $event"
-        @update:fanartApiKey="localFanartApiKey = $event"
-        @test-api-key="testSingleApiKey"
-        @save="saveSettings"
-      />
-      <PerformanceTab
-        :changed="sectionsWithChanges"
-        part="general"
-        :concurrentRenders="localConcurrentRenders"
-        :useOverlayCache="localUseOverlayCache"
-        :unsavedChanges="hasUnsavedChanges"
-        :scanRunning="scan.running.value"
-        :tmdbRateLimit="localTmdbRateLimit"
-        :tvdbRateLimit="localTvdbRateLimit"
-        :memoryLimit="localMemoryLimit"
-        :trustedProxies="localTrustedProxies"
-        :performanceChanged="sectionsWithChanges.performance"
-        :uiAnimations="localUiAnimations"
-        @update:uiAnimations="localUiAnimations = $event"
-        @update:concurrentRenders="localConcurrentRenders = $event; sectionsWithChanges.performance = true; hasUnsavedChanges = true"
-        @update:useOverlayCache="localUseOverlayCache = $event; sectionsWithChanges.performance = true; hasUnsavedChanges = true"
-        @update:tmdbRateLimit="localTmdbRateLimit = $event; sectionsWithChanges.performance = true; hasUnsavedChanges = true"
-        @update:tvdbRateLimit="localTvdbRateLimit = $event; sectionsWithChanges.performance = true; hasUnsavedChanges = true"
-        @update:memoryLimit="localMemoryLimit = $event; sectionsWithChanges.performance = true; hasUnsavedChanges = true"
-        @update:trustedProxies="localTrustedProxies = $event; sectionsWithChanges.rateLimits = true; hasUnsavedChanges = true"
-        @clear-frontend-cache="clearCache"
-        @clear-backend-cache="clearBackendCache"
-        @save="saveSettings"
-      />
-      <SettingsCard title="Storage">
-        <SettingsRow label="Storage and cleanup" group help="Clear out old files and run your servers' own maintenance.">
-          <router-link to="/system/storage">Open System &gt; Storage</router-link>
-        </SettingsRow>
-        <SettingsRow label="Schedules" group help="Scheduled scans, cleanup and other timed jobs.">
-          <router-link to="/system/tasks">Schedules are in System &gt; Tasks</router-link>
-        </SettingsRow>
-      </SettingsCard>
-      <AdvancedTab
-        :changed="sectionsWithChanges"
-        part="general"
-        :apiOrder="apiOrder"
-        :unsavedChanges="hasUnsavedChanges"
-        @update:apiOrder="apiOrder = $event; sectionsWithChanges.apiKeys = true; hasUnsavedChanges = true"
-        @save="saveSettings"
-      />
+      <GeneralTab part="general" v-bind="generalTab" />
+      <SecurityTab />
+      <PerformanceTab part="general" v-bind="performanceTab" @clear-frontend-cache="clearCache" @clear-backend-cache="clearBackendCache" />
+      <AdvancedTab part="general" v-bind="advancedTab" />
         </div>
         <SaveBar :count="hasUnsavedChanges ? Math.max(1, changeCount) : 0" :note="saveNote" :status="saved" :busy="saving" @save="onSave" @discard="discardChanges" />
       </div>

@@ -38,7 +38,7 @@ const PIECES = computed<ApplyPiece[]>(() => PIECES_ALL.filter(p =>
 // v1.9.131: the form starts on pj's defaults (services/batchGuide.ts).
 const START = defaultChoices(PIECES_ALL.filter(p => p !== 'title_card' || props.mediaType === 'tv'), ranking.value.length > 0)
 const pieces = ref<Set<ApplyPiece>>(new Set(START.pieces))
-// Where each title's set comes from: your creator order (Settings → Sources),
+// Where each title's set comes from: your creator order (Settings → Artwork sources),
 // one named creator, or the most popular set.
 const source = ref<'ranking' | 'creator' | 'popular'>(START.source)
 watch(ranking, r => {
@@ -353,7 +353,7 @@ defineExpose({ run, openGuide, canRun, running, done, total, nowLine, shortLine,
         <span>
           Your creator order
           <span v-if="ranking.length" class="bt-sub">{{ ranking.map((c, i) => `${i + 1}. ${c}`).join(' · ') }}</span>
-          <span v-else class="bt-sub">No creators ranked yet. Add them in <router-link to="/settings?tab=ratings">Settings → Sources</router-link>.</span>
+          <span v-else class="bt-sub">No creators ranked yet. Add them in <router-link to="/settings?tab=sources">Settings → Artwork sources</router-link>.</span>
         </span>
       </label>
       <label v-if="source === 'ranking'" class="bt-check bt-indent">
@@ -365,7 +365,7 @@ defineExpose({ run, openGuide, canRun, running, done, total, nowLine, shortLine,
         <span>One creator</span>
       </label>
       <input v-if="source === 'creator'" v-model="creator" type="text" class="bt-input bt-indent" placeholder="MediUX username" aria-label="Creator" />
-      <p v-if="switchWarn" class="bt-sub bt-indent">These count as sets you picked yourself, so "Switch followed sets to a higher-ranked creator" leaves them as they are (Settings → Sources).</p>
+      <p v-if="switchWarn" class="bt-sub bt-indent">These count as sets you picked yourself, so "Switch followed sets to a higher-ranked creator" leaves them as they are (Settings → Artwork sources).</p>
       <label class="bt-radio">
         <input v-model="source" type="radio" value="popular" @change="touched = true" />
         <span>Each title's most popular set</span>

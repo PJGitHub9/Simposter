@@ -1,5 +1,5 @@
 """v1.9.82: add / list / remove Simposter webhooks in Radarr/Sonarr from
-Settings -> Media Servers, one per library group. Only Simposter webhooks are
+Settings -> Connections, one per library group. Only Simposter webhooks are
 ever removed. Radarr/Sonarr are faked here."""
 import _harness
 from _harness import db

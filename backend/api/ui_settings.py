@@ -245,7 +245,7 @@ def _apply_runtime_settings(merged: dict):
     tv_library_mappings = plex_data.get("tvShowLibraryMappings") or []
     url = plex_data.get("url") or ""
     token = plex_data.get("token") or ""
-    # The main Plex server's "Enabled" checkbox (Settings -> Media Servers) is its
+    # The main Plex server's "Enabled" checkbox (Settings -> Connections) is its
     # 'plex-1' mediaServers entry. Disabled = Plex is off app-wide (every Plex code
     # path checks settings.PLEX_URL), while the saved URL/token are kept.
     _plex1 = next((s for s in (merged.get("mediaServers") or []) if isinstance(s, dict) and s.get("id") == "plex-1"), None)
@@ -745,13 +745,14 @@ def save_ui_settings_endpoint(payload: UISettings, allow_empty_media_servers: bo
                 if "arrInstanceId" in pg.model_fields_set:
                     sent_arr.add(pg.id)
         stored_arr = {g.get("id"): g.get("arrInstanceId") for g in (current.get("libraryGroups") or []) if isinstance(g, dict)}
+        stored_groups = {g.get("id"): g for g in (current.get("libraryGroups") or []) if isinstance(g, dict)}
         arr_ids_after = {i.get("id") for i in (merged.get("arrInstances") or []) if isinstance(i, dict)}
         for g in merged.get("libraryGroups") or []:
             if not isinstance(g, dict):
                 continue
             if g.get("id") not in sent_arr and g.get("id") in stored_arr:
                 g["arrInstanceId"] = stored_arr[g.get("id")]
-            from ..arr_client import ARR_NONE, library_arr_id
+            from ..arr_client import ARR_NONE, fitting_arr_id, library_arr_id
             # "none" (v1.9.156): unticked on every Radarr/Sonarr card, kept as is.
             if g.get("arrInstanceId") and g.get("arrInstanceId") != ARR_NONE \
                     and g.get("arrInstanceId") not in arr_ids_after:
@@ -759,7 +760,9 @@ def save_ui_settings_endpoint(payload: UISettings, allow_empty_media_servers: bo
             # One Radarr/Sonarr per library (v1.9.145): a library with none
             # gets the first enabled one of its kind, as webhooks already did.
             if not g.get("arrInstanceId") and g.get("members"):
-                g["arrInstanceId"] = library_arr_id(g, merged.get("arrInstances") or []) or None
+                # A group no Radarr/Sonarr served until now starts with the one that fits (4K with 4K).
+                had = library_arr_id(stored_groups.get(g.get("id")) or {}, current.get("arrInstances") or []) if g.get("id") in stored_groups else ""
+                g["arrInstanceId"] = (library_arr_id if had else fitting_arr_id)(g, merged.get("arrInstances") or []) or None
 
         # Track an explicit Plex removal (see PlexSettings.ignoreEnvCredentials).
         # Computed here rather than trusted from the payload: the frontend

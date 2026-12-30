@@ -9,6 +9,8 @@ import SettingsRow from '@/components/settings/SettingsRow.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import PosterSetupGuide from '@/components/settings/PosterSetupGuide.vue'
 import { confirmDialog } from '@/composables/useConfirm'
+import { fittingArrId } from '@/services/arrWebhook'
+import WhenSendingCard from '@/components/settings/WhenSendingCard.vue'
 import LibraryGroupsTable from '@/components/settings/LibraryGroupsTable.vue'
 
 interface DiscoveredLibrary {
@@ -65,7 +67,7 @@ interface TVShow {
 const props = defineProps<{
   // plexUrl/plexToken are read-only here (gating fetchLibraryLabels() below) --
   // the actual Plex Connection card (URL/Token/Test Connection) now lives in
-  // Settings -> Media Servers, styled to match what used to be here; see
+  // Settings -> Connections, styled to match what used to be here; see
   // CLAUDE.md's Settings-cleanup Quirk.
   plexUrl: string
   plexToken: string
@@ -77,15 +79,12 @@ const props = defineProps<{
   scanCooldown: boolean
   scanningLibraryId: string | null
   schedulerEnabled: boolean
-  schedulerCronExpression: string
-  schedulerLibraryIds: string[]
   schedulerNextRun: string | null
   defaultLabelsToRemove: Record<string, string[]>
   defaultTvLabelsToRemove: Record<string, string[]>
   unsavedChanges: boolean
   // Per-section unsaved flags from SettingsView.vue (sectionsWithChanges)
   changed?: Record<string, boolean>
-  schedulerChanged?: boolean
   movieLibrariesChanged?: boolean
   tvLibrariesChanged?: boolean
   // The last-SAVED libraryGroups list (not the live store) -- lets each
@@ -98,6 +97,8 @@ const props = defineProps<{
   initialLabelsToRemove?: Record<string, string[]>
   initialTvLabelsToRemove?: Record<string, string[]>
   kometaCompatibility: boolean
+  labelToAdd: string
+  sendLogosToPlex: boolean
 }>()
 
 const apiBase = getApiBase()
@@ -107,12 +108,10 @@ const presetsLoading = ref(false)
 const emit = defineEmits<{
   'update:libraries': [value: LibraryMapping[]]
   'update:tvShowLibraries': [value: LibraryMapping[]]
-  'update:schedulerEnabled': [value: boolean]
-  'update:schedulerCronExpression': [value: string]
-  'update:schedulerLibraryIds': [value: string[]]
+  'update:labelToAdd': [value: string]
+  'update:sendLogosToPlex': [value: boolean]
   'update:defaultLabelsToRemove': [value: Record<string, string[]>]
   'update:defaultTvLabelsToRemove': [value: Record<string, string[]>]
-  'update:kometaCompatibility': [value: boolean]
   'scan-library': [libraryId?: string, forceRefresh?: boolean]
   'save': []
   'library-removed': [libraryId: string]
@@ -125,7 +124,7 @@ const emit = defineEmits<{
 // than always showing them with just a "Plex only" text tag. The per-group
 // Plex/Emby link rows (LibraryGroupCard.vue) have their own identical,
 // independent check for the same reason.
-// Plex has a URL + token and its main server isn't switched off (Settings -> Media Servers).
+// Plex has a URL + token and its main server isn't switched off (Settings -> Connections).
 const plexConfigured = computed(() =>
   !!(props.plexUrl && props.plexToken) &&
   settingsStore.mediaServers.value.find(s => s.id === 'plex-1')?.enabled !== false
@@ -193,26 +192,6 @@ const localTvShowLibraries = computed({
     })
     emit('update:tvShowLibraries', parsed)
   }
-})
-
-const localSchedulerEnabled = computed({
-  get: () => props.schedulerEnabled,
-  set: (val) => emit('update:schedulerEnabled', val)
-})
-
-const localSchedulerCronExpression = computed({
-  get: () => props.schedulerCronExpression,
-  set: (val) => emit('update:schedulerCronExpression', val)
-})
-
-const localSchedulerLibraryIds = computed({
-  get: () => props.schedulerLibraryIds,
-  set: (val) => emit('update:schedulerLibraryIds', val)
-})
-
-const localKometaCompatibility = computed({
-  get: () => props.kometaCompatibility,
-  set: (val) => emit('update:kometaCompatibility', val)
 })
 
 const localLabelsToRemove = computed({
@@ -316,26 +295,7 @@ const labelsForLibrary = (libraryId: string): string[] => {
 }
 
 // The same, as last saved; undefined until the page has a saved copy.
-const savedLabelsForLibrary = (libraryId: string): string[] | undefined => {
-  if (!props.initialLabelsToRemove && !props.initialTvLabelsToRemove) return undefined
-  const movie = props.initialLabelsToRemove?.[libraryId] || []
-  const tv = props.initialTvLabelsToRemove?.[libraryId] || []
-  return [...new Set([...movie, ...tv])]
-}
 
-// Discard in a library's pop-out: its labels go back to the saved lists.
-const resetLibraryLabels = (libraryId: string) => {
-  const movie = { ...(localLabelsToRemove.value || {}) }
-  const tv = { ...(localTvLabelsToRemove.value || {}) }
-  for (const [map, saved] of [[movie, props.initialLabelsToRemove], [tv, props.initialTvLabelsToRemove]] as const) {
-    const list = saved?.[libraryId]
-    // An empty list that was saved goes back as one, or the page still shows unsaved changes (v1.9.165).
-    if (list) map[libraryId] = [...list]
-    else delete map[libraryId]
-  }
-  localLabelsToRemove.value = movie
-  localTvLabelsToRemove.value = tv
-}
 
 // Unticking removes the label from both lists; ticking adds it to the list for
 // the library's own type. New objects are emitted so the page sees the change.
@@ -357,23 +317,6 @@ const toggleLibraryLabel = (libraryId: string, label: string, isTv: boolean) => 
   }
   localLabelsToRemove.value = movie
   localTvLabelsToRemove.value = tv
-}
-
-// The scan schedule picks library GROUPS ("group:<id>"), covering every server
-// in each group. Older saved selections were bare Plex library ids; a group is
-// shown as selected when its Plex library is in such a list, and the first
-// change rewrites the selection in the group form.
-const isLibrarySelected = (entryId: string) => {
-  if (localSchedulerLibraryIds.value.includes(entryId)) return true
-  const opt = availableLibrariesForScheduler.value.find(o => o.id === entryId)
-  return !!opt?.plexLibraryId && localSchedulerLibraryIds.value.includes(opt.plexLibraryId)
-}
-
-const toggleLibrarySelection = (entryId: string) => {
-  const selected = new Set(availableLibrariesForScheduler.value.filter(o => isLibrarySelected(o.id)).map(o => o.id))
-  if (selected.has(entryId)) selected.delete(entryId)
-  else selected.add(entryId)
-  localSchedulerLibraryIds.value = [...selected]
 }
 
 // ── Unified Library Groups (replaces the old separate "Plex-anchored card" /
@@ -594,17 +537,6 @@ function onScanPlex(mediaType: 'movie' | 'tv', idx: number) {
   if (lib?.id) emit('scan-library', lib.id)
 }
 
-const availableLibrariesForScheduler = computed(() =>
-  settingsStore.libraryGroups.value
-    .filter(g => g.members.length > 0)
-    .map(g => ({
-      id: `group:${g.id}`,
-      name: g.name || g.members[0]?.libraryName || g.id,
-      type: g.mediaType === 'tv' ? 'TV' : 'Movie',
-      plexLibraryId: g.members.find(m => m.serverId === 'plex-1')?.libraryId || '',
-    }))
-)
-
 const formatNextRunTime = (timestamp: string | null) => {
   if (!timestamp) return 'Not scheduled'
   try {
@@ -728,12 +660,17 @@ function addAndSelect(type: 'movie' | 'tv') {
 
 // Libraries put into a group from the table. The Plex mapping goes with a Plex library.
 function addToGroup(group: LibraryGroup, libs: { serverId: string; libraryId: string; libraryName?: string }[]) {
-  settingsStore.libraryGroups.value = settingsStore.libraryGroups.value.map(g => g.id === group.id ? { ...g, name: g.name || libs[0]?.libraryName || '', members: [...g.members, ...libs] } : g)
+  settingsStore.libraryGroups.value = settingsStore.libraryGroups.value.map(g => g.id === group.id ? withArr({ ...g, name: g.name || libs[0]?.libraryName || '', members: [...g.members, ...libs] }) : g)
   const plex = libs.find(m => m.serverId === 'plex-1')
   if (plex) onLinkPlex(group.mediaType, group, plex.libraryId, plex.libraryName || plex.libraryId)
 }
+// A group not saved yet starts with the Radarr/Sonarr that fits it (4K with 4K).
+function withArr(g: LibraryGroup): LibraryGroup {
+  if (g.arrInstanceId || (props.initialLibraryGroups || []).some(x => x?.id === g.id)) return g
+  return { ...g, arrInstanceId: fittingArrId(g, settingsStore.arrInstances.value) || null }
+}
 function createGroup(group: LibraryGroup) {
-  settingsStore.libraryGroups.value = [...settingsStore.libraryGroups.value, group]
+  settingsStore.libraryGroups.value = [...settingsStore.libraryGroups.value, withArr(group)]
   const plex = group.members.find(m => m.serverId === 'plex-1')
   if (plex) onLinkPlex(group.mediaType, group, plex.libraryId, plex.libraryName || plex.libraryId)
 }
@@ -748,6 +685,12 @@ async function joinGroups(from: LibraryGroup, into: LibraryGroup) {
     .map(g => g.id === into.id ? { ...g, members: [...g.members, ...from.members] } : g)
 }
 const cardsInOrder = computed(() => [...movieUnifiedCards.value, ...tvUnifiedCards.value].map(c => c.group))
+// The labels each Plex library takes off, for the When a poster is sent card.
+const labelLibraries = computed(() => [
+  ...movieUnifiedCards.value.map(c => ({ c, tv: false, lib: c.mappingIdx !== null ? localLibraries.value[c.mappingIdx] : undefined })),
+  ...tvUnifiedCards.value.map(c => ({ c, tv: true, lib: c.mappingIdx !== null ? localTvShowLibraries.value[c.mappingIdx] : undefined })),
+].flatMap(({ c, tv, lib }) => lib ? [{ id: String(lib.id), name: c.group.name || lib.title || String(lib.id), tv,
+  labels: availableLabels.value[lib.id] || [], remove: labelsForLibrary(String(lib.id)) }] : []))
 const dirtyIds = computed(() => cardsInOrder.value.filter(isGroupDirty).map(g => g.id))
 
 function isGroupDirty(group: LibraryGroup): boolean {
@@ -790,12 +733,6 @@ function isGroupDirty(group: LibraryGroup): boolean {
           :mapping="card.mappingIdx !== null ? localLibraries[card.mappingIdx] : undefined"
           :saved-library-ids="savedLibraryIds"
           :available-labels="card.mappingIdx !== null ? (availableLabels[localLibraries[card.mappingIdx]!.id] || []) : []"
-          :remove-labels="card.mappingIdx !== null ? labelsForLibrary(String(localLibraries[card.mappingIdx]!.id)) : []"
-          :kometa-compatibility="localKometaCompatibility"
-          :labels-loading="labelsLoading"
-          @toggle-label="label => card.mappingIdx !== null && toggleLibraryLabel(String(localLibraries[card.mappingIdx]!.id), label, false)"
-          :saved-remove-labels="card.mappingIdx !== null ? savedLabelsForLibrary(String(localLibraries[card.mappingIdx]!.id)) : undefined"
-          @refresh-labels="fetchLibraryLabels"
           :scan-cooldown="scanCooldown"
           :scanning-library-id="scanningLibraryId"
           :status="groupStatus[card.group.id] || null"
@@ -819,12 +756,6 @@ function isGroupDirty(group: LibraryGroup): boolean {
           :mapping="card.mappingIdx !== null ? localTvShowLibraries[card.mappingIdx] : undefined"
           :saved-library-ids="savedTvShowLibraryIds"
           :available-labels="card.mappingIdx !== null ? (availableLabels[localTvShowLibraries[card.mappingIdx]!.id] || []) : []"
-          :remove-labels="card.mappingIdx !== null ? labelsForLibrary(String(localTvShowLibraries[card.mappingIdx]!.id)) : []"
-          :kometa-compatibility="localKometaCompatibility"
-          :labels-loading="labelsLoading"
-          @toggle-label="label => card.mappingIdx !== null && toggleLibraryLabel(String(localTvShowLibraries[card.mappingIdx]!.id), label, true)"
-          :saved-remove-labels="card.mappingIdx !== null ? savedLabelsForLibrary(String(localTvShowLibraries[card.mappingIdx]!.id)) : undefined"
-          @refresh-labels="fetchLibraryLabels"
           :scan-cooldown="scanCooldown"
           :scanning-library-id="scanningLibraryId"
           :status="groupStatus[card.group.id] || null"
@@ -837,13 +768,13 @@ function isGroupDirty(group: LibraryGroup): boolean {
       </div>
     </div>
 
-    <SettingsCard :off="!!selected" title="Every group" :unsaved="changed?.labels">
-      <SettingsRow v-if="plexConfigured" label="Kometa compatibility" help="Plex only. Removes Kometa's &quot;Overlay&quot; label when a poster is sent to Plex. Other labels to remove: each library, under Advanced.">
-        <template #default="{ id }"><input :id="id" v-model="localKometaCompatibility" type="checkbox" role="switch" /></template>
-      </SettingsRow>
+    <SettingsCard :off="!!selected" title="Every group">
       <SettingsRow v-if="plexConfigured" label="Scan all libraries" group help="Scans skip art that's already cached. Re-download all art after changing posters directly in Plex.">
         <UiButton :disabled="scanCooldown" @click="emit('scan-library')">{{ scanCooldown ? 'Scanning...' : 'Scan all libraries' }}</UiButton>
         <UiButton :disabled="scanCooldown" @click="emit('scan-library', undefined, true)">{{ scanCooldown ? 'Scanning...' : 'Scan and re-download all art' }}</UiButton>
+      </SettingsRow>
+      <SettingsRow v-if="anyServerConfigured" label="Scan on a schedule" group :help="schedulerEnabled ? `On${schedulerNextRun ? `. Next: ${formatNextRunTime(schedulerNextRun)}` : ''}.` : 'Off.'">
+        <router-link to="/system/tasks">Change in Tasks</router-link>
       </SettingsRow>
       <SettingsRow v-if="groupsWithMembers" label="Poster setup guide for every library" group advanced help="A few questions per library: new titles, Radarr/Sonarr webhooks, MediUX or your own design first, overlays.">
         <UiButton @click="showPosterGuide = true">Open guide</UiButton>
@@ -851,51 +782,24 @@ function isGroupDirty(group: LibraryGroup): boolean {
     </SettingsCard>
     <PosterSetupGuide v-if="showPosterGuide" @close="onPosterGuideClose" />
 
-    <SettingsCard :off="!!selected" title="Scheduled scans" :unsaved="schedulerChanged">
-      <p class="note"><router-link to="/system/tasks">Schedules are in System &gt; Tasks</router-link></p>
-      <p v-if="!anyServerConfigured" class="note">Connect a media server (Settings → Media servers) before setting up a scan schedule.</p>
-      <template v-else>
-        <SettingsRow label="Scan on a schedule" advanced :changed="localSchedulerEnabled">
-          <template #default="{ id }"><input :id="id" v-model="localSchedulerEnabled" type="checkbox" role="switch" /></template>
-        </SettingsRow>
-        <template v-if="localSchedulerEnabled">
-          <SettingsRow label="Scan schedule (cron expression)" advanced :changed="localSchedulerCronExpression !== '0 1 * * *'" help='"0 2 * * *" is daily at 2 AM.'>
-            <template #default="{ id }"><input :id="id" v-model="localSchedulerCronExpression" type="text" placeholder="0 2 * * *" /></template>
-          </SettingsRow>
-          <SettingsRow label="Libraries to scan on the schedule" group wide advanced :changed="localSchedulerLibraryIds.length > 0" help="None ticked: every library. A group is scanned on every server in it.">
-        <div class="library-selection">
-          
-          <div class="library-checkboxes-horizontal">
-            <label
-              v-for="lib in availableLibrariesForScheduler"
-              :key="lib.id"
-              class="checkbox-label"
-            >
-              <input
-                type="checkbox"
-                :checked="isLibrarySelected(lib.id)"
-                @change="toggleLibrarySelection(lib.id)"
-              />
-              <span>{{ lib.name }} <span class="lib-type">({{ lib.type }})</span></span>
-            </label>
-          </div>
-        </div>
-
-            <span v-if="schedulerNextRun" class="note">Next run: {{ formatNextRunTime(schedulerNextRun) }}</span>
-          </SettingsRow>
-        </template>
-      </template>
-    </SettingsCard>
+    <WhenSendingCard
+      :off="!!selected"
+      :unsaved="changed?.sending"
+      :plex="plexConfigured"
+      :send-logos="sendLogosToPlex"
+      :label-to-add="labelToAdd"
+      :libraries="labelLibraries"
+      :kometa="kometaCompatibility"
+      :loading="labelsLoading"
+      @update:send-logos="emit('update:sendLogosToPlex', $event)"
+      @update:label-to-add="emit('update:labelToAdd', $event)"
+      @toggle="(lib, label) => toggleLibraryLabel(lib.id, label, lib.tv)"
+      @refresh="fetchLibraryLabels"
+    />
   </div>
 </template>
 
 <style scoped>
-.note a { color: var(--accent); }
-.note { margin: 0 0 var(--space-3); font-size: var(--fs-small); color: var(--text-secondary); }
 .lib-back { justify-self: start; margin: 0 0 var(--space-2); padding: 0; border: 0; background: none; color: var(--accent); cursor: pointer; font-size: var(--fs-small); }
 .lib-detail { margin-bottom: var(--space-4); }
-.library-selection { width: 100%; }
-.library-checkboxes-horizontal { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
-.library-checkboxes-horizontal .checkbox-label { display: flex; align-items: center; gap: var(--space-2); }
-.lib-type { color: var(--text-tertiary); }
 </style>

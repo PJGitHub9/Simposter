@@ -1113,7 +1113,7 @@ function autoPreview() {
                     {{ creatingBackdrop ? 'Creating…' : 'Create' }}
                   </button>
                 </div>
-                <p class="new-form-help">Use it in Settings, Libraries, Other art (Backdrop) or in Batch Edit next to Backdrops.</p>
+                <p class="new-form-help">Use it in Settings, Library groups, Other art (Backdrop) or in Batch Edit next to Backdrops.</p>
               </template>
               <template v-else-if="templateId === 'collection'">
                 <div v-if="collectionSourceList.length" class="thumb-new-row">

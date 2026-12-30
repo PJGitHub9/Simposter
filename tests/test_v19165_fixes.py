@@ -79,9 +79,12 @@ def test_wizard_run_needs_the_backup_it_asked_for():
 
 
 def test_discard_puts_back_an_empty_label_list():
-    src = (SRC / "views/settings/LibrariesTab.vue").read_text()
-    reset = src[src.index("const resetLibraryLabels"):src.index("const toggleLibraryLabel")]
-    assert "if (list) map[libraryId] = [...list]" in reset
+    # Discard loads the saved lists again (v2.3.0), labels to remove with them.
+    src = (SRC / "views/SettingsView.vue").read_text()
+    discard = src[src.index("async function discardChanges"):src.index("// What saving will do")]
+    assert "settings.load()" in discard and "loadLocalSettings()" in discard
+    load = src[src.index("const loadLocalSettings"):src.index("captureSettingsSnapshot = ")]
+    assert "localDefaultLabelsToRemove.value" in load and "localDefaultTvLabelsToRemove.value" in load
 
 
 if __name__ == "__main__":

@@ -39,7 +39,7 @@ export function useLibraryGroupPreference(mediaType: 'movie' | 'tv') {
   const anchorServerId = () => (route.query.server as string) || 'plex-1'
 
   // Whether this group merges same-title items across its linked servers into
-  // one card (Quirk #120's per-group toggle, Settings -> Libraries). Defaults
+  // one card (Quirk #120's per-group toggle, Settings -> Library groups). Defaults
   // true when unset, matching the backend's own get_library_group_merge_enabled()
   // default -- every existing group before this field existed behaves exactly
   // as before.

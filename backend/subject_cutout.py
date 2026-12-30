@@ -386,7 +386,7 @@ def subject_mask(img: Image.Image) -> Tuple[Optional[Image.Image], str]:
     usable subject or the add-on isn't installed. Never raises."""
     st = status()
     if not st["installed"]:
-        return None, st["note"] or "the subject cut-out add-on isn't installed (Settings > General)"
+        return None, st["note"] or "the subject cut-out add-on isn't installed (Settings > General and security)"
     model = st["model"]
     key = _cache_key(img, model)
     cached = mask_cache_dir() / f"{key}.png"

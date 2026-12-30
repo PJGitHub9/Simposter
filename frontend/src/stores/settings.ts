@@ -435,7 +435,7 @@ function clearKeysWithChangedAddress() {
     i.apiKey === SECRET_MASK && !sameOrigin(i.url, saved[`arr:${i.id}`]) ? { ...i, apiKey: '' } : i)
 }
 // Plex is in use when it has a URL + token and its main server ('plex-1') isn't
-// switched off with the Enabled checkbox in Settings -> Media Servers -- the
+// switched off with the Enabled checkbox in Settings -> Connections -- the
 // same rule as Jellyfin/Emby, whose entries are skipped when disabled.
 const plexActive = computed(() =>
   !!(plex.value.url && plex.value.token) &&

@@ -317,7 +317,7 @@ const finishServerless = async () => {
 const skip = async () => {
   if (!settings.plexActive.value && !settings.mediaServers.value.length && !(await confirmDialog({
     title: 'Skip without a media server?',
-    message: 'Simposter then only makes posters for other apps (the Poster API), so Home, Movies and TV shows stay hidden until you add a server in Settings, Media servers.',
+    message: 'Simposter then only makes posters for other apps (the Poster API), so Home, Movies and TV shows stay hidden until you add a server in Settings, Connections.',
     confirmLabel: 'Skip setup',
   }))) return
   busy.value = true

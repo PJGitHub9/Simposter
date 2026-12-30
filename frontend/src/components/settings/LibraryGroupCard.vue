@@ -60,7 +60,7 @@
                     :key="`${m.serverId}:${m.libraryId}`"
                     class="linked-member-chip"
                     :class="{ 'chip-broken': !memberAvailable(m) }"
-                    :title="!memberAvailable(m) ? `This server (${m.serverId}) isn't configured or is disabled -- unlink it, or re-enable the server in Media Servers.` : undefined"
+                    :title="!memberAvailable(m) ? `This server (${m.serverId}) isn't configured or is disabled -- unlink it, or re-enable the server in Connections.` : undefined"
                   >
                     {{ serverDisplayLabel(m.serverId) }}: {{ memberLibraryName(m) }}
                     <span v-if="!memberAvailable(m)" class="chip-warning">⚠ not configured</span>
@@ -83,7 +83,7 @@
             </div>
             <p v-if="siloSharedNote" class="link-hint silo-shared-hint">{{ siloSharedNote }}</p>
             <p v-if="!pickerGroups.length && !group.members.length" class="no-labels-hint">
-              No media servers set up yet, or none reachable. Add one in Settings → Media servers.
+              No media servers set up yet, or none reachable. Add one in Settings → Connections.
             </p>
           </div>
       </div>
@@ -97,11 +97,12 @@
             <option v-for="i in arrChoices" :key="i.id" :value="i.id">{{ arrOption(i) }}</option>
             <option :value="ARR_NONE">None</option>
           </select>
-          <UiButton v-if="arrLinked" size="sm" @click="editArr">{{ arrHook === false ? 'Set up webhook' : 'Open' }}</UiButton>
+          <UiButton v-if="arrLinked" size="sm" @click="editArr">Open</UiButton>
         </SettingsRow>
         <SettingsRow v-else :label="`${arrLabel} webhook`" group :help="`No ${arrLabel} connected. New titles are found by library scans.`">
           <UiButton size="sm" @click="editArr">Add a {{ arrLabel }}</UiButton>
         </SettingsRow>
+        <GroupWebhook v-if="arrLinked && arrHook === false && !arrUnsaved" :key="arrLinked.id" :arr-id="arrLinked.id" :app="arrLinked.name || arrLabel" :group-id="group.id" @added="loadArrHook" />
         <SettingsRow label="Check for new titles when a library scan runs"
           help="For new titles that no webhook reports, or as a backup if a webhook is missed.">
           <template #default="{ id }"><input :id="id" type="checkbox" role="switch" :checked="plan.scan" @change="onArtPlan({ ...plan, scan: ($event.target as HTMLInputElement).checked })" /></template>
@@ -171,7 +172,7 @@
             :library-defaults="libraryDefaults"
             @update:rules="onRulesChange"
           />
-          <p v-if="!(plexMember || arrLinkedId) && !(group.posterModeRules || []).length" class="help-text">{{ plexConfigured ? 'Link a Plex library, or add' : 'Add' }} a {{ arrLabel }} in Settings → Media servers, to add rules.</p>
+          <p v-if="!(plexMember || arrLinkedId) && !(group.posterModeRules || []).length" class="help-text">{{ plexConfigured ? 'Link a Plex library, or add' : 'Add' }} a {{ arrLabel }} in Settings → Connections, to add rules.</p>
         </div>
       </SettingsCard>
 
@@ -179,10 +180,10 @@
 
 
 
-      <details class="fold" data-setting="Library advanced settings" data-help="If a poster changes on the server, labels to remove when sending to Plex, show a title on several servers as one card, Media Mirror, Overlay check">
+      <details class="fold" data-setting="Library advanced settings" data-help="If a poster changes on the server, show a title on several servers as one card, Media Mirror, Overlay check">
         <summary>
           <span class="fold-name">Advanced</span>
-          <span class="fold-what">Server changes, labels and merging</span>
+          <span class="fold-what">Server changes, Media Mirror, Overlay check and merging</span>
           <span v-if="advChanged" class="fold-status on">Advanced · changed</span>
         </summary>
         <div class="fold-body">
@@ -198,32 +199,6 @@
               </select>
             </label>
             <span class="help-text">When a scan finds art changed by someone else, like Kometa or a manual edit. A title's own Poster plan wins.</span>
-          </div>
-          <div v-if="plexMember" class="labels-section">
-            <div class="labels-head">
-              <span class="label-text">Labels to remove when sending to Plex</span>
-              <button type="button" class="link-btn" :disabled="labelsLoading" @click="emit('refresh-labels')">
-                {{ labelsLoading ? 'Loading…' : 'Refresh labels' }}
-              </button>
-            </div>
-            <div v-if="labelChoices.length" class="labels-grid">
-              <label
-                v-for="label in labelChoices"
-                :key="label"
-                class="label-checkbox"
-                :class="{ locked: isKometaLocked(label) }"
-                :title="isKometaLocked(label) ? 'Always removed while Kometa compatibility is on (Settings → Libraries)' : undefined"
-              >
-                <input
-                  type="checkbox"
-                  :checked="isKometaLocked(label) || removeLabels.includes(label)"
-                  :disabled="isKometaLocked(label)"
-                  @change="emit('toggle-label', label)"
-                />
-                <span>{{ label }}</span>
-              </label>
-            </div>
-            <p v-else class="help-text">No labels found in this Plex library yet. Scan it, then click Refresh labels.</p>
           </div>
           <div v-if="status && hasAnyMember && groupSaved" class="group-status">
             <div class="group-status-row">
@@ -251,7 +226,7 @@
     </div>
 
     <aside v-if="hasAnyMember" class="gc-result">
-      <SettingsCard title="What titles end up with" :description="plan.scan || arrLinked ? 'With the settings on this page.' : 'With the settings on this page. Nothing tells Simposter about new titles yet: see step 2.'">
+      <SettingsCard title="What titles end up with" description="With the settings on this page.">
         <div data-setting="The library map" data-help="What each kind of title gets, piece by piece, from the library's artwork and the tag rules">
           <LibraryMap
             :group="group"
@@ -262,6 +237,7 @@
             :thumb-presets="thumbPresets"
             :card-presets="cardPresets"
             :counts="ruleMatchCounts[group.id] || []"
+            :arrives="arrives"
           />
         </div>
       </SettingsCard>
@@ -287,15 +263,15 @@ import { extraArtFor } from '@/services/thumbTargets'
 // consumers to LibraryGroup directly is real, separate, larger work).
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { KOMETA_LABEL } from '@/services/labelsToRemove'
 import { isSiloServer, siloGroupNames, siloSharedImageNote } from '@/services/siloGroups'
 import { useSettingsStore, type LibraryGroup, type LibraryGroupMember, type ArrInstance, type PosterModeRule, type RulePosterMode, type ArtPlan } from '@/stores/settings'
 import { mediaServerLabel } from '@/services/mediaServerLabel'
-import { ARR_NONE, arrDisplayName, checkArrWebhook, libraryArrId } from '@/services/arrWebhook'
+import { ARR_NONE, arrDisplayName, checkArrWebhook, fittingArrId, libraryArrId } from '@/services/arrWebhook'
 import PosterModeRules from './PosterModeRules.vue'
 import ArtPlanEditor from './ArtPlanEditor.vue'
 import SettingsCard from './SettingsCard.vue'
 import SettingsRow from './SettingsRow.vue'
+import GroupWebhook from './GroupWebhook.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import LibraryArtGuide from './LibraryArtGuide.vue'
 import LibraryMap from './LibraryMap.vue'
@@ -370,14 +346,6 @@ const props = defineProps<{
   initialGroup?: LibraryGroup | null
   // Media Mirror / Overlay check status from /api/media-server/library-groups/status.
   status?: GroupStatus | null
-  // Labels ticked for this group's Plex library, and the Kometa compatibility
-  // setting (which always adds "Overlay").
-  removeLabels?: string[]
-  // v1.9.161: the same library's labels as last saved, so ticking or unticking
-  // one marks the pop-out unsaved like any other field.
-  savedRemoveLabels?: string[]
-  kometaCompatibility?: boolean
-  labelsLoading?: boolean
   // This group's page is showing.
   open?: boolean
 }>()
@@ -413,14 +381,6 @@ const SECTION_FIELDS: Record<string, (keyof LibraryGroup)[]> = {
   'lp-rules': ['posterModeRules'],
   'lp-server': ['onServerChange'],
 }
-// v1.9.161: Labels to remove live in the page's settings, not in the group, so
-// they're compared with the saved list on their own.
-const labelsDirty = computed(() => {
-  if (!plexMember.value || !props.savedRemoveLabels) return false
-  const a = [...new Set(props.removeLabels || [])].sort()
-  const b = [...new Set(props.savedRemoveLabels)].sort()
-  return JSON.stringify(a) !== JSON.stringify(b)
-})
 const groupSecDirty = computed<Record<string, boolean>>(() => {
   const base = baselineGroup.value as any
   const cur = props.group as any
@@ -437,22 +397,10 @@ const groupSecDirty = computed<Record<string, boolean>>(() => {
   }
   return out
 })
-const secDirty = computed<Record<string, boolean>>(() =>
-  labelsDirty.value ? { ...groupSecDirty.value, 'lp-server': true } : groupSecDirty.value)
+const secDirty = groupSecDirty
 const anyDirty = computed(() => Object.values(secDirty.value).some(Boolean))
 const ruleCount = computed(() => (props.group.posterModeRules || []).length)
-const advChanged = computed(() => !!props.group.onServerChange || props.group.mergeItems === false || (props.removeLabels || []).length > 0)
-
-// Label checklist: the library's own labels, plus "Overlay" (shown ticked and
-// locked) while Kometa compatibility is on, even if no item has it yet.
-const removeLabels = computed(() => props.removeLabels || [])
-const isKometaLocked = (label: string) => !!props.kometaCompatibility && label === KOMETA_LABEL
-const labelChoices = computed(() => {
-  const set = new Set<string>(props.availableLabels || [])
-  removeLabels.value.forEach(l => set.add(l))
-  if (props.kometaCompatibility) set.add(KOMETA_LABEL)
-  return [...set].sort((a, b) => a.localeCompare(b))
-})
+const advChanged = computed(() => !!props.group.onServerChange || props.group.mergeItems === false)
 
 // Only what is wrong; the steps say the rest.
 const warnings = computed(() => {
@@ -521,8 +469,6 @@ const emit = defineEmits<{
   // group's removal is handled entirely inside this component instead
   // (no mapping-array entry to coordinate).
   'remove-group': []
-  'toggle-label': [label: string]
-  'refresh-labels': []
 }>()
 
 const settingsStore = useSettingsStore()
@@ -597,12 +543,16 @@ const availablePlexLibraries = computed(() =>
     .filter(p => !props.usedPlexLibraryIds.has(p.key))
 )
 
+// A group not saved yet starts with the Radarr/Sonarr that fits it (4K with 4K).
+const withArr = (g: LibraryGroup): LibraryGroup => props.initialGroup || g.arrInstanceId ? g
+  : { ...g, arrInstanceId: fittingArrId(g, settingsStore.arrInstances.value) || null }
+
 function linkPlex(key: string) {
   const opt = props.plexLibraries.find(p => p.key === key)
   if (!opt) return
   groups.value = groups.value.map(g =>
     g.id === props.group.id
-      ? { ...g, name: g.name || opt.title, members: [...g.members, { serverId: 'plex-1', libraryId: opt.key, libraryName: opt.title }] }
+      ? withArr({ ...g, name: g.name || opt.title, members: [...g.members, { serverId: 'plex-1', libraryId: opt.key, libraryName: opt.title }] })
       : g
   )
   emit('link-plex', opt.key, opt.title)
@@ -659,7 +609,7 @@ function addPicked() {
   if (!lib) return
   groups.value = groups.value.map(g =>
     g.id === props.group.id
-      ? { ...g, name: g.name || lib.libraryName, members: [...g.members, { serverId: lib.serverId, libraryId: lib.libraryId, libraryName: lib.libraryName }] }
+      ? withArr({ ...g, name: g.name || lib.libraryName, members: [...g.members, { serverId: lib.serverId, libraryId: lib.libraryId, libraryName: lib.libraryName }] })
       : g
   )
 }
@@ -737,6 +687,17 @@ const arrHookText = computed(() => !arrLinked.value ? 'Nothing tells Simposter a
   : arrHook.value ? 'Its webhook is set up: new titles are handled right away.'
   : arrHook.value === false ? 'It has no webhook for this group yet, so new titles wait for a scan.'
   : '')
+// How new titles get here, as things are set up now.
+const arrives = computed(() => {
+  const app = arrLinked.value?.name || arrLabel.value
+  const hook = !!arrLinked.value && !arrUnsaved.value && arrHook.value !== false
+  const sends = settingsStore.automation.value.webhookAutoSend !== false
+  if (hook && arrHook.value === null) return ''
+  if (hook && sends) return `Sent by itself when ${app} adds a new title${plan.value.scan ? ', and when a library scan finds one' : ''}.`
+  if (hook) return `Made when ${app} adds a new title, but not sent: "Send webhook posters to your media servers" is off in Settings → New titles.${plan.value.scan ? ' Sent when a library scan finds a new title.' : ''}`
+  if (plan.value.scan) return `Sent by itself when a library scan finds a new title. ${arrLinked.value ? `${app} has no webhook for this group${arrUnsaved.value ? ' until you save' : ''}` : `No ${arrLabel.value} is assigned`}, so not before.`
+  return 'New titles get nothing by themselves yet: set up a webhook or turn on library scans in step 2.'
+})
 // Opens that Radarr/Sonarr's card, with its webhooks (changes here stay staged for Save).
 const router = useRouter()
 function editArr() {
@@ -957,47 +918,6 @@ async function removeGroup() {
 }
 .icon-btn:hover { color: var(--accent); background: rgba(255, 255, 255, 0.06); }
 .summary-warn { color: #ffb86b; }
-.labels-section {
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
-}
-.labels-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 8px;
-}
-.link-btn {
-  background: none;
-  border: none;
-  padding: 0;
-  color: var(--accent);
-  font-size: var(--fs-small);
-  cursor: pointer;
-}
-.link-btn:disabled { opacity: 0.5; cursor: default; }
-.labels-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 6px;
-}
-.label-checkbox {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  font-size: var(--fs-body);
-  cursor: pointer;
-  min-width: 0;
-}
-.label-checkbox span { overflow: hidden; text-overflow: ellipsis; }
-.label-checkbox.locked { opacity: 0.75; cursor: default; }
-
 .linked-card {
   border: 1px solid rgba(255, 255, 255, 0.05);
   border-radius: 8px;

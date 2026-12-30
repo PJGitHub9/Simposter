@@ -2,13 +2,20 @@
 
 ## v2.3.0-beta.6 (2026-12-30)
 
-Settings → Libraries is built around the library group.
+Settings follows the order you set things up, and libraries are built around the library group. Saved settings carry over and nothing is sent by updating.
 
 ### Changed
+- **The Settings menu is in setup order**: Connections, Library groups, Artwork sources, New titles, Overlay data, Files and Kometa, Notifications, General and security. Every option is still there, and links to the old tabs open the right place (`tests/test_beta6_settings.py`).
+- **Webhooks are set up on the group**, in step 2, next to its Radarr or Sonarr. All webhooks of one Radarr or Sonarr are still on its card, and the address builder is under Advanced.
+- **Schedules are only in System → Tasks**: the library scan and retrying titles that wait for art. Settings shows their state with a link.
+- **New titles** has one card per question: when a title arrives, when it already has a poster, when its art isn't there yet.
+- **One Kometa card** in Files and Kometa. **When a poster is sent** in Library groups holds the logo and the Plex labels to add and remove.
+- **Ratings and lists** have their own section, Overlay data. The **Poster API** switch is on its own page in System. The Storage and Backup cards that only linked elsewhere are gone.
+- The artwork plan shows **Auto-send** only where it does something, and its second design picker is folded away.
 - **One list of library groups** (`LibraryGroupsTable.vue`): each line shows the group's library on every server, its Radarr or Sonarr, its artwork and how many tag rules it has.
 - **A group opens on its own page, in order**: 1. Libraries, 2. Radarr or Sonarr, 3. Artwork (poster, season posters, title cards, backdrop and thumb art together), 4. Tag rules. **What titles end up with** shows the result beside them. Every option is still there; the rare ones are under Advanced.
-- **Radarr or Sonarr can be picked on the group**, not only on its card in Media servers. Both change the same setting. The group also says whether its webhook is set up.
-- With several Radarrs or Sonarrs, a 4K group with none picked uses the one with 4K in its name, and other groups one without. A saved choice doesn't change.
+- **Radarr or Sonarr can be picked on the group**, not only on its card in Connections. Both change the same setting. The group also says whether its webhook is set up.
+- With several Radarrs or Sonarrs, a new 4K group starts on the one with 4K in its name, and other new groups on one without. Groups you already have keep theirs.
 - **Library settings** on a library's page opens that group. The browser's Back button returns to the list.
 - The setup wizard explains groups the same way.
 
@@ -16,6 +23,9 @@ Settings → Libraries is built around the library group.
 - **Same library?** points out groups that look like one library split in two, such as "Shows" on Jellyfin and "TV Shows" on Plex. **Put together** joins them; nothing changes until you save.
 
 ### Fixed
+- In the light theme, switches that are on looked off.
+- A group could say new titles were sent when Radarr or Sonarr adds them, while its webhook was missing or sending was off. It now says what really happens.
+- A link to a card further down Settings could stop above it.
 - Matching library names across servers: "Shows" and "TV Shows", "movies-sd" and "Movies", "Movies4K" and "4k Movies" are now seen as the same library (`tests/test_beta6_groups.py`).
 
 ## v2.3.0-beta.5 (2026-12-30)

@@ -79,7 +79,7 @@
             </button>
             <span v-if="testConnection" class="test-result-inline" :class="{ ok: testConnection.startsWith('✓') }">{{ testConnection }}</span>
           </div>
-          <p class="scan-hint">Pick its libraries in Settings → Libraries.</p>
+          <p class="scan-hint">Pick its libraries in Settings → Library groups.</p>
           <!-- Removable like any other server. A configured primary connection
                asks for confirmation first, since saving the removal also unlinks
                its libraries from every group and purges its cached data. -->
@@ -150,7 +150,7 @@
           <p v-if="server.type === 'plex'" class="scan-hint">
             Browsing only: posters are sent through the primary Plex server.
           </p>
-          <p v-else class="scan-hint">Pick its libraries in Settings → Libraries.</p>
+          <p v-else class="scan-hint">Pick its libraries in Settings → Library groups.</p>
           <!-- Moved to its own row at the bottom of the card, as plain text
                rather than an icon-only red ✕ -- the icon sat right next to
                Test Connection and read as ambiguous/alarming (the user's own

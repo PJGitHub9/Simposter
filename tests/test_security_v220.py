@@ -322,7 +322,7 @@ def test_old_upgrade_backups_are_pruned():
 
 
 def test_jpeg_uploads_option():
-    """v2.2.0-beta.4: posters go to media servers as PNG unless Settings -> Output's
+    """v2.2.0-beta.4: posters go to media servers as PNG unless Settings -> Files and Kometa's
     "Send posters to media servers as JPEG" is on."""
     from backend.api.save import encode_poster_for_plex
     img = Image.new("RGB", (200, 300), (120, 30, 200))

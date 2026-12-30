@@ -1,12 +1,12 @@
 # Common setups
 
-Four setups people ask for most, each as the boxes to fill in. Every one uses the [plan box](poster-plans.md#the-plan-box) in a library's **Artwork** section (Settings → Libraries → **Edit**), a [rule](poster-plans.md#rules), or a title's **Poster plan** card.
+Four setups people ask for most, each as the boxes to fill in. Every one uses the [plan box](poster-plans.md#the-plan-box) in a library's **Artwork** section (Settings → Library groups → **Edit**), a [rule](poster-plans.md#rules), or a title's **Poster plan** card.
 
 ## MediUX with overlays, else a Simposter design {#mediux-with-overlays}
 
 Your ranked creators' posters with your overlays; titles none of them has get your own design until one does.
 
-1. In **Settings → Sources → MediUX**, turn MediUX on and rank up to 5 creators.
+1. In **Settings → Artwork sources → MediUX**, turn MediUX on and rank up to 5 creators.
 2. In the library's **Artwork** section, Poster box: **From** MediUX, **Overlays** your overlay design, **If missing** Simposter design with your design.
 3. Save.
 

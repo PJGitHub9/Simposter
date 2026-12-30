@@ -92,7 +92,7 @@ const lines = computed<string[]>(() => describeChoices(c, {
     <template v-else-if="step === 'whose'">
       <h3>Whose sets?</h3>
       <label class="g-opt" :class="{ off: !ranking.length }"><input v-model="c.source" type="radio" value="ranking" :disabled="!ranking.length" />
-        <span>Your creator order<span class="g-sub">Only your ranked creators, unless you tick the box below. {{ ranking.length ? ranking.map((x, i) => `${i + 1}. ${x}`).join('  ') : 'No creators ranked yet (Settings → Sources).' }}</span></span></label>
+        <span>Your creator order<span class="g-sub">Only your ranked creators, unless you tick the box below. {{ ranking.length ? ranking.map((x, i) => `${i + 1}. ${x}`).join('  ') : 'No creators ranked yet (Settings → Artwork sources).' }}</span></span></label>
       <label v-if="c.source === 'ranking'" class="g-opt g-row"><input v-model="c.fallbackPopular" type="checkbox" />
         <span>If none of them has a set for a title, use its most popular set</span></label>
       <label class="g-opt"><input v-model="c.source" type="radio" value="creator" />

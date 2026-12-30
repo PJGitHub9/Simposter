@@ -128,7 +128,7 @@ def api_system_health():
         if _groups() and not tmdb_client.has_key():
             item("tmdb-key", "warning", "No TMDb key is set",
                  "Without it Simposter can't get clean art, so it draws your design on the poster the server has now, "
-                 "title and all. Add a free key in Settings, Sources.", "/settings?tab=sources")
+                 "title and all. Add a free key in Settings, Artwork sources.", "/settings?tab=sources")
 
     def failed():
         n = _failed_sends()

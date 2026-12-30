@@ -29,7 +29,7 @@ onMounted(async () => {
     if (!presets.value.some(p => p.id === st.presetId)) {
       st.presetId = (presets.value.find(p => p.id === 'simposter-main') || presets.value[0])?.id || ''
     }
-  } catch { /* the design can be picked later in Settings, Libraries */ }
+  } catch { /* the design can be picked later in Settings, Library groups */ }
   try {
     const res = await fetch(`${s.apiBase}/api/overlay-starters`)
     if (!res.ok) throw new Error()
@@ -131,7 +131,7 @@ watch(usesMediux, async on => {
       <label v-if="aura.n && st.plan !== 'server_overlay' && st.plan !== 'keep_current'" class="ob-choice">
         <input type="checkbox" v-model="auraOn" />
         <span>We found the label {{ aura.label }} on {{ aura.n }} {{ aura.n === 1 ? 'title' : 'titles' }} in Plex. Leave those posters as they are and only add overlays.
-          <span class="ob-choice-desc">Saved as a label rule in Settings, Libraries. It also applies at the next library scan.</span>
+          <span class="ob-choice-desc">Saved as a label rule in Settings, Library groups. It also applies at the next library scan.</span>
         </span>
       </label>
 

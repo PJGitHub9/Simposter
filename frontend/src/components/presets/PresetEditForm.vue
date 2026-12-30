@@ -178,7 +178,7 @@ const fallbackSummary = computed(() => {
       lines.push('If the poster fallback already switched designs, a missing logo just renders without one.')
   }
   if ((filter !== 'all' && pAct !== 'continue') || wantsLogo)
-    lines.push(`With Retry on (Settings, Automation), titles that got another design, no logo or nothing at all are tried again and get ${self} once the art appears.`)
+    lines.push(`With Retry on (System, Tasks), titles that got another design, no logo or nothing at all are tried again and get ${self} once the art appears.`)
   if (filter !== 'all' && pAct === 'continue')
     lines.push('A poster with text stays until you send the title again.')
   for (const [act, key, what] of [[pAct, 'fallbackPosterPreset', 'poster'], [lAct, 'fallbackLogoPreset', 'logo']] as const) {

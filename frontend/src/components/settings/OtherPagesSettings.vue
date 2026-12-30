@@ -93,14 +93,14 @@ const rows = computed<Row[]>(() => {
       what: 'Copies artwork from one server to the others in a library group. Set per group.',
       value: groupStatus.value ? (c.total ? `On for ${c.mirror} of ${plural(c.total, 'group')}` : 'No library groups') : dash,
       to: { name: 'settings', query: { tab: 'libraries' } },
-      linkText: 'Libraries',
+      linkText: 'Library groups',
     })
     out.push({
       name: 'Overlay check',
       what: 'Re-sends posters whose overlay now looks different, on a schedule. Set per group.',
       value: groupStatus.value ? (c.total ? `Scheduled for ${c.refresh} of ${plural(c.total, 'group')}` : 'No library groups') : dash,
       to: { name: 'settings', query: { tab: 'libraries' } },
-      linkText: 'Libraries',
+      linkText: 'Library groups',
     })
   }
   out.push({
@@ -122,15 +122,13 @@ const rows = computed<Row[]>(() => {
     to: { name: 'overlay-config-manager', query: { section: 'advanced' } },
     linkText: 'Overlays → Advanced',
   })
-  if (serverless.value || settings.posterApiEnabledSaved.value) {
-    out.push({
-      name: 'Poster API',
-      what: 'Default designs, wait time and pinned posters for other apps requesting posters.',
-      value: 'On',
-      to: { name: 'poster-api' },
-      linkText: 'Poster API',
-    })
-  }
+  out.push({
+    name: 'Poster API',
+    what: 'Posters for other apps, by TMDb id.',
+    value: settings.posterApiEnabledSaved.value ? 'On' : 'Off',
+    to: { name: 'poster-api' },
+    linkText: 'System, Poster API',
+  })
   return out
 })
 </script>

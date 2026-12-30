@@ -3,7 +3,7 @@
 // Libraries with the same name on different servers start out together; the
 // user can rename a group and move a library to another group or its own.
 // Groups that already existed (a wizard re-run) can be renamed and receive
-// libraries, but their own libraries stay put (that's Settings → Libraries).
+// libraries, but their own libraries stay put (that's Settings → Library groups).
 import { computed } from 'vue'
 import type { LibraryGroup, LibraryGroupMember } from '@/stores/settings'
 import { useSettingsStore } from '@/stores/settings'

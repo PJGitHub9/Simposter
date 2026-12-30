@@ -149,7 +149,7 @@ export async function syncLibraryWebhooks(instances: ArrInstance[], opts: ArrSyn
   // from) used to add nothing without a word.
   const noAddress = list.filter(i => inUse(i.type) && !baseFor(i)).map(appName)
   if (noAddress.length) {
-    out.errors.push(`No Simposter address to give ${listNames(noAddress)}, so no webhooks were added there. Type the address (like http://simposter:8003) and save again, or add them in Settings → Media servers.`)
+    out.errors.push(`No Simposter address to give ${listNames(noAddress)}, so no webhooks were added there. Type the address (like http://simposter:8003) and save again, or add them in Settings → Connections.`)
   }
 
   const post = async (inst: ArrInstance, base: string, prune: boolean) => {
@@ -191,14 +191,14 @@ export async function syncLibraryWebhooks(instances: ArrInstance[], opts: ArrSyn
     // v1.9.157: "keeps its older webhooks" only where it has some.
     const hadOwn = todo.filter(x => !okIds.has(x.inst.id) && own[x.inst.id]).map(x => appName(x.inst))
     const kept = hadOwn.length ? ` ${listNames(hadOwn)} ${hadOwn.length === 1 ? 'keeps its' : 'keep their'} older webhooks.` : ''
-    out.errors.push(`Couldn't add the library webhooks in ${listNames(failedNames)}. ${failed.map(f => (failedNames.length === 1 && f.startsWith(`${failedNames[0]}: `) ? f.slice(failedNames[0]!.length + 2) : f)).map(f => (/[.!?]$/.test(f) ? f : `${f}.`)).join(' ')}${kept}${okIds.size ? ' The others were switched over.' : ''} Settings → Media servers can add them.`)
+    out.errors.push(`Couldn't add the library webhooks in ${listNames(failedNames)}. ${failed.map(f => (failedNames.length === 1 && f.startsWith(`${failedNames[0]}: `) ? f.slice(failedNames[0]!.length + 2) : f)).map(f => (/[.!?]$/.test(f) ? f : `${f}.`)).join(' ')}${kept}${okIds.size ? ' The others were switched over.' : ''} Settings → Connections can add them.`)
   }
   const typeOk = (type: string) => todo.every(x => x.inst.type !== type || okIds.has(x.inst.id))
   const pruneList = todo.filter(x => okIds.has(x.inst.id) && typeOk(x.inst.type))
   const pruned = await Promise.allSettled(pruneList.map(x => post(x.inst, x.base, true)))
   out.moved = pruned.reduce((n, x) => n + (x.status === 'fulfilled' ? (x.value || 0) : 0), 0)
   const failed2 = pruned.flatMap(x => x.status === 'rejected' ? [String((x.reason as Error)?.message || x.reason)] : [])
-  if (failed2.length) out.errors.push(`Couldn't remove the moved webhooks (${failed2.join('; ')}). Settings → Media servers lists them as older.`)
+  if (failed2.length) out.errors.push(`Couldn't remove the moved webhooks (${failed2.join('; ')}). Settings → Connections lists them as older.`)
 
   // Older webhooks ticked for removal: read again now, since one may have
   // become a library's own webhook after the move (v1.9.146).
@@ -211,7 +211,7 @@ export async function syncLibraryWebhooks(instances: ArrInstance[], opts: ArrSyn
     out.removed += still.length - bad.length
     notRemoved.push(...bad)
   }
-  if (notRemoved.length) out.errors.push(`Couldn't remove ${notRemoved.map(n => `"${n}"`).join(', ')}. Settings → Media servers lists ${notRemoved.length === 1 ? 'it' : 'them'} as older.`)
+  if (notRemoved.length) out.errors.push(`Couldn't remove ${notRemoved.map(n => `"${n}"`).join(', ')}. Settings → Connections lists ${notRemoved.length === 1 ? 'it' : 'them'} as older.`)
   // v1.9.156: the webhook lists on the Radarr/Sonarr cards read themselves again.
   try { window.dispatchEvent(new CustomEvent('simposter-arr-webhooks-synced')) } catch { /* no window */ }
   return out
@@ -253,5 +253,5 @@ export function coveredText(r: ArrSyncResult): string {
   // v1.9.157: "A, B and C" and agreement for one or several.
   const names = [...new Set(r.covered)]
   const one = names.length === 1
-  return `${listNames(names)} still ${one ? 'has an older webhook' : 'each have an older webhook'} for every library, so no library webhooks were added next to ${one ? 'it' : 'them'} (each title would be sent twice). Settings → Media servers can replace ${one ? 'it' : 'them'} with one per library.`
+  return `${listNames(names)} still ${one ? 'has an older webhook' : 'each have an older webhook'} for every library, so no library webhooks were added next to ${one ? 'it' : 'them'} (each title would be sent twice). Settings → Connections can replace ${one ? 'it' : 'them'} with one per library.`
 }

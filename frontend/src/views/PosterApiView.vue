@@ -127,6 +127,12 @@ async function putSettings(next: Cfg): Promise<boolean> {
   }
 }
 
+// The switch saves at once and leaves unsaved edits below as they are.
+async function setEnabled(on: boolean) {
+  const edits = { ...cfg.value }
+  if (await putSettings({ ...(saved.value as Cfg), enabled: on })) cfg.value = { ...edits, enabled: on, key: edits.key === cfg.value.key ? cfg.value.key : edits.key }
+}
+
 async function save() {
   const keyChanged = cfg.value.key !== saved.value?.key
   if (await putSettings(cfg.value)) success(keyChanged && newKey.value
@@ -459,8 +465,8 @@ onMounted(async () => {
 
       <h3>Setup</h3>
       <div class="field row">
-        <span v-if="cfg.enabled" class="hint">The Poster API is on. Turn it off in <router-link to="/settings?tab=media-servers">Settings → Media servers</router-link>.</span>
-        <span v-else class="warn">The Poster API is off. Turn it on in <router-link to="/settings?tab=media-servers">Settings → Media servers</router-link>.</span>
+        <label class="api-on"><input type="checkbox" role="switch" :checked="!!saved?.enabled" :disabled="saving || loadFailed || !saved" @change="setEnabled(($event.target as HTMLInputElement).checked)" /> Turn on the Poster API</label>
+        <span v-if="saved && !saved.enabled" class="hint" style="align-self: flex-start">Off: other apps get no posters from here. The settings below are kept.</span>
       </div>
 
       <div class="field">
@@ -688,6 +694,7 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+.api-on { display: inline-flex; align-items: center; gap: 0.6rem; align-self: flex-start; cursor: pointer; }
 .poster-api-view { display: flex; flex-direction: column; gap: 16px; }
 .view { padding: 24px; display: flex; flex-direction: column; gap: 14px; }
 h3 { margin: 0; }

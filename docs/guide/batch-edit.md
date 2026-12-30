@@ -57,9 +57,9 @@ TV Batch Edit also has **Show poster** and **Season posters** under **What to ma
 
 ### Good to know
 
-If Settings → Automation's **Plex label to add** is set, every successfully-sent item in the batch gets tagged with it too — that's a global setting, not something you configure per batch run.
+If Settings → Library groups's **Plex label to add** is set, every successfully-sent item in the batch gets tagged with it too — that's a global setting, not something you configure per batch run.
 
-Batch rendering uses the **overlay cache** (pre-rendered effect layers) for a 3-5x speedup over a from-scratch render, and runs multiple items concurrently — see the tip in [Settings → Performance](../reference/settings.md#performance) if a batch feels slow.
+Batch rendering uses the **overlay cache** (pre-rendered effect layers) for a 3-5x speedup over a from-scratch render, and runs multiple items concurrently — see the tip in [Settings → General and security](../reference/settings.md#general) if a batch feels slow.
 
 ## Import from MediUX
 
@@ -74,7 +74,7 @@ Sends creators' sets as they are and follows them. It has its own walkthrough an
 | You want | Use |
 |---|---|
 | Cards made with a title card design | **Make them with a title card design** (below) |
-| Overlays on the cards your server already has | The library's **Overlay Refresh** (the library's Tools menu), from each show's label or tag rule or its library (**Settings → Libraries → Artwork → Title cards**) |
+| Overlays on the cards your server already has | The library's **Overlay Refresh** (the library's Tools menu), from each show's label or tag rule or its library (**Settings → Library groups → Artwork → Title cards**) |
 | MediUX title cards | **Import from MediUX**: tick **Title cards** there, and pick **Title card overlays** (each show's own choice, none, or a title card design's overlays) to draw a design's overlays on the creator's cards |
 
 **Make them with a title card design**: every episode on your servers gets a card made with the design, its overlays included, the same as **Make title cards** in a show's Title cards.

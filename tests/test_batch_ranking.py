@@ -1,5 +1,5 @@
 """v1.9.20: Batch Edit's "Import from MediUX" mode can follow the user's creator
-order (Settings → Sources), fall back to the most popular set or skip, and
+order (Settings → Artwork sources), fall back to the most popular set or skip, and
 leave titles that already follow a set alone. The old creator/popular
 behaviour is unchanged."""
 import _harness

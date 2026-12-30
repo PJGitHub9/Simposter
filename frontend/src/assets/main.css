@@ -242,7 +242,7 @@ select optgroup {
 }
 
 /* Light theme overrides for inputs, selects, buttons */
-:root[data-theme='light'] input,
+:root[data-theme='light'] input:not([role='switch']),
 :root[data-theme='light'] select,
 :root[data-theme='light'] textarea {
   background: rgba(0, 0, 0, 0.02) !important;

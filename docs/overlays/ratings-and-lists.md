@@ -4,11 +4,11 @@ Overlay rules and text can use ratings from your media server, TMDb or MDBList, 
 
 ## Ratings
 
-`audience_rating` and `critic_rating` (0–10) work without any extra service. Pick where they come from in **Settings → Sources → Audience rating comes from / Critic rating comes from**:
+`audience_rating` and `critic_rating` (0–10) work without any extra service. Pick where they come from in **Settings → Overlay data → Audience rating comes from / Critic rating comes from**:
 
-![Settings → Sources](../images/settings-sources.png)
+![Settings → Artwork sources](../images/settings-sources.png)
 
-- **Your media server** (the default): the first enabled server in Settings → Media Servers, in the order they're listed, that has a rating for the item. With only Plex or only Jellyfin, that's simply your server. If no server has an audience rating for the item, TMDb's user score is used.
+- **Your media server** (the default): the first enabled server in Settings → Connections, in the order they're listed, that has a rating for the item. With only Plex or only Jellyfin, that's simply your server. If no server has an audience rating for the item, TMDb's user score is used.
 - **Plex**: the audience and critic rating Plex shows for the item. Which site those come from (Rotten Tomatoes, IMDb, TMDb) is set per library in Plex (Edit library → Advanced → Ratings source). This is what Kometa's `audience_rating` uses.
 - **Jellyfin / Emby**: the community rating (0–10) and critic rating (0–100, shown as 0–10).
 - **TMDb**: TMDb's user score (0–10), using the TMDb key you already have. Audience rating only; TMDb has no critic score.
@@ -20,7 +20,7 @@ Media server ratings are read during library scans, so scan the library once aft
 
 ## MDBList ratings and lists
 
-[MDBList](https://mdblist.com) provides ratings from many sources and user-made lists. Add a free API key in **Settings → Sources → MDBList** (get one at mdblist.com/preferences, API section; the free tier has a daily request limit). Then:
+[MDBList](https://mdblist.com) provides ratings from many sources and user-made lists. Add a free API key in **Settings → Overlay data → MDBList** (get one at mdblist.com/preferences, API section; the free tier has a daily request limit). Then:
 
 - **Audience rating comes from** / **Critic rating comes from**: besides Plex and Jellyfin/Emby ([Ratings](#ratings)), an MDBList source (IMDb, Rotten Tomatoes critics or audience, Trakt, Metacritic, Letterboxd, MyAnimeList, or the MDBList score). All are scaled to 0–10. (TMDb is its own source and doesn't need MDBList; `{mdb_tmdb_rating}` is still available as text.)
 
@@ -30,7 +30,7 @@ For a list rule, choose **On a list** and paste the list's URL (`https://mdblist
 
 ### Lists from WeTrakr, SIMKL and Floppy
 
-"On a list" also works with these services. Set them up in **Settings → Sources**:
+"On a list" also works with these services. Set them up in **Settings → Overlay data**:
 
 - **WeTrakr**: the **Client ID** of an app you create at wetrakr.com → Settings → API (not the client secret; the redirect URL isn't used). Public lists work with just the Client ID. To use your own private lists and your tracking lists (Watchlist, Watching, Watched, On hold, Dropped), click **Connect account**: Simposter shows a code to enter at wetrakr.com/activate.
 - **SIMKL**: a client ID from an app registered at simkl.com/settings/developer as **TV, devices & command line**, then **Connect account** (approve the code on simkl.com). Every SIMKL list needs the connection. Plan to Watch, Watching, Completed, On Hold and Dropped work on a free account; custom lists need SIMKL PRO or VIP.
@@ -47,7 +47,7 @@ In the rule, the dropdown lists your own lists from every connected service, gro
 
 [Maintainerr](https://github.com/Maintainerr/Maintainerr) removes items after they've been in one of its collections for a set number of days. Simposter can show that date on the poster.
 
-1. Add Maintainerr's address (e.g. `http://192.168.1.10:6246`) in **Settings → Sources → Maintainerr** and click **Test**. It needs Maintainerr 3.20 or newer; the API key is optional, only for a proxy that asks for one.
+1. Add Maintainerr's address (e.g. `http://192.168.1.10:6246`) in **Settings → Overlay data → Maintainerr** and click **Test**. It needs Maintainerr 3.20 or newer; the API key is optional, only for a proxy that asks for one.
 2. Turn off Maintainerr's own overlays for these items, or the two will keep replacing each other's posters.
 
 Text values (Insert value → Maintainerr):
@@ -65,7 +65,7 @@ Example: a red box layer with "Show when: Days until removal is set", and a text
 
 ### Seerr requesters
 
-[Seerr](https://github.com/seerr-team/seerr) (also Overseerr and Jellyseerr) knows who requested each movie or show. Simposter can put that name on the poster. Add Seerr's address (e.g. `http://192.168.1.10:5055`) and its API key (Seerr: **Settings → General → API Key**) in **Settings → Sources → Seerr** and click **Test**.
+[Seerr](https://github.com/seerr-team/seerr) (also Overseerr and Jellyseerr) knows who requested each movie or show. Simposter can put that name on the poster. Add Seerr's address (e.g. `http://192.168.1.10:5055`) and its API key (Seerr: **Settings → General and security → API Key**) in **Settings → Overlay data → Seerr** and click **Test**.
 
 Text values (Insert value → Seerr):
 
@@ -174,10 +174,10 @@ Simposter uses the first source that has the value. Media server values are read
 | Key | Needed for | Where |
 | --- | --- | --- |
 | None | Runtime, aspect ratio, subtitles, post-credits, TMDb, and any rating your server has | |
-| MDBList (free) | IMDb on Jellyfin/Emby, RT on servers without it, awards | Settings → Sources → MDBList |
-| OMDb (free) | Awards, if you don't use MDBList | Settings → Sources → OMDb |
+| MDBList (free) | IMDb on Jellyfin/Emby, RT on servers without it, awards | Settings → Overlay data → MDBList |
+| OMDb (free) | Awards, if you don't use MDBList | Settings → Overlay data → OMDb |
 
-Without a key the pill just stays off, and the render log says why ("no MDBList or OMDb API key in Settings > Sources").
+Without a key the pill just stays off, and the render log says why ("no MDBList or OMDb API key in Settings > Overlay data").
 
 ### Awards: MDBList or OMDb
 

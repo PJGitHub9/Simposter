@@ -15,7 +15,7 @@ Posters aren't the only artwork Simposter handles. The **Show** switch at the to
 
 ![Square art](../images/square-art.png)
 
-Silo shows its backdrop where a thumb is asked for: turn on **Send thumb art as the backdrop** for Silo in **Settings → Media Servers** to send thumb art there as Silo's backdrop. See [Silo](../servers/index.md#silo).
+Silo shows its backdrop where a thumb is asked for: turn on **Send thumb art as the backdrop** for Silo in **Settings → Connections** to send thumb art there as Silo's backdrop. See [Silo](../servers/index.md#silo).
 
 ## Sending one
 
@@ -82,7 +82,7 @@ A dedicated editor, with its own Collection (Kometa) designs, modeled directly o
 ### Fanart.tv and collections
 
 !!! warning "Get a free Fanart.tv key for collection logos"
-    **Without a Fanart.tv API key, collection posters have no automatic logo source**, and you'd be uploading every collection logo by hand. Set one in Settings → Sources or during the setup wizard; it's free at [fanart.tv/get-an-api-key](https://fanart.tv/get-an-api-key/).
+    **Without a Fanart.tv API key, collection posters have no automatic logo source**, and you'd be uploading every collection logo by hand. Set one in Settings → Artwork sources or during the setup wizard; it's free at [fanart.tv/get-an-api-key](https://fanart.tv/get-an-api-key/).
 
 - TMDb has **no artwork endpoint for collections at all**.
 - Fanart.tv's contributor community tags franchise-wide logos under the TMDb collection's own ID (inside its regular movie-artwork namespace).

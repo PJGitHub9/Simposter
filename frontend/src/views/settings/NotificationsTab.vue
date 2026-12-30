@@ -351,7 +351,7 @@ const testWebhook = async () => {
               <span>{{ lib.label }}</span>
             </label>
           </div>
-          <p v-else class="help-text">No library groups yet. Add libraries in Settings → Libraries first.</p>
+          <p v-else class="help-text">No library groups yet. Add libraries in Settings → Library groups first.</p>
           <div v-if="allLibraries.length > 0" class="checks">
             <button type="button" class="link-btn" @click="selectAllLibraries">Select all</button>
             <button type="button" class="link-btn" @click="deselectAllLibraries">Deselect all</button>
@@ -412,7 +412,7 @@ const testWebhook = async () => {
               <span>{{ lib.label }}</span>
             </label>
           </div>
-          <p v-else class="help-text">No library groups yet. Add libraries in Settings → Libraries first.</p>
+          <p v-else class="help-text">No library groups yet. Add libraries in Settings → Library groups first.</p>
           <div v-if="allLibraries.length > 0" class="checks">
             <button type="button" class="link-btn" @click="selectAllAppriseLibraries">Select all</button>
             <button type="button" class="link-btn" @click="deselectAllAppriseLibraries">Deselect all</button>

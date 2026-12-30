@@ -15,6 +15,7 @@ const props = defineProps<{
   deduplicateMovies: boolean
   defaultSort: string
   timezone: string
+  uiAnimations?: boolean
   tmdbApiKey: string
   tvdbApiKey: string
   fanartApiKey: string
@@ -26,7 +27,7 @@ const props = defineProps<{
   // Which tab this instance is: General (appearance, display, API keys) or
   // Ratings & Lists (rating sources and list services). One component so the
   // key test / sign-in logic isn't duplicated.
-  part?: 'general' | 'sources' | 'servers'
+  part?: 'general' | 'sources' | 'overlay-data'
   // The page's staged API Priority Order (unsaved edits included), for the
   // MediUX creator note.
   apiOrder?: string[]
@@ -38,6 +39,7 @@ const emit = defineEmits<{
   'update:deduplicateMovies': [value: boolean]
   'update:defaultSort': [value: string]
   'update:timezone': [value: string]
+  'update:uiAnimations': [value: boolean]
   'update:tmdbApiKey': [value: string]
   'update:tvdbApiKey': [value: string]
   'update:fanartApiKey': [value: string]
@@ -70,6 +72,11 @@ const localTimezone = computed({
   set: (val) => emit('update:timezone', val)
 })
 
+const localUiAnimations = computed({
+  get: () => !!props.uiAnimations,
+  set: (val) => emit('update:uiAnimations', val)
+})
+
 const localTmdbApiKey = computed({
   get: () => props.tmdbApiKey,
   set: (val) => emit('update:tmdbApiKey', val)
@@ -81,22 +88,6 @@ const localTvdbApiKey = computed({
 })
 
 const settingsStore = useSettingsStore()
-// Poster API switch (stored in the settings store; saved with the rest of Settings).
-const posterApiEnabled = computed(() => !!settingsStore.posterApi.value.enabled)
-function togglePosterApi(enabled: boolean) {
-  settingsStore.posterApi.value = { ...settingsStore.posterApi.value, enabled }
-}
-// v2.2.0-beta.10: with the login on, the Poster API is refused until it has a key.
-const posterApiNeedsKey = ref(false)
-async function loadPosterApiKeyState() {
-  try {
-    const r = await fetch(`${getApiBase()}/api/poster-api/status`)
-    if (!r.ok) return
-    const s = await r.json()
-    posterApiNeedsKey.value = !!s.login_requires_key && !s.key_set
-  } catch { /* only a hint */ }
-}
-onMounted(loadPosterApiKeyState)
 const { serverless } = useServerless()
 // Audience/critic rating sources: the media server's own rating (read during
 // scans, no key needed), TMDb's user score (audience only, uses the TMDb key
@@ -505,7 +496,7 @@ const timezones = computed(() => {
 <template>
   <div class="tab-content">
     <template v-if="!part || part === 'general'">
-      <SettingsCard title="Appearance" :unsaved="changed?.appearance">
+      <SettingsCard title="Appearance" :unsaved="changed?.appearance || changed?.animations">
         <SettingsRow label="Theme">
           <template #default="{ id }">
             <select :id="id" v-model="localTheme">
@@ -523,6 +514,10 @@ const timezones = computed(() => {
             <input :id="id" v-model.number="localPosterDensity" type="range" min="10" max="100" step="1" />
             <output>{{ localPosterDensity }}</output>
           </template>
+        </SettingsRow>
+        <SettingsRow label="UI animations" help="Pages slide in, posters fade in and things that change light up. Applies to every browser once you save."
+          more="Posters lift when you point at them, windows grow into place, a poster that was just replaced glows, a poster plan badge pops when it changes, a new editor preview fades in, and the Try a title table lights up the rows your ticks changed. Background jobs slide in and out of the activity tray, which pulses when one finishes (red if it failed). Messages slide away when they go and show how long they'll stay. Libraries show placeholder posters while they load. Stays off if your computer is set to reduce motion.">
+          <template #default="{ id }"><input :id="id" v-model="localUiAnimations" type="checkbox" role="switch" /></template>
         </SettingsRow>
         <SettingsRow label="Timezone" help="For schedules and History times.">
           <template #default="{ id }">
@@ -583,6 +578,9 @@ const timezones = computed(() => {
             <span :class="['api-test-result', apiKeyTestResults.fanart.includes('error') || apiKeyTestResults.fanart.includes('Error') ? 'error' : 'success']">{{ apiKeyTestResults.fanart }}</span>
           </template>
         </SettingsRow>
+      </SettingsCard>
+
+      <SettingsCard title="MediUX" :unsaved="changed?.mediux">
         <SettingsRow label="Use MediUX poster sets" help="Poster sets, no key needed. Its place among sources: API source priority, below (advanced).">
           <template #default="{ id }">
             <input :id="id" v-model="settingsStore.mediux.value.enabled" type="checkbox" role="switch" />
@@ -596,7 +594,7 @@ const timezones = computed(() => {
         <template v-if="settingsStore.mediux.value.enabled">
           <SettingsRow label="Preferred MediUX creators" group wide
             help="Up to 5, best first. Their sets are tried first. With none listed, MediUX takes each title's most popular set."
-            more="Titles keep retrying until they get the highest-ranked creator available. Retrying needs &quot;Retry titles waiting for art&quot; on (Settings → Automation).">
+            more="Titles keep retrying until they get the highest-ranked creator available. Retrying needs &quot;Retry titles waiting for art&quot; on (System → Tasks).">
             <div class="mdx-ranking">
               <ol v-if="mdxRanking.length" class="mdx-ranking-list">
                 <li v-for="(c, i) in mdxRanking" :key="c" class="mdx-ranking-item">
@@ -638,11 +636,14 @@ const timezones = computed(() => {
         </template>
       </SettingsCard>
 
+    </template>
+
+    <template v-if="part === 'overlay-data'">
       <SettingsCard title="Overlay ratings" description="Where the audience_rating and critic_rating overlay values come from (0 to 10)." :unsaved="changed?.ratings">
         <SettingsRow label="Audience rating">
           <template #help>
             <template v-if="serverless">TMDb needs no extra key. MDBList sources fall back to TMDb without the MDBList key.</template>
-            <template v-else>Default: the first media server (in Media servers order) with a rating, else TMDb.</template>
+            <template v-else>Default: the first media server (in Connections order) with a rating, else TMDb.</template>
           </template>
           <template v-if="!serverless" #more>{{ ratingNote }} An MDBList source without the MDBList key falls back to your servers, then TMDb.</template>
           <template #default="{ id }">
@@ -933,19 +934,6 @@ const timezones = computed(() => {
       </SettingsCard>
     </template>
 
-    <template v-if="part === 'servers'">
-      <SettingsCard title="Poster API" :unsaved="changed?.posterApi">
-        <SettingsRow label="Enable Poster API" help="Lets other apps ask Simposter for a poster by TMDb id. Turning it on adds its page under System, where you set the key and default designs.">
-          <template #default="{ id }">
-            <input :id="id" type="checkbox" role="switch" :checked="posterApiEnabled" @change="togglePosterApi(($event.target as HTMLInputElement).checked)" />
-          </template>
-          <template v-if="posterApiEnabled" #below>
-            <router-link v-if="settingsStore.posterApiEnabledSaved.value" to="/poster-api">Open the Poster API page</router-link>
-            <span v-if="posterApiNeedsKey" class="help-text warn">The login is on, so the Poster API refuses every request until you set a key on its page.</span>
-          </template>
-        </SettingsRow>
-      </SettingsCard>
-    </template>
   </div>
 </template>
 

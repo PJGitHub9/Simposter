@@ -10,17 +10,17 @@
 
 ## Turn it on and rank your creators
 
-1. **Settings → Sources → Use MediUX poster sets** adds MediUX as a source. No account or key is needed.
+1. **Settings → Artwork sources → Use MediUX poster sets** adds MediUX as a source. No account or key is needed.
 2. **Preferred MediUX creators**, under it, ranks up to 5 creators. Their sets are tried first everywhere Simposter picks a set for you.
-3. MediUX's place among your sources is set in **Settings → Advanced → API Source Priority**, which every poster pick follows (editor, Batch Edit, webhooks, automation).
+3. MediUX's place among your sources is set in **Settings → Artwork sources → API source priority**, which every poster pick follows (editor, Batch Edit, webhooks, automation).
 
-More on these switches, including **Switch followed sets to a higher-ranked creator**, in [Settings → Sources](../reference/settings.md#sources).
+More on these switches, including **Switch followed sets to a higher-ranked creator**, in [Settings → Artwork sources](../reference/settings.md#sources).
 
 ## Following MediUX sets
 
 A creator's set can stay up to date by itself.
 
-1. Switch MediUX on in Settings → Sources.
+1. Switch MediUX on in Settings → Artwork sources.
 2. In the movie editor, pick a MediUX poster and press **Use this set and follow it** under the current poster.
 3. Simposter sends the set's poster, logo and backdrop to every server the movie is on, then follows them: when the creator changes one, the new version is sent for you.
 
@@ -62,7 +62,7 @@ flowchart LR
     - **Follow a set**: one creator's set for a title. Import it in the title's window or with Batch Edit.
     - **Auto pick**: each piece from whichever ranked creator has it, moving up when a better one posts it.
 
-**Set it** per title (**From** in the editor's Poster plan card, or **Set poster plan...** in Batch Edit) or with a rule on the library group (a Plex label or a Radarr/Sonarr tag). It uses your creator ranking from Settings → Sources.
+**Set it** per title (**From** in the editor's Poster plan card, or **Set poster plan...** in Batch Edit) or with a rule on the library group (a Plex label or a Radarr/Sonarr tag). It uses your creator ranking from Settings → Artwork sources.
 
 ```mermaid
 flowchart TD
@@ -159,7 +159,7 @@ Switch to **Import from MediUX** at the top.
 
 | Choice | What each title gets |
 |---|---|
-| **Your creator order** | The set from your best-ranked creator (Settings → Sources, **Preferred MediUX creators**) that has a ticked piece. With *If none of them has a set, use its most popular set* off, titles none of them has are skipped. |
+| **Your creator order** | The set from your best-ranked creator (Settings → Artwork sources, **Preferred MediUX creators**) that has a ticked piece. With *If none of them has a set, use its most popular set* off, titles none of them has are skipped. |
 | **One creator** | That creator's set for every title. It counts as picked by hand, so **Switch followed sets to a higher-ranked creator** leaves it unless **Sets I picked myself too** is on (Batch Edit warns you when that switch would move them). Simposter knows a set was picked this way only from v1.9.128 on. |
 | **Each title's most popular set** | Just that. |
 
@@ -267,7 +267,7 @@ flowchart LR
 ```
 
 - **A piece you change by hand** stops following; the rest of the set keeps following.
-- **Switch followed sets to a higher-ranked creator** (Settings → Sources) moves a followed title to a better creator's set, up to 100 titles a night.
+- **Switch followed sets to a higher-ranked creator** (Settings → Artwork sources) moves a followed title to a better creator's set, up to 100 titles a night.
 - **Asking MediUX politely**: the nightly checks read MediUX's list of sets changed each day and ask about only the titles it names (titles waiting for a first set, MediUX first titles, the switch to a higher-ranked creator). Sunday's full check reads every title you follow, one a second.
 
 ### Boxsets {#mediux-boxsets}

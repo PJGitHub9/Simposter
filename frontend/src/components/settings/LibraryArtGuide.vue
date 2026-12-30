@@ -161,8 +161,8 @@ const lines = computed<string[]>(() => {
       </div>
       <label class="g-opt"><input type="radio" :checked="p.poster.source === 'mediux'" @change="setPoster('mediux')" />
         <span>MediUX<span class="g-sub">Each poster{{ isTv ? ', season poster and title card' : '' }} comes from your best-ranked MediUX creator that has it, and moves up when a better one posts it.</span></span></label>
-      <p v-if="p.poster.source === 'mediux' && !mediuxOn" class="g-warn">MediUX is off (Settings → Sources), so every title gets the "If missing" choice on the next screen.</p>
-      <p v-else-if="p.poster.source === 'mediux' && !ranking.length" class="g-note">No creators are ranked yet (Settings → Sources), so each title takes its most popular MediUX set.</p>
+      <p v-if="p.poster.source === 'mediux' && !mediuxOn" class="g-warn">MediUX is off (Settings → Artwork sources), so every title gets the "If missing" choice on the next screen.</p>
+      <p v-else-if="p.poster.source === 'mediux' && !ranking.length" class="g-note">No creators are ranked yet (Settings → Artwork sources), so each title takes its most popular MediUX set.</p>
       <label class="g-opt"><input type="radio" :checked="p.poster.source === 'server'" @change="setPoster('server')" />
         <span>Keep the server's<span class="g-sub">The poster you or another app put there stays. Simposter can still draw overlays on it.</span></span></label>
       <p class="g-note">Want one creator's whole set for a title instead? Import it in the title's window or with Batch Edit: that title then follows the set, whatever you pick here.</p>

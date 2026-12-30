@@ -177,7 +177,7 @@ function onOnboardingDone(info?: { cancelled?: boolean }) {
   if (serverless.value) showQuickGuide.value = true
   else router.push({ name: 'home' })
   // v1.9.139: the poster setup guide no longer follows the wizard (it covers the
-  // same ground); it stays in Settings → Libraries and Help.
+  // same ground); it stays in Settings → Library groups and Help.
   try { localStorage.removeItem(POSTER_GUIDE_PENDING) } catch { /* ignore */ }
   notifyOnboardingSaved()
 }
@@ -583,7 +583,7 @@ const sectionBar = computed<SectionBar | null>(() => {
         t('system', 'Status'),
         t('system-tasks', 'Tasks'),
         t('system-storage', 'Storage'), t('system-backups', 'Backups'), t('system-updates', 'Updates'),
-        ...(settings.posterApiEnabledSaved.value && !serverless.value ? [t('poster-api', 'Poster API')] : []),
+        t('poster-api', 'Poster API'),
       ],
     }
   }

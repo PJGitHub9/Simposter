@@ -187,8 +187,8 @@ def api_arr_webhook(instance_id: str, req: ArrWebhookRequest):
         kind = "movie" if _media_for(instance) == "movie" else "TV"
         if any(g.get("mediaType") == _media_for(instance) and g.get("members") for g in groups if isinstance(g, dict)):
             app = "Radarr" if instance.get("type") == "radarr" else "Sonarr"
-            raise HTTPException(status_code=400, detail=f"No {kind} library uses this {app}: tick one under Libraries on its card in Settings -> Media Servers")
-        raise HTTPException(status_code=400, detail=f"No {kind} library to add a webhook for (add one in Settings -> Libraries first)")
+            raise HTTPException(status_code=400, detail=f"No {kind} library uses this {app}: tick one under Libraries on its card in Settings -> Connections")
+        raise HTTPException(status_code=400, detail=f"No {kind} library to add a webhook for (add one in Settings -> Library groups first)")
     secret = _current_secret()
     created, exists, errors = [], [], []
     before = arr_client.list_webhooks(instance)
@@ -341,7 +341,7 @@ def api_arr_webhooks(instance_id: str):
 @router.post("/arr/{instance_id}/webhooks")
 def api_arr_add_library_webhook(instance_id: str, req: ArrLibraryWebhookRequest):
     """Add a Simposter webhook for one library group to this Radarr/Sonarr
-    (Settings -> Media Servers, v1.9.82). One per library; the stored key is used."""
+    (Settings -> Connections, v1.9.82). One per library; the stored key is used."""
     from .. import database as db
     instance = _saved_instance(instance_id)
     if not str(req.simposter_url or "").strip().lower().startswith(("http://", "https://")):
@@ -362,9 +362,9 @@ def api_arr_add_library_webhook(instance_id: str, req: ArrLibraryWebhookRequest)
     app = 'Radarr' if want == 'movie' else 'Sonarr'
     if uses and uses != str(instance.get("id")):
         other = next((i for i in insts if str(i.get("id")) == uses), {})
-        raise HTTPException(status_code=400, detail=f"{group.get('name') or 'This library'} uses {other.get('name') or other.get('type') or 'another one'}: each library has one {app}, ticked under Libraries on its card in Settings -> Media Servers")
+        raise HTTPException(status_code=400, detail=f"{group.get('name') or 'This library'} uses {other.get('name') or other.get('type') or 'another one'}: each library has one {app}, ticked under Libraries on its card in Settings -> Connections")
     if not uses:  # unticked on every card (v1.9.156)
-        raise HTTPException(status_code=400, detail=f"{group.get('name') or 'This library'} uses no {app}: tick it under Libraries on this {app}'s card in Settings -> Media Servers")
+        raise HTTPException(status_code=400, detail=f"{group.get('name') or 'This library'} uses no {app}: tick it under Libraries on this {app}'s card in Settings -> Connections")
     url = arr_client.build_webhook_url(instance.get("type"), req.simposter_url, req.template_id, req.preset_id,
                                        secret, group_id=str(req.group_id))
     return arr_client.add_library_webhook(instance, url, _hook_name(group), str(req.group_id))

@@ -11,7 +11,7 @@ counts for ranking; for a film also its collection's sets); for a show also the
 show (its season ids) and each
 season's assets. The result is cached 24 h in `mediux_sets`.
 
-MediUX is only used when it's switched on (Settings -> Ratings & Lists,
+MediUX is only used when it's switched on (Settings -> Artwork sources,
 `mediux.enabled`) and in the source order.
 """
 

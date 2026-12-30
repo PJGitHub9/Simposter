@@ -13,11 +13,11 @@
 | `FANART_API_KEY` | Fanart.tv API key | `ijkl9012` |
 | `MDBLIST_API_KEY` | MDBList API key (ratings and lists for overlays) | `mnop3456` |
 | `OMDB_API_KEY` | OMDb API key (awards on overlays). A key saved in Settings wins | `qrst7890` |
-| `JELLYFIN_URL` | Adds a Jellyfin server to Settings → Media Servers (with `JELLYFIN_API_KEY`) | `http://jellyfin:8096` |
+| `JELLYFIN_URL` | Adds a Jellyfin server to Settings → Connections (with `JELLYFIN_API_KEY`) | `http://jellyfin:8096` |
 | `JELLYFIN_API_KEY` | API key for that Jellyfin server | `0123abcd` |
-| `WEBHOOK_SECRET` | Webhook secret, used until one is saved in Settings → Automation (see [Webhooks](../automation/webhooks.md#shared-setup)) | `a-long-random-string` |
+| `WEBHOOK_SECRET` | Webhook secret, used until one is saved in Settings → New titles (see [Webhooks](../automation/webhooks.md#shared-setup)) | `a-long-random-string` |
 | `ALLOWED_ORIGINS` | Other web addresses allowed to call Simposter's API from a browser, comma-separated. Simposter refuses changes a browser sends from any other site (localhost is always allowed) | `https://dash.example.com` |
-| `ALLOWED_HOSTS` | Your own domain names for Simposter, comma-separated (`*.example.com` allows every name under it). With the login off, Simposter only answers to IP addresses, names with no dot and home-network names such as `.local`, `.lan` and `.ts.net`; with the login on you can enter it in Settings → Security as the [Public address](security.md#public-address) instead | `simposter.example.com` |
+| `ALLOWED_HOSTS` | Your own domain names for Simposter, comma-separated (`*.example.com` allows every name under it). With the login off, Simposter only answers to IP addresses, names with no dot and home-network names such as `.local`, `.lan` and `.ts.net`; with the login on you can enter it in Settings → General and security as the [Public address](security.md#public-address) instead | `simposter.example.com` |
 | `SIMPOSTER_HOST_CHECK` | `off` stops Simposter checking the address it was called by (not recommended without the login) | `off` |
 | `SIMPOSTER_AUTH` | `off` ignores the login for as long as it is set: the way back in if you're locked out | `off` |
 | `FRAME_ANCESTORS` | Which pages may show Simposter in a frame. Unset: any page (dashboards like Homarr rely on this) | `'self' https://homarr.lan` |
@@ -32,9 +32,9 @@
 
 | Variable | After first start |
 |---|---|
-| `PLEX_URL` / `PLEX_TOKEN` | Ignored once you remove Plex in Settings → Media Servers, so Plex doesn't come back on the next restart |
-| `JELLYFIN_URL` / `JELLYFIN_API_KEY` | Add the server once; after that it's managed in Settings → Media Servers. A server you remove there isn't added back, and a different `JELLYFIN_URL` adds that server. |
-| `TVDB_API_KEY` / `FANART_API_KEY` | Used until a key is saved in Settings → Sources |
+| `PLEX_URL` / `PLEX_TOKEN` | Ignored once you remove Plex in Settings → Connections, so Plex doesn't come back on the next restart |
+| `JELLYFIN_URL` / `JELLYFIN_API_KEY` | Add the server once; after that it's managed in Settings → Connections. A server you remove there isn't added back, and a different `JELLYFIN_URL` adds that server. |
+| `TVDB_API_KEY` / `FANART_API_KEY` | Used until a key is saved in Settings → Artwork sources |
 | Emby | Set up in the UI only |
 
 ## Files and folders

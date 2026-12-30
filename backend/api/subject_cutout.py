@@ -1,4 +1,4 @@
-"""Settings > General > Title behind the subject (v2.1.0-beta.4): install,
+"""Settings > General and security > Title behind the subject (v2.1.0-beta.4): install,
 check and remove the opt-in cut-out add-on (backend/subject_cutout.py)."""
 from fastapi import APIRouter, HTTPException
 

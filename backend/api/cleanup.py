@@ -701,7 +701,7 @@ def _require_plex():
 def _plex_target(server_id: str = "plex-1"):
     """(base_url, headers) for a Plex server's maintenance calls. "plex-1" is
     the primary connection (settings.PLEX_URL/PLEX_TOKEN); any other id is an
-    additional Plex entry from Settings -> Media Servers, which keeps its own
+    additional Plex entry from Settings -> Connections, which keeps its own
     url/token on that entry."""
     if not server_id or server_id == "plex-1":
         _require_plex()

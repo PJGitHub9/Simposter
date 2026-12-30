@@ -52,7 +52,7 @@ def _hostname(host_header: Optional[str]) -> Optional[str]:
 
 def is_cross_site(method: str, headers, allowed: Iterable[str], allowed_hosts: Iterable[str] = ()) -> bool:
     """allowed: full origins (ALLOWED_ORIGINS). allowed_hosts: Simposter's own public
-    names (Settings -> Security -> Public address), accepted on any scheme or port."""
+    names (Settings -> General and security -> Public address), accepted on any scheme or port."""
     if method.upper() not in _UNSAFE_METHODS:
         return False
     allowed_hosts = set(allowed_hosts or ())
@@ -91,7 +91,7 @@ def is_cross_site(method: str, headers, allowed: Iterable[str], allowed_hosts: I
 
 
 def _public_hosts() -> Set[str]:
-    """Public addresses from Settings -> Security (only while the login is on)."""
+    """Public addresses from Settings -> General and security (only while the login is on)."""
     try:
         from .. import auth
         return auth.active_public_hosts()

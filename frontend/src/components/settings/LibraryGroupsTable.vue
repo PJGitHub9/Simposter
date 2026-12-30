@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Settings, Libraries: one row per group, one column per media server, so it
+// Settings, Library groups: one row per group, one column per media server, so it
 // shows which library on each server belong together. A row opens its settings.
 import { computed } from 'vue'
 import UiButton from '@/components/ui/UiButton.vue'

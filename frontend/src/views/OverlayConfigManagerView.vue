@@ -1330,11 +1330,11 @@ const layerWarnings = (el: OverlayElement): string[] => {
   if (el.box_only && !el.back_color && !(Number(el.back_line_width) > 0)) out.push('This box has no color or border, so it draws nothing.')
   if (!hasMaintainerr.value && ((el.conditions || []).some(c => MAINTAINERR_KEYS.has(String(c.field || '')))
     || textKeys(el).some(k => MAINTAINERR_KEYS.has(k)))) {
-    out.push("Uses Maintainerr removal dates, but Maintainerr isn't set up (Settings → Sources), so this layer never shows.")
+    out.push("Uses Maintainerr removal dates, but Maintainerr isn't set up (Settings → Overlay data), so this layer never shows.")
   }
   if (!hasSeerr.value && ((el.conditions || []).some(c => SEERR_KEYS.has(String(c.field || '')))
     || textKeys(el).some(k => SEERR_KEYS.has(k)) || el.image_source === 'seerr_avatar')) {
-    out.push("Uses Seerr requests, but Seerr isn't set up (Settings → Sources), so this layer never shows.")
+    out.push("Uses Seerr requests, but Seerr isn't set up (Settings → Overlay data), so this layer never shows.")
   }
   for (const c of el.conditions || []) {
     const field = String(c.field || '')
@@ -1342,7 +1342,7 @@ const layerWarnings = (el: OverlayElement): string[] => {
     else if (field.startsWith('_')) out.push('A "Show when" condition came from Kometa and can never match, so this layer never shows.')
     else if (!fieldDef(field)) out.push(`"Show when" uses "${field}", which Simposter doesn't know.`)
     else if (field === 'list' && !hasMdblistKey.value && (Array.isArray(c.value) ? c.value : [c.value]).some(v => String(v || '').includes('mdblist.com/'))) {
-      out.push("Uses an MDBList list, but there's no MDBList API key (Settings → Sources), so this layer never shows.")
+      out.push("Uses an MDBList list, but there's no MDBList API key (Settings → Overlay data), so this layer never shows.")
     }
     else if (!opDef(String(c.op || 'eq'))?.noValue) {
       const vals = Array.isArray(c.value) ? c.value : [c.value]
@@ -4403,7 +4403,7 @@ onMounted(() => {
                             </optgroup>
                           </select>
                         </div>
-                        <small class="text-var-hint">Values in {curly braces} are filled in per movie. If a value is missing for a movie, this layer is skipped on that poster.<template v-if="!hasMdblistKey"> Ratings appear in the list once you add an MDBList API key in Settings → Sources.</template></small>
+                        <small class="text-var-hint">Values in {curly braces} are filled in per movie. If a value is missing for a movie, this layer is skipped on that poster.<template v-if="!hasMdblistKey"> Ratings appear in the list once you add an MDBList API key in Settings → Overlay data.</template></small>
                       </label>
                       <div v-if="usesCountdown(element)" class="field-full countdown-row">
                         <span>Countdown to</span>

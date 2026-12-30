@@ -87,7 +87,7 @@ def verify_webhook_secret(request: Request) -> None:
 
     No-op when settings.WEBHOOK_SECRET is unset (the default) — preserves existing
     trusted-network deployments where no secret was ever configured. When a secret IS
-    set (Settings -> Automation -> Webhook Secret, or WEBHOOK_SECRET env var), it must
+    set (Settings -> New titles -> Webhook Secret, or WEBHOOK_SECRET env var), it must
     be supplied via the "X-Webhook-Secret" header or "?secret=" query param, matching
     how Radarr/Sonarr/Tautulli let you attach a custom header or query string to
     webhook URLs.
@@ -105,10 +105,10 @@ def verify_webhook_secret(request: Request) -> None:
         from .. import auth
         if auth.is_enabled():
             logger.warning("[WEBHOOK] Refused %s: the login is on and no webhook secret is set. "
-                           "Set one in Settings -> Automation and add it to the webhook.", request.url.path)
+                           "Set one in Settings -> New titles and add it to the webhook.", request.url.path)
             raise HTTPException(status_code=401, detail=(
                 "The login is on, so webhooks need a webhook secret. Set one in Simposter's "
-                "Settings -> Automation and add it to this webhook."))
+                "Settings -> New titles and add it to this webhook."))
         return
     supplied = request.headers.get("X-Webhook-Secret") or request.query_params.get("secret") or ""
     # Bytes, so a non-ASCII value is a plain mismatch rather than an error (v2.2.0).
@@ -588,7 +588,7 @@ def _poster_then_extras(rating_key, template_id, preset_id, auto_send, auto_labe
                                                        template_id, preset_id, log_tag=f"[{str(source).upper()}]")
     if not preset_id:
         logger.warning("[WEBHOOK] %s: no poster made, its library has no design. Pick one in "
-                       "Settings, Libraries", db.get_title_for_rating_key(rating_key)[0] or rating_key)
+                       "Settings, Library groups", db.get_title_for_rating_key(rating_key)[0] or rating_key)
         return
     new_title = not affected_seasons
     try:
@@ -1200,7 +1200,7 @@ def radarr_webhook(
     ),
     server_id: Optional[str] = Query(
         default=None,
-        description="Phase 8b: which configured media server (Settings -> Media Servers) "
+        description="Phase 8b: which configured media server (Settings -> Connections) "
                     "this webhook's content actually lives on. Omitted or 'plex-1' (the "
                     "default) reproduces the original Plex-only behavior exactly. Any other "
                     "value routes the lookup/render/send through that Jellyfin/Emby server "
@@ -1209,7 +1209,7 @@ def radarr_webhook(
     ),
     group_id: Optional[str] = Query(
         default=None,
-        description="A Library Group id (Settings -> Libraries). The item is looked up "
+        description="A Library Group id (Settings -> Library groups). The item is looked up "
                     "across the group's libraries and the poster is delivered to every "
                     "library in the group. Takes priority over library_id/server_id.",
     ),
@@ -1475,7 +1475,7 @@ def sonarr_webhook(
     ),
     server_id: Optional[str] = Query(
         default=None,
-        description="Phase 8b: which configured media server (Settings -> Media Servers) "
+        description="Phase 8b: which configured media server (Settings -> Connections) "
                     "this webhook's content actually lives on. Omitted or 'plex-1' (the "
                     "default) reproduces the original Plex-only behavior exactly. Any other "
                     "value routes the lookup/render/send through that Jellyfin/Emby server "
@@ -1483,7 +1483,7 @@ def sonarr_webhook(
     ),
     group_id: Optional[str] = Query(
         default=None,
-        description="A Library Group id (Settings -> Libraries). The item is looked up "
+        description="A Library Group id (Settings -> Library groups). The item is looked up "
                     "across the group's libraries and the poster is delivered to every "
                     "library in the group. Takes priority over library_id/server_id.",
     ),

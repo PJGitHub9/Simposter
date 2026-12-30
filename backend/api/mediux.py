@@ -1,5 +1,5 @@
 # backend/api/mediux.py
-"""MediUX connection test (Settings -> Ratings & Lists) and old image links."""
+"""MediUX connection test (Settings -> Artwork sources) and old image links."""
 
 import re
 

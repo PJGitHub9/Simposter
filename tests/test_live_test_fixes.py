@@ -137,7 +137,7 @@ def test_mediux_off_is_said_not_unreachable():
         assert out["skipped"] == mediux_first.MEDIUX_OFF
         assert not sets.called
     banner = (ROOT / "frontend/src/components/editor/MediuxFirstBanner.vue").read_text(encoding="utf-8")
-    assert "MediUX is off in Settings → Sources" in banner
+    assert "MediUX is off in Settings → Artwork sources" in banner
 
 
 # --- 5: Check now -------------------------------------------------------------------

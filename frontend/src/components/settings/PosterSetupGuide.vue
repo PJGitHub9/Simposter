@@ -290,7 +290,7 @@ async function save() {
   <GuideShell title="Poster setup" :index="idx" :count="steps.length" :busy="saving" :can-next="!loading && groups.length > 0"
               :finish-label="saving ? 'Saving…' : 'Save'" @close="emit('close', false)" @back="back" @next="next" @finish="save">
     <p v-if="loading">Loading…</p>
-    <p v-else-if="!groups.length">Add a library in Settings → Libraries first. Each library is set up on its own here.</p>
+    <p v-else-if="!groups.length">Add a library in Settings → Library groups first. Each library is set up on its own here.</p>
 
     <template v-else-if="step === 'intro'">
       <h3>How should your libraries get posters?</h3>
@@ -329,7 +329,7 @@ async function save() {
         </div>
         <p class="g-note">Skip this if you don't want it; library scans still find new titles.</p>
       </template>
-      <p v-else class="g-note">No Radarr or Sonarr is connected. Add them in Settings → Media servers, then run this guide again. Library scans still find new titles.</p>
+      <p v-else class="g-note">No Radarr or Sonarr is connected. Add them in Settings → Connections, then run this guide again. Library scans still find new titles.</p>
     </template>
 
     <template v-else-if="step === 'mediux'">

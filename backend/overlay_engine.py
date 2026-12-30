@@ -87,7 +87,7 @@ def _fill_maintainerr(ctx: Dict[str, Any], notes: Dict[str, str]) -> None:
         return
     from . import maintainerr_client as mc
     if not mc.is_configured():
-        notes["removal_date"] = "Maintainerr not set up (Settings → Sources)"
+        notes["removal_date"] = "Maintainerr not set up (Settings → Overlay data)"
         return
     from . import maintainerr_data as md
     try:
@@ -191,7 +191,7 @@ def _fill_seerr(ctx: Dict[str, Any], notes: Dict[str, str]) -> None:
         return
     from . import seerr_client as sc
     if not sc.is_configured():
-        notes["requested_by"] = "Seerr not set up (Settings → Sources)"
+        notes["requested_by"] = "Seerr not set up (Settings → Overlay data)"
         return
     from . import seerr_data as sd
     try:
@@ -776,7 +776,7 @@ def build_context(meta: Dict[str, Any], needs_paths: bool = False,
                     notes["ratings"] = ("no rating for this item from the media server or TMDb (TMDb has no critic "
                                         "score), and no MDBList API key")
                 else:
-                    notes["ratings"] = "no MDBList API key in Settings > Sources"
+                    notes["ratings"] = "no MDBList API key in Settings > Overlay data"
             else:
                 if not tmdb_id and not tvdb_id:
                     notes["ratings"] = "this item has no TMDb/TVDB ID"

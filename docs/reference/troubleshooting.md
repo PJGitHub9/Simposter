@@ -14,7 +14,7 @@ Answer a question or two and the doctor points you at the likely cause and the f
 ## Setup and connections
 
 ??? question "Simposter can't reach my media server"
-    Use the address Simposter can reach from inside its container. In Docker that's often the server's LAN IP, not `localhost`, or the container name when both are on the same Docker network (for example `http://plex:32400`). **Test connection** in **Settings → Media Servers** says whether it got through. See [Media servers](../servers/index.md#connecting-servers).
+    Use the address Simposter can reach from inside its container. In Docker that's often the server's LAN IP, not `localhost`, or the container name when both are on the same Docker network (for example `http://plex:32400`). **Test connection** in **Settings → Connections** says whether it got through. See [Media servers](../servers/index.md#connecting-servers).
 
 ??? question "Silo says the API key can't upload images"
     Create the key on an admin account, leave every permission unticked (in Silo that means full access) and don't tie it to a profile. See [Silo](../servers/index.md#silo).
@@ -31,12 +31,12 @@ Answer a question or two and the doctor points you at the likely cause and the f
     Work through [Debugging a webhook that isn't firing](../automation/webhooks.md#debugging-a-webhook-that-isnt-firing). The usual causes:
 
     - Radarr or Sonarr can't reach the address in the webhook. In Docker it's usually the container name, for example `http://simposter:8003`.
-    - The library has no **design**, so its webhook has nothing to draw with. **Settings → Libraries** marks such a library.
+    - The library has no **design**, so its webhook has nothing to draw with. **Settings → Library groups** marks such a library.
     - The title's poster plan is **Don't touch** (set by hand, or by a label or tag rule).
     - A webhook secret is set but not sent, or doesn't match. That's rejected with a 401 in the log.
 
 ??? question "A title got two posters, or was drawn with the wrong design"
-    An older webhook (from before v1.9.140, or with a design in its address) and a new per-library webhook may both be in Radarr or Sonarr. Remove the older one in **Settings → Media Servers**. A matching **Simposter design** rule's design always wins over the library's. See [Webhooks](../automation/webhooks.md#one-webhook-for-each-library).
+    An older webhook (from before v1.9.140, or with a design in its address) and a new per-library webhook may both be in Radarr or Sonarr. Remove the older one in **Settings → Connections**. A matching **Simposter design** rule's design always wins over the library's. See [Webhooks](../automation/webhooks.md#one-webhook-for-each-library).
 
 ??? question "New titles found by a scan don't get posters"
     Turn on **Auto-send** for the poster and **Also check for new titles when a library scan runs** in the library's artwork plan. A library's very first scan only records what is already there. See [Poster plans and automatic posters](../guide/poster-plans.md#the-boxes).
@@ -47,10 +47,10 @@ Answer a question or two and the doctor points you at the likely cause and the f
 ## Artwork
 
 ??? question "My collection posters have no logo"
-    Collection logos only come from Fanart.tv. Add a Fanart.tv key in **Settings → Sources**. For collections Fanart.tv has nothing for, use **Import Logo From Movie** in the collection editor. See [Fanart.tv and collections](../guide/artwork.md#fanarttv-and-collections).
+    Collection logos only come from Fanart.tv. Add a Fanart.tv key in **Settings → Artwork sources**. For collections Fanart.tv has nothing for, use **Import Logo From Movie** in the collection editor. See [Fanart.tv and collections](../guide/artwork.md#fanarttv-and-collections).
 
 ??? question "Kometa keeps replacing my posters"
-    Turn on **Kometa compatibility** in **Settings → Libraries** (or **Using Kometa?** in the wizard) so Simposter removes Kometa's "Overlay" label when it sends. Changes made by other apps are listed under [Changed outside Simposter](../guide/history.md#changed-outside-simposter).
+    Turn on **Kometa compatibility** in **Settings → Files and Kometa** (or **Using Kometa?** in the wizard) so Simposter removes Kometa's "Overlay" label when it sends. Changes made by other apps are listed under [Changed outside Simposter](../guide/history.md#changed-outside-simposter).
 
 ??? question "Text renders in a different font than I picked"
     Arial and Helvetica aren't in the Docker image, so Simposter uses Arimo, which has the same shape. To use a font you own, put its `.ttf` or `.otf` file in `config/fonts`. See [Fonts](environment.md#fonts).
@@ -61,7 +61,7 @@ Answer a question or two and the doctor points you at the likely cause and the f
 ## Speed
 
 ??? question "Batch runs are slow"
-    Raise **Concurrent renders** in **Settings → Performance** (up to 10) and keep the **overlay cache** on. Going from 2 to about 8 workers has cut total batch time by more than half on real libraries. See [Settings → Performance](settings.md#performance).
+    Raise **Posters rendered at once** in **Settings → General and security → Performance** (up to 10) and keep the **overlay cache** on. Going from 2 to about 8 workers has cut total batch time by more than half on real libraries. See [Settings → Performance](settings.md#performance).
 
 ## Still stuck?
 

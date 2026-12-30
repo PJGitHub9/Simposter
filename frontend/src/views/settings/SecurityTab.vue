@@ -167,12 +167,12 @@ onMounted(load)
 
       <SettingsCard title="Login" :unsaved="dirty"
         description="Off by default: anyone who can reach Simposter can use it, which is fine on a home network. Turn it on before you open Simposter to the internet, or use your reverse proxy's own login with the proxy option. Saved with its own button.">
-        <SettingsRow label="Ask for a login" help="Webhooks and the Poster API don't log in: webhooks need the webhook secret (Settings → Automation), and the Poster API needs its own key from the Poster API page.">
+        <SettingsRow label="Ask for a login" help="Webhooks and the Poster API don't log in: webhooks need the webhook secret (Settings → New titles), and the Poster API needs its own key from the Poster API page.">
           <template #default="{ id }"><input :id="id" v-model="enabled" type="checkbox" role="switch" /></template>
         </SettingsRow>
         <div v-if="enabled && saved && !saved.webhook_secret_set" class="warn-box">
           No webhook secret is set. While the login is on, Simposter refuses webhooks without one, so Radarr, Sonarr,
-          Tautulli and Jellyfin calls stop working. Set a secret in Settings → Automation and add it to those webhooks.
+          Tautulli and Jellyfin calls stop working. Set a secret in Settings → New titles and add it to those webhooks.
         </div>
         <div v-if="enabled && saved?.poster_api_open" class="warn-box">
           The Poster API is on but has no key. While the login is on, Simposter refuses Poster API requests without one.

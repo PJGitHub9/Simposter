@@ -318,7 +318,7 @@ def api_list_starters(refresh: bool = False):
             "id": s["id"],
             "name": s.get("name") or s["id"],
             # Starter files are shared with older versions, whose Settings had other names.
-            "description": re.sub(r"Settings (?:→|>) (?:Ratings & Lists|General)", "Settings, Sources", s.get("description") or ""),
+            "description": re.sub(r"Settings(?: →| >|,) (?:Ratings & Lists|General|Sources)", "Settings, Overlay data", s.get("description") or ""),
             "credit": s.get("credit") or {},
             "layers": len(s.get("elements") or []),
             "installed": cfg is not None,

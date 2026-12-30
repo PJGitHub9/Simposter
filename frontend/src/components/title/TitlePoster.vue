@@ -135,7 +135,7 @@ const hints = computed(() => {
 })
 const designText = computed(() => {
   const d = props.p.plan?.design_preset?.preset_name
-  return d ? `${d} (the designer can send another one once)` : 'None. Pick one in Settings, Libraries.'
+  return d ? `${d} (the designer can send another one once)` : 'None. Pick one in Settings, Library groups.'
 })
 
 // ── On your servers ─────────────────────────────────────────────────────

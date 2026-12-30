@@ -326,7 +326,7 @@ async function loadImages() {
       }
       if (tmdbProblem) {
         imagesError.value = tmdbProblem === 'no TMDb API key'
-          ? 'No TMDb API key is set and your media server has no backdrop for this title. Pick another title, or add a TMDb key in Settings → Sources.'
+          ? 'No TMDb API key is set and your media server has no backdrop for this title. Pick another title, or add a TMDb key in Settings → Artwork sources.'
           : `Couldn't load images (${tmdbProblem}), and your media server has no backdrop for this title. Pick another one.`
         return
       }

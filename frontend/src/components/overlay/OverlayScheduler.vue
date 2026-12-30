@@ -226,7 +226,7 @@ onMounted(load)
         </tr>
       </tbody>
     </table>
-    <p v-else class="intro">No library groups yet (Settings → Libraries).</p>
+    <p v-else class="intro">No library groups yet (Settings → Library groups).</p>
   </div>
 </template>
 

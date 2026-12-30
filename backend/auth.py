@@ -2,7 +2,7 @@
 Optional login (v2.2.0). Off by default: Simposter then works exactly as before
 (no login, anyone who reaches the port has full access, see SECURITY.md).
 
-Turned on in Settings -> Security, with one of two methods:
+Turned on in Settings -> General and security, with one of two methods:
 
 - ``form``: Simposter's own login page. One account (user name and password).
   The password is stored as a salted scrypt hash. A successful login gets a
@@ -223,7 +223,7 @@ _HOST_LABEL_OK = set("abcdefghijklmnopqrstuvwxyz0123456789-")
 
 
 def clean_public_host(value: str) -> str:
-    """A "Public address" from Settings -> Security as a bare host name (v2.2.0-beta.8).
+    """A "Public address" from Settings -> General and security as a bare host name (v2.2.0-beta.8).
 
     Takes "simposter.example.com", or the same with http(s)://, a port or a trailing
     slash, and returns "simposter.example.com". Anything else (a path, a user name,
@@ -277,7 +277,7 @@ def clean_public_host(value: str) -> str:
 
 
 def public_hosts(cfg: Optional[Dict[str, Any]] = None) -> set:
-    """The Public addresses saved in Settings -> Security, re-checked on read so a
+    """The Public addresses saved in Settings -> General and security, re-checked on read so a
     hand-edited auth.json can't add anything odd."""
     cfg = cfg if cfg is not None else load_config()
     out = set()

@@ -216,7 +216,7 @@ def find_media_server_item_by_external_id(
     try:
         client = get_client(server_id)
         if not client:
-            logger.warning("[WEBHOOK] No enabled MediaServerClient for server_id=%s -- is it still configured in Settings -> Media Servers?", server_id)
+            logger.warning("[WEBHOOK] No enabled MediaServerClient for server_id=%s -- is it still configured in Settings -> Connections?", server_id)
             return None
         # v2.1.23: Jellyfin/Emby also match by IMDb id, then by name and year
         # (a new show its server knows by no TVDB id: Jellyfin 10.9+ has no

@@ -972,7 +972,7 @@ def resolve_preset(state: Dict[str, Any], media_type: str, tmdb_id: Any,
     last = db.get_last_plex_send_preset(media_type, tmdb_id) or {}
     if last.get("preset_id"):
         return {"template_id": last.get("template_id"), "preset_id": last.get("preset_id"), "source": "last_sent"}
-    # v1.9.90: the library's overlay preset (Settings, Libraries, Library default).
+    # v1.9.90: the library's overlay preset (Settings, Library groups, Library default).
     from .mediux_first import library_overlay
     lib = library_overlay(server_id, library_id, media_type)
     if lib:

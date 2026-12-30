@@ -124,7 +124,7 @@ For a movie in a collection, **Collection** (under the pieces):
 #### Reading the list
 
 - Each set shows as its poster, with its backdrop and logo inset in the corner and the pieces it has listed below.
-- **Order**: sets you follow first (marked **Following**), then your preferred creators in rank order (**Preferred #1** and so on, from Settings → Sources), then the rest, most popular first.
+- **Order**: sets you follow first (marked **Following**), then your preferred creators in rank order (**Preferred #1** and so on, from Settings → Artwork sources), then the rest, most popular first.
 - **Filter** by creator or set name, or with the **Has** chips (for example only sets with a backdrop).
 - A set that comes from a boxset is tagged **In** *boxset name*. Importing it here changes this title only; the bar at the bottom links the boxset if you want the whole series.
 
@@ -151,7 +151,7 @@ Clicking a set switches the left side to **After import**. Each piece shows what
 
 | Bar option | Details |
 |---|---|
-| **Overlays** | Starts ticked when the title already follows a set with overlays. The list starts on the library's **design** (Settings → Libraries) and shows only poster designs: Collection (Kometa) designs such as Plex-Requests make collection posters, so they aren't listed. A design with no overlays is shown but can't be picked. The overlays are drawn again with the same design whenever the set's poster updates; the other pieces go as they are. Batch Edit's MediUX apply and the boxset window have the same picker. |
+| **Overlays** | Starts ticked when the title already follows a set with overlays. The list starts on the library's **design** (Settings → Library groups) and shows only poster designs: Collection (Kometa) designs such as Plex-Requests make collection posters, so they aren't listed. A design with no overlays is shown but can't be picked. The overlays are drawn again with the same design whenever the set's poster updates; the other pieces go as they are. Batch Edit's MediUX apply and the boxset window have the same picker. |
 | **Title cards** (shows, when the set has them) | Ticked by default: imports the cards ticked under Title cards in the same click, with progress shown there. |
 
 **After the import**, the pieces follow the set: when the creator updates one, Simposter sends it again, and changing one by hand stops that piece following. Pieces you didn't tick aren't touched or followed. **Stop following ticked** (next to the On your server heading) stops the ticked pieces.

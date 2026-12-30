@@ -16,6 +16,8 @@ const props = defineProps<{
   thumbPresets: Ref[]
   cardPresets: Ref[]
   counts?: (number | null)[]
+  // How new titles reach this group, as set up now.
+  arrives?: string
 }>()
 
 const settings = useSettingsStore()
@@ -33,9 +35,6 @@ const cols = computed(() => [
 function cell(r: (typeof rows.value)[number], key: string): Cell | null {
   return (r as unknown as Record<string, Cell | null>)[key] ?? null
 }
-const scanNote = computed(() => props.plan.scan
-  ? 'Sent automatically when Radarr or Sonarr adds a new title, and when a library scan finds one.'
-  : 'Sent automatically when Radarr or Sonarr adds a new title (library scans don\'t look for new titles).')
 </script>
 
 <template>
@@ -70,7 +69,7 @@ const scanNote = computed(() => props.plan.scan
         </dl>
       </section>
     </div>
-    <p class="lm-foot">{{ scanNote }}</p>
+    <p v-if="arrives" class="lm-foot">{{ arrives }}</p>
   </div>
 </template>
 

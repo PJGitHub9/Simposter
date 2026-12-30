@@ -1034,7 +1034,7 @@ watch(() => props.movie.key, async () => {
                 </div>
               </div>
             </div>
-              <p v-if="!mediuxEnabled" class="tw-note">MediUX is off. Switch it on in Settings → Sources.</p>
+              <p v-if="!mediuxEnabled" class="tw-note">MediUX is off. Switch it on in Settings → Artwork sources.</p>
               <p v-else-if="setsLoading" class="tw-note">Loading sets…</p>
               <p v-else-if="setsError" class="tw-note tw-warn">{{ setsError }}</p>
               <p v-else-if="setsUnavailable && !sets.length" class="tw-note tw-warn">

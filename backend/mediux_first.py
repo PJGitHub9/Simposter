@@ -1,7 +1,7 @@
 """MediUX first: a poster mode (v1.9.30).
 
 A title in this mode takes each piece from the best-ranked creator in the
-user's MediUX ranking (Settings → Sources) that has it:
+user's MediUX ranking (Settings → Artwork sources) that has it:
 
   - the show/movie poster and each season poster the servers have;
   - each episode's title card (TV).
@@ -712,7 +712,7 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
     from . import mediux_client
     if not mediux_client.is_enabled():
         out["skipped"] = MEDIUX_OFF
-        logger.info("[MEDIUX_FIRST] tmdb %s: MediUX is off in Settings > Sources; leaving the poster as it is", tmdb_id)
+        logger.info("[MEDIUX_FIRST] tmdb %s: MediUX is off in Settings > Artwork sources; leaving the poster as it is", tmdb_id)
         return
     sets = _sets(media_type, tmdb_id, ask_mediux)
     if sets is None:
@@ -805,13 +805,13 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
     if with_overlays and send and not ov:
         if sweep:
             out["errors"].append("no overlays to draw: pick a design with overlays in the editor (the auto pick "
-                                 "note) or set a design in Settings, Libraries")
+                                 "note) or set a design in Settings, Library groups")
             send = {}
         else:
             # v2.2.0: send the MediUX poster all the same, and say why it has no overlays.
             send_overlays = False
             out["errors"].append("sent without overlays: no design with overlays (pick one in the editor or in "
-                                 "Settings, Libraries)")
+                                 "Settings, Library groups)")
     # A run takes a while (downloads, overlays, cards). If the title stops
     # being MediUX first meanwhile (Import + follow in the title window, a new
     # plan), stop before the next step instead of sending over it (v1.9.64).
@@ -1485,7 +1485,7 @@ def best_poster(media_type: str, tmdb_id: int, idx: int, ask_mediux: bool = Fals
     {"status": "mediux", "creator", "rank", "set_id", "set_title", "url"} |
     {"status": "template"} (no ranked creator has it) |
     {"status": "unavailable"} (MediUX can't be read) |
-    {"status": "off"} (MediUX is switched off in Settings > Sources)."""
+    {"status": "off"} (MediUX is switched off in Settings > Artwork sources)."""
     from . import mediux_ranking as mr, mediux_client
     if not mediux_client.is_enabled():
         return {"status": "off"}

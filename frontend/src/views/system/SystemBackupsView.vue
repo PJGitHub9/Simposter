@@ -47,7 +47,7 @@ const artwork = computed(() => (settings.libraryGroups.value || []).map(g => ({
           </span>
         </li>
       </ul>
-      <p v-else>No libraries yet. Add them in <router-link to="/settings?tab=libraries">Settings, Libraries</router-link>.</p>
+      <p v-else>No libraries yet. Add them in <router-link to="/settings?tab=libraries">Settings, Library groups</router-link>.</p>
     </SectionCard>
   </div>
 </template>

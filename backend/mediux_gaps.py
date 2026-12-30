@@ -17,7 +17,7 @@ with" picks, for each piece, what those gaps get:
 
 Gaps that follow a set already (another creator's piece) are left alone,
 unless `replace_unranked` is on: then a gap that follows a creator not in the
-user's ranking (Settings → Sources), say one a "most popular set" pick left
+user's ranking (Settings → Artwork sources), say one a "most popular set" pick left
 behind, stops following it and gets the fill like any other gap. Pieces
 picked by hand in the title window are never replaced, and pieces you
 stopped or replaced by hand (stopped_by_hand) keep what they have.

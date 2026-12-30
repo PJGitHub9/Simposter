@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Setup wizard step: per library group, its artwork plan (v1.9.96, the same
-// editor as Settings -> Libraries), which Radarr (movies) / Sonarr (TV) it
+// editor as Settings -> Library groups), which Radarr (movies) / Sonarr (TV) it
 // uses (ticked on the Radarr & Sonarr step since v1.9.156, shown here and
 // written with the rest) and its poster mode rules (Plex label / Radarr-Sonarr
 // tag -> Overlay only or Leave alone). Only groups whose plan, link or rules
@@ -238,7 +238,7 @@ defineExpose({ apply, changed, planGroupIds })
       <template v-if="keepLinks">Each library keeps its current plan until you change it here.</template>
       <template v-else>Each library starts with the look you picked.</template> Pick where each library's posters come from below,
       or press Walk me through it for one question at a time. Season posters, backdrops, title cards and label or tag rules
-      can be set later in Settings → Libraries.
+      can be set later in Settings → Library groups.
     </p>
     <div v-for="g in groups" :key="g.id" class="ob-server-form">
       <div class="gr-row">

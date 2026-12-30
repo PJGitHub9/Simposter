@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// v2.1.21: the one poster plan box, used the same way in Settings → Libraries
+// v2.1.21: the one poster plan box, used the same way in Settings → Library groups
 // (the library default), in a label/tag rule and in a title's editor. Two
 // questions and a fallback:
 //   From      MediUX / Simposter design / Server's poster / Don't touch

@@ -54,7 +54,7 @@ def rank_of(creator: Optional[str], rk: Optional[List[str]] = None) -> int:
 
 def creator_label(creator: Optional[str], rk: Optional[List[str]] = None) -> str:
     """A creator's name for notifications with their place in the user's
-    ranking (Settings -> Sources): "Koltom (#3)". Just the name when the
+    ranking (Settings -> Artwork sources): "Koltom (#3)". Just the name when the
     creator isn't ranked; "" when there's no name."""
     name = str(creator or "").strip()
     if not name:

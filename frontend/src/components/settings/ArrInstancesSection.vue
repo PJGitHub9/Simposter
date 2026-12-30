@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Radarr or Sonarr connections (Settings → Media Servers). Simposter reads
+// Radarr or Sonarr connections (Settings → Connections). Simposter reads
 // tags from them, for poster mode rules on a library group, and (when ticked,
 // v1.9.70) adds its own tags to the titles it manages. Bound
 // straight to the settings store like the media server list; the page-wide
@@ -165,7 +165,7 @@ function setLibrary(inst: ArrInstance, groupId: string, ticked: boolean) {
 }
 const mediaWord = computed(() => (props.type === 'radarr' ? 'movie' : 'TV'))
 
-// Edit on a library's Radarr/Sonarr line (Settings → Libraries) opens this tab
+// Edit on a library's Radarr/Sonarr line (Settings → Library groups) opens this tab
 // with ?arr=<id>: open that card and scroll to it (v1.9.156).
 const route = useRoute()
 const router = useRouter()
@@ -246,7 +246,7 @@ function linkedGroups(id: string): string {
             <span v-if="row.other" class="arr-lib-where">on {{ row.other }}</span>
             <span v-else-if="!row.on" class="arr-lib-where">no {{ label }}</span>
           </label>
-          <p v-if="!libraryRows(inst).length" class="scan-hint">No {{ mediaWord }} library yet. Add one in Settings → Libraries.</p>
+          <p v-if="!libraryRows(inst).length" class="scan-hint">No {{ mediaWord }} library yet. Add one in Settings → Library groups.</p>
         </div>
         <label class="enabled-toggle tag-toggle">
           <input type="checkbox" :checked="!!inst.tagTitles" @change="patch(inst.id, { tagTitles: ($event.target as HTMLInputElement).checked })" />
@@ -264,7 +264,12 @@ function linkedGroups(id: string): string {
           </button>
           <span v-if="tagResults[inst.id]" class="test-result-inline" :class="{ ok: tagResults[inst.id]?.ok }">{{ tagResults[inst.id]?.message }}</span>
         </div>
+        <details class="fold arr-hook-fold">
+          <summary><span class="fold-name">Webhooks</span><span class="fold-what">One for each library group. Also set up on the group's page.</span></summary>
+          <div class="fold-body">
         <ArrWebhooks :inst="inst" :type="type" :unsaved="!!changed" :saved="`arr:${inst.id}` in settings.savedServerUrls.value" />
+          </div>
+        </details>
         <div class="server-card-footer">
           <button class="remove-btn-text" @click="removeInstance(inst.id)">Remove {{ label }}</button>
         </div>

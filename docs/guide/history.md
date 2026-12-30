@@ -25,7 +25,7 @@ flowchart LR
   C --> T
 ```
 
-- **Toggle** on/off in Settings → Automation
+- **Toggle** on/off in Settings → New titles
 - **Retry interval** — configurable in hours
 - **Max attempts** — 0 = unlimited, or set a cap
 - **Manual override** — sending a poster manually removes it from the queue immediately
@@ -56,7 +56,7 @@ Simposter keeps two kinds of backup, and they cover different things:
 | Backup | What it saves | Where |
 |--------|---------------|-------|
 | **Artwork backups** | The posters, logos, backdrops and other art on your **media servers** | A library's **Tools → Backup / Restore** |
-| **Settings backup** | Simposter's **own** settings, designs and database | **Settings → Advanced** |
+| **Settings backup** | Simposter's **own** settings, designs and database | **System → Backups** |
 
 ### Before Simposter: the setup wizard's backup
 
@@ -114,7 +114,7 @@ A poster Simposter designed is drawn again from its source art without overlays.
 
 ### Settings backup
 
-**Settings → Advanced** has two ways to back up Simposter itself:
+**System → Backups** has two ways to back up Simposter itself:
 
 - **Settings backup**:
     - **Export backup** saves your settings, designs and overlays (with their badge images) in one JSON file.

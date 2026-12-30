@@ -1,6 +1,6 @@
 """Fallback season posters and title cards (v1.9.91).
 
-Two cases, both set in Settings, Libraries, Library default:
+Two cases, both set in Settings, Library groups, Library default:
 
 - MediUX first (auto pick): an episode none of your ranked creators has a
   title card for gets one made with the library's title card fallback preset

@@ -606,11 +606,11 @@ onUnmounted(() => {
     <div v-if="loading" class="state-msg">Loading...</div>
 
     <div v-else-if="!group" class="state-msg">
-      This library isn't linked to another server yet. Link one in Settings → Libraries to use Media Mirror.
+      This library isn't linked to another server yet. Link one in Settings → Library groups to use Media Mirror.
     </div>
 
     <div v-else-if="!hasEnoughMembers" class="state-msg">
-      This group only has one linked server so far — link a second one in Settings → Libraries before
+      This group only has one linked server so far — link a second one in Settings → Library groups before
       configuring Media Mirror.
     </div>
 
@@ -644,7 +644,7 @@ onUnmounted(() => {
                 {{ opt.label }}
               </label>
               <div v-if="targetOptions.length === 0" class="no-labels-hint">
-                No other server to mirror to — link one in Settings → Libraries.
+                No other server to mirror to — link one in Settings → Library groups.
               </div>
             </div>
           </div>

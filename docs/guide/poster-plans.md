@@ -3,7 +3,7 @@
 Every title has a **poster plan**: where its poster comes from, whether it gets overlays, and what it gets while MediUX has nothing for it. This page is the one place that explains plans. [Common setups](common-setups.md) has ready-made examples.
 
 !!! tip "Quickest start"
-    The [setup wizard](../getting-started/setup-wizard.md) gives each library a plan. To change one later, use **Walk me through it** in a library group's step 3, **Artwork** (Settings → Libraries).
+    The [setup wizard](../getting-started/setup-wizard.md) gives each library a plan. To change one later, use **Walk me through it** in a library group's step 3, **Artwork** (Settings → Library groups).
 
 ## The plan box {#the-plan-box}
 
@@ -52,7 +52,7 @@ flowchart TD
 | The editor's **Poster plan** card, under the current poster | One title |
 | The library page's **List** view: a row's plan menu, or tick titles and **Set poster plan...** | Those titles |
 | **Batch Edit**, **Set poster plan...** | The ticked titles |
-| Step 3, **Artwork**, of a group in Settings → Libraries | The library default |
+| Step 3, **Artwork**, of a group in Settings → Library groups | The library default |
 | The same window, **Rules** | Titles with a Plex label or a Radarr/Sonarr tag |
 
 **Back to rules** on the card (and in the List view's menu) clears a plan set by hand, so the rules or the library default decide again.
@@ -86,7 +86,7 @@ flowchart TD
 
 ## Rules {#rules}
 
-Add rules in a library group's step 4, **Tag rules** (Settings → Libraries). A rule says: when a title has this Plex label or Radarr/Sonarr tag, use this plan.
+Add rules in a library group's step 4, **Tag rules** (Settings → Library groups). A rule says: when a title has this Plex label or Radarr/Sonarr tag, use this plan.
 
 | Rule setting | What it does |
 |---|---|
@@ -98,7 +98,7 @@ Add rules in a library group's step 4, **Tag rules** (Settings → Libraries). A
 
 **Radarr and Sonarr tags.** Jellyfin and Emby have no labels, so for those libraries use a tag in Radarr or Sonarr:
 
-1. Connect Radarr or Sonarr in **Settings → Media Servers**.
+1. Connect Radarr or Sonarr in **Settings → Connections**.
 2. Tick the library on its Radarr or Sonarr card there.
 3. Add a rule with the source set to the Radarr or Sonarr tag.
 
@@ -205,7 +205,7 @@ When a title's plan (from its rule or the library default) wants overlays but it
 
 ## Tags in Radarr and Sonarr {#tags-in-radarr-and-sonarr}
 
-In Settings → Media Servers, tick **Tag the titles Simposter manages** on a Radarr or Sonarr. Simposter then adds its own tags to the titles of the libraries linked to it, so you can filter or exclude them in other tools.
+In Settings → Connections, tick **Tag the titles Simposter manages** on a Radarr or Sonarr. Simposter then adds its own tags to the titles of the libraries linked to it, so you can filter or exclude them in other tools.
 
 | App | Tag | Means Simposter... |
 |---|---|---|

@@ -316,7 +316,7 @@ async function loadCandidates() {
       const own = await serverImages()
       if (!own.backdrop) {
         candidatesError.value = problem === 'no TMDb API key'
-          ? 'No TMDb API key is set and your media server has no backdrop for this title. Add a TMDb key in Settings → Sources, or pick another title.'
+          ? 'No TMDb API key is set and your media server has no backdrop for this title. Add a TMDb key in Settings → Artwork sources, or pick another title.'
           : problem
             ? `Couldn't load images (${problem}), and your media server has no backdrop for this title.`
             : 'No backdrops on TMDb/Fanart or your media server for this title.'

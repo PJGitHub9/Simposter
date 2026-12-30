@@ -94,7 +94,7 @@ def encode_poster_for_plex(img: Image.Image, for_plex: bool = True,
 
     rgb = img.convert("RGB")
 
-    # v2.2.0: Settings -> Output -> "Upload to media servers as JPEG" (off by default).
+    # v2.2.0: Settings -> Files and Kometa -> "Upload to media servers as JPEG" (off by default).
     # Full colour detail (no chroma subsampling) at the JPEG quality setting, never
     # below 90. About 6x smaller on the media server and much faster to make than PNG.
     if upload_format == "jpeg":
@@ -144,7 +144,7 @@ _JPEG_MAGIC = b"\xff\xd8\xff"
 
 def title_card_upload_settings() -> Tuple[str, int]:
     """("jpeg" | "png", JPEG quality) for title cards sent to media servers:
-    Settings -> Output -> "Title card uploads". Installs from before the setting
+    Settings -> Files and Kometa -> "Title card uploads". Installs from before the setting
     get the default (JPEG at 85); posters keep serverUploadFormat."""
     from .. import database as db
     fmt, q = TITLE_CARD_UPLOAD_FORMAT, TITLE_CARD_JPG_QUALITY

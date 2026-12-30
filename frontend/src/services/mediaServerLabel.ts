@@ -16,7 +16,7 @@ export function mediaServerTypeLabel(type: string): string {
 export function mediaServerLabel(serverId: string, mediaServers: MediaServerEntry[]): string {
   const entry = mediaServers.find(s => s.id === serverId)
   if (serverId === 'plex-1') {
-    // Primary Plex can be named too (Settings -> Media Servers), same as any
+    // Primary Plex can be named too (Settings -> Connections), same as any
     // other server -- falls back to the plain generic 'Plex' label when unset.
     return entry?.name && entry.name.trim() ? entry.name.trim() : 'Plex'
   }

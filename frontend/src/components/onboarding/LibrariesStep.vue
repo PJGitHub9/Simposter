@@ -28,7 +28,7 @@ watch(picked, buildGroupDraft, { immediate: true })
         <span>{{ c.libraryName }} <span class="ls-server">{{ SERVER_NAMES[c.server] }}</span></span>
       </label>
     </fieldset>
-    <p v-if="!sections.length" class="ob-hint-text">No movie or TV libraries were found. You can add them later in Settings, Libraries.</p>
+    <p v-if="!sections.length" class="ob-hint-text">No movie or TV libraries were found. You can add them later in Settings, Library groups.</p>
 
     <template v-if="severalServers && groupDraft.length">
       <h2 class="ls-h">Your library groups</h2>

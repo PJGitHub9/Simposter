@@ -46,7 +46,7 @@ const text = computed(() => {
     if (props.withOverlays) {
       t += ov.value
         ? `, with the overlays of the ${ov.value.preset_name} design (${ov.value.source_text || ov.value.source}).`
-        : '. No overlays: none of this title\'s designs has any. Use the editor\'s design, or pick a design with overlays in Settings → Libraries.'
+        : '. No overlays: none of this title\'s designs has any. Use the editor\'s design, or pick a design with overlays in Settings → Library groups.'
     } else {
       t += '.'
     }
@@ -56,11 +56,11 @@ const text = computed(() => {
   }
   if (i.status === 'template') {
     if (!i.preset_name) {
-      return 'No MediUX poster yet, and no design to fall back on. Pick one in Settings → Libraries.'
+      return 'No MediUX poster yet, and no design to fall back on. Pick one in Settings → Library groups.'
     }
     return `${i.pending ? 'Not applied yet. ' : ''}No MediUX poster yet. Using ${i.preset_name} until one appears.`
   }
-  if (i.status === 'off') return 'MediUX is off in Settings → Sources, so this poster stays as it is.'
+  if (i.status === 'off') return 'MediUX is off in Settings → Artwork sources, so this poster stays as it is.'
   if (i.status === 'unavailable') return "Can't reach MediUX right now."
   return i.reason || "Can't reach MediUX right now."
 })

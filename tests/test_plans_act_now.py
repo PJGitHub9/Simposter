@@ -161,7 +161,7 @@ def test_why_line():
         assert "else the server's poster is kept" in line, line
         mediux_client.is_enabled = lambda: False
         line = poster_plan.why(plan, "plex-1", "9")
-        assert "MediUX is off in Settings, Sources" in line, line
+        assert "MediUX is off in Settings, Artwork sources" in line, line
     finally:
         mediux_client.is_enabled = real_on
     assert poster_plan.why({"poster": "design", "reason": "manual", "design_preset": {"preset_name": "pj"}},

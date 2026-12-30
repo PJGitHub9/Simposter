@@ -6,9 +6,9 @@ Simposter works with **Plex, Jellyfin, Emby and Silo**, in any combination: Plex
 
 ## Connecting servers
 
-**Settings → Media Servers** has a section for each server type. Click **+ Add a … Server**, enter its URL and credentials, and use **Test Connection** before saving:
+**Settings → Connections** has a section for each server type. Click **+ Add a … Server**, enter its URL and credentials, and use **Test Connection** before saving:
 
-![Settings → Media Servers](../images/settings-media-servers.png)
+![Settings → Connections](../images/settings-media-servers.png)
 
 - **Plex**: the server URL and an X-Plex-Token. Or click **Sign in with Plex**: sign in at plex.tv, pick your server, and Simposter fills both in (it checks which of the server's addresses it can reach). Then Test Connection and Save.
 - **Jellyfin / Emby**: the server URL and an API key (in Jellyfin: Dashboard → API Keys).
@@ -29,21 +29,21 @@ The setup wizard asks which servers you use up front (any combination) and conne
 Jellyfin and Emby have no equivalent for these:
 
 - **Square art**: it's a Plex artwork type.
-- **Labels**: the labels to remove when sending (each library group's Edit view), "Plex label to add" (Settings → Automation), Kometa compatibility, poster plan label rules, the Overlay Refresh label and the **Label** overlay rule only apply to Plex items.
+- **Labels**: the labels to remove when sending, "Plex label to add" (Settings → Library groups), Kometa compatibility, poster plan label rules, the Overlay Refresh label and the **Label** overlay rule only apply to Plex items.
 - **Edition**: the edition overlay badge and rule read Plex's edition field. On Jellyfin/Emby, match the edition tag in the file name instead (see [Building overlays](../overlays/index.md#show-when-rules)).
 
 ## Server maintenance
 
-**Settings → Cleanup → Media Server Maintenance** has a section for each server:
+**System → Storage** (Media Server Maintenance) has a section for each server:
 
-![Settings → Cleanup](../images/settings-cleanup.png)
+![System → Storage](../images/settings-cleanup.png)
 
 - **Plex**: Empty Trash, Clean Bundles, Optimize Database.
 - **Jellyfin / Emby**: the server's own cleanup tasks, namely Optimize database and Clean Cache/Transcode/Log Directory, plus Clean Activity Log. Each shows when it last ran and the result, and shows progress while running.
 
 ## Removing a server
 
-Remove a server in **Settings → Media Servers**. When you save:
+Remove a server in **Settings → Connections**. When you save:
 
 - its libraries are removed from every library group, and
 - Simposter deletes everything it had cached for that server (posters, logos, backdrops, scan data, retry-queue entries).
@@ -54,7 +54,7 @@ History and your saved poster files are kept. If you remove Plex, Simposter stop
 
 A **library group** says "these libraries hold the same content". For example, Plex "Movies" plus Jellyfin "Movies", or Plex "4K Movies" plus Jellyfin "4k-Movies". Everything else hangs off the group: which Radarr or Sonarr feeds it, what art its titles get, and the tag rules that make exceptions.
 
-**Settings → Libraries** lists every group on one line: its library on each server, its Radarr or Sonarr, its artwork and its tag rules. Under **Same library?** Simposter points out two groups that look like one library, such as *Shows* and *TV Shows*; **Put together** joins them. Click a group to open it:
+**Settings → Library groups** lists every group on one line: its library on each server, its Radarr or Sonarr, its artwork and its tag rules. Under **Same library?** Simposter points out two groups that look like one library, such as *Shows* and *TV Shows*; **Put together** joins them. Click a group to open it:
 
 | Step | What you set |
 |---|---|
@@ -65,7 +65,7 @@ A **library group** says "these libraries hold the same content". For example, P
 
 **What titles end up with** shows the result, for each rule and for every other title. Changes are kept when you click **Save Changes**.
 
-![Settings → Libraries](../images/settings-libraries.png)
+![Settings → Library groups](../images/settings-libraries.png)
 
 A group can contain any mix of servers, including just a single Jellyfin library. Each group appears as its own entry in the sidebar.
 
@@ -86,7 +86,7 @@ When an item exists on several servers, sending opens a picker where you choose 
 
 ### Scans and automatic posters
 
-- **Scan** on a group (Settings → Libraries), **Scan All Libraries**, and **Scheduled Scans** cover every server in your groups, including collections. To limit the schedule, tick specific groups — each is scanned on every server it includes.
+- **Scan** on a group (Settings → Library groups), **Scan All Libraries**, and **Scheduled Scans** cover every server in your groups, including collections. To limit the schedule, tick specific groups — each is scanned on every server it includes.
 - With **Auto-send** on for a group's poster (and **Also check for new titles when a library scan runs**), posters are generated for new items a scan finds, on Jellyfin/Emby as well as Plex. A library's very first scan is treated as importing what's already there, not as new arrivals, so linking an existing library doesn't re-render everything.
 - If an item exists on both Plex and Jellyfin, it's generated once (from the Plex side) and then sent to the other servers. If Jellyfin hadn't imported the file yet when the poster was made, Jellyfin's next scan sends it the same poster.
 - A normal scan only re-downloads a poster that changed on the server since the last scan (for example after Kometa or someone else replaced it). **Scan and re-download all art** re-downloads everything.
@@ -96,14 +96,14 @@ Webhooks (Radarr/Sonarr) can target a whole library group. See [Webhooks](../aut
 ### Keep Plex and Jellyfin the same
 
 Either:
-- send to both: link the libraries in one group (Settings → Libraries) and tick both servers when you send, or
+- send to both: link the libraries in one group (Settings → Library groups) and tick both servers when you send, or
 - copy one to the other: **Tools → Media Mirror**, source Plex, target Jellyfin, then **Run Now** or a schedule.
 
 ## Silo
 
 [Silo](https://github.com/Silo-Server/silo-server) works like Jellyfin in Simposter: link its libraries into library groups, browse, edit, send, Batch Edit, webhooks, Media Mirror, Overlay Refresh and drift detection all apply. Simposter uses Silo's own API, not its Jellyfin-compatible one.
 
-![Settings → Media Servers with a Silo server](../images/silo.png)
+![Settings → Connections with a Silo server](../images/silo.png)
 
 - **One poster per title.** Silo keeps a single entry per title, so a movie with a 1080p file in one Silo library and a 4K file in another is one title with one poster, backdrop and logo.
     - Simposter shows it in both libraries (each with its own quality badges), but sending from either one changes Silo's poster for both.
@@ -113,7 +113,7 @@ Either:
 - **API key.** Create it on an admin account, leave every permission unticked (in Silo that means full access) and don't tie it to a profile. A non-admin key, or one with permissions ticked, can't upload images; Test Connection says so.
 - **Profile PIN.** Simposter reads your libraries as Silo's main profile, and Test Connection names it. If that profile has a PIN, enter it in the PIN field. Silo locks a profile for 5 minutes after 5 wrong PINs, so Simposter tries a rejected PIN only once.
 - Silo can't take square art, thumb art, season logos or TMDb box-set artwork from other apps, and has no labels.
-- **Send thumb art as the backdrop** (on the Silo server in Settings → Media Servers, off by default). Silo shows a title's backdrop wherever a thumb is asked for, so with this on:
+- **Send thumb art as the backdrop** (on the Silo server in Settings → Connections, off by default). Silo shows a title's backdrop wherever a thumb is asked for, so with this on:
     - thumb art you send (from the Thumb Art page, Batch Edit or automatic sends) goes to Silo as its backdrop;
     - that backdrop also shows behind the title in Silo, with the thumb art's logo and text on it;
     - on the Thumb Art page, Silo is listed as **Silo (as backdrop)**.

@@ -529,7 +529,7 @@ Collections route through the same manual-editor pipeline, just with a different
 1. Frontend POSTs to `/api/batch-movies` or `/api/batch-tv-shows` (the legacy combined `/api/batch` endpoint still exists for backward compatibility) with a list of items + template/preset + options
 
 2. **Backend** (`batch.py`):
-   - Creates a `ThreadPoolExecutor` with `concurrentRenders` workers (default 2, configurable up to 10 in Settings → Performance)
+   - Creates a `ThreadPoolExecutor` with `concurrentRenders` workers (default 2, configurable up to 10 in Settings → General and security → Performance)
    - For each item, `_process_single_movie()` (`batch_movie.py`) / `_process_single_tv_show()` (`batch_tv.py`) runs the full render pipeline:
      - Fetches poster/logo from TMDb/Fanart
      - **Fallback IS active here** — if no logo, switches to the configured fallback design (e.g. text-only)
@@ -556,7 +556,7 @@ The key difference from manual: **fallback is intentional in batch** — you wan
    - Checks the item isn't hitting a configured Webhook Ignore Label
    - Runs the same render pipeline as batch for that single item (fallback active, overlay cache used) via `process_webhook_poster_generation()`
    - If **Existing Content Mode** is set to `Resend` and a cached render already exists, skips regeneration entirely and just re-pushes the cached bytes
-   - If "Automatically Send to Plex" is enabled → uploads to Plex, removes configured labels, and applies **Label to Add After Sending** (Settings → Automation) if one is set
+   - If "Automatically Send to Plex" is enabled → uploads to Plex, removes configured labels, and applies **Label to Add After Sending** (Settings → Library groups) if one is set
    - If the result doesn't meet ideal template conditions and retry-until-met is on → adds it to the retry queue (see below)
    - Records history entry with `source='webhook'`
 
