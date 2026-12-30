@@ -31,9 +31,9 @@ const libraries = computed(() => {
 })
 // A library shows its own rows and the ones that cover every library.
 const rows = computed(() => tasks.value.filter(t => !filter.value || !t.library || t.library.id === filter.value))
-// Overlay checks that are off and have nothing to check are folded away.
+// Overlay checks with nothing to check and boxset rescans, while off and never run, are folded away.
 const showIdle = ref(false)
-const isIdle = (t: Task) => t.kind === 'overlay' && !t.enabled && !t.running && !t.last_run && !t.can_run
+const isIdle = (t: Task) => !t.enabled && !t.running && !t.last_run && (t.kind === 'boxsets' || (t.kind === 'overlay' && !t.can_run))
 const idle = computed(() => rows.value.filter(isIdle))
 const shownRows = computed(() => showIdle.value ? rows.value : rows.value.filter(t => !isIdle(t)))
 const running = computed(() => tasks.value.filter(t => t.running))
@@ -148,7 +148,7 @@ onBeforeUnmount(() => { gone = true; if (timer) clearTimeout(timer) })
       <EmptyState v-else-if="loaded" title="No tasks" message="Tasks show here once a media server is set up." />
       <p v-else class="hint">Loading…</p>
       <p v-if="idle.length" class="idle">
-        Overlay check is off for {{ idle.length }} {{ idle.length === 1 ? 'library' : 'libraries' }} with nothing to check yet.
+        {{ idle.length }} {{ idle.length === 1 ? 'task that is' : 'tasks that are' }} off and never ran.
         <UiButton size="sm" variant="ghost" :aria-expanded="showIdle" @click="showIdle = !showIdle">{{ showIdle ? 'Hide' : 'Show' }}</UiButton>
       </p>
     </SectionCard>

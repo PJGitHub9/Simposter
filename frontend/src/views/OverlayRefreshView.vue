@@ -300,7 +300,7 @@ const formatDate = (iso?: string | null) => {
 const itemTitle = (title: string | null, year: number | null, season: number | null) => {
   let t = title || '?'
   if (season !== null && season !== undefined) t += season === 0 ? ' - Specials' : ` - Season ${season}`
-  if (year) t += ` (${year})`
+  if (year && !t.endsWith(`(${year})`)) t += ` (${year})`
   return t
 }
 

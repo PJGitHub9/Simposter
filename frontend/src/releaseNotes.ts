@@ -10,6 +10,33 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.3.0-beta.5',
+    date: '2026-12-30',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'Pages no longer stay blank until you refresh.',
+          'A year in a title is no longer shown twice.',
+        ],
+      },
+      {
+        title: 'Changed',
+        items: [
+          'Logs has its own entry in the side menu.',
+          'Settings and title pages use the full width of a large screen.',
+          'Shorter text in Settings and on title pages. The details are under More.',
+          'The poster designer fits the window: settings on the left, the preview in the middle, your server\'s poster on the right.',
+          'MediUX import is three steps, and each overlay choice sits with the poster or the title cards it is for.',
+        ],
+      },
+      {
+        title: 'New',
+        items: ['Title cards show pictures of every available set before you pick one.'],
+      },
+    ],
+  },
+  {
     version: 'v2.3.0-beta.4',
     date: '2026-12-30',
     sections: [

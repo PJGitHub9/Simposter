@@ -1,5 +1,25 @@
 # Changelog
 
+## v2.3.0-beta.5 (2026-12-30)
+
+Changes from the first hands-on feedback on v2.3.
+
+### Fixed
+- **Pages stayed blank until a refresh** (`App.vue`, `TitleWindow.vue`): leaving a title's page through the menu could break the page switch, and every page after it came up empty. The title page now has its own place in the layout (`tests/test_beta5_feedback.py`).
+- A title that already has its year in its name showed it twice ("Dig (2026) (2026)").
+- "No rule matches this title" was shown even when the plan was set by hand.
+
+### Changed
+- **Logs has its own entry in the side menu.** The old address still works.
+- **Wide screens are used**: Settings shows its cards in two columns, and a title's page puts the plan beside what your servers have. One column as before on smaller screens.
+- **Less text**: a setting shows one sentence, with the rest under More. How tag rules work together is folded into one place, and "Why this poster" is a short list.
+- **System, Tasks** folds away MediUX boxset rescans that are off, like the overlay checks.
+- **The poster designer has three fixed areas**: settings on the left, the preview at the window's full height, and what your server has now on the right. The page no longer scrolls. Save as a new design and the Plex labels fold away, and pressing a drawn season opens it.
+- **MediUX import is three steps**: pick a set, choose what to take, import. Each piece shows the set's picture beside yours. "Overlays on the poster" sits in the Poster row and "Overlays on the title cards" in the Title cards row.
+
+### Added
+- **Title cards: a picture of each set** (four of its cards), with how many episodes of the season it covers. The overlay choice is there too.
+
 ## v2.3.0-beta.4 (2026-12-30)
 
 Fixes and simplifications from a full design and workflow review.

@@ -13,6 +13,7 @@
 // v2.1.5: "Show on" one of your own movies or shows: every picture is the
 // starter drawn on that title with its own values (backend/overlay_try.py),
 // before you add it. Overlays people submitted are in a Community group.
+import { titleYear } from '@/utils/titleYear'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { getApiBase } from '@/services/apiBase'
 import TitlePicker, { type PickedTitle } from './TitlePicker.vue'
@@ -228,7 +229,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
           <span class="so-try-label">Show on</span>
           <button type="button" class="so-chip" :class="{ on: !tryTitle }" :aria-pressed="!tryTitle" @click="setTryTitle(null)">Sample pictures</button>
           <span v-if="tryTitle" class="so-chip on so-try-title" :title="`${tryTitle.title}${tryTitle.year ? ` (${tryTitle.year})` : ''}`">
-            {{ tryTitle.title }}<template v-if="tryTitle.year"> ({{ tryTitle.year }})</template>
+            {{ titleYear(tryTitle.title, tryTitle.year) }}
             <button type="button" class="so-try-x" aria-label="Back to the sample pictures" @click="setTryTitle(null)">✕</button>
           </span>
           <TitlePicker class="so-try-pick" :placeholder="tryTitle ? 'Another of your titles' : 'One of your movies or shows'" @pick="setTryTitle" />

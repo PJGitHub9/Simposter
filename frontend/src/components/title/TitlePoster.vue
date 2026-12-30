@@ -204,7 +204,8 @@ function state(f: CopyFacts): { text: string; tone: 'success' | 'warning' | 'dan
       </div>
 
       <div class="tpo-main">
-        <SectionCard v-if="p.applicable" title="Poster plan">
+        <div v-if="p.applicable" class="tpo-col">
+        <SectionCard title="Poster plan">
           <template #actions>
             <StatusBadge>{{ p.sourceText }}</StatusBadge>
             <UiButton v-if="p.isManual" size="sm" variant="ghost" :disabled="p.saving || !p.loaded" @click="p.backToDefault()">Back to library default</UiButton>
@@ -235,28 +236,21 @@ function state(f: CopyFacts): { text: string; tone: 'success' | 'warning' | 'dan
               {{ p.plan.set_pieces.pieces.join(', ') }}. This poster isn't in the set, so it gets the plan above.
             </p>
             <details v-if="p.plan.pieces_plan?.pieces?.length" class="tpo-more">
-              <summary>Plan for every piece</summary>
-              <p class="tpo-note">{{ p.plan.pieces_plan.rules.length ? `Rules this title has: ${p.plan.pieces_plan.rules.join(', ')}` : 'No rule matches this title, so the library default applies.' }}</p>
+              <summary>All pieces, and what decides them</summary>
+              <p class="tpo-note">{{ p.isManual ? 'The poster plan is set by hand on this title; tag rules and the library default decide the rest.' : p.plan.pieces_plan.rules.length ? `Rules this title has: ${p.plan.pieces_plan.rules.join(', ')}` : 'No tag rule matches, so the library default applies.' }}</p>
               <ul>
                 <li v-for="pc in p.plan.pieces_plan.pieces" :key="pc.piece">
                   <strong>{{ pc.label }}</strong>: {{ pc.text }}
                   <span class="tpo-note">({{ pc.from === 'Library' ? 'Library default' : pc.from }}<template v-if="pc.note">; {{ pc.note }}</template>)</span>
                 </li>
               </ul>
+              <p class="tpo-note tpo-order">Order: a followed MediUX set, then a choice on the title, then tag rules, then the library default. Don't touch or Server's poster on a title always wins.</p>
             </details>
-            <p class="tpo-note tpo-order">Order: a followed MediUX set, then a choice on the title, then tag rules, then the library default. Don't touch or Server's poster on a title always wins.</p>
           </template>
         </SectionCard>
 
-        <SectionCard v-if="reasons.length" title="Why this poster">
-          <ol class="tpo-why">
-            <li v-for="(r, i) in reasons" :key="i">
-              <span class="tpo-num" aria-hidden="true">{{ i + 1 }}</span>
-              <div><strong>{{ r.title }}</strong><p v-if="r.text">{{ r.text }}</p></div>
-            </li>
-          </ol>
-        </SectionCard>
-
+        </div>
+        <div class="tpo-col">
         <SectionCard title="On your servers">
           <p v-if="!facts.length" class="tpo-note">Nothing to show yet.</p>
           <table v-else class="tpo-table">
@@ -278,7 +272,15 @@ function state(f: CopyFacts): { text: string; tone: 'success' | 'warning' | 'dan
           </p>
         </SectionCard>
 
+        <SectionCard v-if="reasons.length" title="Why this poster">
+          <dl class="tpo-why">
+            <div v-for="(r, i) in reasons" :key="i" :title="r.text"><dt>{{ r.title.includes(': ') ? r.title.split(': ')[0] : 'Decided by' }}</dt><dd>{{ r.title.includes(': ') ? r.title.slice(r.title.indexOf(': ') + 2) : r.title }}</dd></div>
+          </dl>
+          <details class="tpo-more"><summary>Explain</summary><ul><li v-for="(r, i) in reasons.filter(x => x.text)" :key="i">{{ r.text }}</li></ul></details>
+        </SectionCard>
+
         <slot />
+        </div>
       </div>
     </div>
   </div>
@@ -310,11 +312,15 @@ function state(f: CopyFacts): { text: string; tone: 'success' | 'warning' | 'dan
 .tpo-more summary { cursor: pointer; color: var(--text-primary); }
 .tpo-more ul { margin: var(--space-2) 0 0; padding-left: var(--space-5); }
 .tpo-order { margin-top: var(--space-3); font-size: var(--fs-meta); }
-.tpo-why { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
-.tpo-why li { display: flex; gap: var(--space-3); }
-.tpo-why strong { font-size: var(--fs-small); font-weight: 600; }
-.tpo-why p { margin: 2px 0 0; font-size: var(--fs-small); color: var(--text-secondary); }
-.tpo-num { flex: none; width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: var(--fs-meta); background: color-mix(in srgb, var(--text-primary) 8%, transparent); color: var(--text-secondary); }
+.tpo-why { margin: 0; display: flex; flex-direction: column; }
+.tpo-why > div { display: flex; gap: var(--space-3); padding: var(--space-2) 0; border-bottom: 1px solid var(--border); font-size: var(--fs-small); }
+.tpo-why dt { flex: none; width: 110px; color: var(--text-secondary); }
+.tpo-why dd { margin: 0; min-width: 0; color: var(--text-primary); }
+.tpo-col { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+@media (min-width: 1500px) {
+  .tpo-cols { grid-template-columns: minmax(280px, 22%) minmax(0, 1fr); }
+  .tpo-main { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); align-items: start; }
+}
 .tpo-table { width: 100%; border-collapse: collapse; font-size: var(--fs-small); }
 .tpo-table th, .tpo-table td { text-align: left; padding: var(--space-2) var(--space-3) var(--space-2) 0; border-bottom: 1px solid var(--border); vertical-align: top; }
 .tpo-table thead th { font-size: var(--fs-meta); font-weight: 500; color: var(--text-secondary); }

@@ -2243,10 +2243,13 @@ watch(
               </svg>
             </button>
           </div>
-          <div v-if="!overlayOnly" class="preset-row new-preset-row">
-            <input v-model="newPresetId" type="text" placeholder="New design id" class="new-preset-input" />
+          <details v-if="!overlayOnly" class="save-as">
+            <summary>Save as a new design</summary>
+            <div class="preset-row new-preset-row">
+            <input v-model="newPresetId" type="text" placeholder="Name" class="new-preset-input" />
             <button class="save-preset-btn wide" @click="saveAsNewPreset" title="Save as a new design">Save As</button>
           </div>
+          </details>
         </div>
 
         <div v-if="!overlayOnly" class="editor-tabs" role="tablist">
@@ -2885,11 +2888,11 @@ watch(
 
         <!-- Actions -->
         <div class="acc-actions">
-          <div v-if="!isApiMode && linkedServers.some(s => s.server_id === 'plex-1')" class="pinned-labels">
-            <div class="pinned-labels-title">
+          <details v-if="!isApiMode && linkedServers.some(s => s.server_id === 'plex-1')" class="pinned-labels">
+            <summary class="pinned-labels-title">
               Labels to remove on send
               <span v-if="selectedLabels.size" class="pinned-labels-count">{{ selectedLabels.size }} selected</span>
-            </div>
+            </summary>
             <div v-if="labels.length" class="label-chips">
               <label v-for="l in labels" :key="l" class="chip" :class="{ checked: selectedLabels.has(l) }">
                 <input type="checkbox" :checked="selectedLabels.has(l)" @change="toggleLabel(l)" />
@@ -2897,7 +2900,7 @@ watch(
               </label>
             </div>
             <p v-else class="muted-text">No labels on this item</p>
-          </div>
+          </details>
           <button class="btn-primary" :disabled="loading" @click="doPreview">Preview</button>
           <span v-if="error" class="error-text">{{ error }}</span>
         </div>
@@ -2909,9 +2912,12 @@ watch(
       <div class="preview-inner">
         <template v-if="!isApiMode">
         <PosterModeLine v-if="currentCollapsed" v-show="false" :movie="props.movie" @mode="posterMode = $event" />
-        <button v-if="currentCollapsed" type="button" class="current-expand" title="Show the current poster and logo" @click="currentCollapsed = false">Current ›</button>
+        <button v-if="currentCollapsed" type="button" class="current-expand" title="Show the current poster and logo" @click="currentCollapsed = false">‹ On your server now</button>
         <div v-else class="preview-existing">
-          <button type="button" class="current-collapse" title="Hide this column" @click="currentCollapsed = true">‹ Hide</button>
+          <div class="rail-head">
+            <h2>On your server now</h2>
+            <button type="button" class="current-collapse" title="Hide this column" @click="currentCollapsed = true">Hide ›</button>
+          </div>
           <div v-if="hasMultipleServers" class="server-toggle-row">
             <button class="server-toggle-btn" title="Previous server" @click="cycleViewingServer(-1)">‹</button>
             <span class="server-toggle-label">{{ serverTypeLabel(viewingServerId) }}</span>
@@ -4744,6 +4750,37 @@ button:disabled {
 .save-preset-btn, .reload-preset-btn { border-radius: 8px; }
 .btn-label { font-weight: inherit; }
 .btn-icon { width: 14px; height: 14px; flex-shrink: 0; }
+
+/* Three fixed areas on a computer (v2.3.0-beta.5): settings on the left, the
+   preview in the middle at the window's height, and what your server has now on
+   the right. Each scrolls on its own; the page doesn't. */
+@media (min-width: 901px) {
+  .editor-shell { height: var(--designer-h, calc(100vh - 60px)); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+  .preview-pane { padding: 0; overflow: hidden; align-items: stretch; min-height: 0; }
+  .preview-inner { flex-direction: row; align-items: stretch; gap: 0; width: 100%; height: 100%; }
+  .preview-content-wrapper { order: 1; flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: stretch; gap: 0; }
+  .preview-main { order: 1; flex: 1; width: 100%; min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: center; padding: var(--space-3) var(--space-4); box-sizing: border-box; overflow: auto; }
+  .preview-header-row { flex: none; margin-bottom: var(--space-2); }
+  .preview-container { flex: 1 1 auto; min-height: 260px; width: auto; max-width: 100%; max-height: 1500px; aspect-ratio: 2 / 3; }
+  .preview-container.has-image .preview-img, .preview-img, .placeholder-img { width: auto; height: auto; max-height: 100%; max-width: 100%; }
+  .placeholder-state { width: 100%; height: 100%; }
+  .preview-existing { order: 2; flex: none; width: 248px; padding: var(--space-3) var(--space-4); box-sizing: border-box; border-left: 1px solid var(--border); background: var(--surface); overflow-y: auto; text-align: left; }
+  .preview-existing .existing-img, .preview-existing .existing-logo-area { width: 100%; }
+  .preview-existing :deep(.pm-left) { max-width: none; width: 100%; }
+  .rail-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-3); }
+  .current-collapse { margin: 0; }
+  .current-expand { order: 2; align-self: stretch; border-radius: 0; border-width: 0 0 0 1px; }
+}
+@media (min-width: 1700px) {
+  .editor-shell { grid-template-columns: 480px minmax(0, 1fr); }
+  .preview-existing { width: 320px; }
+}
+.rail-head h2 { margin: 0; font-size: var(--fs-body); font-weight: 600; color: var(--text-primary); }
+.save-as { margin-top: 8px; font-size: var(--fs-small); }
+.save-as summary, .pinned-labels summary { cursor: pointer; color: var(--text-secondary); }
+.save-as[open] summary, .pinned-labels[open] summary { margin-bottom: 8px; }
+.pinned-labels { display: block; }
+.pinned-labels-title { font-size: var(--fs-small); font-weight: 500; }
 </style>
 
 <style scoped>

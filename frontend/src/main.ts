@@ -7,6 +7,7 @@ import { router } from './router'
 import { APP_VERSION } from './version'
 import { initUiMotion } from './services/uiMotion'
 import { vFlash } from './directives/flash'
+import { vColumns } from './directives/columns'
 
 document.title = `Simposter (${APP_VERSION})`
 
@@ -25,4 +26,4 @@ window.fetch = async (...args: Parameters<typeof fetch>) => {
 }
 
 initUiMotion()
-createApp(App).use(router).directive('flash', vFlash).mount('#app')
+createApp(App).use(router).directive('flash', vFlash).directive('columns', vColumns).mount('#app')

@@ -1836,7 +1836,7 @@ onMounted(() => {
       </div>
 
       <div ref="contentRef" class="settings-content">
-        <div v-if="built('media-servers')" v-show="activeTab === 'media-servers'" data-section="media-servers" :key="`media-servers-${formKey}`">
+        <div v-if="built('media-servers')" v-columns v-show="activeTab === 'media-servers'" data-section="media-servers" :key="`media-servers-${formKey}`">
       <MediaServersTab
         :plexUrl="localPlexUrl"
         :plexToken="localPlexToken"
@@ -1884,7 +1884,7 @@ onMounted(() => {
         @save="saveSettings"
       />
         </div>
-        <div v-if="built('libraries')" v-show="activeTab === 'libraries'" data-section="libraries" :key="`libraries-${formKey}`">
+        <div v-if="built('libraries')" v-columns v-show="activeTab === 'libraries'" data-section="libraries" :key="`libraries-${formKey}`">
       <LibrariesTab
         :changed="sectionsWithChanges"
         :plexUrl="localPlexUrl"
@@ -1923,7 +1923,7 @@ onMounted(() => {
         @library-removed="pendingLibraryCacheCleanup.add($event)"
       />
         </div>
-        <div v-if="built('sources')" v-show="activeTab === 'sources'" data-section="sources" :key="`sources-${formKey}`">
+        <div v-if="built('sources')" v-columns v-show="activeTab === 'sources'" data-section="sources" :key="`sources-${formKey}`">
       <GeneralTab
         part="sources"
         :changed="sectionsWithChanges"
@@ -1983,7 +1983,7 @@ onMounted(() => {
         @save="saveSettings"
       />
         </div>
-        <div v-if="built('automation')" v-show="activeTab === 'automation'" data-section="automation" :key="`automation-${formKey}`">
+        <div v-if="built('automation')" v-columns v-show="activeTab === 'automation'" data-section="automation" :key="`automation-${formKey}`">
       <AutomationTab
         :webhookAutoSend="localWebhookAutoSend"
         :webhookAutoLabels="localWebhookAutoLabels"
@@ -2013,7 +2013,7 @@ onMounted(() => {
         @save="saveSettings"
       />
         </div>
-        <div v-if="built('output')" v-show="activeTab === 'output'" data-section="output" :key="`output-${formKey}`">
+        <div v-if="built('output')" v-columns v-show="activeTab === 'output'" data-section="output" :key="`output-${formKey}`">
       <OutputTab
         :changed="sectionsWithChanges"
         :movieSaveLocation="localMovieSaveLocation"
@@ -2055,7 +2055,7 @@ onMounted(() => {
         @save="saveSettings"
       />
         </div>
-        <div v-if="built('notifications')" v-show="activeTab === 'notifications'" data-section="notifications" :key="`notifications-${formKey}`">
+        <div v-if="built('notifications')" v-columns v-show="activeTab === 'notifications'" data-section="notifications" :key="`notifications-${formKey}`">
       <NotificationsTab
         :changed="sectionsWithChanges"
         :discordEnabled="localDiscordEnabled"
@@ -2108,7 +2108,7 @@ onMounted(() => {
         @save="saveSettings"
       />
         </div>
-        <div v-if="built('security')" v-show="activeTab === 'security'" data-section="security">
+        <div v-if="built('security')" v-columns v-show="activeTab === 'security'" data-section="security">
       <SecurityTab />
       <PerformanceTab
         :changed="sectionsWithChanges"
@@ -2135,7 +2135,7 @@ onMounted(() => {
         @save="saveSettings"
       />
         </div>
-        <div v-if="built('general')" v-show="activeTab === 'general'" data-section="general" :key="`general-${formKey}`">
+        <div v-if="built('general')" v-columns v-show="activeTab === 'general'" data-section="general" :key="`general-${formKey}`">
       <GeneralTab
         part="general"
         :changed="sectionsWithChanges"
@@ -2217,7 +2217,9 @@ onMounted(() => {
 .nav-item:hover { color: var(--text-primary); }
 .nav-item.on { background: color-mix(in srgb, var(--text-primary) 8%, transparent); color: var(--text-primary); font-weight: 600; }
 .settings-pick { display: none; width: 100%; }
-.settings-content { min-width: 0; max-width: 960px; }
+.settings-content { min-width: 0; }
+/* One column stays readable; two columns (v-columns) use the whole width. */
+.settings-content > :not(.two-columns, [data-section='media-servers']) { max-width: 1240px; }
 .adv-switch { display: flex; align-items: center; gap: var(--space-2); font-size: var(--fs-small); color: var(--text-secondary); cursor: pointer; }
 @media (max-width: 900px) {
   .settings-body { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }

@@ -15,6 +15,7 @@ const ICONS: Record<string, string> = {
   designs: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5',
   activity: 'M3 12h4l3-8 4 16 3-8h4',
   system: 'M3 4h18v12H3zM8 20h8M12 16v4',
+  logs: 'M5 3h10l4 4v14H5zM9 11h6M9 15h6M9 7h3',
   settings: 'M4 7h10M18 7h2M4 17h4M12 17h8M14 5v4M8 15v4',
   api: 'M9 3v5M15 3v5M6 8h12v4a6 6 0 0 1-12 0zM12 18v3',
 }

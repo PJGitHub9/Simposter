@@ -724,7 +724,7 @@ async function removePrimaryPlex() {
 
 .server-groups-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
   gap: 20px;
   margin-bottom: 0;
 }

@@ -18,6 +18,13 @@ const props = defineProps<{
   group?: boolean
 }>()
 
+// A row says one sentence; the rest is a click away.
+const parts = computed(() => {
+  const h = props.help || ''
+  const m = h.length > 90 ? /^.{25,}?[.!?](?=\s+[A-Z"'])/.exec(h) : null
+  return m ? { first: m[0], rest: h.slice(m[0].length).trim() } : { first: h, rest: '' }
+})
+
 const uid = useId()
 const revealed = ref(false)
 const hidden = computed(() => !!props.advanced && !showAdvanced.value && !props.changed && !revealed.value)
@@ -38,10 +45,11 @@ watchEffect(() => root.value?.addEventListener(REVEAL_EVENT, onReveal))
         <span class="sr-tag" :class="{ changed }">{{ changed ? 'Advanced · changed' : 'Advanced' }}</span>
       </template>
       <template v-if="help || $slots.help || more || $slots.more" #help>
-        <span class="sr-help"><slot name="help">{{ help }}</slot></span>
-        <details v-if="more || $slots.more" class="sr-more">
-          <summary>More about this</summary>
-          <span><slot name="more">{{ more }}</slot></span>
+        <span class="sr-help"><slot name="help">{{ parts.first }}</slot></span>
+        <details v-if="more || $slots.more || parts.rest" class="sr-more">
+          <summary>More</summary>
+          <span v-if="parts.rest">{{ parts.rest }}</span>
+          <span v-if="more || $slots.more"><slot name="more">{{ more }}</slot></span>
         </details>
       </template>
       <slot :id="`${uid}-c`" />

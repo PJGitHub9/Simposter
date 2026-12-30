@@ -1,5 +1,5 @@
 <template>
-  <div class="group-card" :data-library="group.name || 'New group'">
+  <div v-columns class="group-card" :data-library="group.name || 'New group'">
     <!-- The group's own name, with a pencil button to edit it. It is mirrored
          into the Plex mapping's displayName through update:mapping. -->
     <div class="group-heading-row">
@@ -34,7 +34,7 @@
       <UiButton size="sm" variant="ghost" @click="designSaved = false">Not now</UiButton>
     </p>
 
-    <SettingsCard title="Libraries on your servers" description="The same library on each of your servers. Picking one adds it; Save keeps it." :unsaved="secDirty['lp-linked']">
+    <SettingsCard title="Libraries on your servers" description="The same library on each server." :unsaved="secDirty['lp-linked']">
       <div data-setting="Linked libraries" data-help="Link or unlink a Plex, Jellyfin, Emby or Silo library">
           <div class="linked-card">
             <div v-for="row in serverRows" :key="row.type" class="server-row">
@@ -76,7 +76,7 @@
     </SettingsCard>
 
     <template v-if="hasAnyMember">
-      <SettingsCard title="Library default poster plan" description="What each title gets. Tag rules and choices made by hand win over this." :unsaved="secDirty['lp-art']">
+      <SettingsCard title="Library default poster plan" description="What each new title gets." :unsaved="secDirty['lp-art']">
         <template #actions><UiButton size="sm" @click="showArtGuide = true">Walk me through it</UiButton></template>
         <div data-setting="Library default poster plan" data-help="From, Overlays and If missing: MediUX, Simposter design or the server's poster">
           <ArtPlanEditor
@@ -107,7 +107,7 @@
         />
       </SettingsCard>
 
-      <SettingsCard title="Tag rules" description="Order: a followed MediUX set, then a choice on the title, then tag rules, then the library default. Don't touch or Server's poster on a title always wins." :unsaved="secDirty['lp-rules']">
+      <SettingsCard title="Tag rules" :description="`Give titles with a ${plexMember ? 'Plex label or ' : ''}${arrLabel} tag a different plan.`" :unsaved="secDirty['lp-rules']">
         <div data-setting="Tag rules" :data-help="`A Plex label or a ${arrLabel} tag gives a title a different plan`">
           <PosterModeRules
             hide-order

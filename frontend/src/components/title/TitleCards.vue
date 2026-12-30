@@ -24,8 +24,11 @@ const props = defineProps<{
   /** The title window's "Title cards with overlays" choice (pr-116 edits): a
    * title card preset id, '' for none, undefined for the show's own choice. */
   cardOverlay?: string
+  /** The Title cards tab is open: load each set's pictures. */
+  active?: boolean
+  badge?: (s: MediuxSetSummary) => string
 }>()
-const emit = defineEmits<{ (e: 'pick', setId: string): void; (e: 'now'): void }>()
+const emit = defineEmits<{ (e: 'pick', setId: string): void; (e: 'now'): void; (e: 'update:cardOverlay', id: string): void }>()
 
 const server = ref<ServerTitleCards | null>(null)
 const loadError = ref('')
@@ -147,12 +150,53 @@ async function loadServer() {
   }
 }
 
+// Every set's own cards, so each set shows what it looks like before you pick it.
+const setCache = ref<Record<string, SetTitleCards>>({})
+async function fetchSet(id: string): Promise<SetTitleCards> {
+  const have = setCache.value[id]
+  if (have) return have
+  const got = await getSetTitleCards(props.title.tmdb_id!, id)
+  setCache.value = { ...setCache.value, [id]: got }
+  return got
+}
+let samplesFor = ''
+watch(() => [props.active, setsWithCards.value.map(s => s.set_id).join()] as const, async ([active, ids]) => {
+  if (!active || !ids || samplesFor === ids || !props.title.tmdb_id) return
+  samplesFor = ids
+  const queue = ids.split(',')
+  await Promise.all([0, 1, 2].map(async () => {
+    for (let id = queue.shift(); id; id = queue.shift()) await fetchSet(id).catch(() => null)
+  }))
+}, { immediate: true })
+function samples(s: MediuxSetSummary): string[] {
+  const all = setCache.value[s.set_id]?.seasons || []
+  const here = all.find(x => x.season === season.value)?.episodes || []
+  const rest = all.filter(x => x.season !== season.value).flatMap(x => x.episodes)
+  const out = [...here, ...rest].slice(0, 4).map(e => e.thumb)
+  return out.length ? out : s.title_card_cover ? [s.title_card_cover] : []
+}
+// Following here means its title cards, not its poster.
+const cardBadge = (s: MediuxSetSummary) => {
+  if (followSets.value.includes(String(s.set_id))) return 'Following'
+  const b = props.badge?.(s) || ''
+  return b === 'Following' ? '' : b
+}
+const cardCount = (s: MediuxSetSummary) => Object.values(s.title_cards || {}).reduce((a, b) => a + b, 0)
+function inSeason(s: MediuxSetSummary): string {
+  const n = s.title_cards?.[String(season.value)] || 0
+  const of = current.value?.episodes.length || 0
+  return `${n} of ${of} in ${label(season.value ?? 1).toLowerCase()}`
+}
+
 async function loadSetCards() {
   setCards.value = null
   if (!props.chosen || !chosenHasCards.value || !props.title.tmdb_id) return
   setLoading.value = true
   try {
-    setCards.value = await getSetTitleCards(props.title.tmdb_id, props.chosen.set_id)
+    const id = props.chosen.set_id
+    const got = await fetchSet(id)
+    if (props.chosen?.set_id !== id) return
+    setCards.value = got
     ticked.value = new Set(importable.value)
   } catch (e) {
     say(`Couldn't load the set's title cards: ${(e as Error).message}`, true)
@@ -384,29 +428,65 @@ onBeforeUnmount(() => window.clearInterval(timer))
         Title cards go to Plex, Jellyfin and Emby; {{ server.errors.length ? `couldn't list this show's episodes (${server.errors.join('; ')})` : 'none of them has this show' }}.
       </p>
       <template v-else>
-        <p v-if="showPreview && chosen" class="tc-note">
-          {{ chosen.creator || 'This creator' }}'s title cards for {{ label(season ?? 1).toLowerCase() }}, with what's there now in the corner. Click a card to tick or untick it.
-          <button type="button" class="tc-link" @click="tickSeason(true)">Tick all</button> ·
-          <button type="button" class="tc-link" @click="tickSeason(false)">Untick all</button>
-        </p>
-        <p v-else-if="chosen && chosenHasCards && setLoading" class="tc-note">Loading {{ chosen.creator }}'s title cards…</p>
-        <p v-else-if="chosen && !chosenHasCards" class="tc-note">
-          {{ chosen.creator || 'This set' }}'s set has no title cards.
-          <template v-if="setsWithCards.length">Sets with title cards:</template>
-          <template v-else>None of {{ showTitle }}'s MediUX sets have title cards.</template>
-        </p>
-        <p v-else-if="!chosen" class="tc-note">
-          The episode images on your servers.
-          <template v-if="setsWithCards.length"> Pick a set with title cards to import them:</template>
-          <template v-else> None of {{ showTitle }}'s MediUX sets have title cards.</template>
-        </p>
-        <p v-else class="tc-note">The episode images on your servers. Click one to edit it, or pick a MediUX set to see its cards.</p>
-        <button v-if="showPreview" type="button" class="tc-link" @click="emit('now')">Back to what's on your server</button>
-        <div v-if="(!previewing || !chosen || !chosenHasCards) && setsWithCards.length" class="tc-chips tc-sets">
-          <button v-for="s in setsWithCards" :key="s.set_id" type="button" class="tc-chip" @click="emit('pick', s.set_id)">
-            {{ s.creator || 'Set ' + s.set_id }} · {{ Object.values(s.title_cards || {}).reduce((a, b) => a + b, 0) }}
+        <div class="tc-sources" :class="{ 'tc-only-own': !setsWithCards.length }" aria-label="Where the title cards come from">
+          <button v-for="s in setsWithCards" :key="s.set_id" type="button" class="tc-source" :class="{ on: showPreview && chosen?.set_id === s.set_id }"
+            :aria-pressed="showPreview && chosen?.set_id === s.set_id" @click="emit('pick', s.set_id)">
+            <span class="tc-mosaic" :class="{ one: samples(s).length < 4 }">
+              <img v-for="(src, i) in samples(s).slice(0, samples(s).length < 4 ? 1 : 4)" :key="i" :src="src" alt="" loading="lazy" referrerpolicy="no-referrer" />
+              <span v-if="cardBadge(s)" class="tc-source-badge">{{ cardBadge(s) }}</span>
+            </span>
+            <strong>{{ s.creator || 'Set ' + s.set_id }}</strong>
+            <span class="tc-source-sub">{{ cardCount(s) }} card{{ cardCount(s) === 1 ? '' : 's' }}<template v-if="current"> · {{ inSeason(s) }}</template></span>
           </button>
+          <div class="tc-source tc-own">
+            <strong>Make your own</strong>
+            <span class="tc-source-sub">{{ setsWithCards.length ? 'With one of your title card designs' : 'No MediUX title cards found. Use one of your designs.' }}</span>
+            <template v-if="cardPresets.length">
+              <select v-model="cardPreset" aria-label="Title card design" :disabled="running">
+                <option v-for="p in cardPresets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
+              </select>
+              <select v-model="cardScope" aria-label="Which episodes" :disabled="running">
+                <option value="season">{{ label(season ?? 1) }}</option>
+                <option value="all">All seasons</option>
+              </select>
+            </template>
+            <div class="tc-own-go">
+              <button v-if="cardPresets.length" type="button" class="tc-btn" :disabled="running || !cardPreset || !scopeCount" @click="doDesign">
+                Make {{ scopeCount }} card{{ scopeCount === 1 ? '' : 's' }}
+              </button>
+              <button type="button" class="tc-btn" :disabled="!designItem" @click="openDesigner">Edit design</button>
+            </div>
+          </div>
         </div>
+
+        <div class="tc-bar">
+          <h4 class="tc-h">{{ showPreview && chosen ? `${chosen.creator || 'This set'}'s cards` : 'On your server now' }}</h4>
+          <template v-if="showPreview">
+            <span class="tc-note">{{ tickedCount }} of {{ importable.length }} ticked</span>
+            <button type="button" class="tc-link" @click="tickSeason(true)">Tick season</button>
+            <button type="button" class="tc-link" @click="tickSeason(false)">Untick season</button>
+          </template>
+          <span v-else-if="chosen && chosenHasCards && setLoading" class="tc-note">Loading {{ chosen.creator }}'s title cards…</span>
+          <div class="tc-bar-go">
+            <label v-if="showPreview && cardOverlayPresets.length" class="tc-ov">
+              Overlays on the title cards
+              <select :value="cardOverlay || ''" :disabled="running" @change="emit('update:cardOverlay', ($event.target as HTMLSelectElement).value)">
+                <option value="">None</option>
+                <option v-for="p in cardOverlayPresets" :key="p.id" :value="p.id">{{ p.name }}</option>
+              </select>
+            </label>
+            <button v-if="showPreview" type="button" class="tc-btn" @click="emit('now')">Cancel</button>
+            <button v-if="followCount && !showPreview" type="button" class="tc-btn" :disabled="running" @click="stopAll"
+              :title="`Following ${followCreators.join(', ')}`">Stop following title cards</button>
+            <button v-if="running || showPreview" type="button" class="tc-btn tc-primary" :disabled="running || !tickedCount || setLoading"
+              title="Imported cards follow the set and update when the creator changes them" @click="confirmImport">
+              <template v-if="running && ahead">Queued, {{ ahead }} ahead</template>
+              <template v-else-if="running">Sending {{ done }} of {{ total }}</template>
+              <template v-else>Import {{ tickedCount }} title card{{ tickedCount === 1 ? '' : 's' }}</template>
+            </button>
+          </div>
+        </div>
+        <p v-if="message" class="tc-note" :class="{ 'tc-warn': messageIsError }" role="status">{{ message }}</p>
         <p v-if="server.not_supported.length" class="tc-note tc-sub">Silo doesn't take title cards; its copy is left alone.</p>
 
         <ul v-if="current" class="tc-grid">
@@ -462,38 +542,6 @@ onBeforeUnmount(() => window.clearInterval(timer))
         </ul>
         <p v-else class="tc-note">No episodes found on your servers.</p>
 
-        <p v-if="message" class="tc-note" :class="{ 'tc-warn': messageIsError }" role="status">{{ message }}</p>
-        <div class="tc-actions">
-          <button v-if="followCount" type="button" class="tc-btn" :disabled="running" @click="stopAll"
-            :title="`Following ${followCreators.join(', ')}`">Stop following title cards</button>
-          <button v-if="chosen && chosenHasCards && (previewing || running)" type="button" class="tc-btn tc-primary" :disabled="running || !tickedCount || setLoading" @click="confirmImport">
-            <template v-if="running && ahead">Queued, {{ ahead }} ahead</template>
-            <template v-else-if="running">Sending {{ done }} of {{ total }}</template>
-            <template v-else>Import {{ tickedCount }} title card{{ tickedCount === 1 ? '' : 's' }} from {{ chosen.creator || 'this set' }}</template>
-          </button>
-        </div>
-        <p v-if="chosen && chosenHasCards && previewing && !running" class="tc-note tc-sub">
-          All seasons: {{ tickedCount }} of {{ importable.length }} ticked. Imported cards follow the set and update when the creator changes them.
-        </p>
-
-        <div class="tc-design">
-          <span class="tc-design-label">Or make your own with a title card design</span>
-          <template v-if="cardPresets.length">
-            <select v-model="cardPreset" aria-label="Title card design" :disabled="running">
-              <option v-for="p in cardPresets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
-            </select>
-            <select v-model="cardScope" aria-label="Which episodes" :disabled="running">
-              <option value="season">{{ label(season ?? 1) }}</option>
-              <option value="all">All seasons</option>
-            </select>
-            <button type="button" class="tc-btn tc-primary" :disabled="running || !cardPreset || !scopeCount" @click="doDesign">
-              Make {{ scopeCount }} title card{{ scopeCount === 1 ? '' : 's' }}
-            </button>
-          </template>
-          <button type="button" class="tc-btn" :disabled="!designItem" @click="openDesigner">
-            {{ cardPresets.length ? 'Design' : 'Edit a title card design' }}
-          </button>
-        </div>
       </template>
     </template>
     <ThumbArtDesigner v-if="designerOpen" kind="titlecard" :preset-id="cardPreset || null" :item="designItem"
@@ -572,7 +620,29 @@ onBeforeUnmount(() => window.clearInterval(timer))
   padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; line-height: 16px;
   background: var(--accent); color: var(--accent-contrast); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
 }
-.tc-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 4px; }
+.tc-sources { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: var(--space-3); margin-bottom: var(--space-3); }
+.tc-source { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 8px; text-align: left; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); color: var(--text-primary); font: inherit; font-size: var(--fs-small); }
+button.tc-source { cursor: pointer; }
+button.tc-source:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--border)); }
+button.tc-source:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tc-source.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.tc-source > strong { font-size: var(--fs-body); font-weight: 600; }
+.tc-source-sub { color: var(--text-secondary); }
+.tc-mosaic { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 2px; aspect-ratio: 16 / 9; margin-bottom: 4px; overflow: hidden; border-radius: 6px; background: var(--surface-strong); }
+.tc-mosaic.one { grid-template-columns: 1fr; }
+.tc-mosaic img { width: 100%; height: 100%; min-height: 0; object-fit: cover; display: block; }
+.tc-source-badge { position: absolute; left: 6px; top: 6px; padding: 2px 8px; border-radius: 6px; font-size: var(--fs-caption); font-weight: 600; background: rgba(10, 12, 18, 0.8); color: #f2f4f8; }
+.tc-own { justify-content: center; gap: 8px; padding: var(--space-4); border-style: dashed; background: transparent; }
+.tc-own select, .tc-ov select { min-height: 36px; padding: 0 28px 0 10px; border-radius: 8px; border: 1px solid var(--border); background-color: var(--surface); color: var(--text-primary); font: inherit; font-size: var(--fs-small); max-width: 100%; }
+/* No sets: one short row instead of a tall tile. */
+.tc-only-own { grid-template-columns: minmax(0, 1fr); }
+.tc-only-own .tc-own { flex-flow: row wrap; align-items: center; justify-content: flex-start; gap: var(--space-2) var(--space-3); }
+.tc-own-go { display: flex; flex-wrap: wrap; gap: 8px; }
+.tc-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-height: 36px; }
+.tc-bar-go { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.tc-ov { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--fs-small); }
+@media (max-width: 640px) { .tc-sources { grid-template-columns: 1fr 1fr; } .tc-own { grid-column: 1 / -1; } .tc-bar-go { margin-left: 0; width: 100%; } .tc-btn, .tc-own select, .tc-ov select { min-height: 44px; } }
+@media (min-width: 1700px) { .tc-grid { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); } }
 .tc-btn {
   display: inline-flex; align-items: center; justify-content: center; min-height: 34px; padding: 0 14px; border-radius: 8px;
   border: 1px solid color-mix(in srgb, var(--text-primary) 18%, transparent); background: transparent;

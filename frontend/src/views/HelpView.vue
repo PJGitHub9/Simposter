@@ -211,7 +211,7 @@ const MORE_TIPS: Tip[] = [
         <a class="help-btn" :href="`${REPO}/issues`" target="_blank" rel="noopener">See open issues</a>
         <button type="button" class="help-btn" @click="copyDetails">{{ copied ? 'Copied' : 'Copy version details' }}</button>
       </div>
-      <p class="help-note">You're on {{ APP_VERSION }}. For a bug, the lines from System, Logs around the time it happened help a lot. Check it for anything private before posting.</p>
+      <p class="help-note">You're on {{ APP_VERSION }}. For a bug, the lines from Logs around the time it happened help a lot. Check it for anything private before posting.</p>
     </section>
 
     <section class="help-card">

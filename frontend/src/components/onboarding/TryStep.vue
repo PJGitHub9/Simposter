@@ -1,5 +1,6 @@
 <script setup lang="ts">
 // Step 4: pick up to three titles, see them, and send only those (or skip).
+import { titleYear } from '@/utils/titleYear'
 import { computed, reactive, ref } from 'vue'
 import SectionCard from '@/components/ui/SectionCard.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
@@ -47,7 +48,7 @@ defineExpose({ previews })
         <label v-for="t in shown" :key="id(t)" class="ts-card" :class="{ selected: isPicked(t), off: !isPicked(t) && picked.length >= 3 }">
           <input type="checkbox" :checked="isPicked(t)" :disabled="!isPicked(t) && picked.length >= 3" @change="toggle(t)" />
           <img :src="posterUrl(t)" alt="" loading="lazy" @error="hideBroken" />
-          <span>{{ t.title }}<template v-if="t.year"> ({{ t.year }})</template></span>
+          <span>{{ titleYear(t.title, t.year) }}</span>
         </label>
       </div>
     </template>

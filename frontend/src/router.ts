@@ -72,7 +72,7 @@ export const router = createRouter({
     { path: '/system/storage', name: 'system-storage', component: SystemStorageView },
     { path: '/system/backups', name: 'system-backups', component: SystemBackupsView },
     { path: '/system/updates', name: 'system-updates', component: SystemUpdatesView },
-    { path: '/system/logs', alias: '/logs', name: 'logs', component: LogsView },
+    { path: '/logs', alias: '/system/logs', name: 'logs', component: LogsView },
     { path: '/help', name: 'help', component: HelpView },
     // An unknown address used to render an empty page; send it home instead.
     { path: '/:pathMatch(.*)*', redirect: '/' }

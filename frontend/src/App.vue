@@ -103,7 +103,7 @@ const defaultLibrary = (kind: 'movie' | 'tv') => {
 }
 
 const DESIGN_ROUTES = ['overlay-config-manager', 'template-manager', 'starters']
-const SYSTEM_ROUTES = ['system', 'system-tasks', 'system-storage', 'logs', 'system-backups', 'system-updates', 'poster-api']
+const SYSTEM_ROUTES = ['system', 'system-tasks', 'system-storage', 'system-backups', 'system-updates', 'poster-api']
 const menu = computed<MenuItem[]>(() => {
   const name = String(route.name || '')
   const kind = libraryKind(name)
@@ -126,6 +126,7 @@ const menu = computed<MenuItem[]>(() => {
     { key: 'designs', label: 'Designs', icon: 'designs', to: { name: 'overlay-config-manager' }, active: DESIGN_ROUTES.includes(name) },
     ...(apiOnly ? [] : [{ key: 'activity', label: 'Activity', icon: 'activity', to: { name: 'history' }, active: name === 'history' } as MenuItem]),
     { key: 'system', label: 'System', icon: 'system', to: { name: 'system' }, active: SYSTEM_ROUTES.includes(name) && !(apiOnly && name === 'poster-api') },
+    { key: 'logs', label: 'Logs', icon: 'logs', to: { name: 'logs' }, active: name === 'logs' },
     settingsItem,
   ]
 })
@@ -581,7 +582,7 @@ const sectionBar = computed<SectionBar | null>(() => {
       tabs: [
         t('system', 'Status'),
         t('system-tasks', 'Tasks'),
-        t('system-storage', 'Storage'), t('logs', 'Logs'), t('system-backups', 'Backups'), t('system-updates', 'Updates'),
+        t('system-storage', 'Storage'), t('system-backups', 'Backups'), t('system-updates', 'Updates'),
         ...(settings.posterApiEnabledSaved.value && !serverless.value ? [t('poster-api', 'Poster API')] : []),
       ],
     }
@@ -1196,6 +1197,9 @@ const handleSearchSelect = (item: SearchResultItem) => {
       <section class="main-pane glass">
         <SectionTabs v-if="sectionBar" v-bind="sectionBar" />
         <router-view :key="activeTab" :search="searchQuery" @select="handleSelect" />
+        <!-- A title's page is drawn in here, not straight into the pane: there it was the
+             node Vue inserts the next page before, and removing it left every page blank. -->
+        <div id="title-host"></div>
       </section>
     </div>
 

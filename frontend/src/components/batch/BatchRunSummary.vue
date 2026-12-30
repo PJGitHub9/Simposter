@@ -2,6 +2,7 @@
 // Batch Edit run summary (Quirk #253): the latest runs for the library being
 // viewed, read from the server (GET /api/batch-runs), so it survives reloads,
 // other devices and restarts. Shared by BatchEditView and TvBatchEditView.
+import { titleYear } from '@/utils/titleYear'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { getApiBase } from '@/services/apiBase'
 import { useSettingsStore } from '@/stores/settings'
@@ -386,7 +387,7 @@ const hasFallbacks = computed(() => !!run.value && (run.value.poster_fallback + 
       <div v-if="listedItems.length" class="results-list">
         <div v-for="item in listedItems" :key="item.rating_key" class="result-block">
           <div class="result-item" :class="itemClass(item)">
-            <span class="result-title">{{ item.title || 'Unknown' }}<template v-if="item.year"> ({{ item.year }})</template></span>
+            <span class="result-title">{{ titleYear(item.title || 'Unknown', item.year) }}</span>
             <span class="result-reason">{{ itemProblem(item) }}</span>
           </div>
           <div v-if="item.servers.some(entryShown)" class="server-line">

@@ -3,6 +3,7 @@
 // season posters, logos, backdrops, square art, thumb art, title cards), made
 // by the setup wizard before Simposter changes anything or from here. A copy is
 // never overwritten. Restore one title, one library or the whole copy.
+import { titleYear } from '@/utils/titleYear'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { getApiBase } from '@/services/apiBase'
 import { confirmDialog } from '@/composables/useConfirm'
@@ -284,7 +285,7 @@ onMounted(async () => {
             <input type="checkbox" :checked="picked.has(t.key)" @change="togglePick(t.key)" />
             <img v-if="t.poster" :src="fileUrl(t.poster)" loading="lazy" alt="" class="fb-thumb" />
             <span class="fb-title-text">
-              {{ t.title }}<template v-if="t.year"> ({{ t.year }})</template>
+              {{ titleYear(t.title, t.year) }}
               <span class="fb-muted fb-small">{{ ART.filter(a => t.art[a.value]).map(a => a.value === 'title_card' || a.value === 'season' ? `${t.art[a.value]} ${a.label.toLowerCase()}` : a.label.toLowerCase().replace(/s$/, '')).join(', ') }}</span>
             </span>
           </label>

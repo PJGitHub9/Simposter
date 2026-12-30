@@ -10,6 +10,8 @@ import { defaultPosterPreset, getPosterPresets, type OverlayPreset, type PosterP
 // even a preset outside this list, and never fill one in by itself.
 const props = defineProps<{ autoPreset?: OverlayPreset | null; disabled?: boolean; noDefault?: boolean }>()
 const model = defineModel<PosterPreset | null>({ default: null })
+// v-model:on: adds "None" to the list; the design stays remembered while it's off.
+const on = defineModel<boolean | undefined>('on', { default: undefined })
 // Fired only when the user picks one (not when the default is filled in).
 const emit = defineEmits<{ (e: 'picked', p: PosterPreset | null): void }>()
 
@@ -44,8 +46,8 @@ const extra = computed(() => {
 })
 
 const selected = computed({
-  get: () => (model.value ? keyOf(model.value) : ''),
-  set: (k: string) => { model.value = list.value.find(p => keyOf(p) === k) || (extra.value && keyOf(extra.value) === k ? extra.value : null) },
+  get: () => (on.value !== false && model.value ? keyOf(model.value) : ''),
+  set: (k: string) => { if (on.value !== undefined) on.value = !!k; if (!k && on.value !== undefined) return; model.value = list.value.find(p => keyOf(p) === k) || (extra.value && keyOf(extra.value) === k ? extra.value : null) },
 })
 </script>
 
@@ -55,6 +57,7 @@ const selected = computed({
     <option v-if="!loaded" value="">Loading designs…</option>
     <option v-else-if="!list.some(p => p.has_overlays)" value="">No design has overlays</option>
     <option v-else-if="noDefault && !model" value="" disabled>Pick a design</option>
+    <option v-if="on !== undefined && loaded && list.some(p => p.has_overlays)" value="">None</option>
     <option v-if="extra" :value="keyOf(extra)">{{ extra.preset_name }}</option>
     <option v-for="p in list" :key="keyOf(p)" :value="keyOf(p)" :disabled="!p.has_overlays">
       {{ p.preset_name }}{{ keyOf(p) === autoKey ? ' (library default)' : '' }}{{ p.has_overlays ? '' : ' (no overlays)' }}

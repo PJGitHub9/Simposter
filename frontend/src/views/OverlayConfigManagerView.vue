@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { titleYear } from '@/utils/titleYear'
 import { ref, computed, onMounted, onUnmounted, watch, nextTick, toRaw, shallowRef, type Ref } from 'vue'
 import { getApiBase } from '@/services/apiBase'
 import OverlayRulesEditor from '@/components/overlay/OverlayRulesEditor.vue'
@@ -4998,7 +4999,7 @@ onMounted(() => {
                   class="search-result"
                   @click="selectMovie(movie)"
                 >
-                  {{ movie.title }}<template v-if="movie.year"> ({{ movie.year }})</template>
+                  {{ titleYear(movie.title, movie.year) }}
                 </button>
                 <div v-if="moviesLoaded && movieSearchResults.length === 0" class="search-empty">No items match that search.</div>
               </template>

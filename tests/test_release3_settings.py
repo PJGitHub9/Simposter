@@ -48,7 +48,7 @@ def test_wizard_trim():
 
 def test_rule_order_sentence():
     s = src("components/settings/PosterModeRules.vue")
-    assert "Set by hand beats rules, and rules beat the library default." in s
+    assert "Order: a followed MediUX set, then a choice on the title, then tag rules, then the library default." in s
     assert "a Plex label rule beats a tag rule" in src("components/common/LibraryList.vue")
 
 

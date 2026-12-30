@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { titleYear } from '@/utils/titleYear'
 import { useBottomBar } from '@/composables/useBottomBar'
 import { isShortcut } from '@/composables/useLibraryKeys'
 import { extraArtFor, thumbSlot } from '@/services/thumbTargets'
@@ -341,18 +342,31 @@ function rankOf(s: MediuxSetSummary): number {
 const setPieces = computed(() => shownPieces.value.filter(p => sets.value.some(s => s.pieces[p])))
 // Followed sets first, then your ranked creators in rank order, then MediUX's
 // own order (most popular first). Only the order changes, not what's listed.
-const shownSets = computed(() => {
-  const q = setQuery.value.trim().toLowerCase()
-  const list = sets.value.filter(s =>
-    (!q || (s.creator || '').toLowerCase().includes(q) || (s.title || '').toLowerCase().includes(q)) &&
-    [...setNeeds.value].every(p => s.pieces[p]) && (!needCards.value || titleCardCount(s) > 0))
+const sortedSets = computed(() => {
+  const list = sets.value
   const key = (s: MediuxSetSummary) => followedSetIds.value.has(s.set_id) ? 0 : rankOf(s) >= 0 ? 1 : 2
   return list.map((s, i) => ({ s, i })).sort((a, b) =>
     key(a.s) - key(b.s) || (key(a.s) === 1 ? rankOf(a.s) - rankOf(b.s) : 0) || a.i - b.i).map(x => x.s)
 })
+const shownSets = computed(() => {
+  const q = setQuery.value.trim().toLowerCase()
+  return sortedSets.value.filter(s =>
+    (!q || (s.creator || '').toLowerCase().includes(q) || (s.title || '').toLowerCase().includes(q)) &&
+    [...setNeeds.value].every(p => s.pieces[p]) && (!needCards.value || titleCardCount(s) > 0))
+})
+function setBadge(s: MediuxSetSummary): string {
+  if (followedSetIds.value.has(s.set_id) || (cardsRef.value?.followSets || []).includes(s.set_id)) return 'Following'
+  return rankOf(s) >= 0 ? `Preferred #${rankOf(s) + 1}` : ''
+}
 function setCover(s: MediuxSetSummary): string | undefined {
   return s.pieces.poster?.thumb || s.pieces.backdrop?.thumb || s.pieces.square_art?.thumb || s.pieces.thumb?.thumb ||
     s.title_card_cover || undefined
+}
+function setHas(s: MediuxSetSummary): string {
+  const cards = titleCardCount(s)
+  return [...shownPieces.value.filter(x => s.pieces[x]).map(x => PIECE_LABELS[x]),
+    ...(isTv.value && s.seasons ? [`${s.seasons} season${s.seasons === 1 ? '' : 's'}`] : []),
+    ...(isTv.value && cards ? [`${cards} title card${cards === 1 ? '' : 's'}`] : [])].join(' · ')
 }
 function titleCardCount(s: MediuxSetSummary): number {
   return Object.values(s.title_cards || {}).reduce((a, b) => a + b, 0)
@@ -368,6 +382,7 @@ const chosen = computed(() => sets.value.find(s => s.set_id === chosenSet.value)
 const view = ref<'now' | 'preview'>('now')
 const previewing = computed(() => view.value === 'preview' && !!chosen.value)
 function pickSet(id: string) {
+  if (chosenSet.value === id && view.value === 'preview') { chosenSet.value = null; view.value = 'now'; return }
   chosenSet.value = id
   view.value = 'preview'
   // Several sets on one title (posters from one creator, title cards from
@@ -419,10 +434,10 @@ function toggleWait(p: FollowPiece) {
 }
 // The tick box: in the preview, a piece the set lacks ticks "wait for it".
 function isChecked(p: FollowPiece): boolean {
-  return previewing.value && missing(p) ? waitTicked.value.has(p) : ticked.value.has(p)
+  return !!chosen.value && missing(p) ? waitTicked.value.has(p) : ticked.value.has(p)
 }
 function onCheck(p: FollowPiece) {
-  if (previewing.value && missing(p)) toggleWait(p)
+  if (chosen.value && missing(p)) toggleWait(p)
   else toggle(p)
 }
 type PreviewState = 'import' | 'unticked' | 'wait' | 'none' | 'off'
@@ -432,7 +447,7 @@ function previewState(p: FollowPiece): PreviewState {
   return ticked.value.has(p) ? 'import' : 'unticked'
 }
 const PREVIEW_TAG: Record<PreviewState, string> = {
-  import: 'Import', unticked: 'Not ticked, stays', wait: 'Follow when added', none: 'Not in set, stays', off: '',
+  import: 'Will be imported', unticked: 'Stays as it is', wait: 'Imported once added', none: 'Not in this set, yours stays', off: '',
 }
 const PREVIEW_TIP: Partial<Record<PreviewState, string>> = {
   wait: 'The set has no such piece yet. Simposter sends it when the creator adds it, then follows it.',
@@ -478,22 +493,8 @@ function previewSrc(p: FollowPiece): string | null {
   if (st === 'import' || st === 'unticked') return chosen.value?.pieces[p]?.thumb || null
   return (images.value[p] as string) || null
 }
-function previewClick(p: FollowPiece) {
-  const st = previewState(p)
-  if (st === 'import' || st === 'unticked') toggle(p)
-  else if (st === 'wait' || st === 'none') toggleWait(p)
-  else edit(p)
-}
-
 // TV: season posters come with the poster, so they import when it does.
 const seasonsImport = computed(() => previewState('poster') === 'import')
-const seasonPreviewNote = computed(() => {
-  const n = chosen.value?.season_posters?.length || 0
-  const what = `${n} season poster${n === 1 ? '' : 's'}`
-  if (seasonsImport.value) return `The set's ${what} come with the poster and replace those seasons' posters. Seasons the set doesn't have keep theirs.`
-  return `The set has ${what}. They come with the poster: tick Poster to import them.`
-})
-
 // Ticked pieces the chosen set has and some server can take.
 const importPieces = computed<FollowPiece[]>(() => {
   const s = chosen.value
@@ -501,24 +502,19 @@ const importPieces = computed<FollowPiece[]>(() => {
   return PIECES.filter(p => ticked.value.has(p) && s.pieces[p] && canTake(p))
 })
 
+// The button says what is imported; the line beside it says what happens later.
+const importLabel = computed(() => {
+  if (busy.value) return 'Working…'
+  const n = importPieces.value.length
+  const c = cardsToSend.value
+  const parts = [...(n ? [`${n} piece${n === 1 ? '' : 's'}`] : []), ...(c ? [`${c} title card${c === 1 ? '' : 's'}`] : [])]
+  return parts.length ? `Import ${parts.join(' and ')}` : waitList.value.length ? 'Import when added' : 'Import'
+})
 const importHint = computed(() => {
-  if (!chosen.value) return 'Pick a set to import from.'
-  const seasonsNote = isTv.value && importPieces.value.includes('poster') && chosen.value.seasons
-    ? ` The poster includes the set's ${chosen.value.seasons} season poster${chosen.value.seasons === 1 ? '' : 's'}.` : ''
-  const nCards = cardsToSend.value
-  const cardsNote = !setHasCards.value ? ''
-    : nCards ? ` Also imports ${nCards} title card${nCards === 1 ? '' : 's'} (pick episodes under Title cards).`
-      : ' Its title cards are not included: tick Title cards to add them.'
-  const who = chosen.value.creator || 'the creator'
-  const waits = [...waitPieces.value.map(p => PIECE_LABELS[p].toLowerCase()), ...(waitCards.value && setLacksCards.value ? ['title cards'] : [])]
-  const waitNote = waits.length ? ` Follows when added: ${waits.join(', ')}. Sent as soon as ${who} adds them to the set.` : ''
-  if (!importPieces.value.length && !waits.length && nCards) return `Imports and follows ${nCards} title card${nCards === 1 ? '' : 's'} (pick episodes under Title cards). Everything else stays as it is.`
-  if (!importPieces.value.length && waits.length) return `${waitNote.trim()}${cardsNote} Everything else stays as it is.`
-  if (!ticked.value.size) return `Tick the pieces to import.${cardsNote}`
-  if (!importPieces.value.length) return `This set has none of the ticked pieces. Tick a piece it lacks to get it when ${who} adds it.${cardsNote}`
-  return `Imports and follows: ${importPieces.value.map(p => PIECE_LABELS[p].toLowerCase()).join(', ')}.${seasonsNote}${waitNote} `
-    + `When ${who} updates a followed piece, Simposter sends it again; change one by hand and that piece stops following. `
-    + `Everything else stays as it is.${cardsNote}`
+  if (!canImport.value) return 'Tick what to take from this set.'
+  const who = chosen.value?.creator || 'the creator'
+  const waits = waitList.value.map(p => p === 'title_card' ? 'title cards' : PIECE_LABELS[p].toLowerCase())
+  return `Changes ${who} makes later are sent too.${waits.length ? ` Sent once ${who} adds them: ${waits.join(', ')}.` : ''}`
 })
 
 function say(text: string, isError = false) {
@@ -544,7 +540,8 @@ const overlayNote = computed(() =>
     ? `Draws the ${chosenOverlay.value.preset_name} overlays on the poster, and again whenever the set's poster updates. The other pieces go as they are; title cards have their own Card overlays choice.`
     : '')
 
-async function doImport(withOverlays: boolean) {
+async function doImport() {
+  const useOverlays = withOverlays.value && !!chosenOverlay.value
   if (!title.value || !chosen.value || !canImport.value || busy.value) return
   // Anything sent now is confirmed first; waiting for a piece sends nothing yet.
   const sending = [...importPieces.value.map(p => PIECE_LABELS[p].toLowerCase()),
@@ -553,7 +550,7 @@ async function doImport(withOverlays: boolean) {
     const key = props.movie.key
     const set = chosen.value.set_id
     const ov = !importPieces.value.includes('poster') || isCollection.value ? ''
-      : withOverlays && chosenOverlay.value ? ` The poster gets overlays from ${chosenOverlay.value.preset_name}.` : ' The poster goes without overlays.'
+      : useOverlays && chosenOverlay.value ? ` The poster gets overlays from ${chosenOverlay.value.preset_name}.` : ' The poster goes without overlays.'
     const ok = await confirmDialog({
       title: `Send ${chosen.value.creator || 'this creator'}'s artwork to ${serverNames.value || 'your servers'}?`,
       message: `Sends and follows: ${sending.join(', ')}.${ov}`,
@@ -569,8 +566,8 @@ async function doImport(withOverlays: boolean) {
     let text = ''
     let isError = false
     if (pieces.length) {
-      const r = await importAndFollow(title.value, chosen.value.set_id, pieces, withOverlays,
-        withOverlays ? chosenOverlay.value : null, waitList.value.length > 0)
+      const r = await importAndFollow(title.value, chosen.value.set_id, pieces, useOverlays,
+        useOverlays ? chosenOverlay.value : null, waitList.value.length > 0)
       text = importSummary(r)
       isError = r.status === 'error'
       if (r.sent.length) {
@@ -594,9 +591,6 @@ async function doImport(withOverlays: boolean) {
   }
 }
 
-const tickedFollowing = computed(() => PIECES.filter(p => ticked.value.has(p) &&
-  (rowFor(p)?.status === 'following' || !!waitingFor(p) || (p === 'poster' && seasonsFollowing.value.length > 0))))
-
 async function stopWaitingCards() {
   if (!title.value || busy.value) return
   busy.value = true
@@ -612,21 +606,23 @@ async function stopWaitingCards() {
   }
 }
 
-async function doStop() {
-  if (!title.value || !tickedFollowing.value.length || busy.value) return
+// Stops one piece from the import tab; a show's poster takes its season posters along.
+async function stopRow(p: FollowPiece) {
+  if (!title.value || busy.value) return
   busy.value = true
   say('')
   try {
-    // null season = the piece and, for a TV poster, every season poster too.
-    for (const p of tickedFollowing.value) await stopFollowing(title.value, p, null)
-    say(`Stopped following: ${tickedFollowing.value.map(p => PIECE_LABELS[p].toLowerCase()).join(', ')}.`)
+    await stopFollowing(title.value, p, null)
+    say(`Stopped following: ${PIECE_LABELS[p].toLowerCase()}. It stays on your server.`)
     await loadInfo()
+    await posterPlan.reload()
   } catch (e) {
     say(`Couldn't stop following: ${(e as Error).message}`, true)
   } finally {
     busy.value = false
   }
 }
+const rowFollows = (p: FollowPiece) => rowFor(p)?.status === 'following' || !!waitingFor(p) || (p === 'poster' && seasonsFollowing.value.length > 0)
 
 // --- Editors -------------------------------------------------------------
 
@@ -830,7 +826,7 @@ async function stopPiece(piece: FollowPiece) {
 // It takes the content area over from the list, which stays mounted (hidden),
 // so its filters, page and scroll position are as they were on the way back.
 const route = useRoute()
-const host = document.querySelector('.main-pane') ? '.main-pane' : 'body'
+const host = document.querySelector('#title-host') ? '#title-host' : 'body'
 const listName = computed(() => (isTv.value ? 'TV shows' : 'Movies'))
 // The library group's name, else the list it came from.
 const libraryName = computed(() => (settings.libraryGroups.value || []).find(g => (g.members || [])
@@ -947,7 +943,7 @@ watch(() => props.movie.key, async () => {
         <UiButton size="sm" variant="ghost" :disabled="!prev" :title="prev ? `${prev.title} (Left arrow key)` : 'First title'" aria-label="Previous title" @click="step(-1)">‹ Previous</UiButton>
         <UiButton size="sm" variant="ghost" :disabled="!next" :title="next ? `${next.title} (Right arrow key)` : 'Last title'" aria-label="Next title" @click="step(1)">Next ›</UiButton>
       </div>
-      <PageHeader :title="movie.year ? `${movie.title} (${movie.year})` : String(movie.title)" flush>
+      <PageHeader :title="titleYear(movie.title, movie.year)" flush>
         <template #subtitle>{{ libraryName }}<template v-if="serverNames"> · on {{ serverNames }}</template></template>
         <template #actions>
           <UiButton @click="edit('poster')">Open in designer</UiButton>
@@ -1022,86 +1018,53 @@ watch(() => props.movie.key, async () => {
       </div>
 
       <div v-show="tab === 'mediux'" role="tabpanel" aria-labelledby="tp-tab-mediux">
-        <div class="tw-body">
-          <aside class="tw-current">
-            <div class="tw-section-head">
-              <div v-if="chosen" class="tw-seg" role="group" aria-label="Show">
-                <button type="button" :class="{ on: !previewing }" :aria-pressed="!previewing" @click="view = 'now'">On your server</button>
-                <button type="button" :class="{ on: previewing }" :aria-pressed="previewing" @click="view = 'preview'">After import</button>
+        <p v-if="!title?.tmdb_id" class="tw-note">This title has no TMDb id yet.</p>
+        <div v-else class="mx">
+          <section class="mx-sets" aria-label="MediUX sets">
+            <div class="mx-head">
+              <h2 class="mx-step"><span>1</span> Pick a set <small v-if="sets.length">{{ shownSets.length === sets.length ? sets.length : `${shownSets.length} of ${sets.length}` }}</small></h2>
+              <div v-if="sets.length" class="tw-filters">
+                <input v-model="setQuery" type="search" class="tw-search" placeholder="Creator or set name" aria-label="Filter sets" />
+                <div class="tw-chips" role="group" aria-label="Only sets with">
+                  <span class="tw-chips-label">Only with</span>
+                  <button v-for="p in setPieces" :key="p" type="button" class="tw-chip" :class="{ on: setNeeds.has(p) }"
+                    :aria-pressed="setNeeds.has(p)" @click="toggleNeed(p)">{{ PIECE_LABELS[p] }}</button>
+                  <button v-if="anyCards" type="button" class="tw-chip" :class="{ on: needCards }"
+                    :aria-pressed="needCards" @click="needCards = !needCards">Title cards</button>
+                </div>
               </div>
-              <h3 v-else class="tw-h">On your server</h3>
-              <button v-if="!previewing" type="button" class="tw-btn tw-btn-sm" :disabled="busy || !tickedFollowing.length" @click="doStop">
-                Stop following ticked
+            </div>
+              <p v-if="!mediuxEnabled" class="tw-note">MediUX is off. Switch it on in Settings → Sources.</p>
+              <p v-else-if="setsLoading" class="tw-note">Loading sets…</p>
+              <p v-else-if="setsError" class="tw-note tw-warn">{{ setsError }}</p>
+              <p v-else-if="setsUnavailable && !sets.length" class="tw-note tw-warn">
+                MediUX didn't answer just now, so its sets can't be shown.
+                <button type="button" class="tw-link" @click="loadSets(true)">Try again</button>
+              </p>
+              <p v-else-if="!sets.length" class="tw-note">MediUX has no sets for this {{ isTv ? 'show' : 'movie' }}.</p>
+              <p v-else-if="!shownSets.length" class="tw-note">No set matches. <button type="button" class="tw-link" @click="setQuery = ''; setNeeds = new Set(); needCards = false">Clear filters</button></p>
+              <p v-if="setsStale && sets.length && !setsLoading" class="tw-note tw-warn">
+                MediUX didn't answer just now: these are the sets from the last time it did.
+                <button type="button" class="tw-link" @click="loadSets(true)">Try again</button>
+              </p>
+            <div v-if="sets.length && shownSets.length && !setsLoading && !setsError && mediuxEnabled" class="tw-sets">
+              <button v-for="s in shownSets" :key="s.set_id" type="button" class="tw-set"
+                :class="{ 'tw-set-chosen': chosenSet === s.set_id }" :aria-pressed="chosenSet === s.set_id" @click="pickSet(s.set_id)">
+                <div class="tw-set-cover">
+                  <img v-if="setCover(s)" :src="setCover(s)" alt="" loading="lazy" referrerpolicy="no-referrer" />
+                  <span v-if="setBadge(s)" class="tw-badge" :class="{ 'tw-badge-follow': setBadge(s) === 'Following' }">{{ setBadge(s) }}</span>
+                  <div class="tw-set-extras">
+                    <img v-for="p in (['backdrop', 'logo'] as FollowPiece[]).filter(x => s.pieces[x]?.thumb && setCover(s) !== s.pieces[x]?.thumb)" :key="p"
+                      :src="s.pieces[p]?.thumb" :alt="PIECE_LABELS[p]" :title="PIECE_LABELS[p]" :class="'tw-extra-' + p" loading="lazy" referrerpolicy="no-referrer" />
+                  </div>
+                </div>
+                <div class="tw-set-meta">
+                  <strong>{{ s.creator || 'Unknown creator' }}</strong>
+                  <span v-if="setBoxset.get(s.set_id)" class="tw-set-box" :title="`Part of ${setBoxset.get(s.set_id)?.title || 'a boxset'}`">In {{ setBoxset.get(s.set_id)?.title || 'a boxset' }}</span>
+                  <span class="tw-set-has" :title="s.title || ''">{{ setHas(s) }}</span>
+                </div>
               </button>
             </div>
-            <p v-if="previewing && chosen" class="tw-note tw-sub">
-              What {{ chosen.creator || 'this creator' }}'s set puts on your server, with what's there now in the corner. Click a piece to tick or untick it.
-            </p>
-            <p v-else class="tw-note tw-sub">Click a piece to edit it. Tick the pieces a MediUX import should replace.</p>
-            <div class="tw-pieces" :class="{ 'tw-no-square': !shownPieces.includes('square_art') }">
-              <div v-for="p in shownPieces" :key="p" class="tw-piece" :class="['tw-piece-' + p, { 'tw-off': !canTake(p), 'tw-ticked': ticked.has(p) }]">
-                <div class="tw-piece-head">
-                  <label class="tw-piece-pick">
-                    <input type="checkbox" :checked="isChecked(p)" :disabled="!canTake(p)" @change="onCheck(p)" />
-                    <span class="tw-piece-name">{{ PIECE_LABELS[p] }}</span>
-                  </label>
-                  <span v-if="previewing && canTake(p)" class="tw-tag" :class="'tw-pv-tag-' + previewState(p)" :title="PREVIEW_TIP[previewState(p)] || (otherCreator(p) ? `Follows ${otherCreator(p)}. Tick it to replace that with this set's.` : PREVIEW_TAG[previewState(p)])">{{ otherCreator(p) && previewState(p) === 'unticked' ? `Stays with ${otherCreator(p)}` : PREVIEW_TAG[previewState(p)] }}</span>
-                  <span v-else-if="canTake(p)" class="tw-tag" :class="'tw-tag-' + tagFor(p).kind" :title="tagFor(p).text">{{ tagFor(p).text }}</span>
-                </div>
-                <button v-if="canTake(p) && previewing" type="button" class="tw-thumb tw-thumb-btn tw-pv"
-                  :class="'tw-pv-' + previewState(p)"
-                  :aria-label="`${isChecked(p) ? 'Untick' : 'Tick'} ${PIECE_LABELS[p].toLowerCase()}`"
-                  @click="previewClick(p)">
-                  <img v-if="previewSrc(p)" :src="previewSrc(p) as string" alt="" />
-                  <span v-else class="tw-empty">None yet</span>
-                  <span v-if="(previewState(p) === 'import' || previewState(p) === 'unticked')" class="tw-pv-now">
-                    <img v-if="images[p]" :src="images[p] as string" alt="" />
-                    <em :class="{ 'tw-pv-none-now': !images[p] }">{{ images[p] ? 'Now' : 'Now: none' }}</em>
-                  </span>
-                </button>
-                <button v-else-if="canTake(p)" type="button" class="tw-thumb tw-thumb-btn"
-                  :aria-label="`Edit ${PIECE_LABELS[p].toLowerCase()}`" @click="edit(p)">
-                  <img v-if="images[p]" :src="images[p] as string" alt="" @error="onImageError(p)" />
-                  <span v-else class="tw-empty">None yet</span>
-                  <span class="tw-edit-chip" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-                    Edit
-                  </span>
-                </button>
-                <div v-else class="tw-thumb">
-                  <img v-if="images[p]" :src="images[p] as string" :alt="PIECE_LABELS[p]" @error="onImageError(p)" />
-                  <!-- Why it can't be taken, in the tile: the header is too narrow for it (v1.9.54). -->
-                  <span v-if="reasonFor(p)" class="tw-off-reason" :class="{ 'tw-off-reason-over': images[p] }">{{ reasonFor(p) }}</span>
-                </div>
-                <button v-if="!previewing && canTake(p) && rowFor(p)?.status === 'dropped'" type="button"
-                  class="tw-link tw-refollow" :disabled="busy"
-                  :title="`Send ${rowFor(p)?.creator || 'the creator'}'s ${PIECE_LABELS[p].toLowerCase()} again and follow it`"
-                  @click="followAgain(p, rowFor(p)!)">Follow {{ rowFor(p)?.creator || 'the set' }} again</button>
-              </div>
-            </div>
-
-            <p v-if="!previewing && cardsWaiting" class="tw-note tw-wait-cards">
-              Title cards: waiting for {{ cardsWaiting.creator || 'the creator' }} to add them to the set.
-              <button type="button" class="tw-btn tw-btn-sm" :disabled="busy" @click="stopWaitingCards">Stop</button>
-            </p>
-            <label v-if="previewing && setLacksCards && mediuxEnabled" class="tw-note tw-wait-cards">
-              <input v-model="waitCards" type="checkbox" />
-              This set has no title cards yet. Get them when {{ chosen?.creator || 'the creator' }} adds them.
-            </label>
-
-            <template v-if="previewing && isTv && chosen?.season_posters?.length">
-              <h3 class="tw-h tw-h-gap">Season posters</h3>
-              <p class="tw-note tw-sub">
-                {{ seasonPreviewNote }}
-              </p>
-              <div class="tw-pv-seasons">
-                <figure v-for="sp in chosen.season_posters" :key="sp.season" class="tw-pv-season" :class="{ 'tw-pv-season-off': !seasonsImport }">
-                  <img :src="sp.thumb" alt="" loading="lazy" />
-                  <figcaption>{{ seasonLabel(sp.season) }}</figcaption>
-                </figure>
-              </div>
-            </template>
-
             <section v-if="collection" class="tw-coll" aria-label="Collection">
               <h3 class="tw-h tw-h-gap">Collection</h3>
               <p class="tw-note">
@@ -1126,102 +1089,92 @@ watch(() => props.movie.key, async () => {
                 </p>
               </template>
             </section>
-          </aside>
+          </section>
 
-          <section v-if="title?.tmdb_id" class="tw-mediux" aria-label="MediUX sets">
-            <div class="tw-mediux-head">
-              <h3 class="tw-h">MediUX sets for this {{ isTv ? 'show' : 'movie' }} <span v-if="sets.length" class="tw-count">{{ shownSets.length === sets.length ? sets.length : `${shownSets.length} of ${sets.length}` }}</span></h3>
-              <p v-if="followedBy.length" class="tw-note">Following: {{ followedBy.join('; ') }}. Pick another set to add its artwork; what you already follow stays unless you tick it.</p>
-              <p v-if="sets.length" class="tw-note tw-sub2">Each card is one creator's artwork for {{ movie.title }}.<template v-if="setBoxset.size"> Cards marked with a boxset are part of a bigger series: open it from Collection to apply it to every title.</template></p>
-              <div v-if="sets.length" class="tw-filters">
-                <input v-model="setQuery" type="search" class="tw-search" placeholder="Creator or set name" aria-label="Filter sets" />
-                <div class="tw-chips" role="group" aria-label="Only sets with">
-                  <span class="tw-chips-label">Has</span>
-                  <button v-for="p in setPieces" :key="p" type="button" class="tw-chip" :class="{ on: setNeeds.has(p) }"
-                    :aria-pressed="setNeeds.has(p)" @click="toggleNeed(p)">{{ PIECE_LABELS[p] }}</button>
-                  <button v-if="anyCards" type="button" class="tw-chip" :class="{ on: needCards }"
-                    :aria-pressed="needCards" @click="needCards = !needCards">Title cards</button>
-                </div>
-              </div>
-            </div>
-
-            <div class="tw-sets-scroll">
-              <p v-if="!mediuxEnabled" class="tw-note">MediUX is off. Switch it on in Settings → Sources.</p>
-              <p v-else-if="setsLoading" class="tw-note">Loading sets…</p>
-              <p v-else-if="setsError" class="tw-note tw-warn">{{ setsError }}</p>
-              <p v-else-if="setsUnavailable && !sets.length" class="tw-note tw-warn">
-                MediUX didn't answer just now, so its sets can't be shown.
-                <button type="button" class="tw-link" @click="loadSets(true)">Try again</button>
-              </p>
-              <p v-else-if="!sets.length" class="tw-note">MediUX has no sets for this {{ isTv ? 'show' : 'movie' }}.</p>
-              <p v-else-if="!shownSets.length" class="tw-note">No set matches. <button type="button" class="tw-link" @click="setQuery = ''; setNeeds = new Set(); needCards = false">Clear filters</button></p>
-              <p v-if="setsStale && sets.length && !setsLoading" class="tw-note tw-warn">
-                MediUX didn't answer just now: these are the sets from the last time it did.
-                <button type="button" class="tw-link" @click="loadSets(true)">Try again</button>
-              </p>
-              <div v-if="sets.length && shownSets.length && !setsLoading && !setsError && mediuxEnabled" class="tw-sets">
-                <button v-for="s in shownSets" :key="s.set_id" type="button" class="tw-set"
-                  :class="{ 'tw-set-chosen': chosenSet === s.set_id }" :aria-pressed="chosenSet === s.set_id" @click="pickSet(s.set_id)">
-                  <div class="tw-set-cover">
-                    <img v-if="setCover(s)" :src="setCover(s)" alt="" loading="lazy" referrerpolicy="no-referrer" />
-                    <span v-if="followedSetIds.has(s.set_id)" class="tw-badge tw-badge-follow">Following</span>
-                    <span v-else-if="rankOf(s) >= 0" class="tw-badge">Preferred #{{ rankOf(s) + 1 }}</span>
-                    <div class="tw-set-extras">
-                    <img v-for="p in (['backdrop', 'logo'] as FollowPiece[]).filter(x => s.pieces[x]?.thumb && setCover(s) !== s.pieces[x]?.thumb)" :key="p"
-                      :src="s.pieces[p]?.thumb" :alt="PIECE_LABELS[p]" :title="PIECE_LABELS[p]" :class="'tw-extra-' + p" loading="lazy" referrerpolicy="no-referrer" />
-                  </div>
-                  </div>
-                  <div class="tw-set-meta">
-                    <strong>{{ s.creator || 'Unknown creator' }}</strong>
-                    <span class="tw-set-title">{{ s.title || 'Set ' + s.set_id }}</span>
-                    <span v-if="setBoxset.get(s.set_id)" class="tw-set-box" :title="`Part of ${setBoxset.get(s.set_id)?.title || 'a boxset'}`">In {{ setBoxset.get(s.set_id)?.title || 'a boxset' }}</span>
-                    <span class="tw-set-has">{{ shownPieces.filter(x => s.pieces[x]).map(x => PIECE_LABELS[x]).join(' · ') }}<template v-if="isTv && s.seasons"> · {{ s.seasons }} season{{ s.seasons === 1 ? '' : 's' }}</template><template v-if="isTv && titleCardCount(s)"> · {{ titleCardCount(s) }} title card{{ titleCardCount(s) === 1 ? '' : 's' }}</template></span>
-                  </div>
-                </button>
-              </div>
-            </div>
-
-            <div v-if="sets.length" ref="importBar" class="tw-import-bar" :class="{ 'tw-import-idle': !chosen }">
-              <div class="tw-import-text">
-                <strong v-if="chosen">{{ chosen.creator || 'Unknown creator' }} · {{ chosen.title || 'Set ' + chosen.set_id }}</strong>
-                <span>{{ importHint }}</span>
-                <span v-if="chosenBoxset" class="tw-box-note">
-                  Part of {{ chosenBoxset.title || 'a boxset' }}. This imports it for {{ movie.title }} only;
-                  <button type="button" class="tw-link" @click="openBoxset(chosenBoxset.id)">open the boxset</button> to apply it to every title.
-                </span>
-                <span v-if="message" :class="{ 'tw-warn': messageIsError }" role="status">{{ message }}</span>
-              </div>
-              <div class="tw-import-buttons">
-                <label v-if="setHasCards" class="tw-ov-check" :title="`Also import the title cards ticked under Title cards (${cardsRef?.tickedCount ?? 0})`">
-                  <input v-model="withCards" type="checkbox" :disabled="busy" />
-                  Title cards
+          <section class="mx-take" aria-label="What to take">
+            <h2 class="mx-step"><span>2</span> {{ chosen ? `Take from ${chosen.creator || 'this set'}` : 'Choose what to take' }}</h2>
+            <p v-if="!chosen" class="tw-note">Pick a set first. This is what your server has now.</p>
+            <ul class="mx-rows">
+              <li v-for="p in shownPieces" :key="p" class="mx-row" :class="{ off: !canTake(p), on: chosen && canTake(p) && isChecked(p) }">
+                <input v-if="chosen" :id="`mx-${p}`" type="checkbox" :checked="canTake(p) && isChecked(p)" :disabled="!canTake(p) || busy" @change="onCheck(p)" />
+                <label class="mx-pic" :class="'mx-pic-' + p" :for="chosen ? `mx-${p}` : undefined">
+                  <img v-if="chosen ? previewSrc(p) : images[p]" :src="(chosen ? previewSrc(p) : images[p]) as string" alt="" @error="!chosen && onImageError(p)" />
+                  <span v-else class="tw-empty">None</span>
                 </label>
-                <select v-if="setHasCards && withCards && (cardOverlayChoices.length || cardOverlay)" v-model="cardOverlay" class="tw-card-ov"
-                  :disabled="busy" aria-label="Overlays on the MediUX title cards"
-                  title="Draw a title card design's overlays on the MediUX title cards. Overlay check keeps them up to date.">
-                  <option value="">Card overlays: none</option>
-                  <option v-if="cardOverlay && !cardOverlayChoices.some(p => p.id === cardOverlay)" :value="cardOverlay">Card overlays from {{ cardOverlay }}</option>
-                  <option v-for="p in cardOverlayChoices" :key="p.id" :value="p.id">Card overlays from {{ p.name }}</option>
-                </select>
-                <template v-if="posterTicked && !isCollection">
-                  <OverlayPresetSelect v-model="chosenOverlay" :auto-preset="overlayPreset" :disabled="busy" />
-                  <button type="button" class="tw-btn" :class="{ 'tw-primary': withOverlays }" :title="overlayNote"
-                    :disabled="busy || !canImport || !chosenOverlay" @click="doImport(true)">Import with overlays</button>
-                  <button type="button" class="tw-btn" :class="{ 'tw-primary': !withOverlays }" title="Send the poster as the creator made it"
-                    :disabled="busy || !canImport" @click="doImport(false)">Import, no overlays</button>
-                </template>
-                <button v-else type="button" class="tw-btn tw-primary" :disabled="busy || !canImport" @click="doImport(false)">
-                  {{ busy ? 'Working…' : 'Import + follow' }}
-                </button>
-              </div>
+                <div class="mx-main">
+                  <label class="mx-name" :for="chosen ? `mx-${p}` : undefined">{{ PIECE_LABELS[p] }}</label>
+                  <span v-if="!canTake(p)" class="mx-state">{{ reasonFor(p) || 'No server with this title takes it.' }}</span>
+                  <span v-else-if="chosen" class="mx-state" :class="'mx-' + previewState(p)" :title="PREVIEW_TIP[previewState(p)]">{{ otherCreator(p) && previewState(p) === 'unticked' ? `Stays with ${otherCreator(p)}` : PREVIEW_TAG[previewState(p)] }}{{ p === 'poster' && seasonsImport && chosen.season_posters?.length ? `, with ${chosen.season_posters.length} season poster${chosen.season_posters.length === 1 ? '' : 's'}` : '' }}</span>
+                  <span v-if="canTake(p) && (!chosen || rowFollows(p))" class="mx-state" :class="{ 'mx-following': rowFollows(p) }">
+                    {{ chosen ? `Now: ${tagFor(p).text}` : tagFor(p).text }}
+                    <button v-if="rowFollows(p)" type="button" class="tw-link" :disabled="busy" @click="stopRow(p)">Stop following</button>
+                  </span>
+                  <button v-if="!chosen && canTake(p) && rowFor(p)?.status === 'dropped'" type="button" class="tw-link tw-refollow" :disabled="busy"
+                    :title="`Send ${rowFor(p)?.creator || 'the creator'}'s ${PIECE_LABELS[p].toLowerCase()} again and follow it`"
+                    @click="followAgain(p, rowFor(p)!)">Follow {{ rowFor(p)?.creator || 'the set' }} again</button>
+                  <label v-if="p === 'poster' && chosen && posterTicked && !isCollection" class="mx-overlay">
+                    <span>Overlays on the poster</span>
+                    <OverlayPresetSelect v-model="chosenOverlay" v-model:on="withOverlays" :auto-preset="overlayPreset" :disabled="busy" />
+                  </label>
+                </div>
+                <figure v-if="chosen && canTake(p) && (previewState(p) === 'import' || previewState(p) === 'unticked')" class="mx-now">
+                  <div class="mx-pic" :class="'mx-pic-' + p"><img v-if="images[p]" :src="images[p] as string" alt="" @error="onImageError(p)" /><span v-else class="tw-empty">None</span></div>
+                  <figcaption>Now</figcaption>
+                </figure>
+              </li>
+              <li v-if="chosen?.season_posters?.length && seasonsImport" class="mx-seasons">
+                <figure v-for="sp in chosen.season_posters" :key="sp.season">
+                  <img :src="sp.thumb" alt="" loading="lazy" referrerpolicy="no-referrer" /><figcaption>{{ seasonLabel(sp.season) }}</figcaption>
+                </figure>
+              </li>
+              <li v-if="setHasCards" class="mx-row" :class="{ on: withCards }">
+                <input id="mx-cards" v-model="withCards" type="checkbox" :disabled="busy" />
+                <label class="mx-pic mx-pic-thumb" for="mx-cards">
+                  <img v-if="chosen?.title_card_cover" :src="chosen.title_card_cover" alt="" referrerpolicy="no-referrer" /><span v-else class="tw-empty">Title card</span>
+                </label>
+                <div class="mx-main">
+                  <label class="mx-name" for="mx-cards">Title cards</label>
+                  <span class="mx-state" :class="{ 'mx-import': withCards }">{{ withCards ? `${cardsRef?.tickedCount ?? 0} episode${cardsRef?.tickedCount === 1 ? '' : 's'}` : 'Stay as they are' }}
+                    <button v-if="withCards" type="button" class="tw-link" @click="view = 'preview'; tab = 'cards'">Choose episodes</button></span>
+                  <label v-if="withCards" class="mx-overlay">
+                    <span>Overlays on the title cards</span>
+                    <select v-model="cardOverlay" class="tw-card-ov" :disabled="busy || !(cardOverlayChoices.length || cardOverlay)" title="Draw a title card design's overlays on the MediUX title cards">
+                      <option value="">None</option>
+                      <option v-if="cardOverlay && !cardOverlayChoices.some(p => p.id === cardOverlay)" :value="cardOverlay">{{ cardOverlay }}</option>
+                      <option v-for="p in cardOverlayChoices" :key="p.id" :value="p.id">{{ p.name }}</option>
+                    </select>
+                  </label>
+                </div>
+              </li>
+              <li v-else-if="setLacksCards && mediuxEnabled" class="mx-row">
+                <input id="mx-wait" v-model="waitCards" type="checkbox" :disabled="busy" />
+                <div class="mx-main">
+                  <label class="mx-name" for="mx-wait">Title cards</label>
+                  <span class="mx-state">Not in this set. Tick to get them once {{ chosen?.creator || 'the creator' }} adds them.</span>
+                </div>
+              </li>
+              <li v-if="!chosen && cardsWaiting" class="mx-row">
+                <div class="mx-main">
+                  <span class="mx-name">Title cards</span>
+                  <span class="mx-state">Waiting for {{ cardsWaiting.creator || 'the creator' }} to add them. <button type="button" class="tw-link" :disabled="busy" @click="stopWaitingCards">Stop</button></span>
+                </div>
+              </li>
+            </ul>
+            <div v-if="chosen" ref="importBar" class="mx-go">
+              <p v-if="chosenBoxset" class="tw-note">
+                For {{ movie.title }} only. <button type="button" class="tw-link" @click="openBoxset(chosenBoxset.id)">Open {{ chosenBoxset.title || 'the boxset' }}</button> to do every title in it.
+              </p>
+              <button type="button" class="tw-btn tw-primary mx-go-btn" :disabled="busy || !canImport" @click="doImport()"><span class="mx-num">3</span> {{ importLabel }}</button>
+              <p class="tw-note">{{ importHint }}</p>
             </div>
           </section>
         </div>
       </div>
 
-      <div v-if="isTv && title?.tmdb_id" v-show="tab === 'cards' || tab === 'mediux'">
+      <div v-if="isTv && title?.tmdb_id" v-show="tab === 'cards'">
         <TitleCards ref="cardsRef" :title="title" :show-title="movie.title || 'this show'"
-          :sets="sets" :chosen="chosen" :previewing="previewing" :card-overlay="cardOverlayArg" @pick="pickSet" @now="view = 'now'" />
+          :sets="sortedSets" :badge="setBadge" :chosen="chosen" :previewing="previewing" :active="tab === 'cards'"
+          :card-overlay="cardOverlayArg" @update:card-overlay="cardOverlay = $event" @pick="pickSet" @now="view = 'now'" />
       </div>
     </div>
   </Teleport>
@@ -1243,7 +1196,7 @@ watch(() => props.movie.key, async () => {
 
 <style>
 /* The title page stands in for the list, which stays mounted behind it. */
-.main-pane.title-page-open > :not(.tp, .tw-editor-layer) { display: none !important; }
+.main-pane.title-page-open > :not(#title-host) { display: none !important; }
 </style>
 
 <style scoped>
@@ -1274,58 +1227,12 @@ watch(() => props.movie.key, async () => {
 .tp-art-logo img { padding: var(--space-4); }
 .tp-art-grid figcaption { font-size: var(--fs-small); color: var(--text-secondary); }
 
-.tw-body {
-  display: grid; grid-template-columns: minmax(300px, 420px) minmax(0, 1fr); gap: var(--space-5); align-items: start;
-}
-
-/* Left pane */
-.tw-current {
-  min-width: 0;
-  display: flex; flex-direction: column; gap: 10px;
-}
 .tw-section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .tw-h { margin: 0; font-size: var(--fs-body); font-weight: 600; color: var(--text-primary); display: flex; align-items: baseline; gap: 8px; }
 .tw-h-gap { margin-top: 14px; }
 .tw-count { font-size: var(--fs-meta); font-weight: 400; color: var(--text-secondary); }
 .tw-sub { margin-top: -4px; }
 .tw-msg { padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--text-primary) 5%, transparent); }
-
-/* Pieces at their real shapes: poster (2:3) beside backdrop (16:9) and logo;
-   square art (1:1) and thumb art (16:9) below. */
-.tw-pieces {
-  display: grid; gap: 14px 12px; margin-top: 4px;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  grid-template-areas:
-    "poster poster backdrop backdrop backdrop backdrop"
-    "poster poster logo logo logo logo"
-    "square square thumb thumb thumb thumb";
-}
-.tw-pieces.tw-no-square {
-  grid-template-areas:
-    "poster poster backdrop backdrop backdrop backdrop"
-    "poster poster logo logo logo logo"
-    "thumb thumb thumb thumb . .";
-}
-.tw-piece { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.tw-piece-poster { grid-area: poster; }
-.tw-piece-backdrop { grid-area: backdrop; }
-.tw-piece-logo { grid-area: logo; }
-.tw-piece-square_art { grid-area: square; }
-.tw-piece-thumb { grid-area: thumb; }
-.tw-piece-poster .tw-thumb { aspect-ratio: 2 / 3; }
-.tw-piece-backdrop .tw-thumb, .tw-piece-thumb .tw-thumb { aspect-ratio: 16 / 9; }
-.tw-piece-logo .tw-thumb { flex: 1; min-height: 64px; }
-.tw-piece-square_art .tw-thumb { aspect-ratio: 1; }
-.tw-piece-poster .tw-thumb img, .tw-piece-backdrop .tw-thumb img,
-.tw-piece-thumb .tw-thumb img, .tw-piece-square_art .tw-thumb img { width: 100%; height: 100%; object-fit: cover; }
-.tw-piece-logo .tw-thumb img { padding: 10px; }
-
-.tw-piece-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 8px; min-height: 22px; min-width: 0; }
-.tw-piece-pick { flex: none; display: flex; align-items: center; gap: 7px; cursor: pointer; min-width: 0; }
-.tw-piece-pick input { accent-color: var(--accent); margin: 0; width: auto; }
-.tw-piece-name { font-size: var(--fs-small); font-weight: 500; color: var(--text-primary); }
-.tw-off .tw-piece-name { color: var(--text-secondary); }
-.tw-off .tw-piece-pick { cursor: default; }
 
 .tw-thumb {
   position: relative; width: 100%; padding: 0; overflow: hidden;
@@ -1341,49 +1248,6 @@ watch(() => props.movie.key, async () => {
 .tw-thumb-btn { cursor: pointer; transition: border-color 0.15s ease; }
 .tw-thumb-btn:hover, .tw-thumb-btn:focus-visible { border-color: var(--accent); }
 .tw-ticked .tw-thumb { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
-.tw-edit-chip {
-  position: absolute; right: 6px; bottom: 6px;
-  display: inline-flex; align-items: center; gap: 5px;
-  padding: 3px 8px; border-radius: 6px;
-  font-size: var(--fs-meta); font-weight: 500;
-  background: rgba(10, 12, 18, 0.78); color: #f2f4f8;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  transition: background-color 0.15s ease, color 0.15s ease;
-}
-.tw-edit-chip svg { width: 12px; height: 12px; }
-.tw-thumb-btn:hover .tw-edit-chip, .tw-thumb-btn:focus-visible .tw-edit-chip {
-  background: var(--accent); color: var(--accent-contrast); border-color: var(--accent);
-}
-.tw-seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
-.tw-seg button {
-  height: 30px; padding: 0 12px; border: 0; background: transparent; color: var(--text-secondary);
-  font: inherit; font-size: var(--fs-small); cursor: pointer;
-}
-.tw-seg button + button { border-left: 1px solid var(--border); }
-.tw-seg button.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--text-primary); font-weight: 600; }
-.tw-pv-import { border-color: var(--accent) !important; box-shadow: 0 0 0 1px var(--accent); }
-.tw-pv-unticked > img, .tw-pv-none > img, .tw-pv-wait > img { opacity: 0.4; }
-.tw-pv-tag-wait { color: var(--accent); }
-.tw-wait-cards { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
-.tw-pv-tag-import { color: var(--accent); }
-.tw-pv-tag-unticked, .tw-pv-tag-none { color: var(--text-tertiary, var(--text-secondary)); }
-.tw-pv-now {
-  position: absolute; right: 6px; bottom: 6px; width: 34%; max-width: 110px;
-  display: flex; align-items: center; justify-content: center; aspect-ratio: inherit;
-  border-radius: 5px; overflow: hidden; background: rgba(10, 12, 18, 0.85);
-  border: 1px solid rgba(255, 255, 255, 0.25); color: #c9cfda; font-size: var(--fs-caption);
-}
-.tw-piece-poster .tw-pv-now { aspect-ratio: 2 / 3; }
-.tw-piece-backdrop .tw-pv-now, .tw-piece-thumb .tw-pv-now { aspect-ratio: 16 / 9; }
-.tw-piece-square_art .tw-pv-now { aspect-ratio: 1; }
-.tw-piece-logo .tw-pv-now { height: 60%; }
-.tw-pv-now em.tw-pv-none-now { position: static; background: none; color: #c9cfda; }
-.tw-pv-now img { width: 100%; height: 100%; object-fit: cover; }
-.tw-piece-logo .tw-pv-now img { object-fit: contain; padding: 4px; }
-.tw-pv-now em {
-  position: absolute; left: 0; right: 0; bottom: 0; padding: 1px 0; text-align: center; font-style: normal;
-  font-size: var(--fs-caption); background: rgba(10, 12, 18, 0.75); color: #f2f4f8;
-}
 .tw-empty { font-size: var(--fs-meta); color: var(--text-tertiary, var(--text-secondary)); }
 
 .tw-tag { font-size: var(--fs-meta); color: var(--text-secondary); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
@@ -1410,7 +1274,7 @@ watch(() => props.movie.key, async () => {
 .tw-chip.on { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
 
 .tw-sets-scroll { padding: 16px 0 20px; }
-.tw-sets { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px 14px; }
+.tw-sets { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 16px 14px; }
 .tw-set {
   display: flex; flex-direction: column; gap: 6px; padding: 6px; text-align: left; min-width: 0;
   border-radius: 10px; border: 1px solid transparent;
@@ -1455,16 +1319,6 @@ watch(() => props.movie.key, async () => {
 .tw-boxset-title { font-size: var(--fs-small); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tw-boxset-by { font-size: var(--fs-meta); color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.tw-import-bar {
-  position: sticky; bottom: 0; z-index: 5;
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px;
-  padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--radius-lg);
-  background: var(--surface-strong);
-}
-.tw-import-text { flex: 1 1 240px; display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: var(--fs-small); color: var(--text-secondary); }
-.tw-import-text strong { color: var(--text-primary); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* The activity pill sits bottom right; useBottomBar moves it above this bar. */
-.tw-import-buttons { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .tw-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   min-height: 36px; padding: 0 14px; border-radius: 8px;
@@ -1504,18 +1358,61 @@ watch(() => props.movie.key, async () => {
 .tp-steps { position: absolute; top: 0; right: 0; display: flex; gap: var(--space-1); }
 .tw-editor-layer { min-width: 0; }
 
-/* Narrow: one column. */
+/* MediUX import: sets on the left, what to take and the button on the right. */
+.mx { display: grid; grid-template-columns: minmax(0, 1fr) minmax(380px, 34%); gap: var(--space-5); align-items: start; }
+.mx-sets { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.mx-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.mx-step { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-size: var(--fs-lead); font-weight: 600; }
+.mx-step > span, .mx-num { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; font-size: var(--fs-small); font-weight: 600; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--text-primary); }
+.mx-num { width: 20px; height: 20px; background: rgba(0, 0, 0, 0.18); color: inherit; }
+.mx-step small { font-size: var(--fs-small); font-weight: 400; color: var(--text-secondary); }
+.mx-take { position: sticky; top: var(--space-4); max-height: max(440px, calc(100vh - 270px)); display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); box-sizing: border-box; }
+.mx-rows { list-style: none; margin: 0; padding: 0; min-height: 0; overflow-y: auto; }
+.mx-row { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) 0; border-top: 1px solid var(--border); }
+.mx-row > input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.mx-row.off { opacity: 0.6; }
+.mx-pic { flex: none; display: flex; align-items: center; justify-content: center; width: 96px; aspect-ratio: 16 / 9; overflow: hidden; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-strong); }
+label.mx-pic[for] { cursor: pointer; }
+.mx-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mx-pic-poster { width: 64px; margin: 0 16px; aspect-ratio: 2 / 3; }
+.mx-pic-square_art { width: 64px; margin: 0 16px; aspect-ratio: 1; }
+.mx-pic-logo { background: #1c1f26; }
+.mx-pic-logo img { object-fit: contain; padding: 6px; box-sizing: border-box; }
+.mx-row.on > .mx-pic { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.mx-row:has(.mx-none, .mx-unticked) > .mx-pic { opacity: 0.45; }
+.mx-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.mx-name { font-size: var(--fs-body); font-weight: 600; }
+.mx-state { font-size: var(--fs-small); color: var(--text-secondary); }
+.mx-import, .mx-following { color: var(--text-primary); }
+.mx-overlay { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); margin-top: var(--space-2); font-size: var(--fs-small); }
+.mx-overlay :is(select, .ops-select) { min-width: 0; max-width: 100%; }
+.mx-now { flex: none; margin: 0; text-align: center; }
+.mx-now .mx-pic { width: 64px; margin: 0 auto; opacity: 0.75; }
+.mx-now .mx-pic-poster, .mx-now .mx-pic-square_art { width: 44px; }
+.mx-now figcaption { margin-top: 2px; font-size: var(--fs-caption); color: var(--text-secondary); }
+.mx-seasons { display: flex; gap: var(--space-2); overflow-x: auto; padding: 0 0 var(--space-3) 30px; }
+.mx-seasons figure { flex: none; width: 48px; margin: 0; text-align: center; }
+.mx-seasons img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 4px; display: block; }
+.mx-seasons figcaption { font-size: var(--fs-caption); color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mx-go { flex: none; display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-3); border-top: 1px solid var(--border); }
+.mx-go-btn { width: 100%; min-height: 42px; font-size: var(--fs-body); }
+
 @media (max-width: 1100px) {
-  .tw-body { grid-template-columns: minmax(0, 1fr); }
-  .tw-pieces { max-width: 520px; }
+  .mx { grid-template-columns: minmax(0, 1fr); }
+  /* Steps in order: the boxsets come after the import. */
+  .mx-sets { display: contents; }
+  .mx-take { order: 2; position: static; max-height: none; }
+  .tw-coll { order: 3; }
+  .mx-rows { overflow: visible; }
 }
 @media (max-width: 640px) {
-  .tw-sets { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 12px 8px; }
-  .tw-import-buttons { width: 100%; flex-direction: column; align-items: stretch; gap: 6px; }
-  .tw-import-buttons .tw-btn, .tw-import-buttons .ops-select, .tw-card-ov { width: 100%; max-width: none; min-height: 40px; }
-  .tw-import-buttons :deep(.ops-select) { max-width: none; height: 40px; }
-  .tw-import-bar { padding: 10px; gap: 8px; max-height: 55vh; overflow-y: auto; }
-  .tw-import-idle { position: static; }
+  .tw-sets { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 130px; overflow-x: auto; }
+  .mx-take { padding: var(--space-3); }
+  .mx-go { position: sticky; bottom: 0; z-index: 5; margin: 0 calc(-1 * var(--space-3)); padding: var(--space-3); background: var(--surface); }
+  .mx-overlay { flex-direction: column; align-items: stretch; }
+  .mx-pic { width: 80px; }
+  .mx-pic-poster, .mx-pic-square_art { width: 56px; margin: 0 12px; }
+  .tw-card-ov, .mx-overlay :deep(.ops-select) { width: 100%; max-width: none; height: 44px; }
   .tp-tabs button, .tw-btn { min-height: 44px; }
 }
 </style>

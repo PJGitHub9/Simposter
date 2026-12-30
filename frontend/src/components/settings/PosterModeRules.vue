@@ -291,20 +291,17 @@ function inactiveNote(rule: PosterModeRule): string {
   <div class="mode-rules">
     <template v-if="canRule !== false || rules.length">
     <span v-if="!hideOrder" class="rules-title">Poster plan rules</span>
-<p class="rules-help">{{ labelOrTag }} changes what a title gets. A title can match several rules, and they add up piece by piece.</p>
-    <p class="rules-help rules-order"><template v-if="!hideOrder">Set by hand beats rules, and rules beat the library default. </template>If two rules match, the more hands-off one wins; if they still tie, the higher rule wins (for the poster, a Plex label rule beats a tag rule first).</p>
-    <div v-if="rules.length" class="rules-how" aria-label="How rules work together">
-      <span class="how-title">How rules work together</span>
+<details class="rules-help rules-how-fold">
+      <summary>How rules work together</summary>
       <ol class="how-steps">
         <li>A title uses <b>every</b> rule whose label or tag it has.</li>
         <li>Each piece ({{ pieceList.map(p => PIECE_LABELS[p].toLowerCase()).join(', ') }}) is decided on its own, only by the rules that set it.</li>
         <li><b>Same as library</b> means the rule leaves that piece alone (shown dimmed below).</li>
         <li>If two rules set a piece differently, the hands-off choice wins: <b>Don't touch</b>, <b>Keep the server's</b> or <b>Don't send</b>. If they still tie, the higher rule wins (for the poster, a Plex label rule beats a tag rule first).</li>
+        <li>Order: a followed MediUX set, then a choice on the title, then tag rules, then the library default. Don't touch or Server's poster on a title always wins.</li>
         <li>A piece no rule sets follows the Library default. A plan you set by hand on a title beats every rule, and a MediUX set you follow sends its own pieces.</li>
       </ol>
-    </div>
-    <details class="rules-help">
-      <summary>Learn more</summary>
+      <p>
       {{ hasPlex ? `The label is a Plex label, or a tag in the linked ${arrLabel}.` : `The tag is one in the linked ${arrLabel}.` }}
       Each rule's poster box works like the library's: <b>From</b> picks where the poster comes from,
       <b>Overlays</b> sits beside MediUX or the server's poster, and <b>If missing</b> (MediUX only) is what the title
@@ -312,6 +309,7 @@ function inactiveNote(rule: PosterModeRule): string {
       For the poster, "Don't touch" beats "Server's poster" and MediUX, and those beat "Simposter design".
       Overlays come from the design picked for the title, else the rule's overlay design, else this library's
       overlay design, else its design, whether or not scans make posters. They're drawn as soon as a title gets the tag.
+      </p>
     </details>
     <div v-for="(rule, i) in rules" :key="i" class="rule-row">
       <span class="rule-num" :title="`Rule ${i + 1}: wins a tie with the rules below it`">{{ i + 1 }}</span>
@@ -500,6 +498,7 @@ function inactiveNote(rule: PosterModeRule): string {
   line-height: 1.45;
 }
 .rules-help > summary { cursor: pointer; color: var(--text-secondary); font-size: var(--fs-small); width: fit-content; }
+.rules-how-fold p { margin: 8px 0 0; }
 .rules-help[open] > summary { margin-bottom: 6px; }
 
 .rule-plan { flex: 1 1 100%; order: 0; }

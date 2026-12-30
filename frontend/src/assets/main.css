@@ -265,7 +265,7 @@ select optgroup {
 }
 
 /* Buttons filled with the accent keep its own text colour. */
-:root[data-theme='light'] button:is(.ui-btn-primary, .bx-btn-primary, .primary, .btn-primary, .btn-primary-sm, .fb-btn-primary, .bb-primary, .btn-plex, .btn-save) {
+:root[data-theme='light'] button:is(.ui-btn-primary, .bx-btn-primary, .primary, .btn-primary, .btn-primary-sm, .fb-btn-primary, .bb-primary, .btn-plex, .btn-save, .tw-primary) {
   color: var(--accent-contrast);
 }
 
@@ -697,3 +697,9 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, input[type
   padding-left: 14px;
   border-left: 2px solid color-mix(in srgb, var(--text-secondary) 28%, transparent);
 }
+
+/* v-columns (directives/columns.ts): cards side by side on a wide screen. */
+.two-columns { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1px; column-gap: 16px; row-gap: 0 !important; align-items: start; }
+/* (After the rule below, so a wrapped card still gets no margin of its own.) */
+.two-columns > .tab-content { display: contents; }
+.two-columns > *, .two-columns > .tab-content > * { margin-top: 0 !important; margin-bottom: 0 !important; min-width: 0; align-self: start; }
