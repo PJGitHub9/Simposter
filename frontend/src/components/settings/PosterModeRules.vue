@@ -28,12 +28,24 @@ const props = defineProps<{
   cardPresets?: { id: string; name?: string }[]
   // v1.9.107: the library's design preset name, shown in the options that use it.
   designPresetName?: string
-  // What each piece gets from the Library default, shown after "Library default".
+  // The group's design and overlay design ids, and its "If missing" ('server',
+  // 'design' for its own design, or another design's id).
+  designId?: string
+  overlayId?: string
+  missingChoice?: string
+  // No server in the group takes thumb art: not offered (a rule that has it shows it).
+  noThumb?: boolean
+  // What each piece gets from the group, shown after "Library default".
   libraryDefaults?: Partial<Record<StackPiece, string>>
 }>()
 // Without Plex there are no Plex labels, only tags.
 const labelOrTag = computed(() => (props.hasPlex ? `A Plex label or a ${props.arrLabel} tag` : `A ${props.arrLabel} tag`))
-const designLabel = computed(() => props.designPresetName ? ` (${props.designPresetName})` : ' (none set)')
+const nameOf = (id?: string) => (id ? props.presets?.find(p => p.id === id)?.name || id.split(':').pop() || '' : '')
+const groupDesign = computed(() => `Group default${props.designPresetName ? `: ${props.designPresetName}` : ' (no design set)'}`)
+const groupOverlay = computed(() => `Group default${props.overlayId ? `: ${nameOf(props.overlayId)}` : ' (no design set)'}`)
+const groupMissing = computed(() => !props.missingChoice ? 'Group default' : `Group default: ${props.missingChoice === 'server' ? "keep the server's"
+  : props.missingChoice === 'design' ? props.designPresetName || 'its design' : nameOf(props.missingChoice)}`)
+const groupHas = (piece: StackPiece) => (props.libraryDefaults?.[piece] ? `Group default: ${props.libraryDefaults[piece].replace(': ', ', ')}` : 'Group default')
 
 const emit = defineEmits<{
   (e: 'update:rules', rules: PosterModeRule[]): void
@@ -233,9 +245,10 @@ function update(i: number, patch: Partial<PosterModeRule>) {
   emit('update:rules', props.rules.map((r, idx) => (idx === i ? { ...r, ...patch } : r)))
 }
 // v1.9.121: what each rule sets (lit) and leaves to the library (dimmed).
-const pieceList = computed(() => piecesFor(!!props.isTv))
+const pieceList = computed(() => piecesFor(!!props.isTv).filter(p => p !== 'thumb' || !props.noThumb || props.rules.some(r => r.pieces?.thumb)))
+const showThumb = (rule: PosterModeRule) => !props.noThumb || !!rule.pieces?.thumb
 function chips(rule: PosterModeRule): { piece: StackPiece; label: string; value: string | null }[] {
-  return pieceList.value.map(piece => ({ piece, label: PIECE_LABELS[piece], value: ruleSets(rule, piece) }))
+  return pieceList.value.filter(p => p !== 'thumb' || showThumb(rule)).map(piece => ({ piece, label: PIECE_LABELS[piece], value: ruleSets(rule, piece) }))
 }
 function onChip(i: number, piece: StackPiece) {
   if (piece !== 'poster' && !openPieces.value.has(i)) togglePieces(i)
@@ -262,7 +275,7 @@ function toggleTry(k: string) {
   else next.add(k)
   tryHave.value = next
 }
-const tryRows = computed(() => stackFor(props.rules, tryHave.value, !!props.isTv))
+const tryRows = computed(() => stackFor(props.rules, tryHave.value, !!props.isTv).filter(r => pieceList.value.includes(r.piece)))
 function deciderText(i: number | null): string {
   if (i == null) return tryHave.value.size ? 'No ticked rule sets it' : ''
   const r = props.rules[i]
@@ -296,18 +309,18 @@ function inactiveNote(rule: PosterModeRule): string {
       <ol class="how-steps">
         <li>A title uses <b>every</b> rule whose label or tag it has.</li>
         <li>Each piece ({{ pieceList.map(p => PIECE_LABELS[p].toLowerCase()).join(', ') }}) is decided on its own, only by the rules that set it.</li>
-        <li><b>Same as library</b> means the rule leaves that piece alone (shown dimmed below).</li>
+        <li><b>Group default</b> means the rule leaves that piece alone (shown dimmed below).</li>
         <li>If two rules set a piece differently, the hands-off choice wins: <b>Don't touch</b>, <b>Keep the server's</b> or <b>Don't send</b>. If they still tie, the higher rule wins (for the poster, a Plex label rule beats a tag rule first).</li>
-        <li>Order: a followed MediUX set, then a choice on the title, then tag rules, then the library default. Don't touch or Server's poster on a title always wins.</li>
-        <li>A piece no rule sets follows the Library default. A plan you set by hand on a title beats every rule, and a MediUX set you follow sends its own pieces.</li>
+        <li>Order: a followed MediUX set, then a choice on the title, then tag rules, then the group's artwork. Don't touch or Server's poster on a title always wins.</li>
+        <li>A piece no rule sets follows the group's artwork (step 3). A plan you set by hand on a title beats every rule, and a MediUX set you follow sends its own pieces.</li>
       </ol>
       <p>
       {{ hasPlex ? `The label is a Plex label, or a tag in the linked ${arrLabel}.` : `The tag is one in the linked ${arrLabel}.` }}
-      Each rule's poster box works like the library's: <b>From</b> picks where the poster comes from,
+      Each rule's poster box works like the group's: <b>From</b> picks where the poster comes from,
       <b>Overlays</b> sits beside MediUX or the server's poster, and <b>If missing</b> (MediUX only) is what the title
       gets while none of your ranked creators has the poster, and for pieces a followed set doesn't have.
       For the poster, "Don't touch" beats "Server's poster" and MediUX, and those beat "Simposter design".
-      Overlays come from the design picked for the title, else the rule's overlay design, else this library's
+      Overlays come from the design picked for the title, else the rule's overlay design, else this group's
       overlay design, else its design, whether or not scans make posters. They're drawn as soon as a title gets the tag.
       </p>
     </details>
@@ -330,15 +343,21 @@ function inactiveNote(rule: PosterModeRule): string {
         :list="sourceOf(rule) === 'arr_tag' ? tagListId : labelListId"
         @input="update(i, { value: ($event.target as HTMLInputElement).value })"
       />
+      <button type="button" class="rule-remove" title="Remove rule" :aria-label="`Remove rule ${i + 1}`" @click="remove(i)">✕</button>
       <PlanBox
         class="rule-plan"
         :value="rulePlan(rule)"
         :presets="presets || []"
         :aria-prefix="`Rule ${i + 1} poster`"
-        inherit-from-label="Same as the library"
-        :inherit-overlay-label="`the library's${designLabel}`"
-        inherit-missing-label="the library's choice"
-        :inherit-design-label="`the library design${designLabel}`"
+        explain
+        :inherit-from-label="groupHas('poster')"
+        inherit-from-hint="This rule leaves the poster alone. Set its other pieces below."
+        :inherit-overlay-label="groupOverlay"
+        :inherit-missing-label="groupMissing"
+        :inherit-design-label="designId ? groupDesign : undefined"
+        :inherit-design-id="designId"
+        :inherit-overlay-id="overlayId"
+        :inherit-missing="missingChoice"
         @change="onRulePlan(i, $event)"
       />
       <select
@@ -349,7 +368,7 @@ function inactiveNote(rule: PosterModeRule): string {
         title="A title card design whose overlays go on the MediUX title cards of these shows"
         @change="update(i, { cardOverlayPresetId: sel($event) || null })"
       >
-        <option value="">Title card overlays: the library's</option>
+        <option value="">Title card overlays: group default</option>
         <option v-for="p in cardPresets || []" :key="p.id" :value="p.id">Title card overlays from {{ p.name || p.id }}</option>
       </select>
       <button v-if="showPieces(rule, i)" type="button" class="rule-pieces-btn" :class="{ on: openPieces.has(i) }"
@@ -359,13 +378,12 @@ function inactiveNote(rule: PosterModeRule): string {
       </button>
       <span v-if="inactiveNote(rule)" class="rule-inactive">{{ inactiveNote(rule) }}</span>
       <span v-else-if="counts[i] != null" class="rule-count">{{ counts[i] }} title{{ counts[i] === 1 ? '' : 's' }} matched</span>
-      <button type="button" class="rule-remove" title="Remove rule" @click="remove(i)">✕</button>
       <div v-if="showPieces(rule, i)" class="rule-sets" :aria-label="`What rule ${i + 1} sets`">
         <button v-for="c in chips(rule)" :key="c.piece" type="button" class="set-chip" :class="{ set: c.value }"
-                :title="c.value ? `This rule sets ${c.label.toLowerCase()}: ${c.value}` : `Same as library: this rule leaves ${c.label.toLowerCase()} alone`"
+                :title="c.value ? `This rule sets ${c.label.toLowerCase()}: ${c.value}` : `Group default: this rule leaves ${c.label.toLowerCase()} alone`"
                 @click="onChip(i, c.piece)">
           <span class="set-name">{{ c.label }}</span>
-          <span class="set-val">{{ c.value || 'library' }}</span>
+          <span class="set-val">{{ c.value || 'group default' }}</span>
         </button>
       </div>
       <div v-if="openPieces.has(i)" class="rule-pieces">
@@ -373,30 +391,30 @@ function inactiveNote(rule: PosterModeRule): string {
           <span class="rp-label">Season posters</span>
           <div class="rp-fields">
             <select :value="seasonValue(rule)" class="rule-select" aria-label="Season posters for this rule" @change="onSeason(i, sel($event))">
-              <option value="">Same as library</option>
+              <option value="">{{ groupHas('season') }}</option>
               <option value="series">Same as the poster</option>
               <option value="design">Simposter design</option>
               <option value="server">Keep the server's</option>
             </select>
             <select v-if="seasonValue(rule) === 'design'" :value="seasonPresetValue(rule)" class="rule-select" aria-label="Season poster design for this rule" @change="onSeasonPreset(i, sel($event))">
-              <option value="">The library design{{ designLabel }}</option>
-              <option v-for="p in presets || []" :key="p.id" :value="p.id">{{ p.name }}</option>
+              <option value="">{{ groupDesign }}</option>
+              <option v-for="p in (presets || []).filter(p => p.id !== designId || p.id === seasonPresetValue(rule))" :key="p.id" :value="p.id">{{ p.name }}</option>
             </select>
           </div>
         </template>
         <span class="rp-label">Backdrop</span>
         <div class="rp-fields">
           <select :value="sendValue(rule, 'backdrop')" class="rule-select" aria-label="Backdrop for this rule" @change="onSend(i, 'backdrop', sel($event))">
-            <option value="">Same as library</option>
-            <option value="send">Send it (the library's source)</option>
+            <option value="">{{ groupHas('backdrop') }}</option>
+            <option value="send">Send it (from the group's source)</option>
             <option value="mediux">From MediUX</option>
             <option value="off">Don't send</option>
           </select>
         </div>
-        <span class="rp-label">Thumb art</span>
-        <div class="rp-fields">
+        <span v-if="showThumb(rule)" class="rp-label">Thumb art</span>
+        <div v-if="showThumb(rule)" class="rp-fields">
           <select :value="sendValue(rule, 'thumb')" class="rule-select" aria-label="Thumb art for this rule" @change="onSend(i, 'thumb', sel($event))">
-            <option value="">Same as library</option>
+            <option value="">{{ groupHas('thumb') }}</option>
             <option value="send">Make it with a design</option>
             <option value="mediux">From MediUX</option>
             <option value="off">Don't send</option>
@@ -406,7 +424,7 @@ function inactiveNote(rule: PosterModeRule): string {
             <option v-for="p in thumbPresets || []" :key="p.id" :value="p.id">Overlays from {{ p.name || p.id }}</option>
           </select>
           <select v-if="sendValue(rule, 'thumb') === 'send'" :value="rule.pieces?.thumb?.presetId || ''" class="rule-select" aria-label="Thumb art design for this rule" @change="onPiecePreset(i, 'thumb', sel($event))">
-            <option value="">The library's thumb art design</option>
+            <option value="">Group default</option>
             <option v-for="p in thumbPresets || []" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
           </select>
         </div>
@@ -414,14 +432,14 @@ function inactiveNote(rule: PosterModeRule): string {
           <span class="rp-label">Title cards</span>
           <div class="rp-fields">
             <select :value="sendValue(rule, 'titlecard')" class="rule-select" aria-label="Title cards for this rule" @change="onSend(i, 'titlecard', sel($event))">
-              <option value="">Same as library</option>
+              <option value="">{{ groupHas('titlecard') }}</option>
               <option value="send">Make them with a design</option>
               <option value="mediux">From MediUX</option>
               <option value="off">Don't send</option>
               <option value="overlays" :disabled="!(cardPresets || []).length">Keep the server's, with overlays</option>
             </select>
             <select v-if="sendValue(rule, 'titlecard') === 'mediux'" :value="rule.pieces?.titlecard?.mediuxOverlayPresetId || ''" class="rule-select" aria-label="Overlays on this rule's MediUX title cards" @change="onMediuxCardOverlays(i, sel($event))">
-              <option value="">The library's MediUX card overlays</option>
+              <option value="">Group default</option>
               <option value="none">No overlays</option>
               <option v-for="p in cardPresets || []" :key="p.id" :value="p.id">Overlays from {{ p.name || p.id }}</option>
             </select>
@@ -429,12 +447,12 @@ function inactiveNote(rule: PosterModeRule): string {
               <option v-for="p in cardPresets || []" :key="p.id" :value="p.id">Overlays from {{ p.name || p.id }}</option>
             </select>
             <select v-if="sendValue(rule, 'titlecard') === 'send'" :value="rule.pieces?.titlecard?.presetId || ''" class="rule-select" aria-label="Title card design for this rule" @change="onPiecePreset(i, 'titlecard', sel($event))">
-              <option value="">The library's title card design</option>
+              <option value="">Group default</option>
               <option v-for="p in cardPresets || []" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
             </select>
           </div>
         </template>
-        <span class="rp-help">For new titles this rule matches, sent automatically like the Library default. "Send it" sends the backdrop from the library's source, TMDb or MediUX. "Make it with a design" and "Make them with a design" use the design picked next to them (a MediUX title's title cards still come from MediUX; the design is used while no creator has one). "From MediUX" takes the piece from your ranked creators' sets and follows it; while no creator has it, the title gets what the library would send. MediUX thumb art, and overlays on the server's thumb art, go to Jellyfin and Emby only.</span>
+        <span class="rp-help">For new titles this rule matches, sent automatically like the group's artwork. "Send it" sends the backdrop from the group's source, TMDb or MediUX. "Make it with a design" and "Make them with a design" use the design picked next to them (a MediUX title's title cards still come from MediUX; the design is used while no creator has one). "From MediUX" takes the piece from your ranked creators' sets and follows it; while no creator has it, the title gets what the group would send.<template v-if="showThumb(rule)"> MediUX thumb art, and overlays on the server's thumb art, go to Jellyfin and Emby only.</template></span>
       </div>
     </div>
     <div v-if="showAdv && tryChoices.length" class="rules-try">

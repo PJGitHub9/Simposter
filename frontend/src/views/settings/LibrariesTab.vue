@@ -10,6 +10,7 @@ import UiButton from '@/components/ui/UiButton.vue'
 import PosterSetupGuide from '@/components/settings/PosterSetupGuide.vue'
 import { confirmDialog } from '@/composables/useConfirm'
 import { fittingArrId } from '@/services/arrWebhook'
+import PlexLabelsCard from '@/components/settings/PlexLabelsCard.vue'
 import WhenSendingCard from '@/components/settings/WhenSendingCard.vue'
 import LibraryGroupsTable from '@/components/settings/LibraryGroupsTable.vue'
 
@@ -696,14 +697,23 @@ async function joinGroups(from: LibraryGroup, into: LibraryGroup) {
     .filter(g => g.id !== from.id)
     .map(g => g.id === into.id ? { ...g, members: [...g.members, ...from.members] } : g)
 }
+// Which step a group opens at.
+const startStep = ref(0)
 const cardsInOrder = computed(() => [...movieUnifiedCards.value, ...tvUnifiedCards.value].map(c => c.group))
-// The labels each Plex library takes off, for the When a poster is sent card.
-const labelLibraries = computed(() => [
-  ...movieUnifiedCards.value.map(c => ({ c, tv: false, lib: c.mappingIdx !== null ? localLibraries.value[c.mappingIdx] : undefined })),
-  ...tvUnifiedCards.value.map(c => ({ c, tv: true, lib: c.mappingIdx !== null ? localTvShowLibraries.value[c.mappingIdx] : undefined })),
-].flatMap(({ c, tv, lib }) => lib ? [{ id: String(lib.id), name: c.group.name || lib.title || String(lib.id), tv,
-  labels: availableLabels.value[lib.id] || [], remove: labelsForLibrary(String(lib.id)) }] : []))
-const dirtyIds = computed(() => cardsInOrder.value.filter(isGroupDirty).map(g => g.id))
+// The labels a group's Plex library takes off when a poster is sent.
+const labelsOf = (group: LibraryGroup) => {
+  const tv = group.mediaType === 'tv'
+  const card = (tv ? tvUnifiedCards.value : movieUnifiedCards.value).find(c => c.group.id === group.id)
+  const lib = card && card.mappingIdx !== null ? (tv ? localTvShowLibraries.value : localLibraries.value)[card.mappingIdx] : undefined
+  if (!lib) return null
+  const id = String(lib.id)
+  return { id, name: group.name || lib.title || id, tv, labels: availableLabels.value[lib.id] || [], remove: labelsForLibrary(id) }
+}
+const labelsChanged = (id: string) => {
+  const list = (m?: Record<string, string[]>) => [...(m?.[id] || [])].sort().join('\n')
+  return list(localLabelsToRemove.value) !== list(props.initialLabelsToRemove) || list(localTvLabelsToRemove.value) !== list(props.initialTvLabelsToRemove)
+}
+const dirtyIds = computed(() => cardsInOrder.value.filter(g => isGroupDirty(g) || labelsChanged(labelsOf(g)?.id || '')).map(g => g.id))
 
 function isGroupDirty(group: LibraryGroup): boolean {
   const saved = (props.initialLibraryGroups || []).find(g => g && g.id === group.id)
@@ -722,7 +732,7 @@ function isGroupDirty(group: LibraryGroup): boolean {
           :dirty="dirtyIds"
           :discovered="discoveredLibraries"
           :plex-libraries="plexConfigured ? plexLibraries : []"
-          @select="id => selected = id"
+          @select="(id, step) => { startStep = step || 0; selected = id }"
           @new-group="addAndSelect"
           @create="createGroup"
           @add="addToGroup"
@@ -736,6 +746,7 @@ function isGroupDirty(group: LibraryGroup): boolean {
   <LibraryGroupCard
           :group="card.group"
           :open="selected === card.group.id"
+          :step="startStep"
           :initial-group="(props.initialLibraryGroups || []).find(g => g && g.id === card.group.id) || null"
           media-type="movie"
           :discovered="discoveredLibraries"
@@ -753,12 +764,18 @@ function isGroupDirty(group: LibraryGroup): boolean {
           @update:mapping="patch => card.mappingIdx !== null && onUpdateMapping('movie', card.mappingIdx, patch)"
           @scan-plex="card.mappingIdx !== null && onScanPlex('movie', card.mappingIdx)"
           @remove-group="onRemoveGroup('movie', card.group)"
-          />
+          >
+          <template v-if="labelsOf(card.group)" #labels>
+            <PlexLabelsCard title="5. Plex labels to remove" :library="labelsOf(card.group)!" :kometa="kometaCompatibility" :loading="labelsLoading"
+              :unsaved="labelsChanged(labelsOf(card.group)!.id)" @toggle="label => toggleLibraryLabel(labelsOf(card.group)!.id, label, false)" @refresh="fetchLibraryLabels" />
+          </template>
+          </LibraryGroupCard>
       </div>
       <div v-for="card in tvUnifiedCards" v-show="selected === card.group.id" :key="card.key" @settings-reveal="selected = card.group.id">
   <LibraryGroupCard
           :group="card.group"
           :open="selected === card.group.id"
+          :step="startStep"
           :initial-group="(props.initialLibraryGroups || []).find(g => g && g.id === card.group.id) || null"
           media-type="tv"
           :discovered="discoveredLibraries"
@@ -776,11 +793,26 @@ function isGroupDirty(group: LibraryGroup): boolean {
           @update:mapping="patch => card.mappingIdx !== null && onUpdateMapping('tv', card.mappingIdx, patch)"
           @scan-plex="card.mappingIdx !== null && onScanPlex('tv', card.mappingIdx)"
           @remove-group="onRemoveGroup('tv', card.group)"
-          />
+          >
+          <template v-if="labelsOf(card.group)" #labels>
+            <PlexLabelsCard title="5. Plex labels to remove" :library="labelsOf(card.group)!" :kometa="kometaCompatibility" :loading="labelsLoading"
+              :unsaved="labelsChanged(labelsOf(card.group)!.id)" @toggle="label => toggleLibraryLabel(labelsOf(card.group)!.id, label, true)" @refresh="fetchLibraryLabels" />
+          </template>
+          </LibraryGroupCard>
       </div>
     </div>
 
-    <SettingsCard :off="!!selected" title="Every group">
+    <PosterSetupGuide v-if="showPosterGuide" @close="onPosterGuideClose" />
+
+    <WhenSendingCard
+      :off="!!selected"
+      :unsaved="changed?.sending"
+      :plex="plexConfigured"
+      :send-logos="sendLogosToPlex"
+      :label-to-add="labelToAdd"
+      @update:send-logos="emit('update:sendLogosToPlex', $event)"
+      @update:label-to-add="emit('update:labelToAdd', $event)"
+    >
       <SettingsRow v-if="plexConfigured" label="Scan all libraries" group help="Scans skip art that's already cached. Re-download all art after changing posters directly in Plex.">
         <UiButton :disabled="scanCooldown" @click="emit('scan-library')">{{ scanCooldown ? 'Scanning...' : 'Scan all libraries' }}</UiButton>
         <UiButton :disabled="scanCooldown" @click="emit('scan-library', undefined, true)">{{ scanCooldown ? 'Scanning...' : 'Scan and re-download all art' }}</UiButton>
@@ -791,23 +823,7 @@ function isGroupDirty(group: LibraryGroup): boolean {
       <SettingsRow v-if="groupsWithMembers" label="Poster setup guide for every library" group advanced help="A few questions per library: new titles, Radarr/Sonarr webhooks, MediUX or your own design first, overlays.">
         <UiButton @click="showPosterGuide = true">Open guide</UiButton>
       </SettingsRow>
-    </SettingsCard>
-    <PosterSetupGuide v-if="showPosterGuide" @close="onPosterGuideClose" />
-
-    <WhenSendingCard
-      :off="!!selected"
-      :unsaved="changed?.sending"
-      :plex="plexConfigured"
-      :send-logos="sendLogosToPlex"
-      :label-to-add="labelToAdd"
-      :libraries="labelLibraries"
-      :kometa="kometaCompatibility"
-      :loading="labelsLoading"
-      @update:send-logos="emit('update:sendLogosToPlex', $event)"
-      @update:label-to-add="emit('update:labelToAdd', $event)"
-      @toggle="(lib, label) => toggleLibraryLabel(lib.id, label, lib.tv)"
-      @refresh="fetchLibraryLabels"
-    />
+    </WhenSendingCard>
   </div>
 </template>
 

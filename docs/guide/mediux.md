@@ -10,9 +10,9 @@
 
 ## Turn it on and rank your creators
 
-1. **Settings → Artwork sources → Use MediUX poster sets** adds MediUX as a source. No account or key is needed.
-2. **Preferred MediUX creators**, under it, ranks up to 5 creators. Their sets are tried first everywhere Simposter picks a set for you.
-3. MediUX's place among your sources is set in **Settings → Artwork sources → API source priority**, which every poster pick follows (editor, Batch Edit, webhooks, automation).
+1. **Settings → Artwork sources**: turn **MediUX** on in the list. No account or key is needed.
+2. **Preferred MediUX creators**, below the list, ranks up to 5 creators. Their sets are tried first everywhere Simposter picks a set for you.
+3. MediUX's place among your sources is set in the list in **Settings → Artwork sources**, which every poster pick follows (editor, Batch Edit, webhooks, automation).
 
 More on these switches, including **Switch followed sets to a higher-ranked creator**, in [Settings → Artwork sources](../reference/settings.md#sources).
 

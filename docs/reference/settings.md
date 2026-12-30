@@ -32,12 +32,11 @@ See [Media servers](../servers/index.md) and [Radarr and Sonarr](../automation/w
 
 ![Settings → Library groups](../images/settings-libraries.png)
 
-- **Library groups** link the same library across Plex, Jellyfin and Emby (see [Media servers](../servers/index.md)). Each is one line: its libraries, Radarr or Sonarr, artwork and tag rules.
-- **Every group**: scan all libraries now. The scan schedule is in System → Tasks.
-- **When a poster is sent**: send the logo along, a Plex label to add, and the Plex labels to remove for each library.
+- **Library groups** link the same library across Plex, Jellyfin and Emby (see [Media servers](../servers/index.md)). Each is a card with its libraries, Radarr or Sonarr, artwork and tag rules. **Edit** opens it; clicking a line opens it at that step.
+- **Every group**: send the logo with each poster, a Plex label to add, and scan all libraries now. The scan schedule is in System → Tasks.
 - **Add or remove libraries**. Removing one purges that library's cache and database rows, keeping History.
 
-Click a group to open it. Its page has four steps, with **What titles end up with** beside them. On a new or unfinished group, the top of the page shows which steps are required and what is still missing:
+Click a group to open it. Its page goes in order, with **What titles end up with** beside them. On a new or unfinished group, the top of the page shows which steps are required and what is still missing:
 
 ![A library group opened from the list](../images/settings-library-edit.png)
 
@@ -47,6 +46,7 @@ Click a group to open it. Its page has four steps, with **What titles end up wit
 | **2. Radarr** / **2. Sonarr** | Which one feeds the group, setting up its webhook, and checking for new titles when a library scan runs |
 | **3. Artwork** | Poster, season posters, title cards, backdrop and thumb art: where each comes from, its design, overlays, and what to use when it's missing. Explained in [Poster plans and automatic posters](../guide/poster-plans.md#the-boxes) |
 | **4. Tag rules** | Exceptions from Plex labels or Radarr/Sonarr tags (see [Poster plans](../guide/poster-plans.md#the-plan-box)) |
+| **5. Plex labels to remove** | Labels Plex should lose when Simposter sends a poster, such as Kometa's Overlay. Only with a Plex library |
 | **Advanced** | What happens when art changes on the server, Media Mirror, Overlay check, one card for a title on several servers |
 
 **Scan** and **Remove group** are at the top of the page.
@@ -57,13 +57,13 @@ More in [Library groups](../servers/index.md#library-groups).
 
 ![Settings → Artwork sources](../images/settings-sources.png)
 
-- **Artwork and metadata**: the TMDb, TVDB and Fanart.tv keys.
-- **MediUX**: the switch and your creators (below).
-- **Order and limits** (advanced): **API source priority**, the order used for every poster Simposter picks, and the TMDb and TVDB rate limits.
+- **Where artwork comes from**: TMDb, TVDB, Fanart.tv and MediUX in one list, each with its key or switch and a **Test**. The list is also the order Simposter tries them in for every poster it picks; the arrows change it.
+- **MediUX**: your creators (below). Shown when MediUX is on.
+- **Request limits** (advanced): the TMDb and TVDB rate limits.
 
 ### MediUX
 
-- **Use MediUX poster sets** adds MediUX as a source (no account or key needed). Its place in the order is set in **Order and limits** below, which every poster pick follows (editor, Batch Edit, webhooks, automation).
+- **MediUX**'s switch in the list adds it as a source (no account or key needed). Its place in the list is its place in the order, which every poster pick follows (editor, Batch Edit, webhooks, automation).
 - **Preferred MediUX creators** ranks up to 5 creators; their sets are tried first.
 - **Retry for a better creator**: with **Retry titles waiting for art** (System → Tasks) on, a title whose poster came from a lower-ranked creator keeps retrying until your highest-ranked creator available has a set. This only applies when MediUX comes before the source that supplied the poster in the order. An option also keeps retrying titles that have no ranked creator's poster yet, for a set number of days.
 

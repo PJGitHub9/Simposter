@@ -60,10 +60,10 @@ def test_the_art_columns():
          "titlecard": {"auto": True, "presetId": "c1"}, "backdrop": {"auto": True, "source": "design", "presetId": "b1"},
          "thumb": {"auto": True}},
         {"backdrop": {"auto": True}, "titlecard": {"auto": True, "source": "server"}}])
-    assert rows[0][1:] == ["Main", "", "Off", "Off", "Off"], rows[0]
+    assert rows[0][1:] == ["Main", "", "Not sent", "Not sent", "Not sent"], rows[0]
     assert rows[1][1:4] == ["MediUX + overlays", "", "MediUX"], rows[1]
     assert rows[2][1:] == ["Don't touch", "seasons: server's", "Card", "Wide", "Poster design"], rows[2]
-    assert rows[3][1:5] == ["Pick a design", "", "Off", "TMDb"], rows[3]
+    assert rows[3][1:5] == ["Pick a design", "", "Not sent", "TMDb"], rows[3]
 
 
 def test_every_new_group_opens():

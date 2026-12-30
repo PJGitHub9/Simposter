@@ -41,12 +41,12 @@ def test_old_addresses_open_the_right_place():
 def test_no_setting_went_missing():
     rows = everything()
     for label in (
-        "TMDb API key", "TVDB API key", "Fanart.tv API key", "Use MediUX poster sets", "Preferred MediUX creators",
-        "Switch followed sets to a higher-ranked creator", "Check MediUX now", "API source priority",
+        "Preferred MediUX creators",
+        "Switch followed sets to a higher-ranked creator", "Check MediUX now",
         "TMDb requests per 10 seconds", "TVDB requests per 10 seconds",
         "Send webhook posters to your media servers", "Always regenerate season posters", "Webhook secret",
         "Make a webhook URL by hand", "If Simposter made its poster before", "Reuse a recent poster for (days, 0 = off)",
-        "Retry titles waiting for art", "Send the logo with each poster", "Plex label to add", "Plex labels to remove",
+        "Retry titles waiting for art", "Send the logo with each poster", "Plex label to add",
         "Kometa compatibility", "Also save a copy when sending to a media server", "File naming", "Custom file names",
         "Show and season posters", "Put each batch run in its own folder", "Format", "Title card upload format",
         "Send posters to media servers as JPEG", "Theme", "Items per page", "Timezone", "UI animations",
@@ -56,6 +56,12 @@ def test_no_setting_went_missing():
         "Poster setup guide for every library", "Check for new titles when a library scan runs",
     ):
         assert rows.count(f'label="{label}"') == 1, (label, rows.count(f'label="{label}"'))
+    assert 'data-setting="Plex labels to remove"' in src("components/settings/PlexLabelsCard.vue")
+    # The artwork sources are one list; settings search still finds each by its old name.
+    sources = src("components/settings/ArtworkSources.vue")
+    for part in ('data-setting="API source priority"', "`${INFO[id]!.name} API key` : 'Use MediUX poster sets'",
+                 "name: 'TMDb'", "name: 'TVDB'", "name: 'Fanart.tv'", "name: 'MediUX'"):
+        assert part in sources, part
 
 
 def test_schedules_are_only_in_tasks():

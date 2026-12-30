@@ -19,6 +19,11 @@ export type RecentSend = {
   time: string
   thumb: { url: string; wide: boolean } | null
 }
+/** One title card on the shelf; `more`: how many others that send had. */
+export type RecentCard = {
+  id: string; title: string | null; code: string; url: string; more: number
+  rating_key: string | null; library_id: string | null; media_type: 'tv'; time: string
+}
 export type HomeEvent = {
   title: string | null
   names?: (string | null)[]
@@ -28,12 +33,15 @@ export type HomeEvent = {
   cards: number
   servers: string[]
   time: string
+  thumbs?: string[]
+  wide?: boolean
   rating_key?: string | null
   library_id?: string | null
   media_type?: 'movie' | 'tv'
 }
 export type HomeData = {
   recent: RecentSend[]
+  cards?: RecentCard[]
   stats: {
     libraries: HomeLibrary[]
     with_overlays: number | null
@@ -48,7 +56,7 @@ export type HomeData = {
     changed_on_server: number
     missing_season_posters: number
   }
-  events: { lines: HomeEvent[]; more: number } | null
+  events: { lines: HomeEvent[]; more: number; totals?: { posters: number; cards: number; failed: number } } | null
 }
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`
@@ -96,6 +104,13 @@ export function shortTime(iso: string, timeZone: string): string {
     return d.toLocaleString()
   }
 }
+
+/** "Today", "Yesterday" or "Dec 13": the day a line is listed under. */
+export function dayOf(iso: string, timeZone: string): string {
+  const t = shortTime(iso, timeZone)
+  return t.includes(',') ? t.split(',')[0]! : t.split(' ')[0]!
+}
+export const clock = (iso: string, timeZone: string) => shortTime(iso, timeZone).split(' ').slice(-2).join(' ')
 
 // When the last visit was, kept in the browser. A reload within half an hour is
 // the same visit, so the list doesn't empty itself.

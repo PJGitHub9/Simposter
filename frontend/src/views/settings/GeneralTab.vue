@@ -4,6 +4,7 @@ import { useSettingsStore } from '@/stores/settings'
 import { useServerless } from '@/composables/useServerless'
 import { getApiBase } from '@/services/apiBase'
 import { confirmDialog } from '@/composables/useConfirm'
+import ArtworkSources from '@/components/settings/ArtworkSources.vue'
 import SettingsCard from '@/components/settings/SettingsCard.vue'
 import SettingsRow from '@/components/settings/SettingsRow.vue'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -43,6 +44,7 @@ const emit = defineEmits<{
   'update:tmdbApiKey': [value: string]
   'update:tvdbApiKey': [value: string]
   'update:fanartApiKey': [value: string]
+  'update:apiOrder': [value: string[]]
   'test-api-key': [keyType: string, apiKey: string]
   'save': []
 }>()
@@ -194,6 +196,11 @@ async function testSource(provider: ListProvider) {
 }
 
 // ---- MediUX (poster sets). The key is personal; nothing is filled in by default.
+function setKey(id: 'tmdb' | 'tvdb' | 'fanart', value: string) {
+  if (id === 'tmdb') localTmdbApiKey.value = value
+  else if (id === 'tvdb') localTvdbApiKey.value = value
+  else localFanartApiKey.value = value
+}
 const mdxTesting = ref(false)
 
 // MediUX creator ranking (Quirk #250). Edits the store directly like the key above;
@@ -550,47 +557,23 @@ const timezones = computed(() => {
     </template>
 
     <template v-if="part === 'sources'">
-      <SettingsCard title="Artwork and metadata" :unsaved="changed?.apiKeys">
-        <SettingsRow label="TMDb API key" help="Required: posters and metadata. Key from themoviedb.org/settings/api.">
-          <template #default="{ id }">
-            <input :id="id" v-model="localTmdbApiKey" type="password" placeholder="Enter your TMDb API key" />
-            <UiButton :disabled="!localTmdbApiKey || testingKeys?.tmdb" @click="emit('test-api-key', 'tmdb', localTmdbApiKey)">{{ testingKeys?.tmdb ? 'Testing...' : 'Test' }}</UiButton>
-          </template>
-          <template v-if="apiKeyTestResults?.tmdb" #below>
-            <span :class="['api-test-result', apiKeyTestResults.tmdb.includes('error') || apiKeyTestResults.tmdb.includes('Error') ? 'error' : 'success']">{{ apiKeyTestResults.tmdb }}</span>
-          </template>
-        </SettingsRow>
-        <SettingsRow label="TVDB API key" help="TV artwork. Key from thetvdb.com/api.">
-          <template #default="{ id }">
-            <input :id="id" v-model="localTvdbApiKey" type="password" placeholder="Enter your TVDB API key" />
-            <UiButton :disabled="!localTvdbApiKey || testingKeys?.tvdb" @click="emit('test-api-key', 'tvdb', localTvdbApiKey)">{{ testingKeys?.tvdb ? 'Testing...' : 'Test' }}</UiButton>
-          </template>
-          <template v-if="apiKeyTestResults?.tvdb" #below>
-            <span :class="['api-test-result', apiKeyTestResults.tvdb.includes('error') || apiKeyTestResults.tvdb.includes('Error') ? 'error' : 'success']">{{ apiKeyTestResults.tvdb }}</span>
-          </template>
-        </SettingsRow>
-        <SettingsRow label="Fanart.tv API key" help="Logos, and the only source of collection logos. Key from fanart.tv/api." more="TMDb has no artwork for collections, so without Fanart.tv collection posters can't find a logo on their own.">
-          <template #default="{ id }">
-            <input :id="id" v-model="localFanartApiKey" type="password" placeholder="Enter your Fanart.tv API key" />
-            <UiButton :disabled="!localFanartApiKey || testingKeys?.fanart" @click="emit('test-api-key', 'fanart', localFanartApiKey)">{{ testingKeys?.fanart ? 'Testing...' : 'Test' }}</UiButton>
-          </template>
-          <template v-if="apiKeyTestResults?.fanart" #below>
-            <span :class="['api-test-result', apiKeyTestResults.fanart.includes('error') || apiKeyTestResults.fanart.includes('Error') ? 'error' : 'success']">{{ apiKeyTestResults.fanart }}</span>
-          </template>
-        </SettingsRow>
-      </SettingsCard>
+      <ArtworkSources
+        :order="apiOrder || []"
+        :keys="{ tmdb: localTmdbApiKey, tvdb: localTvdbApiKey, fanart: localFanartApiKey }"
+        :mediux-on="settingsStore.mediux.value.enabled"
+        :testing="testingKeys"
+        :results="apiKeyTestResults"
+        :mediux-testing="mdxTesting"
+        :mediux-result="mdxTest"
+        :unsaved="changed?.apiKeys"
+        @update:order="emit('update:apiOrder', $event)"
+        @key="setKey"
+        @mediux="settingsStore.mediux.value.enabled = $event"
+        @test="(id, value) => emit('test-api-key', id, value)"
+        @test-mediux="testMediux"
+      />
 
-      <SettingsCard title="MediUX" :unsaved="changed?.mediux">
-        <SettingsRow label="Use MediUX poster sets" help="Poster sets, no key needed. Its place among sources: API source priority, below (advanced).">
-          <template #default="{ id }">
-            <input :id="id" v-model="settingsStore.mediux.value.enabled" type="checkbox" role="switch" />
-            <UiButton :busy="mdxTesting" @click="testMediux">{{ mdxTesting ? 'Testing...' : 'Test' }}</UiButton>
-          </template>
-          <template v-if="mdxTest" #below>
-            <span :class="['api-test-result', mdxTest.ok ? 'success' : 'error']">{{ mdxTest.message }}</span>
-          </template>
-        </SettingsRow>
-
+      <SettingsCard v-if="settingsStore.mediux.value.enabled" title="MediUX" :unsaved="changed?.mediux">
         <template v-if="settingsStore.mediux.value.enabled">
           <SettingsRow label="Preferred MediUX creators" group wide
             help="Up to 5, best first. Their sets are tried first. With none listed, MediUX takes each title's most popular set."
@@ -609,7 +592,7 @@ const timezones = computed(() => {
                 <input v-model="newCreator" type="text" aria-label="MediUX username" placeholder="MediUX username" @keydown.enter.prevent="addCreator" />
                 <UiButton :disabled="!newCreator.trim()" @click="addCreator">Add</UiButton>
               </div>
-              <span v-if="mdxRanking.length && mediuxNotFirst" class="help-text warn">MediUX has to come before the other sources for these to be used (API source priority, below).</span>
+              <span v-if="mdxRanking.length && mediuxNotFirst" class="help-text warn">MediUX has to be first in the list above for these to be used. <button type="button" class="link-btn" @click="emit('update:apiOrder', ['mediux', ...(apiOrder || []).filter(x => x !== 'mediux')])">Put it first</button></span>
             </div>
           </SettingsRow>
           <SettingsRow label="Keep retrying titles without a ranked creator" advanced :changed="retryUnranked"

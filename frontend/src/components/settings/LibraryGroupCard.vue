@@ -171,6 +171,10 @@
             :thumb-presets="thumbPresets"
             :card-presets="cardPresets"
             :design-preset-name="designPresetName"
+            :design-id="posterIds.design"
+            :overlay-id="posterIds.overlay"
+            :missing-choice="posterIds.missing"
+            :no-thumb="!hasThumb"
             :library-defaults="libraryDefaults"
             @update:rules="onRulesChange"
           />
@@ -178,9 +182,7 @@
         </div>
       </SettingsCard>
 
-
-
-
+      <slot name="labels" />
 
       <details class="fold" data-setting="Library advanced settings" data-help="If a poster changes on the server, show a title on several servers as one card, Media Mirror, Overlay check">
         <summary>
@@ -350,6 +352,8 @@ const props = defineProps<{
   status?: GroupStatus | null
   // This group's page is showing.
   open?: boolean
+  // The step to start at, when a row of its card was clicked.
+  step?: number
 }>()
 
 // Status line helpers (Media Mirror / Overlay check).
@@ -684,6 +688,7 @@ const arrives = computed(() => {
 })
 // The steps of a new group: what must be there, and what is.
 const missing = computed(() => groupMissing(props.group, props.allPresets))
+watch(() => [props.open, props.step] as const, ([open, step]) => { if (open && step) void nextTick(() => goStep(step - 1, 'auto')) }, { immediate: true })
 const steps = computed(() => {
   const g = props.group
   const poster = posterCell(g, { posters: props.allPresets, cards: [], thumbs: [], backdrops: [] })
@@ -698,8 +703,8 @@ const steps = computed(() => {
   ]
 })
 const stepsRef = ref<HTMLElement | null>(null)
-function goStep(i: number) {
-  stepsRef.value?.querySelectorAll('.sc')[i]?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+function goStep(i: number, behavior: ScrollBehavior = 'smooth') {
+  stepsRef.value?.querySelectorAll('.sc')[i]?.scrollIntoView({ behavior, block: 'start' })
 }
 // Opens that Radarr/Sonarr's card, with its webhooks (changes here stay staged for Save).
 const router = useRouter()
@@ -767,6 +772,15 @@ const designPresetName = computed(() => {
   if (!po?.presetId) return ''
   const id = `${po.templateId || 'uniformlogo'}:${po.presetId}`
   return props.allPresets.find(p => p.id === id)?.name || po.presetId
+})
+// What "Group default" stands for in a rule's lists, so it isn't offered twice.
+const posterIds = computed(() => {
+  const po = plan.value.poster
+  const id = (t?: string | null, p?: string | null) => (p ? `${t || 'uniformlogo'}:${p}` : '')
+  const design = id(po.templateId, po.presetId)
+  const waiting = id(po.waitingTemplateId || po.templateId, po.waitingPresetId || po.presetId)
+  return { design, overlay: id(po.overlayTemplateId, po.overlayPresetId) || design,
+    missing: po.waiting !== 'design' ? 'server' : waiting === design ? 'design' : waiting }
 })
 // A saved design change only reaches new titles: offer the ones already there.
 const savedDesign = (g?: LibraryGroup | null) => {

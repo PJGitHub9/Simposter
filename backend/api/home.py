@@ -4,6 +4,7 @@ Read only, from the local database and the settings; no media server is asked
 and nothing is sent. The cache folder's size is walked in the background and
 kept for a while, so a request never waits for it.
 """
+import json
 import os
 import sqlite3
 import re
@@ -20,11 +21,14 @@ from ..config import logger, settings
 
 router = APIRouter()
 
-RECENT_LIMIT = 12
+RECENT_LIMIT = 14
+CARD_LIMIT = 10            # title card pictures on the shelf
+CARDS_PER_SEND = 3         # ... from one show's send, so one show doesn't fill it
 RECENT_SCAN = 400          # history rows read to find the recent sends
 EVENT_SCAN = 5000          # history rows read for "since your last visit"
 COLLAPSE_OVER = 4          # more titles than this with the same event: one line
 EVENT_LINES = 12
+LINE_THUMBS = 5            # pictures beside a line for many titles
 MERGE_SECONDS = 5 * 60     # the same poster to several servers is one send (as History)
 SIZE_TTL = 10 * 60
 
@@ -34,6 +38,10 @@ SENT_KINDS = {
     "overlay_refresh": "overlay_refresh", "overlay_removed": "overlay_removed",
     "overlay_only_sent": "overlay_only_sent", "title_cards_sent": "title_cards_sent",
 }
+
+
+def kind_is_wide(kind: str) -> bool:
+    return kind == "title_cards_sent"
 
 
 def _safe(what: str, fn, fallback):
@@ -272,7 +280,7 @@ def recent_sends(types: Dict[str, str]) -> List[Dict[str, Any]]:
     open_rows: Dict[tuple, Dict[str, Any]] = {}
     for r in _rows(_HISTORY_COLS + "ORDER BY id DESC LIMIT ?", (RECENT_SCAN,)):
         kind = SENT_KINDS.get(r["action"])
-        if not kind or (r["status"] or "success") != "success":
+        if not kind or kind == "title_cards_sent" or (r["status"] or "success") != "success":
             continue
         server = r["server_id"] or "plex-1"
         key = (_title_key(r["title"]), r["year"], kind, r["source"])
@@ -299,6 +307,37 @@ def recent_sends(types: Dict[str, str]) -> List[Dict[str, Any]]:
     return out
 
 
+def recent_cards() -> List[Dict[str, Any]]:
+    """The newest title cards themselves: a few per send, each with its picture."""
+    sends: List[tuple] = []
+    seen: set = set()
+    for r in _rows(_HISTORY_COLS + "WHERE action = 'title_cards_sent' AND card_previews IS NOT NULL "
+                   "ORDER BY id DESC LIMIT 100"):
+        if (r["status"] or "success") != "success":
+            continue
+        try:
+            data = json.loads(r["card_previews"])
+            cards, total = data.get("cards") or [], int(data.get("total") or 0)
+        except (ValueError, TypeError, AttributeError):
+            continue
+        # The same episodes sent to a second server are the same cards.
+        who = (_title_key(r["title"]), r["year"])
+        fresh = [(i, str(c.get("code") or "")) for i, c in enumerate(cards)
+                 if isinstance(c, dict) and (who, c.get("code")) not in seen]
+        seen.update((who, code) for _, code in fresh)
+        if fresh:
+            sends.append((r, fresh, max(total, len(cards)) - (len(cards) - len(fresh))))
+        if len(sends) >= CARD_LIMIT:
+            break
+    each = max(CARDS_PER_SEND, CARD_LIMIT // max(1, len(sends)))
+    out = [{"id": f"{r['id']}-{i}", "title": r["title"], "code": code, "rating_key": r["rating_key"],
+            "library_id": r["library_id"], "media_type": "tv", "time": _iso(r["created_at"]),
+            "url": f"/api/poster-history/{r['id']}/card/{i}",
+            "more": total - each if n == each - 1 and total > each else 0}
+           for r, fresh, total in sends for n, (i, code) in enumerate(fresh[:each])]
+    return out[:CARD_LIMIT]
+
+
 def events_since(since: datetime, types: Dict[str, str]) -> Dict[str, Any]:
     """What History recorded since `since`, one line per title and kind of
     event; many titles with the same event and reason become one line."""
@@ -316,7 +355,7 @@ def events_since(since: datetime, types: Dict[str, str]) -> Dict[str, Any]:
             g = groups[key] = {"title": r["title"], "kind": kind, "reason": r["source"] or "manual",
                                "rating_key": r["rating_key"], "library_id": r["library_id"],
                                "media_type": _media_type(r, types), "time": _iso(r["created_at"]),
-                               "servers": set(), "cards": {}}
+                               "servers": set(), "cards": {}, "_row": r}
         server = r["server_id"] or "plex-1"
         g["servers"].add(server)
         if kind == "title_cards_sent":
@@ -326,6 +365,7 @@ def events_since(since: datetime, types: Dict[str, str]) -> Dict[str, Any]:
                 n = int(m.group(1)) if m else 1
             g["cards"][server] = g["cards"].get(server, 0) + n
 
+    totals = {"posters": 0, "cards": 0, "failed": 0}
     buckets: Dict[tuple, List[Dict[str, Any]]] = {}
     for (_, _, kind, reason), g in groups.items():
         buckets.setdefault((kind, reason), []).append(g)
@@ -333,17 +373,26 @@ def events_since(since: datetime, types: Dict[str, str]) -> Dict[str, Any]:
     for (kind, reason), items in buckets.items():
         for g in items:
             g["cards"] = max(g["cards"].values(), default=0)
+            totals["failed" if kind == "failed" else "cards" if kind == "title_cards_sent" else "posters"] += (
+                g["cards"] if kind == "title_cards_sent" else 1)
         if len(items) <= COLLAPSE_OVER:
-            lines += [dict(g, titles=1) for g in items]
+            lines += [dict(g, titles=1, _rows=[g["_row"]]) for g in items]
             continue
         newest = max(items, key=lambda g: g["time"])
-        lines.append({"title": None, "names": [g["title"] for g in items[:3]], "kind": kind, "reason": reason,
+        lines.append({"title": None, "names": list(dict.fromkeys(g["title"] for g in items))[:3], "kind": kind, "reason": reason,
                       "titles": len(items), "cards": sum(g["cards"] for g in items),
-                      "servers": set().union(*(g["servers"] for g in items)), "time": newest["time"]})
+                      "servers": set().union(*(g["servers"] for g in items)), "time": newest["time"],
+                      "_rows": [g["_row"] for g in items[:LINE_THUMBS]]})
     lines.sort(key=lambda g: g["time"], reverse=True)
+    hidden = max(0, len(lines) - EVENT_LINES)
+    lines = lines[:EVENT_LINES]
     for g in lines:
         g["servers"] = sorted(g["servers"], key=lambda s: (s != "plex-1", s))
-    return {"lines": lines[:EVENT_LINES], "more": max(0, len(lines) - EVENT_LINES)}
+        g.pop("_row", None)
+        rows = g.pop("_rows")
+        g["thumbs"] = [t["url"] for t in map(_thumb, rows) if t]
+        g["wide"] = kind_is_wide(g["kind"])
+    return {"lines": lines, "more": hidden, "totals": totals}
 
 
 @router.get("/home")
@@ -359,6 +408,7 @@ def api_home(since: Optional[datetime] = Query(default=None)):
         events = _safe("events", lambda: events_since(since, types), None)
     return {
         "recent": _safe("recent sends", lambda: recent_sends(types), []),
+        "cards": _safe("recent title cards", recent_cards, []),
         "stats": {
             "libraries": [{k: v for k, v in lib.items() if k != "members"} for lib in libraries],
             "with_overlays": _safe("overlays", _with_overlays, None),

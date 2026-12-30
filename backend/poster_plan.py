@@ -294,7 +294,7 @@ def describe(plan: Dict[str, Any]) -> str:
 
 
 def reconcile(server_id: str, rating_key: str, library_id: Optional[str], is_tv: bool,
-              tmdb_id=None, tvdb_id=None) -> Dict[str, Any]:
+              tmdb_id=None, tvdb_id=None, poster_only: bool = False) -> Dict[str, Any]:
     """Carry out a title's plan now ("Apply"). Routes to the code that already
     does each part; nothing new is rendered here:
       design            the auto-generate render (webhook pipeline)
@@ -302,6 +302,8 @@ def reconcile(server_id: str, rating_key: str, library_id: Optional[str], is_tv:
       mediux, set       the follow job keeps it current; nothing to do now
       server + overlays overlays drawn on the server's poster
       server            nothing
+    `poster_only` (the title page's button): the design's poster alone, without the
+    library's backdrop, thumb art or title cards, and also when its Auto-send is off.
     Returns {"action": ..., "status": "queued"|"done"|"skipped", "reason"}."""
     plan = plan_for(server_id, rating_key, library_id, is_tv, tmdb_id, tvdb_id)
     lib = library_id or db.get_library_id_for_rating_key(str(rating_key))
@@ -325,24 +327,24 @@ def reconcile(server_id: str, rating_key: str, library_id: Optional[str], is_tv:
     preset = plan.get("design_preset")
     if not preset:
         return {"action": "design", "status": "skipped", "reason": "this library has no auto-generate design"}
-    from .api.webhooks import process_webhook_poster_generation
+    from .api import webhooks
     from . import send_outcome
     with send_outcome.collect() as sent:
-        process_webhook_poster_generation(rating_key=str(rating_key), template_id=preset["template_id"] or "uniformlogo",
-                                          preset_id=preset["preset_id"], auto_send=True, auto_labels=[],
-                                          library_id=lib, is_tv=is_tv, server_id=server_id, source="manual",
-                                          mode_checked=True)
+        make = webhooks._process_webhook_poster_generation if poster_only else webhooks.process_webhook_poster_generation
+        make(rating_key=str(rating_key), template_id=preset["template_id"] or "uniformlogo",
+             preset_id=preset["preset_id"], auto_send=True, auto_labels=[],
+             library_id=lib, is_tv=is_tv, server_id=server_id, source="manual", mode_checked=True)
         # The other servers get theirs from Plex's render, so when Plex fails they
         # were never tried. Render for each of them instead.
         key = str(plan.get("item_key") or "")
         if server_id == "plex-1" and sent and not any(e["ok"] or e["server_id"] != "plex-1" for e in sent) and ":" in key:
-            from .api.webhooks import _process_webhook_poster_generation as poster_only
             from .poster_mode import _member_copies
             for sid, rk, _tmdb, copy_lib in _member_copies(plan["group_id"], media_type, *key.split(":", 1)):
                 # One render can already have gone to several linked servers.
                 if sid not in {e["server_id"] for e in sent}:
-                    poster_only(rk, preset["template_id"] or "uniformlogo", preset["preset_id"], True, [], copy_lib,
-                                is_tv=is_tv, server_id=sid, source="manual", mode_checked=True)
+                    webhooks._process_webhook_poster_generation(
+                        rk, preset["template_id"] or "uniformlogo", preset["preset_id"], True, [], copy_lib,
+                        is_tv=is_tv, server_id=sid, source="manual", mode_checked=True)
     return {"action": "design", **send_outcome.summary(sent)}
 
 

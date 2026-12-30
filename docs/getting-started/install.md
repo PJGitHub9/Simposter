@@ -182,7 +182,7 @@ Nothing changes unless you change it there. **Don't show again** or **Remind me 
 - **Schedules**: with a timezone set in **Settings → General and security**, scheduled jobs run on that time. In a cron weekday field, 0 now means Sunday.
 - **Webhooks are per library**: Simposter adds one Radarr or Sonarr webhook for each library, drawing titles with that library's design. An older webhook with a design in its address keeps working. When you remove it in favour of per-library webhooks, a library with no design takes over the older webhook's design. The v2 tour, the wizard and **Settings → Library groups** warn about a library with no design. See [Older webhooks](../automation/webhooks.md#one-webhook-for-each-library).
 - **Items that already have a poster**: new installs default to **Resend** (send the saved copy). An install that never changed this setting keeps **Regenerate**. See [Webhooks](../automation/webhooks.md#shared-setup).
-- **Poster plan names**: Full is now **Simposter design**, Server's poster + overlays is **Server's poster + overlays**, Don't touch is **Don't touch**, and MediUX first is **MediUX**. See [Poster plans](../guide/poster-plans.md).
+- **Poster plan names**: Full is now **Simposter design**, Overlay only is **Server's poster + overlays**, Ignore is **Don't touch**, and MediUX first is **MediUX**. See [Poster plans](../guide/poster-plans.md).
 - **Designs page**: it was called Template Manager. Old links to it still work.
 
 ### Going back to v1.8

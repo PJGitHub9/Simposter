@@ -27,17 +27,17 @@ export function groupMissing(g: LibraryGroup, posters: Named[]): 'library' | 'de
 const nameOf = (list: Named[], id: string | null | undefined, none: string) =>
   id ? list.find(p => p.id === id || p.id.endsWith(`:${id}`))?.name || id.split(':').pop()! : none
 const SOURCES: Record<string, string> = { mediux: 'MediUX', tmdb: 'TMDb' }
-const OFF: ArtCell = { text: 'Off', off: true }
+const OFF: ArtCell = { text: 'Not sent', off: true }
 
 export function posterCell(g: LibraryGroup, d: Designs): ArtCell {
   const { poster: po, season } = planOf(g)
   if (needsDesign(g, d.posters)) return { text: 'Pick a design', missing: true }
   const plus = po.overlays ? ' + overlays' : ''
-  const text = po.source === 'design' ? nameOf(d.posters, posterId(po), 'By hand')
-    : po.source === 'server' ? (po.overlays ? "Server's own + overlays" : "Don't touch")
+  const text = po.source === 'design' ? nameOf(d.posters, posterId(po), 'Only when you send one')
+    : po.source === 'server' ? (po.overlays ? "Server's poster + overlays" : "Don't touch")
     : `${SOURCES[po.source] || po.source}${plus}`
   const notes = [
-    po.source === 'design' && po.presetId && po.auto === false ? 'by hand' : '',
+    po.source === 'design' && po.presetId && po.auto === false ? 'only when you send it' : '',
     g.mediaType === 'tv' && season.source === 'design' ? `seasons: ${nameOf(d.posters, posterId(season), 'Simposter design')}` : '',
     g.mediaType === 'tv' && season.source === 'server' ? "seasons: server's" : '',
   ].filter(Boolean)

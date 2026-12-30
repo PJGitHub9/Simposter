@@ -107,7 +107,9 @@ Each piece shows what's on the server now and a tag:
 - **Removed by the creator**: the creator took it out of the set; you keep the last one.
 - A piece no server in the group can take says why, for example "Square art is Plex only".
 
-Click a piece's picture (it carries an **Edit** label) to open its usual editor: the poster editor full screen (**Back** returns to the window), the others as their usual pop-ups. Sending from an editor stops that piece following.
+On the **Poster** tab, **Open in designer** opens the poster editor full screen (**Back** returns to the title); sending from there stops the poster following. **Send poster now** (or **Preview and send**) sends the poster the title's plan makes, also when the group's Auto-send is off. With a Simposter design only the poster goes out; on a MediUX plan it is whatever that plan takes from MediUX.
+
+The **Backdrop**, **Logo**, **Square art** and **Thumb art** tabs show each server's current one side by side at the top, with a box to tick for every server that should get the next one. Below are the ones you can use: MediUX's, one made with a design (square and thumb art), and everything your artwork sources have. Pick one, or upload your own, and press **Send**. Nothing is sent before that. On square and thumb art, **More options** opens the full editor.
 
 ### Collection and boxsets
 

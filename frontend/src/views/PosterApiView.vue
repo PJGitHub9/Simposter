@@ -471,7 +471,7 @@ onMounted(async () => {
 
       <div class="field">
         <label>API key</label>
-        <div class="row">
+        <div class="row wrap">
           <input class="text-input key-input" type="text" :value="newKey || cfg.key" readonly placeholder="No key set" />
           <button v-if="newKey" class="secondary" @click="copyNewKey">Copy</button>
           <button class="secondary" @click="generateKey" :disabled="saving || loadFailed || !saved">Generate</button>

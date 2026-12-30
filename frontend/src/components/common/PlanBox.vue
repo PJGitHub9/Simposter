@@ -41,6 +41,14 @@ const props = defineProps<{
   designReadOnly?: string
   // "If missing" can offer more presets than Overlays (ones without overlays).
   missingPresets?: { id: string; name?: string }[]
+  // The designs the inherited choices stand for, and whether the inherited "If
+  // missing" keeps the server's: each is offered once, not again by its name.
+  inheritDesignId?: string
+  inheritOverlayId?: string
+  inheritMissing?: string
+  // One line under From that says what the choice does.
+  explain?: boolean
+  inheritFromHint?: string
   disabled?: boolean
   ariaPrefix?: string
 }>()
@@ -52,6 +60,18 @@ const followsSet = computed(() => (v.value.from as string) === 'set')
 const showOverlays = computed(() => v.value.from === 'mediux' || v.value.from === 'server' || (followsSet.value && !!v.value.overlay))
 const missingList = computed(() => props.missingPresets || props.presets)
 const showMissing = computed(() => v.value.from === 'mediux')
+// A saved choice always stays in its list.
+const designList = computed(() => props.presets.filter(p => p.id !== props.inheritDesignId || p.id === v.value.design))
+const overlayList = computed(() => props.presets.filter(p => p.id !== props.inheritOverlayId || p.id === v.value.overlay))
+const missingNamed = computed(() => missingList.value.filter(p => !props.inheritDesignId || p.id !== props.inheritDesignId || p.id === v.value.missing))
+const offerMissing = (what: string) => props.inheritMissing !== what || v.value.missing === what
+const FROM_HINT: Record<string, string> = {
+  mediux: 'A finished poster from your highest-ranked MediUX creator.',
+  design: 'Simposter makes it from your design.',
+  server: "Keeps the poster that's on your server now and draws overlays on it.",
+  leave: "Keeps the poster that's on your server now, exactly as it is.",
+}
+const fromHint = computed(() => !props.explain ? '' : v.value.from ? FROM_HINT[v.value.from] || '' : props.inheritFromHint || '')
 const label = (s: string) => `${props.ariaPrefix ? props.ariaPrefix + ' ' : ''}${s}`
 
 function pick(patch: Partial<PlanValue>) {
@@ -84,9 +104,10 @@ const missingTitle = computed(() => !v.value.missing ? props.inheritMissingLabel
           <option value="mediux" title="Your highest-ranked MediUX creator who has it, upgraded when a better one posts it">MediUX</option>
           <option v-if="setLabel" value="set">{{ setLabel }}</option>
           <option value="design" title="Simposter makes it with a poster design, overlays included">Simposter design</option>
-          <option value="server" title="Keep the poster that's on the server (another app's, or one you uploaded) and draw overlays on it">Server's poster</option>
+          <option value="server" title="Keep the poster that's on the server (another app's, or one you uploaded) and draw overlays on it">Server's poster + overlays</option>
           <option value="leave" title="Keep the server's poster. Simposter doesn't change it on its own">Don't touch</option>
         </select>
+        <span v-if="fromHint" class="pb-note">{{ fromHint }}</span>
         <span v-if="hints?.from" class="pb-note">{{ hints.from }}</span>
       </label>
       <label v-if="showOverlays" class="pb-pair pb-grow">
@@ -95,7 +116,7 @@ const missingTitle = computed(() => !v.value.missing ? props.inheritMissingLabel
           :title="overlayTitle" @change="pick({ overlay: sel($event) })">
           <option v-if="value.from === 'mediux'" value="">None</option>
           <option v-if="inheritOverlayLabel" value="inherit">{{ inheritOverlayLabel }}</option>
-          <option v-for="p in presets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
+          <option v-for="p in overlayList" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
         </select>
         <span v-if="hints?.overlays" class="pb-note">{{ hints.overlays }}</span>
       </label>
@@ -106,7 +127,7 @@ const missingTitle = computed(() => !v.value.missing ? props.inheritMissingLabel
           :title="value.design ? name(value.design) : inheritDesignLabel" @change="pick({ design: sel($event) })">
           <option v-if="inheritDesignLabel" value="">{{ inheritDesignLabel }}</option>
           <option v-else value="" disabled>Pick a design</option>
-          <option v-for="p in presets" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
+          <option v-for="p in designList" :key="p.id" :value="p.id">{{ p.name || p.id }}</option>
         </select>
       </label>
     </div>
@@ -116,14 +137,14 @@ const missingTitle = computed(() => !v.value.missing ? props.inheritMissingLabel
       <select v-else class="pb-select pb-wide" :value="value.missing" :title="missingTitle" :disabled="disabled" :aria-label="label('If missing')"
         @change="pick({ missing: sel($event) })">
         <option v-if="inheritMissingLabel" value="">{{ inheritMissingLabel }}</option>
-        <option value="server">Keep the server's</option>
-        <option v-if="inheritDesignLabel" value="design">Simposter design: {{ inheritDesignLabel }}</option>
-        <option v-for="p in missingList" :key="p.id" :value="p.id">Simposter design: {{ p.name || p.id }}</option>
+        <option v-if="offerMissing('server')" value="server">Keep the server's</option>
+        <option v-if="(inheritDesignLabel && offerMissing('design')) || value.missing === 'design'" value="design">Simposter design: {{ inheritDesignLabel || 'no design set' }}</option>
+        <option v-for="p in missingNamed" :key="p.id" :value="p.id">Simposter design: {{ p.name || p.id }}</option>
       </select>
       <span v-if="hints?.missing" class="pb-note">{{ hints.missing }}</span>
     </div>
-    <p v-if="value.from === 'leave'" class="pb-hint">Simposter leaves this poster as it is. A poster you send from the editor still replaces it.</p>
-    <p v-else-if="value.from === 'server' && value.overlay && !rows" class="pb-hint">Overlays from {{ value.overlay === 'inherit' ? inheritOverlayLabel : name(value.overlay) }} are drawn on the server's poster, and again whenever another app changes it.</p>
+    <p v-if="!explain && value.from === 'leave'" class="pb-hint">Simposter leaves this poster as it is. A poster you send from the editor still replaces it.</p>
+    <p v-else-if="!explain && value.from === 'server' && value.overlay && !rows" class="pb-hint">Overlays from {{ value.overlay === 'inherit' ? inheritOverlayLabel : name(value.overlay) }} are drawn on the server's poster, and again whenever another app changes it.</p>
   </div>
 </template>
 

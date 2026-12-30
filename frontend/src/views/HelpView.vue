@@ -80,7 +80,7 @@ const EXAMPLES: Example[] = [
       'Use MediUX: Yes, and list your creators',
       'Priority: your design first, and tick "take the artwork from your MediUX creators first"',
       'When your design can\'t be made: Use a poster with text'],
-    settings: 'Settings, Library groups: the library default\'s From set to Simposter design. Settings, Artwork sources, API source priority (advanced): MediUX at the top.',
+    settings: 'Settings, Library groups: the library default\'s From set to Simposter design. Settings, Artwork sources: move MediUX to the top of the list.',
     note: 'MediUX posters have text, so your design still takes its textless poster from TMDb, TVDB or Fanart. That poster stays until you send the title again. To have Simposter switch by itself, use "Use another design" with System, Tasks, Retry titles waiting for art on.' },
   { name: 'A TV library with MediUX sets only',
     want: 'Shows and their seasons only ever get posters from MediUX sets. A show none of your creators has keeps the poster it has.',

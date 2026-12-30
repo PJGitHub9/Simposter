@@ -10,6 +10,31 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.3.0-beta.8',
+    date: '2026-12-30',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Home is redesigned: numbers on top, the latest posters and title cards, and what happened since your last visit by day.',
+          'Library groups are cards you can edit. Click a line to open the group at that step.',
+          'Plex labels to remove are set on each group\'s page.',
+          'Artwork sources is one list, in the order the sources are tried.',
+          'Tag rules say what each choice does.',
+          'Pick and send backdrops, logos, square art and thumb art right on the title page.',
+        ],
+      },
+      {
+        title: 'Fixed',
+        items: [
+          'Send by plan now is called Send poster now, is only on the Poster tab, and works when the group\'s Auto-send is off.',
+          'An error in one Settings section no longer stops the others from opening.',
+          'Tag rules no longer list the group\'s design twice, or offer thumb art no server takes.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.3.0-beta.7',
     date: '2026-12-30',
     sections: [

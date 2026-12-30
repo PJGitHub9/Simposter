@@ -152,12 +152,16 @@ class PosterPlanApplyRequest(BaseModel):
     tvdb_id: Optional[int] = None
 
 
+class PosterPlanSendRequest(PosterPlanApplyRequest):
+    poster_only: bool = False
+
+
 @router.post("/poster-plan/apply")
-def api_poster_plan_apply(req: PosterPlanApplyRequest):
+def api_poster_plan_apply(req: PosterPlanSendRequest):
     """Carry out the title's plan now (poster_plan.reconcile)."""
     from .. import poster_plan
     return poster_plan.reconcile(req.server_id, req.rating_key, req.library_id,
-                                 _media_type(req.media_type) == "tv", req.tmdb_id, req.tvdb_id)
+                                 _media_type(req.media_type) == "tv", req.tmdb_id, req.tvdb_id, req.poster_only)
 
 
 class PosterPlanOnChangeRequest(BaseModel):

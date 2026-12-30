@@ -2,7 +2,7 @@
 import { useSettingsStore, type Theme, DEFAULT_CLEANUP_CATEGORIES } from '../stores/settings'
 import { APP_VERSION } from '@/version'
 import { useMovies } from '../composables/useMovies'
-import { ref, onMounted, watch, computed, onBeforeUnmount, nextTick } from 'vue'
+import { ref, onMounted, watch, computed, onBeforeUnmount, nextTick, onErrorCaptured, provide } from 'vue'
 import { reevaluatePosterModes, ruleMatchCounts } from '@/services/posterModes'
 import { getApiBase } from '@/services/apiBase'
 import { libraryArrId } from '@/services/arrWebhook'
@@ -32,8 +32,9 @@ import PageHeader from '@/components/ui/PageHeader.vue'
 import SettingsSearch from '@/components/settings/SettingsSearch.vue'
 import SaveBar from '@/components/settings/SaveBar.vue'
 import SettingsCard from '@/components/settings/SettingsCard.vue'
+import SettingsSection from '@/components/settings/SettingsSection.vue'
 import UiButton from '@/components/ui/UiButton.vue'
-import { showAdvanced } from '@/components/settings/rows'
+import { SECTIONS_KEY, showAdvanced } from '@/components/settings/rows'
 
 interface LibraryMapping {
   id: string
@@ -1654,7 +1655,12 @@ watch(activeTab, t => { visited.value.add(t) })
 // disk). Library groups stays, to show it is the next step.
 const SERVER_ONLY = new Set<Section>(['output', 'automation'])
 const shownSections = computed(() => SECTIONS.filter(x => !serverless.value || !SERVER_ONLY.has(x.id)))
-const built = (id: Section) => visited.value.has(id) && !(serverless.value && SERVER_ONLY.has(id))
+const built = (id: Section) => visited.value.has(id) && !(serverless.value && (id === 'libraries' || SERVER_ONLY.has(id)))
+provide(SECTIONS_KEY, { active: activeTab, built: id => built(id as Section) })
+// A section that failed to update: say so, the others go on.
+const sectionError = ref('')
+onErrorCaptured(e => { sectionError.value = e instanceof Error ? e.message : String(e) })
+watch(activeTab, () => { sectionError.value = '' })
 function buildAll() { for (const x of shownSections.value) visited.value.add(x.id) }
 
 // The next thing a new install needs, on the pages before it. Nothing once it's set up.
@@ -1769,6 +1775,7 @@ const generalTab = computed(() => ({
   testingKeys: testingApiKeys.value,
   apiKeyTestResults: apiKeyTestResults.value,
   unsavedChanges: hasUnsavedChanges.value,
+  'onUpdate:apiOrder': (v: string[]) => { apiOrder.value = v; hasUnsavedChanges.value = true },
   'onUpdate:theme': (v: string) => { localTheme.value = v as Theme },
   'onUpdate:posterDensity': (v: number) => { localPosterDensity.value = v },
   'onUpdate:deduplicateMovies': (v: boolean) => { localDeduplicateMovies.value = v },
@@ -1781,9 +1788,7 @@ const generalTab = computed(() => ({
 }))
 const advancedTab = computed(() => ({
   changed: sectionsWithChanges.value,
-  apiOrder: apiOrder.value,
   unsavedChanges: hasUnsavedChanges.value,
-  'onUpdate:apiOrder': (v: string[]) => { apiOrder.value = v; hasUnsavedChanges.value = true },
 }))
 const performanceTab = computed(() => ({
   changed: sectionsWithChanges.value,
@@ -1857,12 +1862,13 @@ onMounted(() => {
       </div>
 
       <div ref="contentRef" class="settings-content">
+        <p v-if="sectionError" class="set-error" role="alert">Something on this page stopped working. Save your changes, then reload the page. ({{ sectionError }})</p>
         <button v-if="backGroup" type="button" class="link-btn set-back" @click="activeTab = 'libraries'">‹ Back to {{ backGroup.name || 'the new group' }}</button>
         <p v-if="next" class="set-next">{{ next.text }} <UiButton size="sm" variant="primary" @click="activeTab = next.tab">{{ next.label }}</UiButton></p>
         <SettingsCard v-if="serverless && activeTab === 'libraries'" title="Library groups" description="A group is one library across your servers, like Movies on Plex and Movies on Jellyfin.">
           <p class="set-next">Add a server first. Its libraries then show up here. <UiButton size="sm" variant="primary" @click="activeTab = 'media-servers'">Connections</UiButton></p>
         </SettingsCard>
-        <div v-if="built('media-servers')" v-columns v-show="activeTab === 'media-servers'" data-section="media-servers" :key="`media-servers-${formKey}`">
+        <SettingsSection id="media-servers" :key="`media-servers-${formKey}`">
       <MediaServersTab
         :plexUrl="localPlexUrl"
         :plexToken="localPlexToken"
@@ -1882,8 +1888,8 @@ onMounted(() => {
         @server-removed="pendingServerCachePurge.add($event)"
         @primary-plex-removed="onPrimaryPlexRemoved"
       />
-        </div>
-        <div v-if="built('libraries') && !serverless" v-columns v-show="activeTab === 'libraries'" data-section="libraries" :key="`libraries-${formKey}`">
+        </SettingsSection>
+        <SettingsSection id="libraries" :key="`libraries-${formKey}`">
       <LibrariesTab
         :changed="sectionsWithChanges"
         :plexUrl="localPlexUrl"
@@ -1918,15 +1924,14 @@ onMounted(() => {
         @save="saveSettings"
         @library-removed="pendingLibraryCacheCleanup.add($event)"
       />
-        </div>
-        <div v-if="built('sources')" v-columns v-show="activeTab === 'sources'" data-section="sources" :key="`sources-${formKey}`">
+        </SettingsSection>
+        <SettingsSection id="sources" :key="`sources-${formKey}`">
       <GeneralTab part="sources" v-bind="generalTab" @test-api-key="testSingleApiKey" />
-      <SettingsCard title="Order and limits" :unsaved="sectionsWithChanges.apiKeys || sectionsWithChanges.rateLimits">
-        <AdvancedTab part="sources" v-bind="advancedTab" />
+      <SettingsCard title="Request limits" :unsaved="sectionsWithChanges.rateLimits">
         <PerformanceTab part="sources" v-bind="performanceTab" />
       </SettingsCard>
-        </div>
-        <div v-if="built('automation')" v-columns v-show="activeTab === 'automation'" data-section="automation" :key="`automation-${formKey}`">
+        </SettingsSection>
+        <SettingsSection id="automation" :key="`automation-${formKey}`">
       <AutomationTab
         :webhookAutoSend="localWebhookAutoSend"
         :webhookAutoLabels="localWebhookAutoLabels"
@@ -1947,11 +1952,11 @@ onMounted(() => {
         @update:reuseCachedPosterDays="localReuseCachedPosterDays = $event; sectionsWithChanges.automation = true; hasUnsavedChanges = true"
         @save="saveSettings"
       />
-        </div>
-        <div v-if="built('overlay-data')" v-columns v-show="activeTab === 'overlay-data'" data-section="overlay-data" :key="`overlay-data-${formKey}`">
+        </SettingsSection>
+        <SettingsSection id="overlay-data" :key="`overlay-data-${formKey}`">
       <GeneralTab part="overlay-data" v-bind="generalTab" />
-        </div>
-        <div v-if="built('output')" v-columns v-show="activeTab === 'output'" data-section="output" :key="`output-${formKey}`">
+        </SettingsSection>
+        <SettingsSection id="output" :key="`output-${formKey}`">
       <OutputTab
         :changed="sectionsWithChanges"
         :movieSaveLocation="localMovieSaveLocation"
@@ -1986,8 +1991,8 @@ onMounted(() => {
         @update:titleCardJpgQuality="localTitleCardJpgQuality = $event; sectionsWithChanges.imageQuality = true; hasUnsavedChanges = true"
         @save="saveSettings"
       />
-        </div>
-        <div v-if="built('notifications')" v-columns v-show="activeTab === 'notifications'" data-section="notifications" :key="`notifications-${formKey}`">
+        </SettingsSection>
+        <SettingsSection id="notifications" :key="`notifications-${formKey}`">
       <NotificationsTab
         :changed="sectionsWithChanges"
         :discordEnabled="localDiscordEnabled"
@@ -2039,13 +2044,13 @@ onMounted(() => {
         @update:appriseNotifyOverlayRefresh="localAppriseNotifyOverlayRefresh = $event; hasUnsavedChanges = true"
         @save="saveSettings"
       />
-        </div>
-        <div v-if="built('general')" v-columns v-show="activeTab === 'general'" data-section="general" :key="`general-${formKey}`">
+        </SettingsSection>
+        <SettingsSection id="general" :key="`general-${formKey}`">
       <GeneralTab part="general" v-bind="generalTab" />
       <SecurityTab />
       <PerformanceTab part="general" v-bind="performanceTab" @clear-frontend-cache="clearCache" @clear-backend-cache="clearBackendCache" />
-      <AdvancedTab part="general" v-bind="advancedTab" />
-        </div>
+      <AdvancedTab v-bind="advancedTab" />
+        </SettingsSection>
         <SaveBar :count="hasUnsavedChanges ? Math.max(1, changeCount) : 0" :note="saveNote" :status="saved" :busy="saving" @save="onSave" @discard="discardChanges" />
       </div>
     </div>
@@ -2062,6 +2067,7 @@ onMounted(() => {
 .settings-pick { display: none; width: 100%; }
 .settings-content { min-width: 0; }
 .set-next { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin: 0 0 var(--space-4); font-size: var(--fs-body); color: var(--text-primary); }
+.set-error { margin: 0 0 var(--space-4); padding: var(--space-3) var(--space-4); border: 1px solid color-mix(in srgb, var(--danger) 50%, transparent); border-radius: var(--radius-md); font-size: var(--fs-body); color: var(--text-primary); }
 .settings-page .set-back { display: block; margin: 0 0 var(--space-3); }
 /* One column stays readable; two columns (v-columns) use the whole width. */
 .settings-content > :not(.two-columns, [data-section='media-servers'], [data-section='libraries']) { max-width: 1240px; }

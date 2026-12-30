@@ -14,6 +14,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import EditorPane from '../editor/EditorPane.vue'
 import OverlayPresetSelect from './OverlayPresetSelect.vue'
+import TitleArt from './TitleArt.vue'
 import TitleCards from './TitleCards.vue'
 import TitlePoster from './TitlePoster.vue'
 import { usePosterPlan } from './usePosterPlan'
@@ -784,7 +785,6 @@ function onTabKey(e: KeyboardEvent) {
 // Backdrop, logo, thumb art and square art: what each server copy has cached.
 const artPiece = computed<FollowPiece | null>(() =>
   (['backdrop', 'logo', 'thumb', 'square_art'] as Tab[]).includes(tab.value) ? tab.value as FollowPiece : null)
-const brokenArt = ref<Set<string>>(new Set())
 const artCopies = computed(() => {
   const piece = artPiece.value
   if (!piece) return []
@@ -795,6 +795,8 @@ const artCopies = computed(() => {
     const path = piece === 'logo' ? `logo/${rk}?` : piece === 'square_art' ? `square-art/${rk}?thumb=1&${tvQ.value}`
       : piece === 'thumb' && !asBackdrop ? `thumb-art/${rk}?thumb=1&` : `backdrop/${rk}?thumb=1&${tvQ.value}`
     return {
+      server_id: c.server_id,
+      rating_key: c.rating_key,
       server: mediaServerLabel(c.server_id, settings.mediaServers.value),
       id: `${piece}:${c.server_id}:${c.rating_key}:${stamp}`,
       src: `${apiBase}/api/${path}v=${stamp}`,
@@ -802,8 +804,11 @@ const artCopies = computed(() => {
     }
   })
 })
-function onBrokenArt(id: string) {
-  brokenArt.value = new Set(brokenArt.value).add(id)
+const squareSendItem = computed(() => ({ ...squareItem.value, is_tv: isTv.value }))
+// A send can stop following the piece, so what's shown about it is read again.
+async function onArtSent() {
+  changedSomething.value = true
+  await reload()
 }
 
 async function stopPiece(piece: FollowPiece) {
@@ -945,11 +950,12 @@ watch(() => props.movie.key, async () => {
       </div>
       <PageHeader :title="titleYear(movie.title, movie.year)" flush>
         <template #subtitle>{{ libraryName }}<template v-if="serverNames"> · on {{ serverNames }}</template></template>
-        <template #actions>
+        <!-- All three are about the poster; the other tabs have their own Send. -->
+        <template v-if="tab === 'poster'" #actions>
           <UiButton @click="edit('poster')">Open in designer</UiButton>
           <UiButton v-if="canRecheck" :busy="checking" title="Check this title's overlays. Nothing is sent." @click="recheck">Re-check now</UiButton>
           <UiButton v-if="posterPlan.applicable && posterPlan.canApply" variant="primary" :disabled="posterPlan.saving || checking" @click="previewAndSend">
-            {{ canPreviewSend ? 'Preview and send' : 'Send by plan now' }}
+            {{ canPreviewSend ? 'Preview and send' : 'Send poster now' }}
           </UiButton>
         </template>
       </PageHeader>
@@ -999,22 +1005,14 @@ watch(() => props.movie.key, async () => {
 
       <div v-if="artPiece" role="tabpanel" :aria-labelledby="`tp-tab-${tab}`" class="tp-art">
         <div class="tp-follow">
-          <span v-if="canTake(artPiece)" class="tw-tag" :class="'tw-tag-' + tagFor(artPiece).kind">{{ tagFor(artPiece).text }}</span>
-          <button v-if="canTake(artPiece)" type="button" class="tw-btn tw-primary" @click="edit(artPiece)">Edit {{ PIECE_LABELS[artPiece].toLowerCase() }}</button>
+          <span v-if="canTake(artPiece) && tagFor(artPiece).kind !== 'own'" class="tw-tag" :class="'tw-tag-' + tagFor(artPiece).kind">{{ tagFor(artPiece).text }}</span>
           <button v-if="rowFor(artPiece)?.status === 'following' || waitingFor(artPiece)" type="button" class="tw-btn" :disabled="busy" @click="stopPiece(artPiece)">Stop following</button>
           <button v-else-if="rowFor(artPiece)?.status === 'dropped'" type="button" class="tw-btn" :disabled="busy"
             @click="followAgain(artPiece, rowFor(artPiece)!)">Follow {{ rowFor(artPiece)?.creator || 'the set' }} again</button>
         </div>
         <p v-if="!canTake(artPiece)" class="tw-note">{{ reasonFor(artPiece) || 'No server with this title takes it.' }}</p>
-        <div v-else class="tp-art-grid" :class="'tp-art-' + artPiece">
-          <figure v-for="c in artCopies" :key="c.id">
-            <div class="tw-thumb">
-              <img v-if="!brokenArt.has(c.id)" :src="c.src" :alt="`${PIECE_LABELS[artPiece]} on ${c.server}`" @error="onBrokenArt(c.id)" />
-              <span v-else class="tw-empty">None cached</span>
-            </div>
-            <figcaption>{{ c.server }}<span v-if="c.note"> · {{ c.note }}</span></figcaption>
-          </figure>
-        </div>
+        <TitleArt v-else :key="`${artPiece}:${movie.key}`" :piece="artPiece as 'backdrop' | 'logo' | 'thumb' | 'square_art'" :label="PIECE_LABELS[artPiece]"
+          :copies="artCopies" :item="artPiece === 'square_art' ? squareSendItem : artItem" @sent="onArtSent" @edit="edit(artPiece)" />
       </div>
 
       <div v-show="tab === 'mediux'" role="tabpanel" aria-labelledby="tp-tab-mediux">
@@ -1218,14 +1216,6 @@ watch(() => props.movie.key, async () => {
 .tp-follow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); }
 .tp-art { display: flex; flex-direction: column; gap: var(--space-4); }
 .tp-art .tp-follow { justify-content: flex-start; }
-.tp-art-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: var(--space-4); }
-.tp-art-square_art { grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
-.tp-art-grid figure { margin: 0; display: flex; flex-direction: column; gap: var(--space-2); }
-.tp-art-grid .tw-thumb { aspect-ratio: 16 / 9; }
-.tp-art-square_art .tw-thumb { aspect-ratio: 1; }
-.tp-art-grid img { width: 100%; height: 100%; object-fit: contain; }
-.tp-art-logo img { padding: var(--space-4); }
-.tp-art-grid figcaption { font-size: var(--fs-small); color: var(--text-secondary); }
 
 .tw-section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .tw-h { margin: 0; font-size: var(--fs-body); font-weight: 600; color: var(--text-primary); display: flex; align-items: baseline; gap: 8px; }

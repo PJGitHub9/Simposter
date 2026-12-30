@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Settings, Library groups: one row per group: its libraries, its Radarr or
-// Sonarr, where each kind of art comes from. A row opens its settings.
+// Settings, Library groups: one card per group: its libraries, its Radarr or
+// Sonarr, what its titles get. Every line opens the group at that step.
 import { computed, ref } from 'vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import { useSettingsStore, type LibraryGroup, type LibraryGroupMember } from '@/stores/settings'
@@ -19,7 +19,7 @@ const props = defineProps<{
   plexLibraries: { title: string; key: string; type: string }[]
 }>()
 const emit = defineEmits<{
-  select: [id: string]
+  select: [id: string, step?: number]
   'new-group': [mediaType: 'movie' | 'tv']
   create: [group: LibraryGroup]
   add: [group: LibraryGroup, libs: LibraryGroupMember[]]
@@ -86,13 +86,14 @@ void loadCardPresets().then(x => { cards.value = x })
 void loadThumbPresets().then(x => { thumbs.value = x })
 void loadBackdropPresets().then(x => { backdrops.value = x })
 const designs = computed<Designs>(() => ({ posters: props.presets, cards: cards.value, thumbs: thumbs.value, backdrops: backdrops.value }))
-const NONE: ArtCell = { text: '–', off: true }
-const art = (g: LibraryGroup) => [
+type Line = ArtCell & { label: string }
+const art = (g: LibraryGroup): Line[] => [
   { label: 'Poster', ...posterCell(g, designs.value) },
-  { label: 'Title cards', ...(g.mediaType === 'tv' ? cardCell(g, designs.value) : NONE), title: g.mediaType === 'tv' ? '' : 'Movies have no title cards' },
+  ...(g.mediaType === 'tv' ? [{ label: 'Title cards', ...cardCell(g, designs.value) }] : []),
   { label: 'Backdrop', ...backdropCell(g, designs.value) },
-  { label: 'Thumb art', ...(extraArtFor(g.members.map(m => m.serverId), settings.mediaServers.value).thumbArt ? thumbCell(g, designs.value) : NONE), title: 'For Jellyfin and Emby' },
+  ...(extraArtFor(g.members.map(m => m.serverId), settings.mediaServers.value).thumbArt ? [{ label: 'Thumb art', ...thumbCell(g, designs.value) }] : []),
 ]
+const rulesText = (n: number) => (n ? `${n} rule${n === 1 ? '' : 's'}` : 'None')
 
 const splits = computed(() => splitGroups(props.groups))
 // A free library that fits a group with nothing from its server yet, else a new group.
@@ -109,40 +110,42 @@ const onServers = (g: LibraryGroup) => g.members.map(m => serverName(m.serverId)
 </script>
 
 <template>
-  <div class="lgt-scroll">
-    <table class="lgt">
-      <thead>
-        <tr><th>Group</th><th>Libraries</th><th>Radarr / Sonarr</th><th>Poster</th><th>Title cards</th><th>Backdrop</th><th>Thumb art</th><th>Tag rules</th><th></th></tr>
-      </thead>
-      <tbody v-for="kind in kinds" :key="kind.type">
-        <tr class="lgt-kind"><th :colspan="9">{{ kind.label }} <UiButton size="sm" variant="ghost" @click="emit('new-group', kind.type)">{{ kind.add }}</UiButton></th></tr>
-        <tr v-for="g in kind.groups" :key="g.id" class="lgt-row" @click="emit('select', g.id)">
-          <td class="lgt-name">
-            <button type="button" :title="`Settings for ${g.name || 'this group'}`" @click.stop="emit('select', g.id)">{{ g.name || 'New group' }}</button>
-            <span v-if="dirty.includes(g.id)" class="lgt-dot" title="Not saved yet">●</span>
-          </td>
-          <td data-server="Libraries" class="lgt-libs">
-            <span v-if="g.members.length" class="lgt-lib">{{ g.members.map(m => libText(g, m)).join(', ') }}</span>
-            <span v-else class="lgt-missing">Add a library</span>
-            <select v-if="freeFor(g).length" class="lgt-add" :aria-label="`Add a library to ${g.name || 'this group'}`" @click.stop @change="pick(g, $event)">
-              <option value="">+ Add</option>
-              <optgroup v-for="x in freeFor(g)" :key="x.id" :label="x.name">
-                <option v-for="c in x.libs" :key="c.libraryId" :value="memberKey(c)">{{ c.libraryName }}</option>
-              </optgroup>
-            </select>
-          </td>
-          <td data-server="Radarr / Sonarr"><span :class="arrName(g) ? 'lgt-lib' : 'lgt-none'">{{ arrName(g) || 'None' }}</span></td>
-          <td v-for="a in art(g)" :key="a.label" :data-server="a.label" :title="'title' in a ? a.title || undefined : undefined" :class="{ 'lgt-empty': a.text === '–' }">
-            <span :class="a.missing && groupMissing(g, presets) !== 'library' ? 'lgt-missing' : a.off || a.missing ? 'lgt-none' : 'lgt-lib'">{{ a.text }}</span>
-            <small v-if="a.note" class="lgt-note">{{ a.note }}</small>
-          </td>
-          <td data-server="Tag rules"><span :class="ruleTotal(g) ? 'lgt-lib' : 'lgt-none'">{{ ruleTotal(g) || 'None' }}</span></td>
-          <td class="lgt-go" aria-hidden="true">›</td>
-        </tr>
-        <tr v-if="!kind.groups.length"><td :colspan="9" class="lgt-none">None yet.</td></tr>
-      </tbody>
-    </table>
-  </div>
+  <section v-for="kind in kinds" :key="kind.type" class="lgt-kind">
+    <div class="lgt-head"><h4>{{ kind.label }}</h4><UiButton size="sm" @click="emit('new-group', kind.type)">{{ kind.add }}</UiButton></div>
+    <p v-if="!kind.groups.length" class="lgt-none">None yet.</p>
+    <div v-else class="lgt">
+      <article v-for="g in kind.groups" :key="g.id" class="lgt-card" :class="{ warn: groupMissing(g, presets) }">
+        <header class="lgt-name">
+          <h5><button type="button" @click="emit('select', g.id)">{{ g.name || 'New group' }}</button></h5>
+          <span v-if="dirty.includes(g.id)" class="lgt-dot" title="Not saved yet">● Unsaved</span>
+          <UiButton size="sm" :aria-label="`Edit ${g.name || 'this group'}`" @click="emit('select', g.id)">Edit</UiButton>
+        </header>
+        <div class="lgt-libs">
+          <span v-for="m in g.members" :key="memberKey(m)" class="lgt-chip">{{ libText(g, m) }}</span>
+          <span v-if="!g.members.length" class="lgt-missing">Add a library</span>
+          <select v-if="freeFor(g).length" class="lgt-add" :aria-label="`Add a library to ${g.name || 'this group'}`" @change="pick(g, $event)">
+            <option value="">+ Add library</option>
+            <optgroup v-for="x in freeFor(g)" :key="x.id" :label="x.name">
+              <option v-for="c in x.libs" :key="c.libraryId" :value="memberKey(c)">{{ c.libraryName }}</option>
+            </optgroup>
+          </select>
+        </div>
+        <button type="button" class="lgt-line" @click="emit('select', g.id, 2)">
+          <span class="lgt-label">{{ g.mediaType === 'tv' ? 'Sonarr' : 'Radarr' }}</span>
+          <span :class="arrName(g) ? 'lgt-val' : 'lgt-none'">{{ arrName(g) || 'None' }}</span>
+        </button>
+        <button v-for="a in art(g)" :key="a.label" type="button" class="lgt-line" @click="emit('select', g.id, 3)">
+          <span class="lgt-label">{{ a.label }}</span>
+          <span :class="a.missing && groupMissing(g, presets) !== 'library' ? 'lgt-missing' : a.off || a.missing ? 'lgt-none' : 'lgt-val'">{{ a.text }}
+            <small v-if="a.note">{{ a.note }}</small></span>
+        </button>
+        <button type="button" class="lgt-line" @click="emit('select', g.id, 4)">
+          <span class="lgt-label">Tag rules</span>
+          <span :class="ruleTotal(g) ? 'lgt-val' : 'lgt-none'">{{ rulesText(ruleTotal(g)) }}</span>
+        </button>
+      </article>
+    </div>
+  </section>
 
   <div v-if="splits.length || fits.length" class="lgt-tips">
     <h4>Same library?</h4>
@@ -164,36 +167,33 @@ const onServers = (g: LibraryGroup) => g.members.map(m => serverName(m.serverId)
 </template>
 
 <style scoped>
-.lgt-scroll { overflow-x: auto; }
-.lgt { width: 100%; border-collapse: collapse; font-size: var(--fs-body); }
-.lgt th { white-space: nowrap; text-align: left; font-weight: 500; font-size: var(--fs-small); color: var(--text-tertiary); padding: 6px 10px; }
-.lgt td { padding: 9px 10px; border-top: 1px solid var(--border); }
-.lgt-kind th { padding-top: var(--space-4); color: var(--text-secondary); font-weight: 600; }
-.lgt-row { cursor: pointer; }
-.lgt-row:hover { background: color-mix(in srgb, var(--text-primary) 4%, transparent); }
-.lgt-name button { padding: 0; border: 0; background: none; color: var(--text-primary); font: inherit; font-weight: 600; cursor: pointer; text-align: left; }
-.lgt-dot { margin-left: 6px; color: var(--warning); }
-.lgt-lib { color: var(--text-secondary); }
-.lgt-go { width: 24px; color: var(--text-tertiary); text-align: right; }
+.lgt-kind + .lgt-kind { margin-top: var(--space-5); }
+.lgt-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-3); }
+.lgt-head h4 { margin: 0; font-size: var(--fs-body); font-weight: 600; }
+.lgt { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: var(--space-4); align-items: start; }
+.lgt-card { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--radius-lg, 12px); background: color-mix(in srgb, var(--text-primary) 3%, transparent); padding: var(--space-2); min-width: 0; }
+.lgt-card.warn { border-color: color-mix(in srgb, var(--warning) 45%, transparent); }
+.lgt-name { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3); }
+.lgt-name h5 { margin: 0 auto 0 0; min-width: 0; font-size: 1.05rem; font-weight: 600; }
+.lgt-name h5 button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-align: left; overflow-wrap: anywhere; }
+.lgt-name h5 button:hover { color: var(--accent); }
+.lgt-dot { color: var(--warning); font-size: var(--fs-small); white-space: nowrap; }
+.lgt-libs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 var(--space-3) var(--space-3); }
+.lgt-chip { padding: 3px 10px; border-radius: 999px; background: color-mix(in srgb, var(--text-primary) 8%, transparent); font-size: var(--fs-small); }
+.lgt-add { width: auto; max-width: 140px; min-height: 28px; padding: 2px 8px; border-style: dashed; border-radius: 999px; font-size: var(--fs-small); }
+.lgt-line { display: flex; align-items: baseline; gap: var(--space-3); width: 100%; min-height: 36px; padding: 8px var(--space-3); border: 0; border-top: 1px solid var(--border); background: none; color: inherit; font: inherit; font-size: var(--fs-body); text-align: left; cursor: pointer; }
+.lgt-line::after { content: '›'; margin-left: auto; color: var(--text-tertiary); }
+.lgt-line:hover, .lgt-line:focus-visible { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.lgt-line:hover::after { color: var(--accent); }
+.lgt-line small { display: block; font-size: var(--fs-caption); color: var(--text-tertiary); }
+.lgt-label { flex: 0 0 92px; font-size: var(--fs-small); color: var(--text-secondary); }
+.lgt-val { color: var(--text-primary); min-width: 0; overflow-wrap: anywhere; }
 .lgt-none { color: var(--text-tertiary); }
-.lgt-row td[data-server='Poster'] .lgt-lib { white-space: nowrap; }
-.lgt-missing { color: var(--warning); white-space: nowrap; }
-.lgt-note { display: block; font-size: var(--fs-caption); color: var(--text-tertiary); }
-.lgt-libs { max-width: 300px; }
-.lgt-add { width: auto; max-width: 90px; margin-left: 8px; padding: 3px 8px; font-size: var(--fs-small); }
+.lgt-missing { color: var(--warning); }
 .lgt-tips { margin-top: var(--space-4); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md, 8px); }
 .lgt-tips h4 { margin: 0 0 var(--space-2); font-size: var(--fs-body); }
 .lgt-tips p { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin: 0; padding: 6px 0; font-size: var(--fs-small); color: var(--text-secondary); }
 .lgt-tips b { color: var(--text-primary); font-weight: 600; }
 .lgt-fresh { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-/* Phones: a group is a block, with one line per question. */
-@media (max-width: 700px) {
-  .lgt, .lgt tbody, .lgt tr, .lgt td, .lgt-kind th { display: block; }
-  .lgt thead, .lgt .lgt-go { display: none; }
-  .lgt-row { padding: 8px 10px; border-top: 1px solid var(--border); }
-  .lgt td { padding: 3px 0; border: 0; }
-  .lgt td.lgt-empty { display: none; }
-  .lgt td[data-server]:not(.lgt-empty) { display: flex; gap: 8px; font-size: var(--fs-small); }
-  .lgt td[data-server]::before { content: attr(data-server); flex: 0 0 110px; color: var(--text-tertiary); }
-}
+@media (max-width: 640px) { .lgt-line { min-height: 44px; } .lgt-add { min-height: 40px; } }
 </style>

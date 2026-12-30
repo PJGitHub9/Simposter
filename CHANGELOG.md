@@ -1,5 +1,26 @@
 # Changelog
 
+## v2.3.0-beta.8 (2026-12-30)
+
+Home, Library groups, Artwork sources and the title page's artwork tabs are redesigned. Saved settings don't change, and nothing is sent by updating.
+
+### Changed
+- **Home** starts with the numbers, then what needs you, then two shelves: the latest posters, and the latest title cards at their real shape. **Since your last visit** has small pictures, is grouped by day, and can show only posters, title cards or failures. Libraries and what runs next are beside it (`tests/test_beta8.py`).
+- **Library groups are cards.** Each has an Edit button, and clicking a line (Radarr, Poster, Backdrop, Tag rules) opens the group at that step. A library can be added on the card.
+- **Plex labels to remove** moved from one box for all libraries to each group's page.
+- **Artwork sources is one list**: TMDb, TVDB, Fanart.tv and MediUX, each with its key or switch and a Test, in the order they are tried. The separate order box is gone.
+- **Tag rules say what each choice does.** "Same as library" is now **Group default** and names what the group does. "Server's poster" is now **Server's poster + overlays**.
+- **Backdrop, Logo, Square art and Thumb art on the title page**: your current one on every server side by side, the options below, and one Send button. Tick the servers it goes to. No pop-up needed.
+
+- **Open in designer, Re-check now and Send poster now** show only on the title page's Poster tab, since they are about the poster. "Send by plan now" is now called "Send poster now".
+
+### Fixed
+- **Send by plan now sent nothing when the group's poster Auto-send was off**, and could send a backdrop, thumb art or title cards along with the first poster. It now always sends the poster, and with a Simposter design only that.
+- An error in one Settings section stopped the others from opening: the address changed but the page didn't. Each section now stands alone, and the page says when one stopped working.
+- The group's own design was listed twice in a tag rule.
+- A search result for a setting on a group's page opened the list of groups instead when you came from another section.
+- A tag rule offered thumb art in groups where no server takes it, such as Plex only.
+
 ## v2.3.0-beta.7 (2026-12-30)
 
 Adding a library group shows what is required and what is still missing. Saved settings and existing groups don't change, and nothing is sent by updating.

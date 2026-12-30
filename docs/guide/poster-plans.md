@@ -11,7 +11,7 @@ The library default, each label or tag rule, and a title's own plan all use the 
 
 | Row | Choices |
 |---|---|
-| **From** | **MediUX** (your ranked creators), **Simposter design**, **Server's poster** (keep it and draw overlays on it) or **Don't touch**. A rule or a title can also say **Same as the library**. |
+| **From** | **MediUX** (your ranked creators), **Simposter design**, **Server's poster + overlays** (keep it and draw overlays on it) or **Don't touch**. A rule can also say **Group default**, and a title **Same as the library**: it then does whatever the group does. |
 | **Overlays** | Beside MediUX: **None** or a design. Beside Server's poster: a design. A rule or a title can use the library's. A Simposter design brings its own overlays, so it shows its **Design** instead. |
 | **If missing** | MediUX only. What a title gets while none of your ranked creators has its poster, and for pieces a followed set doesn't have: **Simposter design** with a design, or **Keep the server's**. With nothing picked it's the library's design. |
 
@@ -64,7 +64,7 @@ flowchart TD
 
 ### When several rules match a title {#when-several-rules-match-a-title}
 
-Rules stack piece by piece (poster, season posters, backdrop, thumb art, title cards). Each piece is decided only by the matching rules that set it; **Same as library** leaves it to the others.
+Rules stack piece by piece (poster, season posters, backdrop, thumb art, title cards). Each piece is decided only by the matching rules that set it; **Group default** leaves it to the others.
 
 If two rules set a piece differently, the more hands-off one wins: **Don't touch** beats **Server's poster** and **MediUX**, and those beat **Simposter design**. If they still tie, a Plex label rule beats a Radarr/Sonarr tag rule, then the higher rule wins (rule 1 is at the top).
 
@@ -92,9 +92,10 @@ Add rules in a library group's step 4, **Tag rules** (Settings → Library group
 |---|---|
 | **Simposter design** with its own design | For example an anime look for titles tagged anime |
 | **MediUX** with **If missing** | What its titles get while no ranked creator has the poster: the library's choice, keep the server's, or a design |
-| **Server's poster** with **Overlays** | Keep the poster another app sent and draw this design's overlays on it, or the library's |
+| **Server's poster + overlays** | Keep the poster that's on the server now and draw this design's overlays on it, or the group's |
+| **Group default** | The poster does what the group does (the choice names it). For a rule that only sets other pieces |
 | **Don't touch** | Simposter leaves these posters alone |
-| **Other pieces** (under **Advanced**) | Season posters, backdrop, thumb art and title cards for those titles, each **Same as library** unless you change it. The rule's own plan can be **Same as library** too, so it sets only other pieces. A rule that already sets another piece always shows it. |
+| **Other pieces** (under **Advanced**) | Season posters, backdrop, thumb art and title cards for those titles, each **Group default** unless you change it. Only pieces a server in the group takes are listed. A rule that already sets another piece always shows it. |
 
 **Radarr and Sonarr tags.** Jellyfin and Emby have no labels, so for those libraries use a tag in Radarr or Sonarr:
 

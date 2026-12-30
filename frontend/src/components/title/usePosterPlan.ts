@@ -438,7 +438,7 @@ export function usePosterPlan(
     } catch { /* leave it showing */ }
   }
 
-  // "Send by plan now" (POST /api/poster-plan/apply). Only plans that can send.
+  // "Send poster now" (always the poster alone; POST /api/poster-plan/apply). Only plans that can send.
   const canApply = computed(() => !!plan.value && !plan.value.paused && posterChoice.value !== 'leave' && posterChoice.value !== 'set'
     && (posterChoice.value !== 'design' || !!plan.value.design_preset))
   async function apply() {
@@ -451,7 +451,7 @@ export function usePosterPlan(
     if (!ok || movie().key !== key) return
     saving.value = true
     try {
-      const d = await post('/api/poster-plan/apply', ids())
+      const d = await post('/api/poster-plan/apply', { ...ids(), poster_only: true })
       const to = (d.sent || []).join(', ')
       hooks.say(d.status === 'skipped' || d.status === 'failed' ? `Nothing sent${d.reason ? `. ${d.reason}` : ''}`
         : d.status === 'queued' ? 'Queued to send.'

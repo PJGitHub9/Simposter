@@ -30,7 +30,7 @@ All three URLs are also generated for you in **Settings → New titles** — you
 | **Webhook secret** | Settings → New titles → Webhook Secret | Optional; recommended if Simposter is reachable from outside your LAN. Once set, every webhook call must include it, either as a query param (`?secret=yoursecret`, works with all three) or an `X-Webhook-Secret` header (if the sending app supports custom headers). Unset, no secret is required (the old trusted-network behaviour). When you change or remove it and save, Simposter offers to update the Simposter webhooks already in your saved Radarr and Sonarr. |
 | **Existing content mode** | Settings → New titles | What happens when a webhook fires for something that already has a poster (below) |
 | **Smart retry** | System → Tasks | If a render doesn't meet the template's ideal conditions (no clearlogo, no textless poster), the item is queued and retried on the interval set there, instead of leaving a permanently imperfect poster. See the [retry queue](../guide/history.md#retry-queue). |
-| **Plex label to add** | Settings → Library groups → When a poster is sent (optional, Plex only) | Every item a webhook sends a poster for also gets this label, handy for filtering or smart collections on what Simposter has touched. Separate from the labels to remove, which are set per library in Settings → Library groups. |
+| **Plex label to add** | Settings → Library groups → Every group (optional, Plex only) | Every item a webhook sends a poster for also gets this label, handy for filtering or smart collections on what Simposter has touched. Separate from the labels to remove, which are on each group's page (step 5). |
 
 **Existing content mode**
 

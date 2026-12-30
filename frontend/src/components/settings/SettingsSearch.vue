@@ -49,6 +49,8 @@ async function go(hit: Hit) {
   query.value = ''
   hits.value = []
   emit('open', hit.section)
+  // The section's address first: opening a group in it changes the address too.
+  await nextTick()
   hit.el.dispatchEvent(new CustomEvent(REVEAL_EVENT, { bubbles: true }))
   for (let p: HTMLElement | null = hit.el; p; p = p.parentElement) {
     if (p instanceof HTMLDetailsElement) p.open = true

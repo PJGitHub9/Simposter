@@ -19,3 +19,6 @@ export const CARD_KEY: InjectionKey<CardCounter> = Symbol('settings-card')
 /** Sent (and bubbling) from a search result, so anything folded or hidden around it opens. */
 export const REVEAL_EVENT = 'settings-reveal'
 export type Revealed = Ref<boolean>
+
+/** Which section shows, for SettingsSection. */
+export const SECTIONS_KEY: InjectionKey<{ active: Ref<string>; built: (id: string) => boolean }> = Symbol('settings-sections')
