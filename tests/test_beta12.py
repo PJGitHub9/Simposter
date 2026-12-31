@@ -87,6 +87,87 @@ def test_saving_settings_keeps_the_first_scans_left():
     assert db.get_setting(_INITIAL_SCANS_KEY) == "x"
 
 
+def _jpg(size=(1280, 720), fmt="JPEG"):
+    import io
+    from PIL import Image
+    b = io.BytesIO()
+    Image.effect_noise(size, 40).convert("RGB").save(b, fmt)
+    return b.getvalue()
+
+
+class smaller_images:
+    """The setting on or off, with MediUX's answers faked."""
+    def __init__(self, on, has_jpg=True):
+        from backend import custom_posters
+        self.small, self.big, self.asked = _jpg(), _jpg((640, 360), "PNG"), []
+
+        def download(url, force=False):
+            self.asked.append(url)
+            if "/assets/jpg/" in url:
+                if not has_jpg:
+                    raise ValueError("the link answered HTTP 404")
+                return self.small
+            return self.big
+        self.patches = [mock.patch.object(custom_posters, "download", download),
+                        mock.patch.object(db, "get_ui_settings", lambda *a, **k: {"mediux": {"optimizedImages": on}})]
+
+    def __enter__(self):
+        [p.start() for p in self.patches]
+        return self
+
+    def __exit__(self, *a):
+        [p.stop() for p in self.patches]
+
+
+MX = "https://img.mediux.io/assets/original/abc-1.png"
+
+
+def test_smaller_mediux_images():
+    from backend import custom_posters as cp
+    from backend.api import save
+    from backend.schemas import MediuxSettings
+    assert MediuxSettings().optimizedImages is False
+    with smaller_images(False) as f:
+        assert cp.mediux_send(MX) == f.big and f.asked == [MX]
+    with smaller_images(True, has_jpg=False) as f:
+        assert cp.mediux_send(MX) == f.big  # MediUX has no JPG of it
+    with smaller_images(True) as f:
+        got = cp.mediux_send(MX)
+        assert got == f.small
+        # Each upload encoder leaves it alone, also with uploads set to PNG.
+        for out in (cp._encode(got, "plex-1"), save.normalize_backdrop_for_plex(got),
+                    save.encode_title_card_for_upload(got)):
+            assert out == (f.small, "image/jpeg")
+        for url in (MX.replace(".png", ".svg"), "https://image.tmdb.org/t/p/original/x.jpg"):
+            assert cp.optimized(url) is None
+
+
+def test_overlays_and_logos_keep_the_original():
+    from backend import title_card_overlays as tco, title_cards
+    with smaller_images(True) as f:
+        with mock.patch.object(tco, "preset_lists", lambda p: (["o"], [])):
+            assert title_cards._set_card(MX, "p") == f.big
+        assert title_cards._set_card(MX, None) == f.small
+        for piece, want in (("logo", f.big), ("backdrop", f.small)):
+            sent = []
+            with mock.patch.object(mediux_follow, "_send_art", lambda c, p, d: sent.append(d)), \
+                    mock.patch.object(mediux_follow, "_server_type", lambda s: "plex"), mock.patch.object(mediux_follow, "follow"):
+                assert mediux_follow._import_art("g", "movie", "tmdb:1", [{"server_id": "plex-1", "rating_key": "1"}],
+                                                 piece, {"url": MX, "image_id": "abc-1"}, "1", "x", "T", [], [], [])
+            assert sent == [want], piece
+        with mock.patch.object(overlay_only, "apply_for_title", return_value={"results": []}), \
+                mock.patch("backend.custom_posters.store"), mock.patch("backend.poster_mode.set_manual"):
+            mediux_follow._import_posters("g", "movie", 1, None, "tmdb:1", [{"server_id": "plex-1", "rating_key": "1"}],
+                                          {-1: {"url": MX}}, "1", "x", True, "T", 2020, [], [])
+        assert f.asked[-1] == MX
+
+
+def test_smaller_images_switch():
+    s = read("components/settings/ArtworkSources.vue")
+    assert 'data-setting="Smaller MediUX images"' in s and '!isKey(id) && mediuxOn"' in s
+    assert "optimizedImages: !!data.mediux?.optimizedImages" in read("stores/settings.ts")
+
+
 def test_a_change_in_the_meantime_wins():
     from backend import poster_mode
     for case in ("sent", "plan"):

@@ -481,10 +481,13 @@ def api_plex_send_backdrop(req: PlexBackdropSendRequest):
         from ..middleware.validation import validate_url, safe_get
         req.art_url = validate_url(req.art_url)
         try:
-            r = safe_get(_mx_url(req.art_url), timeout=15, headers=EXTERNAL_IMAGE_FETCH_HEADERS, headers_for=_mx_headers)
-            r.raise_for_status()
-            content_type = r.headers.get("content-type", "image/jpeg").split(";")[0].strip()
-            art_bytes = r.content
+            from .. import custom_posters
+            art_bytes, content_type = custom_posters.optimized(_mx_url(req.art_url)), "image/jpeg"
+            if not art_bytes:
+                r = safe_get(_mx_url(req.art_url), timeout=15, headers=EXTERNAL_IMAGE_FETCH_HEADERS, headers_for=_mx_headers)
+                r.raise_for_status()
+                content_type = r.headers.get("content-type", "image/jpeg").split(";")[0].strip()
+                art_bytes = r.content
         except Exception as e:
             raise HTTPException(500, f"Failed to download backdrop: {e}")
     else:
@@ -594,10 +597,13 @@ def api_plex_send_square_art(req: PlexSquareArtSendRequest):
         from ..middleware.validation import validate_url, safe_get
         req.art_url = validate_url(req.art_url)
         try:
-            r = safe_get(_mx_url(req.art_url), timeout=15, headers=EXTERNAL_IMAGE_FETCH_HEADERS, headers_for=_mx_headers)
-            r.raise_for_status()
-            content_type = r.headers.get("content-type", "image/jpeg").split(";")[0].strip()
-            art_bytes = r.content
+            from .. import custom_posters
+            art_bytes, content_type = custom_posters.optimized(_mx_url(req.art_url)), "image/jpeg"
+            if not art_bytes:
+                r = safe_get(_mx_url(req.art_url), timeout=15, headers=EXTERNAL_IMAGE_FETCH_HEADERS, headers_for=_mx_headers)
+                r.raise_for_status()
+                content_type = r.headers.get("content-type", "image/jpeg").split(";")[0].strip()
+                art_bytes = r.content
         except Exception as e:
             raise HTTPException(500, f"Failed to download square art: {e}")
     else:

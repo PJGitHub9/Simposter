@@ -157,6 +157,38 @@ def _image_ext(data: bytes) -> str:
     return ".jpg"
 
 
+class ReadyJpeg(bytes):
+    """A JPEG that goes to the servers as it is: made into a PNG or a new JPEG
+    it would only get bigger (ready_jpeg() in the upload encoders)."""
+
+
+def ready_jpeg(data: bytes) -> Optional[Tuple[bytes, str]]:
+    return (bytes(data), "image/jpeg") if isinstance(data, ReadyJpeg) else None
+
+
+def optimized(url: str) -> Optional[bytes]:
+    """MediUX's smaller JPG of `url` when Settings asks for it, else None: also
+    when MediUX has none, so the caller sends the original."""
+    from . import mediux_client
+    small = mediux_client.optimized_url(url) if mediux_client.use_optimized() else None
+    if not small:
+        return None
+    try:
+        data = download(small)
+        with Image.open(io.BytesIO(data)) as im:
+            if im.format == "JPEG" and im.mode in ("RGB", "L") and len(data) <= 9_500_000:
+                return ReadyJpeg(data)
+    except Exception as e:
+        logger.debug("[MEDIUX] No optimized copy of %s, using the original: %s", url, e)
+    return None
+
+
+def mediux_send(url: str) -> bytes:
+    """A MediUX image that is sent untouched. Logos (transparent) and images
+    overlays are drawn on use download()."""
+    return optimized(url) or download(url)
+
+
 def download(url: str, force: bool = False) -> bytes:
     """Download an image the user listed (once; later calls read the disk copy).
     Raises ValueError with a readable reason."""
@@ -553,6 +585,9 @@ def preview(text: str, server_id: str, library_id: str, media_type: str) -> Dict
 
 def _encode(data: bytes, server_id: str) -> Tuple[bytes, str]:
     from .api.save import encode_poster_for_plex
+    ready = ready_jpeg(data)
+    if ready:
+        return ready
     with Image.open(io.BytesIO(data)) as im:
         im.load()
         img = im.convert("RGB")

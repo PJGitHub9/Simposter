@@ -84,7 +84,7 @@ class MediaServerSendRequest(BaseModel):
     render: Optional[Dict[str, Any]] = None
 
 
-def _resolve_image_bytes(req: MediaServerSendRequest) -> tuple:
+def _resolve_image_bytes(req: MediaServerSendRequest, art: bool = False) -> tuple:
     """Mirrors plexsend.py's identical art_data/art_url resolution pattern
     (base64 data URL preferred, external URL as fallback) -- see
     api_plex_send_backdrop() for the pattern this was copied from."""
@@ -98,6 +98,11 @@ def _resolve_image_bytes(req: MediaServerSendRequest) -> tuple:
     if req.image_url:
         from ..middleware.validation import validate_url
         url = validate_url(req.image_url)
+        if art:  # a backdrop or thumb art goes out untouched
+            from .. import custom_posters
+            small = custom_posters.optimized(_mx_url(url))
+            if small:
+                return small, "image/jpeg"
         try:
             from ..config import EXTERNAL_IMAGE_FETCH_HEADERS
             from ..middleware.validation import safe_get
@@ -938,7 +943,7 @@ def api_send_thumb_art(req: MediaServerSendRequest):
     if _server_type_of(server_id) == "silo":
         raise HTTPException(400, "Silo has no thumb art. To send it as Silo's backdrop, turn on "
                                  "\"Send thumb art as the backdrop\" for Silo in Settings, Connections.")
-    image_bytes, content_type = _resolve_image_bytes(req)
+    image_bytes, content_type = _resolve_image_bytes(req, art=True)
 
     from .save import normalize_backdrop_for_plex
     image_bytes, content_type = normalize_backdrop_for_plex(image_bytes, content_type, for_plex=False)
@@ -980,7 +985,7 @@ def api_send_thumb_art(req: MediaServerSendRequest):
 @router.post("/send-backdrop")
 def api_send_backdrop(req: MediaServerSendRequest):
     server_id, client = _resolve_non_plex_client(req.rating_key, req.server_id)
-    image_bytes, content_type = _resolve_image_bytes(req)
+    image_bytes, content_type = _resolve_image_bytes(req, art=True)
 
     from .save import normalize_backdrop_for_plex
     image_bytes, content_type = normalize_backdrop_for_plex(image_bytes, content_type, for_plex=False)

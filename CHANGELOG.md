@@ -4,6 +4,9 @@
 
 The rough edges a first-time user ran into. Saved settings don't change, and nothing is sent by updating.
 
+### Added
+- **Settings → Artwork sources → MediUX → Smaller images** (off by default): MediUX art goes out as MediUX's optimized JPG, untouched, instead of the full file. Title cards become 1280x720 and posters up to 1000x1500. On one real show, posters went from 3.7 MB to 0.2 MB, title cards from about 450 KB to 125 KB, and the import took half the time. Logos, and anything overlays are drawn on, keep the original. Art already on your servers stays as it is.
+
 ### Changed
 - **Setup, Overlays**: every overlay shows its picture, and only the ones that go on a poster are offered (`tests/test_beta12.py`).
 - **Setup and a design's Overlays tab** say when two overlays cover each other, and where. Setup also says when an overlay has nothing to show on the title in the preview.

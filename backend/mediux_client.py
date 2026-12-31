@@ -70,6 +70,14 @@ def is_enabled() -> bool:
         return False
 
 
+def use_optimized() -> bool:
+    """Settings > Artwork sources > MediUX > Smaller MediUX images (off by default)."""
+    try:
+        return bool(((db.get_ui_settings() or {}).get("mediux") or {}).get("optimizedImages", False))
+    except Exception:
+        return False
+
+
 def get_mediux_key() -> str:
     """Kept for older callers: a non-empty value means MediUX is switched on."""
     return "on" if is_enabled() else ""
@@ -133,6 +141,18 @@ def image_url(image_id: str, extension: str) -> str:
     if not re.match(r"^[a-z0-9]{2,5}$", ext):
         return "%s/assets/jpg/%s.jpg" % (IMG, image_id)
     return "%s/assets/original/%s.%s" % (IMG, image_id, ext)
+
+
+_ORIGINAL_RE = re.compile(r"^https://img\.mediux\.io/assets/original/([A-Za-z0-9-]+)\.([a-z0-9]{2,5})$")
+
+
+def optimized_url(url: str) -> Optional[str]:
+    """The address of MediUX's smaller JPG of an original, or None (not a MediUX
+    original, or an SVG, which has none)."""
+    m = _ORIGINAL_RE.match(url or "")
+    if not m or m.group(2) == "svg":
+        return None
+    return "%s/assets/jpg/%s.jpg" % (IMG, m.group(1))
 
 
 def thumb_url(image_id: str) -> str:

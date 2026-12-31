@@ -615,8 +615,8 @@ def _resend_followed(copy: Dict[str, Any], ep: Dict[str, Any], follow: Dict[str,
         entry = season.get(int(ep["episode"])) or season.get(str(ep["episode"]))
         if not entry:
             return False
-        data = custom_posters.download(entry["url"])
         gid, preset = _set_card_preset(copy["server_id"], copy.get("library_id"), copy["rating_key"], tmdb_id, None)
+        data = _set_card(entry["url"], preset)
         _send_set(copy, ep, data, preset, gid, tmdb_id, None, {})
         _record_stamps([copy])
         return True
@@ -676,6 +676,13 @@ def _set_card_preset(server_id: str, library_id: Optional[str], rating_key: str,
             raise
         logger.debug("[TITLE_CARDS] MediUX card overlays of %s: %s", rating_key, e)
         return None, None
+
+
+def _set_card(url: str, preset_id: Optional[str]) -> bytes:
+    """A MediUX set's card to send: the original when overlays go on it."""
+    from . import custom_posters, title_card_overlays as tco
+    drawn = preset_id and tco.preset_lists(preset_id)[0]
+    return custom_posters.download(url) if drawn else custom_posters.mediux_send(url)
 
 
 def _send_set(c: Dict[str, Any], ep: Dict[str, Any], base: bytes, preset_id: Optional[str], gid: Optional[str],
@@ -990,7 +997,7 @@ def import_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
             out["missing"] += 1
         else:
             try:
-                data = custom_posters.download(entry["url"])
+                data = _set_card(entry["url"], card_preset)
             except Exception as e:
                 out["errors"].append(f"{label}: {e}")
                 data = None

@@ -11,6 +11,7 @@ const props = defineProps<{
   order: string[]
   keys: Record<KeyId, string>
   mediuxOn: boolean
+  mediuxSmall?: boolean
   testing?: Record<string, boolean>
   results?: Record<string, string>
   mediuxTesting: boolean
@@ -21,6 +22,7 @@ const emit = defineEmits<{
   'update:order': [order: string[]]
   key: [id: KeyId, value: string]
   mediux: [on: boolean]
+  'mediux-small': [on: boolean]
   test: [id: KeyId, value: string]
   'test-mediux': []
 }>()
@@ -74,6 +76,10 @@ const text = (e: Event) => (e.target as HTMLInputElement).value
           <a :href="`https://${INFO[id]!.site}`" target="_blank" rel="noopener">Get a key</a>
           <span v-if="results?.[id]" class="src-result" :class="/error/i.test(results[id]!) ? 'bad' : 'ok'" role="status">{{ results[id] }}</span>
         </div>
+        <label v-if="!isKey(id) && mediuxOn" class="src-key src-sub" data-setting="Smaller MediUX images" data-help="Optimized instead of original: MediUX's smaller JPGs">
+          <span class="src-main"><strong>Smaller images</strong><small>Sends MediUX's optimized JPGs. Title cards become 1280×720, posters up to 1000×1500. Logos and anything with overlays keep the original.</small></span>
+          <input type="checkbox" role="switch" :checked="mediuxSmall" @change="emit('mediux-small', ($event.target as HTMLInputElement).checked)" />
+        </label>
         <span v-if="!isKey(id) && mediuxResult" class="src-key src-result" :class="mediuxResult.ok ? 'ok' : 'bad'" role="status">{{ mediuxResult.message }}</span>
       </li>
     </ol>
@@ -100,6 +106,9 @@ const text = (e: Event) => (e.target as HTMLInputElement).value
 .src-move button:disabled { opacity: 0.3; cursor: default; }
 .src-key { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: 0 var(--space-3) var(--space-3) calc(26px + 2 * var(--space-3)); }
 .src-key input { flex: 1 1 220px; max-width: 420px; }
+.src-sub { flex-wrap: nowrap; justify-content: space-between; cursor: pointer; }
+.src-sub strong { font-size: var(--fs-small); }
+.src-key input[role='switch'] { flex: none; }
 .src-key a { font-size: var(--fs-small); color: var(--accent); }
 .src-result { font-size: var(--fs-small); }
 .src-result.ok { color: var(--success, var(--accent)); }

@@ -1160,7 +1160,7 @@ def send_collection_posters(server_id: str, library_id: str, media_type: str,
                 missing.append(name)
             continue
         try:
-            data = custom_posters.download(poster["url"])
+            data = custom_posters.mediux_send(poster["url"])
         except Exception as e:
             errors.append(f"{name}: {e}")
             continue

@@ -14,6 +14,10 @@ export const releaseNotes: ReleaseNote[] = [
     date: '2026-12-31',
     sections: [
       {
+        title: 'Added',
+        items: ['Smaller images, under MediUX in Settings, Artwork sources: sends its much smaller JPGs. Off by default.'],
+      },
+      {
         title: 'Changed',
         items: [
           'Setup shows a picture of every overlay, and says when two cover each other or have nothing to show.',

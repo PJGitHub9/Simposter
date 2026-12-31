@@ -211,6 +211,8 @@ class MediuxSettings(BaseModel):
     # pr-116 edits (mediux_upgrade): followed sets switch to a higher-ranked creator's set.
     switchToRanked: bool = False
     switchHandPicked: bool = False
+    # v2.3.0-beta.12: art sent untouched uses MediUX's smaller JPG (custom_posters.mediux_send).
+    optimizedImages: bool = False
 
 
 class ImageQualitySettings(BaseModel):

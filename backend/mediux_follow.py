@@ -820,7 +820,7 @@ def _import_art(gid, media_type, item_key, copies, piece, entry, set_id, creator
         skipped.append({"piece": piece, "reason": _ONLY_REASON.get(piece, "No server here can take it")})
         return False
     try:
-        data = custom_posters.download(entry["url"])
+        data = (custom_posters.download if piece == "logo" else custom_posters.mediux_send)(entry["url"])
     except Exception as e:
         errors.append(f"{piece}: {e}")
         return False
@@ -907,7 +907,7 @@ def _import_posters(gid, media_type, tmdb_id, tvdb_id, item_key, copies, entries
     images: Dict[int, bytes] = {}
     for idx, e in entries.items():
         try:
-            images[idx] = custom_posters.download(e["url"])
+            images[idx] = (custom_posters.download if with_overlays else custom_posters.mediux_send)(e["url"])
         except Exception as ex:
             errors.append(f"{'poster' if idx < 0 else f'season {idx}'}: {ex}")
     if not images:
@@ -946,6 +946,10 @@ def _import_posters(gid, media_type, tmdb_id, tvdb_id, item_key, copies, entries
                 bare.append(r)
             elif r.get("reason"):
                 errors.append(f"poster on {r.get('server_id')}: {r.get('reason')}")
+        if bare:  # nothing is drawn on these, so the smaller copy will do (when Settings asks for it)
+            wanted = {-1 if r.get("season_index") is None else int(r["season_index"]) for r in bare}
+            images = {i: (custom_posters.optimized(entries[i]["url"]) or d) if i in wanted else d
+                      for i, d in images.items()}
         if bare and _send_bare(copies, bare, images, is_tv, title, year, errors):
             ok = True
         if ok:

@@ -65,6 +65,7 @@ More in [Library groups](../servers/index.md#library-groups).
 ### MediUX
 
 - **MediUX**'s switch in the list adds it as a source (no account or key needed). Its place in the list is its place in the order, which every poster pick follows (editor, Batch Edit, webhooks, automation).
+- **Smaller images** (off by default, v2.3.0-beta.12) sends MediUX's optimized JPG instead of the full file, exactly as MediUX made it. Title cards become 1280x720 and posters up to 1000x1500; both are several times smaller. Logos, and posters or title cards your overlays are drawn on, keep the original, and so does anything MediUX has no JPG of. It applies from the next send; art already on your servers stays as it is.
 - **Preferred MediUX creators** ranks up to 5 creators; their sets are tried first.
 - **Retry for a better creator**: with **Retry titles waiting for art** (System → Tasks) on, a title whose poster came from a lower-ranked creator keeps retrying until your highest-ranked creator available has a set. This only applies when MediUX comes before the source that supplied the poster in the order. An option also keeps retrying titles that have no ranked creator's poster yet, for a set number of days.
 

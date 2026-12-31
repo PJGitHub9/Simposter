@@ -170,6 +170,10 @@ def encode_title_card_for_upload(data: bytes, for_plex: bool = True, keep_origin
     smaller one (re-encoding can't add detail back), or always when
     keep_original (the server's own card put back, a copy from another server).
     Over Plex's size limit the quality steps down until it fits."""
+    from ..custom_posters import ready_jpeg
+    ready = ready_jpeg(data)
+    if ready:
+        return ready
     fmt, q = title_card_upload_settings()
     try:
         img = Image.open(BytesIO(data))
@@ -235,6 +239,10 @@ def normalize_backdrop_for_plex(backdrop_bytes: bytes, fallback_content_type: st
     encode_poster_for_plex()'s RGB-flatten + tiered-PNG-then-JPEG-fallback logic
     (same Plex upload size cap applies) rather than normalize_logo_for_plex()'s
     always-PNG approach, which would be the wrong tradeoff here."""
+    from ..custom_posters import ready_jpeg
+    ready = ready_jpeg(backdrop_bytes)
+    if ready:
+        return ready
     try:
         img = Image.open(BytesIO(backdrop_bytes)).convert("RGB")
         return encode_poster_for_plex(img, for_plex=for_plex)
