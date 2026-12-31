@@ -40,6 +40,7 @@ const withId = computed(() => props.titles.filter(t => t.tmdb_id))
 const chosen = computed(() => presets.value.find(p => p.id === presetId.value) || null)
 const canRun = computed(() => !running.value && withId.value.length > 0 && !!props.libraryId && !!presetId.value)
 
+const known = ref(false)   // the designs were read
 onMounted(async () => {
   try {
     const r = await fetch(`${apiBase}/api/title-cards/batch-presets`)
@@ -47,6 +48,7 @@ onMounted(async () => {
     presets.value = d.presets || []
     if (!presetId.value && presets.value.length) presetId.value = presets.value[0]!.id
   } catch { presets.value = [] }
+  known.value = true
 })
 
 watch([action, presetId], () => emit('choice', { action: action.value, presetId: presetId.value }), { immediate: true })
@@ -122,6 +124,11 @@ async function run() {
 }
 
 onBeforeUnmount(() => window.clearInterval(timer))
+// The bar at the bottom of Batch Edit runs it.
+const progress = computed(() => `Making title cards: ${total.value - left.value} of ${total.value} shows done…`)
+const label = computed(() => `Make title cards for ${plural(withId.value.length, 'show')}`)
+const design = computed(() => chosen.value?.name || '')
+defineExpose({ run, canRun, running, progress, label, design })
 </script>
 
 <template>
@@ -143,11 +150,11 @@ onBeforeUnmount(() => window.clearInterval(timer))
         <label class="bt-field">
           <span>Design</span>
           <select v-model="presetId" class="bt-select" aria-label="Title card design">
-            <option v-if="!presets.length" value="">No title card designs yet</option>
+            <option v-if="!presets.length" value="">{{ known ? 'No title card designs yet' : 'Loading…' }}</option>
             <option v-for="p in presets" :key="p.id" :value="p.id">{{ p.name }}{{ p.overlays ? ' (with overlays)' : '' }}</option>
           </select>
         </label>
-        <p v-if="!presets.length" class="bt-sub">Make one in <router-link to="/templates">Designs</router-link> (Title card).</p>
+        <p v-if="known && !presets.length" class="bt-sub">Make one in <router-link to="/templates">Designs</router-link> (Title card).</p>
         <label class="bt-check">
           <input v-model="skipFollowed" type="checkbox" />
           Leave cards that follow a MediUX set alone
@@ -156,7 +163,7 @@ onBeforeUnmount(() => window.clearInterval(timer))
         <p class="bt-sub">On a show that follows a MediUX title card set, a card made here for an episode the set doesn't have yet is a placeholder: the creator's card replaces it once they add one. To swap a whole show's cards for new placeholders, use Import from MediUX with a title card fill and Start over with these choices.</p>
       </div>
 
-      <p class="bt-sub tcb-refresh-note">Overlays on the title cards your server already has are drawn by the library's Overlay refresh (the library's Tools menu).</p>
+      <p class="bt-sub tcb-refresh-note">Overlays on the title cards your server already has are drawn by the library's Overlay check.</p>
 
       <div class="bt-radio tcb-static">
         <span class="tcb-dot" aria-hidden="true"></span>
@@ -168,14 +175,10 @@ onBeforeUnmount(() => window.clearInterval(timer))
       </div>
     </fieldset>
 
-    <p v-if="!titles.length" class="bt-note">Select shows below (Select all for the whole library).</p>
+    <p v-if="!titles.length" class="bt-note">Tick shows in the list (Select all for the whole library).</p>
     <p v-else-if="titles.length > withId.length" class="bt-note">
       {{ titles.length - withId.length }} selected show{{ titles.length - withId.length === 1 ? ' has' : 's have' }} no TMDb id and will be left out.
     </p>
-    <button type="button" class="btn-plex bt-run" :disabled="!canRun" @click="run">
-      <template v-if="running">Making title cards: {{ total - left }} of {{ total }} shows done…</template>
-      <template v-else>Make title cards for {{ plural(withId.length, 'show') }}{{ chosen ? ` with ${chosen.name}` : '' }}</template>
-    </button>
     <div v-if="running" class="bt-bar"><span :style="{ width: total ? `${Math.round(100 * Math.min(total, total - left + showPart) / total)}%` : '0%' }" /></div>
     <p v-if="current" class="bt-sub">{{ current }}</p>
     <p v-if="error" class="bt-note bt-error">{{ error }}</p>

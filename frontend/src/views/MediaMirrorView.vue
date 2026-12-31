@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadingBlock from '@/components/ui/LoadingBlock.vue'
 import { confirmDialog } from '@/composables/useConfirm'
 import { useNotification } from '@/composables/useNotification'
 import { ref, computed, onMounted, watch, onUnmounted } from 'vue'
@@ -84,7 +85,7 @@ const libraryId = computed(() => (route.query.library as string) || '')
 // Jellyfin/Emby-only group tab.
 const serverId = computed(() => (route.query.server as string) || 'plex-1')
 
-const loading = ref(false)
+const loading = ref(true)   // until the group is known
 const group = ref<MirrorGroup | null>(null)
 
 const enabled = ref(false)
@@ -235,7 +236,7 @@ function toggleCollectionAssetType(id: string) {
 
 async function fetchGroup() {
   group.value = null
-  if (!libraryId.value) return
+  if (!libraryId.value) { loading.value = false; return }
   loading.value = true
   try {
     const res = await fetch(
@@ -626,7 +627,7 @@ onUnmounted(() => {
       </template>
     </PageHeader>
 
-    <div v-if="loading" class="state-msg">Loading...</div>
+    <LoadingBlock v-if="loading" label="Loading Media Mirror" />
 
     <div v-else-if="!group" class="state-msg">
       This library isn't linked to another server yet. Link one in Settings → Library groups to use Media Mirror.

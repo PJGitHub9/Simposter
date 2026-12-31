@@ -6,7 +6,11 @@
 :root {
   --font-sans: 'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
-  --fs-caption: 11px;
+  /* Motion: one easing, a quick answer (hover, press, menus) and an entrance. */
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --t-fast: 0.15s;
+  --t-in: 0.26s;
+  --fs-caption: 12px;
   --fs-meta: 12px;
   --fs-small: 13px;
   --fs-body: 14px;
@@ -134,7 +138,7 @@ button, input, select, textarea, optgroup {
   --surface-soft: #f5f7fb;
   --surface-strong: #eef1f7;
   /* Dark enough to read as link text on white. */
-  --accent: #2563eb;
+  --accent: #0b7a66;
   --accent-contrast: #ffffff;
   --accent-2: #8e9dfd;
   --muted: #5c6475;
@@ -481,17 +485,17 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, input[type
    nothing stays transformed (a transform breaks position:fixed children). */
 @media (prefers-reduced-motion: no-preference) {
   :root[data-motion='on'] .main-pane > :not(.section-tabs):last-child {
-    animation: sp-rise 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+    animation: sp-rise var(--t-in) var(--ease);
   }
   /* History (v1.9.136): rows slide in one after another when the page opens
      (and when a filter or a new page brings new rows). */
   :root[data-motion='on'] .history-table > tbody > tr {
-    animation: sp-slide 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+    animation: sp-slide var(--t-in) var(--ease) backwards;
     animation-delay: calc(var(--row-i, 0) * 0.025s);
   }
   :root[data-motion='on'] .grid-block .grid > .card,
   :root[data-motion='on'] .movie-card {
-    animation: sp-pop 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+    animation: sp-pop var(--t-in) var(--ease) backwards;
   }
   :root[data-motion='on'] .grid-block .grid > .card:nth-child(2), :root[data-motion='on'] .movie-card:nth-child(2) { animation-delay: 0.03s; }
   :root[data-motion='on'] .grid-block .grid > .card:nth-child(3), :root[data-motion='on'] .movie-card:nth-child(3) { animation-delay: 0.06s; }
@@ -524,10 +528,10 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, input[type
   :root[data-motion='on'] .modal-overlay,
   :root[data-motion='on'] .modal-backdrop { animation: sp-fade 0.2s ease; }
   :root[data-motion='on'] .modal-overlay > *,
-  :root[data-motion='on'] .modal-backdrop > * { animation: sp-grow 0.26s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  :root[data-motion='on'] .modal-backdrop > * { animation: sp-grow var(--t-in) var(--ease); }
 
   /* Toasts slide in from the right. */
-  :root[data-motion='on'] .notification-container > .notification { animation: sp-slide 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  :root[data-motion='on'] .notification-container > .notification { animation: sp-slide var(--t-in) var(--ease); }
 
   /* Side menu: links ease their colour and background. */
   :root[data-motion='on'] .nav-btn,
@@ -548,16 +552,16 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, input[type
   /* v1.9.124, Presets and Overlays pages. */
   /* Small menus (Import, the ⋯ menus) grow down from their button. */
   :root[data-motion='on'] .drop-menu,
-  :root[data-motion='on'] .template-manager .more-menu { transform-origin: top right; animation: sp-menu 0.16s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  :root[data-motion='on'] .template-manager .more-menu { transform-origin: top right; animation: sp-menu 0.16s var(--ease); }
   /* Things that open on the page rise into place: an opened preset, a New
      preset form, the Your images grid. */
   :root[data-motion='on'] .preset-card-body,
   :root[data-motion='on'] .new-form,
-  :root[data-motion='on'] .images-body { animation: sp-rise 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  :root[data-motion='on'] .images-body { animation: sp-rise var(--t-in) var(--ease); }
   /* Walkthroughs (Poster setup, a library's Artwork, Batch Edit's import): each
      step rises in and the progress bar slides along. */
-  :root[data-motion='on'] .gs-step { animation: sp-rise 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
-  :root[data-motion='on'] .gs-progress-fill { transition: width 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  :root[data-motion='on'] .gs-step { animation: sp-rise var(--t-in) var(--ease); }
+  :root[data-motion='on'] .gs-progress-fill { transition: width 0.3s var(--ease); }
   /* Jump bar chips and the In preview tag. */
   :root[data-motion='on'] .jump-chip { transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.18s ease; }
   :root[data-motion='on'] .jump-chip:hover { transform: translateY(-1px); }
@@ -572,7 +576,7 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, input[type
   :root[data-motion='on'] .tile-leave-active { transition: opacity 0.2s ease, transform 0.2s ease; }
   :root[data-motion='on'] .tile-enter-from,
   :root[data-motion='on'] .tile-leave-to { opacity: 0; transform: scale(0.9); }
-  :root[data-motion='on'] .tile-move { transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  :root[data-motion='on'] .tile-move { transition: transform 0.3s var(--ease); }
   /* Dragging files over Your images: the box breathes until they're dropped. */
   :root[data-motion='on'] .images-card.dragging { animation: sp-breathe 1.2s ease-in-out infinite; }
 
@@ -588,9 +592,9 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, input[type
   :root[data-motion='on'] .batch-mode button:hover:not(.on) { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25); }
   :root[data-motion='on'] .batch-mode button.on { box-shadow: 0 0 0 1px var(--accent), 0 6px 22px color-mix(in srgb, var(--accent) 22%, transparent); }
   :root[data-motion='on'] .controls-panel > .bt,
-  :root[data-motion='on'] .controls-panel > section.bt { animation: sp-rise 0.26s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  :root[data-motion='on'] .controls-panel > section.bt { animation: sp-rise var(--t-in) var(--ease); }
   /* The bar at the bottom slides up when you pick titles; the count pops. */
-  :root[data-motion='on'] .batch-bar { animation: sp-bar-up 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  :root[data-motion='on'] .batch-bar { animation: sp-bar-up 0.3s var(--ease); }
   /* A running import or batch: a light sweeps across the button and the bar. */
   :root[data-motion='on'] .bb-primary.busy::after,
   :root[data-motion='on'] .bt-bar span::after {
@@ -601,10 +605,10 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, input[type
   :root[data-motion='on'] .bt-bar span { position: relative; overflow: hidden; }
   /* Each title's result slides in as it finishes; the closing line rises in
      with a glow, an error with a small shake. */
-  :root[data-motion='on'] .bt-results > li { animation: sp-rise 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
-  :root[data-motion='on'] .bt-done { animation: sp-rise 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), sp-glow-text 1.4s ease-out; }
+  :root[data-motion='on'] .bt-results > li { animation: sp-rise var(--t-in) var(--ease); }
+  :root[data-motion='on'] .bt-done { animation: sp-rise var(--t-in) var(--ease), sp-glow-text 1.4s ease-out; }
   :root[data-motion='on'] .bt-error { animation: sp-nudge 0.4s ease; }
-  :root[data-motion='on'] .bt-warn { animation: sp-rise 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  :root[data-motion='on'] .bt-warn { animation: sp-rise var(--t-in) var(--ease); }
   /* Walkthrough steps at the top of Import: a finished step's tick pops. */
   :root[data-motion='on'] .mba-steps li.done::before { animation: sp-badge-pop 0.4s cubic-bezier(0.2, 0.8, 0.2, 1.4); }
 
@@ -627,7 +631,7 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, input[type
   :root[data-motion='on'] .list-row td { transition: background-color 0.15s ease; }
 
   /* Title cards on a show's page pop in like poster cards and lift under the pointer. */
-  :root[data-motion='on'] .tc-grid > .tc-item { animation: sp-pop 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+  :root[data-motion='on'] .tc-grid > .tc-item { animation: sp-pop var(--t-in) var(--ease) backwards; }
   :root[data-motion='on'] .tc-grid > .tc-item:nth-child(2) { animation-delay: 0.03s; }
   :root[data-motion='on'] .tc-grid > .tc-item:nth-child(3) { animation-delay: 0.06s; }
   :root[data-motion='on'] .tc-grid > .tc-item:nth-child(4) { animation-delay: 0.09s; }
@@ -645,18 +649,33 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, input[type
      in; a Settings section fades in when you switch to it. Fade only, as the
      sections hold windows that a moving parent would shift. */
   :root[data-motion='on'] :is(.nav-btn, .submenu-btn).active::before,
-  :root[data-motion='on'] .tabs-container .tab.active::before { animation: sp-bar-grow 0.25s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  :root[data-motion='on'] .tabs-container .tab.active::before { animation: sp-bar-grow 0.25s var(--ease); }
   :root[data-motion='on'] .tabs-container .tab { transition: background-color 0.18s ease, color 0.18s ease; }
   @media (max-width: 900px) {
     :root[data-motion='on'] .tabs-container .tab.active::before { animation-name: sp-bar-grow-x; }
   }
   :root[data-motion='on'] .tab-content-wrapper > * { animation: sp-fade 0.22s ease; }
   /* The Saved line at the top of Settings rises in; a save error shakes. */
-  :root[data-motion='on'] .save-status.success { display: inline-block; animation: sp-rise 0.26s cubic-bezier(0.2, 0.8, 0.2, 1), sp-glow-text 1.4s ease-out; }
+  :root[data-motion='on'] .save-status.success { display: inline-block; animation: sp-rise var(--t-in) var(--ease), sp-glow-text 1.4s ease-out; }
   :root[data-motion='on'] .save-status.error { display: inline-block; animation: sp-nudge 0.4s ease; }
+
+  /* v2.3: one feel for the whole app. Menus and filter panels grow from their
+     button, sheets and bars come up from the edge, steps and cards on a page
+     follow each other, and every button gives a little under a press. */
+  :root[data-motion='on'] :is(.more-menu, .panel) { transform-origin: top right; animation: sp-menu var(--t-fast) var(--ease); }
+  :root[data-motion='on'] .batch-side.open { animation: sp-sheet var(--t-in) var(--ease); }
+  :root[data-motion='on'] :is(.sel-bar, .selection-bar, .save-bar) { animation: sp-bar-up var(--t-in) var(--ease); }
+  :root[data-motion='on'] dialog[open] { animation: sp-grow var(--t-in) var(--ease); }
+  :root[data-motion='on'] dialog[open]::backdrop { animation: sp-fade var(--t-in) ease; }
+  :root[data-motion='on'] :is(.ui-btn, .act-btn, .more-btn, .btn-small, .page-btn, .icon-btn, .lib) { transition: transform var(--t-fast) ease, background-color var(--t-fast) ease, border-color var(--t-fast) ease, color var(--t-fast) ease; }
+  :root[data-motion='on'] :is(.ui-btn, .act-btn, .more-btn, .btn-small, .page-btn, .icon-btn, .lib):active:not(:disabled) { transform: scale(0.97); }
+  :root[data-motion='on'] .preset-cards > .preset-card { animation: sp-rise var(--t-in) var(--ease) backwards; animation-delay: calc(min(var(--i, 0), 8) * 0.03s); }
+  :root[data-motion='on'] .dp img { transition: transform 0.3s var(--ease); }
+  :root[data-motion='on'] .dp:hover img { transform: scale(1.06); }
 }
 @keyframes sp-bar-grow { from { transform: scaleY(0); } to { transform: none; } }
 @keyframes sp-bar-grow-x { from { transform: scaleX(0); } to { transform: none; } }
+@keyframes sp-sheet { from { transform: translateY(100%); } to { transform: none; } }
 @keyframes sp-bar-up { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
 @keyframes sp-sheen { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
 @keyframes sp-nudge { 0%, 100% { transform: none; } 25% { transform: translateX(-4px); } 50% { transform: translateX(4px); } 75% { transform: translateX(-2px); } }
@@ -704,3 +723,11 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, input[type
 /* (After the rule below, so a wrapped card still gets no margin of its own.) */
 .two-columns > .tab-content { display: contents; }
 .two-columns > *, .two-columns > .tab-content > * { margin-top: 0 !important; margin-bottom: 0 !important; min-width: 0; align-self: start; }
+
+/* Fingers: the buttons, menus and boxes a page is worked with are at least 40 px
+   on a touch screen (rows of small tools inside cards keep their size). */
+@media (pointer: coarse) {
+  .ui-btn, .btn-plex, .btn-save, .btn-small, .act-btn, .page-btn, .toolbar-select, .filter-select, .bt-select,
+  .icon-btn, .more-btn, .chips .chip, .lib-toolbar .views button { min-height: 40px; }
+  input[type='checkbox'], input[type='radio'] { min-width: 20px; min-height: 20px; }
+}

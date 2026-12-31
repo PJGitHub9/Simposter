@@ -42,7 +42,7 @@ def test_single_title_layout():
     assert e["description"].startswith("Poster sent to ")
     # v1.9.68: a small picture beside the text, not the large image
     assert e["thumbnail"]["url"] == "attachment://poster.jpg" and "image" not in e
-    assert [f["name"] for f in e["fields"]] == ["Library", "Preset"]
+    assert [f["name"] for f in e["fields"]] == ["Library", "Design"]
     assert e["color"] == n._SOURCE_COLORS["manual"]
     assert e["footer"]["text"].startswith("Simposter v")
 

@@ -81,7 +81,7 @@ function cell(r: (typeof rows.value)[number], key: string): Cell | null {
 .lm-more { margin: 8px 0 0; line-height: 1.4; }
 .lm-order { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: var(--fs-caption); color: var(--text-secondary); }
 .lm-order li { display: flex; align-items: flex-start; gap: 8px; line-height: 1.35; }
-.lm-step { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: rgba(61, 214, 183, 0.15); color: var(--accent); font-size: 11px; font-weight: 600; flex: none; }
+.lm-step { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: rgba(61, 214, 183, 0.15); color: var(--accent); font-size: var(--fs-caption); font-weight: 600; flex: none; }
 .lm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 10px; }
 .lm-box { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid rgba(61, 214, 183, 0.25); border-radius: 8px; background: rgba(61, 214, 183, 0.03); }
 .lm-box.lm-lib { border-color: rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.015); }
@@ -97,7 +97,7 @@ function cell(r: (typeof rows.value)[number], key: string): Cell | null {
 .lm-cell.lm-warn { color: #fbbf24; }
 .lm-cell.lm-rule { color: var(--accent); }
 .lm-tag { display: inline-block; margin-left: 4px; padding: 0 5px; border-radius: 6px; background: rgba(61, 214, 183, 0.14); color: var(--accent); font-size: 10px; line-height: 15px; vertical-align: 1px; }
-.lm-note { display: block; margin-top: 2px; color: var(--text-muted); font-size: 11px; line-height: 1.3; }
+.lm-note { display: block; margin-top: 2px; color: var(--text-muted); font-size: var(--fs-caption); line-height: 1.3; }
 .lm-foot { margin: 0; font-size: var(--fs-caption); color: var(--text-muted); line-height: 1.4; }
 </style>
 

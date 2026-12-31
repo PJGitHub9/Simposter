@@ -510,6 +510,11 @@ async function doResend(includeSeasons: boolean, targetServerIds: string[]) {
 }
 
 /* Mobile responsive styles */
+/* No hover on a touch screen: these would sit on every poster for good. The
+   title page has both (Send again, and More for the picture). */
+@media (hover: none) {
+  .refresh-btn, .resend-btn { display: none; }
+}
 @media (max-width: 900px) {
   .card {
     gap: 8px;
@@ -519,24 +524,6 @@ async function doResend(includeSeasons: boolean, targetServerIds: string[]) {
 
   .thumb {
     border-radius: 8px;
-  }
-
-  .refresh-btn {
-    opacity: 1;
-    transform: translateY(0);
-    top: 6px;
-    right: 6px;
-    padding: 5px;
-    border-radius: 6px;
-  }
-
-  .resend-btn {
-    opacity: 1;
-    transform: translateY(0);
-    bottom: 6px;
-    left: 6px;
-    padding: 5px;
-    border-radius: 6px;
   }
 
   .meta .title {
@@ -562,30 +549,6 @@ async function doResend(includeSeasons: boolean, targetServerIds: string[]) {
   .thumb {
     border-radius: 6px;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
-  }
-
-  .refresh-btn {
-    top: 4px;
-    right: 4px;
-    padding: 4px;
-    border-radius: 4px;
-  }
-
-  .refresh-btn svg {
-    width: 12px;
-    height: 12px;
-  }
-
-  .resend-btn {
-    bottom: 4px;
-    left: 4px;
-    padding: 4px;
-    border-radius: 4px;
-  }
-
-  .resend-btn svg {
-    width: 11px;
-    height: 11px;
   }
 
   .meta .title {

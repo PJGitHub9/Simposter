@@ -304,7 +304,7 @@ defineExpose({ run, openGuide, canRun, running, done, total, nowLine, shortLine,
 <template>
   <section class="bt" aria-label="Import from MediUX">
     <ol class="mba-steps">
-      <li :class="{ done: withId.length > 0 }"><b>Pick the {{ mediaType === 'tv' ? 'shows' : 'movies' }}</b> in the list below.</li>
+      <li :class="{ done: withId.length > 0 }"><b>Pick the {{ mediaType === 'tv' ? 'shows' : 'movies' }}</b> in the list.</li>
       <li><b>Check the choices</b> here, or press Walk me through it.</li>
       <li><b>Press Import</b> in the bar at the bottom.</li>
     </ol>
@@ -321,11 +321,12 @@ defineExpose({ run, openGuide, canRun, running, done, total, nowLine, shortLine,
           <button type="button" class="btn-save bt-btn-sm" :aria-expanded="showAll" @click="showAll = !showAll">{{ showAll ? 'Hide all options' : 'All options' }}</button>
         </div>
       </div>
-      <p v-if="!withId.length" class="bt-sub">Select {{ mediaType === 'tv' ? 'shows' : 'movies' }} below first; the walkthrough asks about them.</p>
+      <p v-if="!withId.length" class="bt-sub">Select {{ mediaType === 'tv' ? 'shows' : 'movies' }} in the list first; the walkthrough asks about them.</p>
       <ul class="mba-lines">
         <li v-for="(l, i) in choiceLines" :key="i">{{ l }}</li>
       </ul>
     </div>
+    <Teleport to="body">
     <MediuxBatchGuide
       v-if="showGuide"
       :start="guideStart"
@@ -339,6 +340,7 @@ defineExpose({ run, openGuide, canRun, running, done, total, nowLine, shortLine,
       @close="showGuide = false"
       @apply="applyGuide"
     />
+    </Teleport>
 
     <div v-if="showAll" class="mba-all">
     <p class="bt-note mba-small">

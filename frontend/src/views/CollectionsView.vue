@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadingBlock from '@/components/ui/LoadingBlock.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MovieGrid from '../components/movies/MovieGrid.vue'
@@ -339,7 +340,7 @@ watch(defaultLibraryId, (val, oldVal) => {
       </div>
     </div>
 
-    <div v-if="loading" class="state muted">Loading collections…</div>
+    <LoadingBlock v-if="loading" label="Loading collections" kind="posters" />
     <div v-else-if="error" class="state error">{{ error }}</div>
     <div v-else-if="collections.length === 0" class="state muted">No collections found in this library.</div>
     <div v-else-if="displayCollections.length === 0" class="state muted">No collections match your search/filter.</div>

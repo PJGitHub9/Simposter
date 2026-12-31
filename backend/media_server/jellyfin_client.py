@@ -416,15 +416,11 @@ class JellyfinClient(MediaServerClient):
             )
         jellyfin_image_type = _UPLOAD_IMAGE_TYPE[image_type]
 
-        if image_type == ImageType.BACKDROP:
-            # Confirmed: Backdrop is multi-valued/indexed, unlike Plex's
-            # single-slot /arts. Delete-then-post is the established
-            # full-replace pattern for this (plan doc sec5.2) -- without the
-            # delete, repeated backdrop sends would accumulate duplicates.
-            try:
-                requests.delete(f"{self.url}/items/{item_id}/images/Backdrop/0", headers=self._headers(), timeout=10)
-            except Exception as e:
-                logger.debug("[JELLYFIN_CLIENT:%s] Backdrop delete-before-replace failed (continuing anyway): %s", self.server_id, e)
+        # Backdrop is a list, unlike every other image here: a new one goes to
+        # its end. So count the old ones now and clear them AFTER the upload
+        # (v2.3): before, a failed upload left the title without its backdrop,
+        # and on a title with several the new one stayed hidden behind the rest.
+        old_backdrops = self._backdrop_count(item_id) if image_type == ImageType.BACKDROP else 0
 
         import base64
         payload = base64.b64encode(image_bytes)
@@ -451,6 +447,8 @@ class JellyfinClient(MediaServerClient):
                             self.server_id, jellyfin_image_type, item_id, e)
                 time.sleep(3)
         r.raise_for_status()
+        if old_backdrops:
+            self._clear_old_backdrops(item_id, old_backdrops)
         # A 2xx here only proves Jellyfin ACCEPTED the request -- it's never
         # been confirmed (against a real server) that this also proves the
         # image was actually stored. Logged at info level specifically so a
@@ -474,6 +472,48 @@ class JellyfinClient(MediaServerClient):
         )
 
         _record_art_sent(self.server_id, item_id, image_type, image_bytes)
+
+    def _backdrop_count(self, item_id: str) -> int:
+        """How many backdrops the title has; 0 when the server doesn't say."""
+        try:
+            r = requests.get(f"{self.url}/Items/{item_id}/Images", headers=self._headers(), timeout=15)
+            r.raise_for_status()
+            return sum(1 for i in r.json() or [] if i.get("ImageType") == "Backdrop")
+        except Exception as e:
+            logger.debug("[JELLYFIN_CLIENT:%s] Couldn't count backdrops of %s: %s", self.server_id, item_id, e)
+            return 0
+
+    def _replaces_all_backdrops(self) -> bool:
+        try:
+            from .. import database as db
+            for s in (db.get_ui_settings() or {}).get("mediaServers") or []:
+                if s.get("id") == self.server_id:
+                    return s.get("replaceAllBackdrops") is not False
+        except Exception:
+            pass
+        return True
+
+    def _clear_old_backdrops(self, item_id: str, old: int) -> None:
+        """Make the backdrop just sent (the last one) the first. Only when the
+        server really holds one more than before. Never raises: the new
+        backdrop is on the server either way."""
+        base = f"{self.url}/Items/{item_id}/Images/Backdrop"
+        try:
+            if self._backdrop_count(item_id) != old + 1:
+                logger.debug("[JELLYFIN_CLIENT:%s] %s: old backdrops left alone (unexpected count)", self.server_id, item_id)
+                return
+            if self._replaces_all_backdrops():
+                gone = [0] * old               # the list closes up after each one
+            else:
+                # Swap the new one with the first, then drop that old first one.
+                r = requests.post(f"{base}/{old}/Index", params={"newIndex": 0}, headers=self._headers(), timeout=15)
+                r.raise_for_status()
+                gone = [old]
+            for index in gone:
+                r = requests.delete(f"{base}/{index}", headers=self._headers(), timeout=15)
+                r.raise_for_status()
+        except Exception as e:
+            logger.warning("[JELLYFIN_CLIENT:%s] Couldn't clear the old backdrops of %s: %s", self.server_id, item_id, e)
 
     def download_image(self, item_id: str, image_type: ImageType) -> Optional[bytes]:
         if image_type == ImageType.SQUARE_ART:

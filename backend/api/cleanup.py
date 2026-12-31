@@ -333,6 +333,18 @@ def api_cleanup_scan(history_days: int = Query(180, ge=1)):
         "bytes": stale_bytes,
     })
 
+    # --- Records of what was sent to titles that are gone (v2.3) --------------
+    gone_records = db.get_gone_title_records()
+    categories.append({
+        "id": "gone_records",
+        "label": "Records of removed titles",
+        "description": f"What Simposter sent to titles that left your library more than {db.GONE_RECORD_DAYS} days ago "
+                        "(or came back under a new id). Your History entries stay.",
+        "kind": "rows",
+        "count": len(gone_records),
+        "bytes": 0,
+    })
+
     # --- Old History entries (retention trim, not an orphan) ------------------
     history_count = db.get_poster_history_count_older_than(history_days)
     categories.append({
@@ -398,7 +410,7 @@ def api_cleanup_clean(req: CleanRequest):
 def _clean_locked(req: CleanRequest):
     _require_fresh_scan()
 
-    unknown = [c for c in req.categories if c not in _last_scan and c != "poster_history"]
+    unknown = [c for c in req.categories if c not in _last_scan and c not in ("poster_history", "gone_records")]
     if unknown:
         raise HTTPException(400, f"Unknown or unscanned categories: {unknown}")
 
@@ -441,6 +453,15 @@ def _clean_locked(req: CleanRequest):
                         moved_files += 1
                 if moved_thumbs:
                     manifest["categories"]["poster_history_thumbnails"] = {"kind": "files", "files": moved_thumbs}
+            continue
+
+        if cid == "gone_records":
+            import json
+            records = db.get_gone_title_records()   # looked up again: a title may be back since the scan
+            if records:
+                (batch_dir / "gone_records.json").write_text(json.dumps(records, default=str))
+                manifest["categories"]["gone_records"] = {"kind": "gone_rows", "count": len(records)}
+                deleted_rows += db.delete_gone_title_records(records)
             continue
 
         if cid == "overlay_assets":
@@ -603,6 +624,11 @@ def api_cleanup_restore(req: TrashActionRequest):
                 rows = json.loads(rows_path.read_text())
                 db.restore_poster_history_rows(rows)
                 restored_rows += len(rows)
+        elif info.get("kind") == "gone_rows":
+            import json
+            rows_path = batch_dir / "gone_records.json"
+            if rows_path.exists():
+                restored_rows += db.restore_gone_title_records(json.loads(rows_path.read_text()))
         elif info.get("kind") == "poster_api_rows" and cid == "poster_api_renders":
             import json
             rows_path = batch_dir / "poster_api_renders.json"

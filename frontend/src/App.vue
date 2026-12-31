@@ -644,8 +644,11 @@ const sectionBar = computed<SectionBar | null>(() => {
       tab('art', 'Other art', { name: `${p}logos`, query }, isArt),
       lt(`${p}boxsets`, 'MediUX import'),
       lt(isTv ? 'tv-batch-edit' : 'batch-edit', 'Batch Edit'),
-      lt(`${p}overlay-refresh`, 'Overlay check'),
       ...(members.length > 1 ? [lt(`${p}media-mirror`, 'Media Mirror')] : []),
+    ],
+    // Used now and then, so one step away.
+    moreTabs: [
+      lt(`${p}overlay-refresh`, 'Overlay check'),
       tab('files', 'Files and backup', { name: `${p}poster-import`, query }, isFiles),
     ],
     subTabs: isArt ? art : isFiles ? files : [],

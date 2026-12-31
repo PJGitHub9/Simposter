@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadingBlock from '@/components/ui/LoadingBlock.vue'
 import { ref, computed, reactive, watch, onBeforeUnmount } from 'vue'
 import { getApiBase } from '@/services/apiBase'
 import { useSettingsStore, DEFAULT_CLEANUP_CATEGORIES } from '@/stores/settings'
@@ -44,6 +45,7 @@ const CATEGORY_CATALOG = computed(() => [
   { id: 'overlay_effect_cache', label: 'Orphaned overlay effect cache' },
   { id: 'uploaded_files', label: 'Unused uploaded images' },
   { id: 'overlay_assets', label: 'Unused overlay badge assets' },
+  { id: 'gone_records', label: 'Records of removed titles' },
   { id: 'poster_history', label: 'Old History entries' },
   { id: 'poster_api_renders', label: `Poster API renders not served in ${settingsStore.posterApi.value.retentionDays} days` },
   { id: 'clean_base', label: 'Clean base posters' },
@@ -638,7 +640,7 @@ async function runDbVacuum() {
       <h3>Trash</h3>
       <p class="section-description">Nothing is deleted until you empty it.</p>
 
-      <div v-if="loadingTrash" class="state-msg">Loading...</div>
+      <LoadingBlock v-if="loadingTrash" label="Loading the trash" :count="1" />
       <div v-else-if="trashBatches.length === 0" class="state-msg">Trash is empty.</div>
       <template v-else>
         <div class="trash-list">

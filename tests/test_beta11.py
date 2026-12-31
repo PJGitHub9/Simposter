@@ -57,7 +57,7 @@ def test_every_library_page_is_a_tab():
     for route in ("boxsets", "overlay-refresh", "media-mirror", "poster-import", "local-assets"):
         assert f"lt(`${{p}}{route}`" in app, route
     assert "'Batch Edit')" in app and "tab('backup'" in app
-    assert "MoreMenu" not in read("components/layout/SectionTabs.vue")
+    assert "openMore?.label" in read("components/layout/SectionTabs.vue")   # beta.14: rarer ones under More, which names the open one
 
 
 def test_menu_and_old_addresses():

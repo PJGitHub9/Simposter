@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadingBlock from '@/components/ui/LoadingBlock.vue'
 import { useHealth } from '@/composables/useHealth'
 // Home: what needs you, what was sent lately, what changed since the last
 // visit and what runs next. Everything comes from GET /api/home (local data).
@@ -221,7 +222,10 @@ onMounted(async () => {
 
     <FinishSetup />
 
-    <p v-if="!data && !failed" class="muted" role="status">Loading…</p>
+    <div v-if="!data && !failed" class="home-loading">
+      <LoadingBlock label="Loading Home" kind="hero" />
+      <LoadingBlock label="Loading your posters" kind="posters" :count="7" />
+    </div>
     <EmptyState v-else-if="failed" title="Couldn't load Home" message="The log has the details.">
       <UiButton @click="load()">Try again</UiButton>
     </EmptyState>
@@ -385,6 +389,7 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+.home-loading { display: flex; flex-direction: column; gap: var(--space-5); }
 .home { display: flex; flex-direction: column; gap: var(--space-5); min-width: 0; }
 h2 { margin: 0 0 var(--space-3); font-size: var(--fs-lead); font-weight: 600; color: var(--text-primary); }
 h3 { margin: 0; font-size: var(--fs-body); font-weight: 600; color: var(--text-primary); }

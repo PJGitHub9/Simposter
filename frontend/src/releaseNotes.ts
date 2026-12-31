@@ -10,6 +10,36 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.3.0-beta.14',
+    date: '2026-12-31',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'Designs show a picture of each design, drawn on one of your own titles.',
+          'Storage can clean up records of titles that left your libraries.',
+        ],
+      },
+      {
+        title: 'Fixed',
+        items: [
+          'Jellyfin and Emby: a new backdrop is now the one you see, and replaces the old ones. You can keep the others with a switch per server.',
+          'A backdrop that fails to upload no longer leaves the title without one.',
+          'Pages no longer say "None yet" while they are still loading.',
+        ],
+      },
+      {
+        title: 'Changed',
+        items: [
+          'Batch Edit: titles first, options and preview beside them, one button at the bottom.',
+          'Library pages are calmer: no filters that count 0, rarer pages under More, no buttons over posters on phones.',
+          'Discord and Apprise messages all have the same shape.',
+          'UI animations (Settings, General) share one smoother feel.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.3.0-beta.13',
     date: '2026-12-31',
     sections: [

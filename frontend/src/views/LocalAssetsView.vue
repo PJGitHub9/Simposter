@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadingBlock from '@/components/ui/LoadingBlock.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { getApiBase } from '@/services/apiBase'
@@ -518,10 +519,7 @@ onMounted(() => {
     <div v-if="bulkDeleteSummary" class="resend-summary">{{ bulkDeleteSummary }}</div>
 
     <!-- Assets Grid -->
-    <div v-if="localAssetsLoading" class="loading">
-      <div class="spinner"></div>
-      <p>Loading assets...</p>
-    </div>
+    <LoadingBlock v-if="localAssetsLoading" label="Loading saved files" kind="posters" />
     <div v-else-if="localAssetsError" class="error">
       <p>{{ localAssetsError }}</p>
       <button class="btn-retry" @click="fetchLocalAssets">Retry</button>

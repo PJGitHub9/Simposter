@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadingBlock from '@/components/ui/LoadingBlock.vue'
 import { titleYear } from '@/utils/titleYear'
 import { ref, computed, onMounted, onUnmounted, watch, nextTick, toRaw, shallowRef, type Ref } from 'vue'
 import { getApiBase } from '@/services/apiBase'
@@ -475,7 +476,7 @@ const liveTitle = (src: LiveSource) =>
 const noteParts = (text: string | undefined): Array<{ text: string; href?: string }> => {
   const out: Array<{ text: string; href?: string }> = []
   const re = /https?:\/\/[^\s<>"')]+/g
-  const src = text || ''
+  const src = (text || '').replace(/(Settings > )Sources/, '$1Overlay data')   // its name since v2.3
   let last = 0
   for (const m of src.matchAll(re)) {
     const at = m.index ?? 0
@@ -3397,7 +3398,7 @@ onMounted(() => {
   <div class="overlay-manager">
     <PageHeader flush :title="pageTitle" :subtitle="pageSubtitle">
       <template #actions>
-        <button class="btn-secondary-sm" title="Ready-made overlays shared by their creators" @click="showStarters = true">Starter overlays</button>
+        <button class="btn-secondary-sm" title="Ready-made overlays shared by their creators" @click="showStarters = true">Ready-made overlays</button>
         <button v-if="shareSelected.size > 0" class="btn-secondary-sm" title="Download the ticked overlays as one file for another Simposter" @click="openShareSelected">
           Share {{ shareSelected.size }} selected
         </button>
@@ -3435,11 +3436,11 @@ onMounted(() => {
 
     <OverlayWorkflowGuide @open-scheduler="openSection('scheduler')" @open-advanced="openSection('advanced')" />
 
-    <div v-if="loading && !configs.length" class="loading">Loading...</div>
+    <LoadingBlock v-if="loading && !configs.length" label="Loading overlays" />
     <div v-else-if="shownConfigs.length === 0" class="section-card">
-      <EmptyState :title="`No ${kindWords} overlays yet`" message="Build one, add a ready-made one from Starter overlays, or import files you already have.">
+      <EmptyState :title="`No ${kindWords} overlays yet`" message="Build one, add a ready-made one, or import files you already have.">
         <UiButton variant="primary" @click="createNewConfig">New {{ kindWords }} overlay</UiButton>
-        <UiButton @click="showStarters = true">Starter overlays</UiButton>
+        <UiButton @click="showStarters = true">Ready-made overlays</UiButton>
       </EmptyState>
     </div>
     <div v-else class="ov-layout">
@@ -3465,7 +3466,7 @@ onMounted(() => {
                 {{ config.elements.length }} layer{{ config.elements.length !== 1 ? 's' : '' }}<template v-if="imagesUsedBy(config)"> · uses {{ imagesUsedBy(config) }} of your images</template>
               </div>
               <div v-if="whereUsedLoaded && !usedText(config.id)" class="config-used unused">Not in a design yet</div>
-              <button v-if="starterUpdates.has(config.id)" type="button" class="config-update" title="This starter overlay has a new version in Starter overlays" @click="openStarterUpdate(config.id)">
+              <button v-if="starterUpdates.has(config.id)" type="button" class="config-update" title="This starter overlay has a new version in Ready-made overlays" @click="openStarterUpdate(config.id)">
                 <span class="config-update-dot" aria-hidden="true"></span>Update available
               </button>
             </div>
@@ -5115,7 +5116,7 @@ onMounted(() => {
 .config-top { display: flex; align-items: flex-start; gap: 0.6rem; }
 .config-title { flex: 1; min-width: 0; }
 .config-actions { display: flex; align-items: center; gap: 0.35rem; flex-shrink: 0; }
-.share-check { margin: 0.2rem 0 0; flex-shrink: 0; cursor: pointer; accent-color: var(--accent, #3dd6b7); }
+.share-check { width: 18px; height: 18px; margin: 0.1rem 0 0; flex-shrink: 0; cursor: pointer; accent-color: var(--accent, #3dd6b7); }
 .config-name { padding: 0; background: none; border: none; text-align: left; cursor: pointer; font-family: inherit; display: flex; align-items: center; gap: 0.4rem; min-width: 0; color: var(--text-primary, #fff); font-weight: 600; font-size: var(--fs-body); line-height: 1.3; }
 .config-name-text { min-width: 0; overflow-wrap: anywhere; }
 .config-meta { color: var(--text-secondary, #777); font-size: var(--fs-meta); margin-top: 1px; }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadingBlock from '@/components/ui/LoadingBlock.vue'
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import SquareArtModal from '@/components/SquareArtModal.vue'
@@ -217,7 +218,7 @@ onMounted(() => {
         Square art for Plex. Click a title to make or replace it with its design, then send it or save it to disk.
       </div>
 
-      <div v-if="loading" class="state-msg">Loading…</div>
+      <LoadingBlock v-if="loading" label="Loading square art" kind="posters" />
 
       <div v-else-if="displayItems.length === 0" class="state-msg">
         <template v-if="search">No results for "{{ search }}".</template>

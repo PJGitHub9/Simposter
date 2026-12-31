@@ -24,6 +24,7 @@ export type MediaServerEntry = {
   token?: string   // Plex
   apiKey?: string  // Jellyfin/Emby/Silo
   pin?: string     // Silo: PIN of the main profile, if it has one
+  replaceAllBackdrops?: boolean  // Jellyfin/Emby: a sent backdrop replaces all old ones (v2.3); unset = true
   thumbArtAsBackdrop?: boolean  // Silo: send thumb art to its backdrop (v1.9.98)
   enabled: boolean
 }

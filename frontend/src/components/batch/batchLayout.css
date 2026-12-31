@@ -1,0 +1,22 @@
+/* Batch Edit, movies and TV: pick titles on the left, options and preview
+   beside them, the bar at the bottom runs it. Narrow screens open the side as
+   a sheet from the bar, so the titles are never covered unasked. */
+.content-area { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: var(--space-5, 20px); align-items: start; }
+.batch-side { position: sticky; top: 12px; display: flex; flex-direction: column; gap: var(--space-4); max-height: calc(100vh - 24px - var(--bottom-bar-h, 0px)); overflow-y: auto; scrollbar-width: thin; }
+.side-close { display: none; }
+.grid-container { gap: var(--space-4) !important; }
+.movie-controls { margin-bottom: 0 !important; }
+.controls-panel, .preview-sidebar { padding: var(--space-4); border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.controls-panel > h2, .preview-sidebar > h2 { margin: 0 0 var(--space-3); font-size: var(--fs-lead); font-weight: 600; }
+.batch-side :deep(.bt-select) { min-width: 0; width: 100%; max-width: 100%; }
+@media (min-width: 1900px) { .content-area { grid-template-columns: minmax(0, 1fr) 440px; } }
+@media (max-width: 1200px) {
+  .content-area { grid-template-columns: minmax(0, 1fr); }
+  .batch-side { display: none; }
+  .batch-side.open { display: flex; position: fixed; z-index: 55; top: auto; left: 0; right: 0; bottom: 0; max-height: 85vh; padding: var(--space-4) var(--space-4) calc(var(--space-4) + var(--bottom-bar-h, 76px)); border-top: 1px solid var(--border); border-radius: 14px 14px 0 0; background: var(--bg); box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.5); }
+  .side-close { display: flex; align-items: center; justify-content: space-between; }
+  .controls-panel > h2 { display: none; }
+  .side-close b { font-size: var(--fs-lead); }
+  .batch-edit-view { padding-bottom: 90px; }
+}
+@media (max-width: 600px) { .batch-edit-view { padding-bottom: 130px; } }

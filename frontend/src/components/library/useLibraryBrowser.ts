@@ -250,7 +250,8 @@ export function useLibraryBrowser(opts: {
       { key: 'waiting', label: 'Waiting', count: byRows('waiting'), title: 'In the retry queue, or waiting for MediUX' },
       { key: 'leave', label: "Don't touch", count: byRows('leave'), title: "Simposter doesn't send to these on its own" },
     )
-    return out
+    // A chip that counts 0 says nothing (v2.3); the picked one stays, so it can be left.
+    return out.filter(c => c.key === 'all' || c.key === chip.value || !!c.count)
   })
 
   const overlayPresets = computed(() => {

@@ -16,29 +16,28 @@ Pick what to do at the top (your choice is remembered):
 | **Import from MediUX** | Sends creators' sets as they are and follows them (see [Following MediUX sets](mediux.md#following-mediux-sets)) |
 | **Title cards** (TV libraries) | Makes episode title cards ([below](#title-cards)) |
 
-Once you tick titles, a bar stays at the bottom of the window:
+Then tick titles on the left. The options and a preview are beside them; on a phone or small window, **Options** in the bar opens them.
 
-- **Create posters**: how many are picked, **Select all** and **Clear**, the design, **Change settings** (back to the top) and **Process**.
-- **Import from MediUX**: a one-line summary of your choices, **Walk me through it**, **See results** after a run, and **Import** (the only Import button).
+The bar at the bottom says how many titles are picked and what they get, and has the one button that starts it, for all three modes. **Import from MediUX** also has **Walk me through it** there.
 
 ## Quick start: the whole library in one look
 
 1. Open **Batch Edit** for the library.
-2. Pick the design, tick your servers under **Send to**.
-3. **Select All**, then **Process**.
+2. Press **Select all** in the bar at the bottom.
+3. Check the design and the servers under **Options**, then press **Make posters**.
 
 Start with a few titles to check the result. Posters that couldn't get the artwork the design wants (no textless poster, no logo) go to the [retry queue](history.md) if retries are on.
 
 ## Create posters
 
-The tab reads top to bottom, in boxes like the other two tabs:
+Tick titles in the list. Filters help: sort, label, poster plan, "sent" and "saved" state, and a search box. **Select all** takes every title the filters show. Then check the **Options**:
 
 1. **Design**: the design to render with.
 2. **Send to**: each of the group's servers, and/or **Save to disk**.
 3. **What to make**: **Show poster** and **Season posters** (TV), **Logos**, **Backdrops** and **Thumb art** (Jellyfin and Emby, with its own design choice).
 4. **Plex labels to remove** when sending (only when Plex is ticked and the library has labels).
-5. Select titles in the grid below. Filters help: sort, label, poster plan, "sent" and "saved" state, and a search box. **Select All** selects every title the filters show.
-6. Click **Make posters for N titles**. A progress pop-up shows each title as it's done.
+
+Press **Make posters for N titles**. A progress pop-up shows each title as it's done.
 
 | Option | What it sends |
 |---|---|
@@ -51,9 +50,9 @@ Titles set to **Don't touch** or **MediUX** are skipped unless you tick **Includ
 
 TV Batch Edit also has **Show poster** and **Season posters** under **What to make**.
 
-### Batch Results
+### Results
 
-**Batch Results**, above the grid, shows the last run for this library. It's kept on the server, so it's still there after a reload, on another device or after a restart, and a run still going when you open the page shows up when it finishes.
+**Results**, above the list, shows the last run for this library. An earlier run that went well is one line, with **Show**. It's kept on the server, so it's still there after a reload, on another device or after a restart, and a run still going when you open the page shows up when it finishes.
 
 - **By default it lists only what needs attention**: titles that failed (and why), and titles a ticked server didn't get, per server ("Plex ✓, Jellyfin — not linked to this library's group"). A failed logo is listed even when its poster went through. For TV, the failing seasons are listed under their show.
 - **Show all items** lists everything, including servers that simply don't have the title (shown grey, not counted as a problem). **Fallbacks**, **Skipped** and **Stopped** show those.
@@ -73,7 +72,7 @@ Sends creators' sets as they are and follows them. It has its own walkthrough an
 
 ## Title cards
 
-**Title cards** (TV Batch Edit) makes the selected shows' episode title cards in one go. Pick a design, select shows in the grid, then press the button under the choices. The preview shows the first episode's card made with the design.
+**Title cards** (TV Batch Edit) makes the selected shows' episode title cards in one go. Pick a design, select shows in the grid, then press the button in the bar at the bottom. The preview shows the first episode's card made with the design.
 
 ![Batch Edit for TV shows](../images/batch-edit-tv.png)
 

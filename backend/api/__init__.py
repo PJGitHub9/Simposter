@@ -57,7 +57,7 @@ from . import (
     design_impact,
 )
 from . import auth as auth_api
-from . import home
+from . import design_pictures, home
 
 router = APIRouter()
 
@@ -116,4 +116,5 @@ router.include_router(activity.router)
 router.include_router(subject_cutout.router)
 router.include_router(awards_season.router)
 router.include_router(home.router)
+router.include_router(design_pictures.router)
 router.include_router(auth_api.router)

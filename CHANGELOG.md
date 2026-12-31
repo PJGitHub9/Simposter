@@ -1,5 +1,27 @@
 # Changelog
 
+## v2.3.0-beta.14 (2026-12-31)
+
+A calmer look and clearer pages. Saved settings don't change, and nothing is sent by updating.
+
+### Added
+- **Designs** show a picture of each design, drawn once on one of your own titles and again only when the design changes (`backend/api/design_pictures.py`).
+- **System → Storage → Clean up**: **Records of removed titles**. What Simposter noted for titles that left your libraries more than 30 days ago. History stays, and it can be put back from the trash.
+- **Jellyfin and Emby**: **A new backdrop replaces all old ones** (on), per server in Settings → Connections.
+
+### Fixed
+- **New backdrops could stay hidden on Jellyfin and Emby.** They add a new backdrop behind the ones a title already has, so on titles with two or more you kept seeing an old one. The new one is now the one you see.
+- **A backdrop that failed to upload left the title without any.** The old one is now removed only after the new one is on the server.
+- Pages said "None yet", "No poster cached" or "not in a library group" while they were still loading (`tests/test_beta14.py`).
+
+### Changed
+- **Batch Edit**: pick the titles first; the options and preview sit beside them, and one bar at the bottom runs all three jobs. On a phone, **Options** opens them. An earlier run that went well is one line.
+- **Library pages**: filters that count 0 are hidden, **Overlay check** and **Files and backup** moved under **More**, and on a touch screen no buttons cover the posters.
+- **Discord and Apprise messages** share one shape: what it's about in small print, then what happened as the title.
+- **Loading** shows the shape of what is coming instead of a line of text.
+- **Animations** (Settings → General → UI animations) share one speed and feel: the line under a tab slides over, menus and sheets open from where you press, artwork fades in when it arrives.
+- **Overlay check** says **Update changed posters**, and its cron line shows only for a schedule of your own. "Starter" designs and overlays are called **Ready-made** everywhere. The light theme uses Simposter's green, small text is a little larger, and buttons are easier to tap.
+
 ## v2.3.0-beta.13 (2026-12-31)
 
 From setting up over an older install. Saved settings don't change (only missing library names are filled in), and nothing is sent by updating.

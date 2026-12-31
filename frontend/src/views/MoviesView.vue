@@ -1,9 +1,9 @@
 <script setup lang="ts">
+import LoadingBlock from '@/components/ui/LoadingBlock.vue'
 import { useReloadAfterScan } from '@/composables/useReloadAfterScan'
 import { nextTick, computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MovieGrid from '../components/movies/MovieGrid.vue'
-import LoadingTiles from '../components/common/LoadingTiles.vue'
 import MoreMenu from '../components/common/MoreMenu.vue'
 import LibraryList from '../components/common/LibraryList.vue'
 import LibraryHeader from '../components/library/LibraryHeader.vue'
@@ -779,10 +779,7 @@ onMounted(async () => {
     <EmptyState v-if="error" title="Couldn't load movies" :message="error">
       <UiButton @click="() => fetchMovies()">Try again</UiButton>
     </EmptyState>
-    <div v-else-if="loading">
-      <p class="load-note" role="status">Loading movies…</p>
-      <LoadingTiles />
-    </div>
+    <LoadingBlock v-else-if="loading" label="Loading movies" kind="posters" :style="{ '--tile': TILE_PX[tileSize] }" />
     <EmptyState v-else-if="!movies.length" title="No movies in this library yet" message="A library scan adds them. Run one from System, Tasks." />
     <p v-else-if="!sorted.length && browser.waitingForRows.value" class="load-note" role="status">Loading status…</p>
     <EmptyState v-else-if="!sorted.length && notHere" :title="`No &quot;${search!.trim()}&quot; in this library`" message="Titles in your other libraries are in the list under the search box." />

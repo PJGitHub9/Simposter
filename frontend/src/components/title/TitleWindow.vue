@@ -245,6 +245,9 @@ async function loadImages() {
   }
 }
 
+// The list's own picture stands in until the server's is checked.
+const shownPoster = computed(() => ('poster' in images.value ? images.value.poster : props.movie.poster) || null)
+
 function onImageError(piece: FollowPiece) {
   images.value = { ...images.value, [piece]: null }
 }
@@ -729,12 +732,14 @@ const allCopies = computed(() => copies.value.length
   : [{ server_id: ownServer.value, rating_key: props.movie.key },
       ...(props.movie.other_servers || []).map(o => ({ server_id: o.server_id, rating_key: o.rating_key }))])
 const facts = ref<CopyFacts[]>([])
+const factsKnown = ref(false)   // false until the first answer: nothing is "not there" before it
 async function loadFacts() {
   const key = props.movie.key
   try {
     const out = await getTitleFacts(allCopies.value)
     if (props.movie.key === key) facts.value = out
   } catch { facts.value = [] }
+  if (props.movie.key === key) factsKnown.value = true
 }
 
 // "Check overlays": a check-only Overlay check of this title's posters.
@@ -961,6 +966,8 @@ watch(() => props.movie.key, async () => {
   info.value = null
   sets.value = []
   facts.value = []
+  factsKnown.value = false
+  images.value = {}
   chosenSet.value = null
   view.value = 'now'
   tab.value = 'poster'
@@ -1015,7 +1022,7 @@ watch(() => props.movie.key, async () => {
       </div>
 
       <div v-show="tab === 'poster'" role="tabpanel" aria-labelledby="tp-tab-poster">
-        <TitlePoster ref="posterTab" :movie="item" :p="posterPlan" :poster="(images.poster as string) || null" :facts="facts"
+        <TitlePoster ref="posterTab" :movie="item" :p="posterPlan" :poster="shownPoster" :poster-loading="!('poster' in images)" :facts="facts" :facts-loading="!factsKnown"
           @edit="edit('poster')" @image-error="onImageError('poster')">
           <section v-if="rowFor('poster') || waitingFor('poster')" class="tp-follow">
             <span class="tw-tag" :class="'tw-tag-' + tagFor('poster').kind">Poster: {{ tagFor('poster').text }}</span>

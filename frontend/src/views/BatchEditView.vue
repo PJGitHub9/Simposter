@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import LoadingBlock from '@/components/ui/LoadingBlock.vue'
+import UiButton from '@/components/ui/UiButton.vue'
 import { libraryDesign } from '@/services/libraryDesign'
 import { confirmDialog } from '@/composables/useConfirm'
 import { noTmdbKeyNote } from '@/composables/useHealth'
@@ -534,9 +536,10 @@ const toggleMovie = (key: string) => {
   }
 }
 
-// v1.9.110: the bottom bar's "Change settings" scrolls back to the top panel.
-const controlsPanelRef = ref<HTMLElement | null>(null)
-const scrollToControls = () => controlsPanelRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+// v1.9.110: the bottom bar's "Options" shows the options beside the titles.
+const sideRef = ref<HTMLElement | null>(null)
+const sideOpen = ref(false)   // the sheet on narrow screens
+const showOptions = () => { sideOpen.value = !sideOpen.value; sideRef.value?.scrollTo({ top: 0 }) }
 // v1.9.131: Import from MediUX runs from the bar at the bottom.
 const mediuxRef = ref<InstanceType<typeof MediuxBatchApply> | null>(null)
 const barProcessing = computed(() => batchMode.value === 'mediux' ? !!mediuxRef.value?.running : processing.value)
@@ -544,13 +547,14 @@ const barProgress = computed(() => batchMode.value === 'mediux'
   ? (mediuxRef.value?.nowLine || `Importing ${mediuxRef.value?.done ?? 0} of ${mediuxRef.value?.total ?? 0}…`)
   : `Processing ${currentIndex.value} / ${selectedMovies.value.size}…`)
 function onBarProcess() {
+  sideOpen.value = false
   if (batchMode.value === 'mediux') mediuxRef.value?.run()
   else processBatch()
 }
 // What the grey button is waiting for.
 const runNeeds = computed(() => !selectedPreset.value ? 'Pick a design first.'
   : !sendToPlex.value && !saveLocally.value && selectedTargets.value.size === 0 ? 'Pick a server, or Save to disk.'
-    : selectedMovies.value.size === 0 ? 'Tick movies below.' : '')
+    : '')
 // Starts on the library's own design.
 watch([() => filteredPresets.value.length, currentLibrary], () => {
   if (selectedPreset.value || !currentLibrary.value) return
@@ -676,7 +680,7 @@ const processBatch = async () => {
       processing.value = false
       selectedMovies.value.clear()
       after.keep.forEach((key) => selectedMovies.value.add(key))
-      selectedPreset.value = after.preset
+      selectedPreset.value = after.preset || selectedPreset.value   // the design stays for the next run
     }, 1500)
   } catch (err) {
     showError(`Batch processing failed: ${err}`)
@@ -943,18 +947,185 @@ onMounted(async () => {
   <div class="batch-edit-view">
     <PageHeader title="Batch Edit" subtitle="Make posters for many titles at once, or import them from MediUX." />
     <!-- Top Controls -->
-    <div ref="controlsPanelRef" class="controls-panel">
-            <div class="batch-mode" role="tablist" aria-label="What to do">
-        <button type="button" role="tab" :aria-selected="batchMode === 'create'" :class="{ on: batchMode === 'create' }" @click="setBatchMode('create')">
-          Create posters
-          <small>Make them with a design</small>
-        </button>
-        <button type="button" role="tab" :aria-selected="batchMode === 'mediux'" :class="{ on: batchMode === 'mediux' }" @click="setBatchMode('mediux')">
-          Import from MediUX
-          <small>Send creators' sets and follow them</small>
-        </button>
+    <div class="batch-mode" role="tablist" aria-label="What to do">
+      <button type="button" role="tab" :aria-selected="batchMode === 'create'" :class="{ on: batchMode === 'create' }" @click="setBatchMode('create')">
+        Create posters
+        <small>Make them with a design</small>
+      </button>
+      <button type="button" role="tab" :aria-selected="batchMode === 'mediux'" :class="{ on: batchMode === 'mediux' }" @click="setBatchMode('mediux')">
+        Import from MediUX
+        <small>Send creators' sets and follow them</small>
+      </button>
+    </div>
+
+    <!-- Batch run summary (saved on the server, Quirk #253) -->
+    <BatchRunSummary ref="runSummary" media-type="movie" :library-id="currentLibrary || ''" :server-id="currentServer || 'plex-1'" />
+    <!-- Content Area with Grid and Preview -->
+    <div class="content-area">
+      <!-- Movie Grid Container -->
+      <div class="grid-container">
+        <!-- Pick the titles first -->
+        <div class="movie-controls">
+          <div class="filter-row">
+            <button type="button" class="mobile-filters-toggle" :aria-expanded="mobileFiltersOpen" @click="mobileFiltersOpen = !mobileFiltersOpen">
+              <span>Sort &amp; filter</span>
+              <span class="mobile-filters-summary">{{ activeBatchFilterCount ? `${activeBatchFilterCount} filter${activeBatchFilterCount === 1 ? '' : 's'} on` : '' }}</span>
+              <span>{{ mobileFiltersOpen ? '▴' : '▾' }}</span>
+            </button>
+            <div class="filter-groups" :class="{ 'mobile-open': mobileFiltersOpen }">
+              <div class="limit-control">
+                <label for="poster-limit">Show:</label>
+                <select id="poster-limit" v-model.number="posterLimit" class="filter-select">
+                  <option :value="25">25 posters</option>
+                  <option :value="50">50 posters</option>
+                  <option :value="100">100 posters</option>
+                  <option :value="200">200 posters</option>
+                  <option :value="500">500 posters</option>
+                </select>
+              </div>
+              <div class="sort-control">
+                <label for="sort-key">Sort:</label>
+                <select id="sort-key" v-model="sortKey" class="filter-select">
+                  <option value="title-asc">Title (A-Z)</option>
+                  <option value="title-desc">Title (Z-A)</option>
+                  <option value="year-desc">Year (Newest First)</option>
+                  <option value="year-asc">Year (Oldest First)</option>
+                  <option value="addedAt-desc">Date Added (Newest First)</option>
+                  <option value="addedAt-asc">Date Added (Oldest First)</option>
+                </select>
+              </div>
+              <select v-if="allLabels.length || filterLabel" aria-label="Label" v-model="filterLabel" class="filter-select">
+                <option value="">All Labels</option>
+                <option v-for="label in allLabels" :key="label" :value="label">
+                  {{ label }}
+                </option>
+              </select>
+              <select aria-label="Poster plan" v-model="filterMode" class="filter-select" title="Poster plan">
+                <option v-for="opt in MODE_FILTER_OPTIONS" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
+              </select>
+              <select aria-label="Sent state" v-model="sentFilter" class="filter-select">
+                <option value="all">All Sent States</option>
+                <option value="sent">Sent</option>
+                <option value="unsent">Not Sent</option>
+              </select>
+              <select aria-label="Save state" v-model="savedFilter" class="filter-select">
+                <option value="all">All Save States</option>
+                <option value="saved">Saved</option>
+                <option value="unsaved">Not Saved</option>
+              </select>
+              <!-- Only shown once this library is actually linked to another
+                   server via a Library Group (Quirk #62/#64) -- lets which
+                   server's poster the grid displays be switched right here,
+                   matching MoviesView.vue's identical control (Quirk #85). -->
+              <div v-if="libraryGroupPref.hasChoice.value" class="server-view-control">
+                <label for="server-view-select">Show posters from:</label>
+                <select
+                  id="server-view-select"
+                  :value="libraryGroupPref.preferredServerId.value"
+                  class="filter-select"
+                  :disabled="libraryGroupPref.saving.value"
+                  @change="onPreferredServerChange(($event.target as HTMLSelectElement).value)"
+                >
+                  <option v-for="opt in libraryGroupPref.options.value" :key="opt.id" :value="opt.id">{{ opt.label }}</option>
+                </select>
+              </div>
+            </div>
+            <input aria-label="Filter movies"
+              v-model="searchQuery"
+              type="text"
+              placeholder="Filter movies..."
+              class="filter-input"
+            />
+          </div>
+
+          <div class="selection-row">
+            <div class="selection-summary">
+              <span v-if="filteredMovies.length > posterLimit" class="limit-notice">
+                Showing {{ posterLimit }} of {{ filteredMovies.length }} movies
+              </span>
+            </div>
+            <div class="selection-actions">
+              <PosterModeMenu
+                :group-id="modeGroupId"
+                media-type="movie"
+                :items="selectedModeItems"
+                run-sends
+                @changed="onModeChanged"
+              />
+            </div>
+          </div>
+        </div>
+        <LoadingBlock v-if="loading" label="Loading movies" kind="posters" />
+        <div v-else-if="error" class="error">{{ error }}</div>
+        <div v-else class="movie-grid">
+          <div
+            v-for="movie in moviesWithPosters"
+            :key="movie.key"
+            class="movie-card"
+            :class="{ selected: selectedMovies.has(movie.key) }"
+            @click="toggleMovie(movie.key)"
+          >
+            <div class="checkbox-overlay">
+              <input
+                type="checkbox"
+                :aria-label="`Select ${movie.title}`"
+                :checked="selectedMovies.has(movie.key)"
+                @click.stop="toggleMovie(movie.key)"
+                class="movie-checkbox"
+              />
+            </div>
+            <div class="poster">
+              <img
+                :src="posterThumbUrl(movie.poster || `/api/movie/${movie.key}/poster?w=200${currentLibrary ? `&library_id=${encodeURIComponent(currentLibrary)}` : ''}`)!"
+                :alt="movie.title"
+                loading="lazy"
+              />
+            </div>
+            <div class="movie-info">
+              <p class="title">{{ movie.title }}</p>
+              <p class="year">{{ movie.year }}</p>
+              <div class="status-row">
+                <span class="pill pill-template" :title="`Design: ${getTemplatePresetText(movie.key)}`">
+                  {{ getTemplatePresetText(movie.key) }}
+                </span>
+                <span
+                  class="pill"
+                  :class="getSentText(movie.key) ? 'pill-sent' : 'pill-unsent'"
+                  :title="getSentTooltip(movie.key)"
+                >
+                  {{ getSentText(movie.key) ? 'Sent' : 'Not sent' }}
+                </span>
+                <span
+                  class="pill"
+                  :class="getSavedText(movie.key) ? 'pill-saved' : 'pill-unsaved'"
+                  :title="getSavedTooltip(movie.key)"
+                >
+                  {{ getSavedText(movie.key) ? 'Saved' : 'Not saved' }}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pagination Controls -->
+        <div v-if="!loading && !error && totalPages > 1" class="pagination-controls">
+          <button class="page-btn" @click="prevPage" :disabled="currentPage === 1">
+            ← Previous
+          </button>
+          <span class="page-info">
+            Page {{ currentPage }} of {{ totalPages }}
+          </span>
+          <button class="page-btn" @click="nextPage" :disabled="currentPage === totalPages">
+            Next →
+          </button>
+        </div>
       </div>
 
+      <!-- Options and preview, beside the titles (a sheet on narrow screens) -->
+      <aside ref="sideRef" class="batch-side" :class="{ open: sideOpen }" aria-label="Options and preview">
+        <div class="side-close"><b>Options</b><UiButton size="sm" @click="sideOpen = false">Done</UiButton></div>
+    <div class="controls-panel">
+          <h2>Options</h2>
       <template v-if="batchMode === 'create'">
       <div class="bt">
       <p class="bt-note">One time: makes posters with a design for the selected movies and sends them. Their poster plan stays the same. To change what they get from now on, use <b>Set plan</b> on the Titles tab.</p>
@@ -1043,15 +1214,6 @@ onMounted(async () => {
         </p>
       </fieldset>
 
-      <button
-        class="btn-plex bt-run"
-        @click="processBatch"
-        :disabled="selectedMovies.size === 0 || !selectedTemplate || !selectedPreset || (!sendToPlex && !saveLocally && selectedTargets.size === 0) || processing"
-      >
-        <span v-if="!processing">Make posters for {{ selectedMovies.size }} movie{{ selectedMovies.size === 1 ? '' : 's' }}</span>
-        <span v-else>Processing {{ currentIndex }} / {{ selectedMovies.size }}...</span>
-      </button>
-      <p v-if="!processing && runNeeds" class="bt-sub">{{ runNeeds }}</p>
       </div>
       </template>
       <MediuxBatchApply v-else ref="mediuxRef" :titles="selectedMoviesList" :server-id="currentServer || 'plex-1'" :library-id="currentLibrary" media-type="movie" />
@@ -1062,176 +1224,9 @@ onMounted(async () => {
       </div>
     </div>
 
-    <!-- Batch run summary (saved on the server, Quirk #253) -->
-    <BatchRunSummary ref="runSummary" media-type="movie" :library-id="currentLibrary || ''" :server-id="currentServer || 'plex-1'" />
-    <!-- Movie Selection Controls -->
-    <div class="movie-controls">
-      <div class="filter-row">
-        <button type="button" class="mobile-filters-toggle" :aria-expanded="mobileFiltersOpen" @click="mobileFiltersOpen = !mobileFiltersOpen">
-          <span>Sort &amp; filter</span>
-          <span class="mobile-filters-summary">{{ activeBatchFilterCount ? `${activeBatchFilterCount} filter${activeBatchFilterCount === 1 ? '' : 's'} on` : '' }}</span>
-          <span>{{ mobileFiltersOpen ? '▴' : '▾' }}</span>
-        </button>
-        <div class="filter-groups" :class="{ 'mobile-open': mobileFiltersOpen }">
-          <div class="limit-control">
-            <label for="poster-limit">Show:</label>
-            <select id="poster-limit" v-model.number="posterLimit" class="filter-select">
-              <option :value="25">25 posters</option>
-              <option :value="50">50 posters</option>
-              <option :value="100">100 posters</option>
-              <option :value="200">200 posters</option>
-              <option :value="500">500 posters</option>
-            </select>
-          </div>
-          <div class="sort-control">
-            <label for="sort-key">Sort:</label>
-            <select id="sort-key" v-model="sortKey" class="filter-select">
-              <option value="title-asc">Title (A-Z)</option>
-              <option value="title-desc">Title (Z-A)</option>
-              <option value="year-desc">Year (Newest First)</option>
-              <option value="year-asc">Year (Oldest First)</option>
-              <option value="addedAt-desc">Date Added (Newest First)</option>
-              <option value="addedAt-asc">Date Added (Oldest First)</option>
-            </select>
-          </div>
-          <select v-if="allLabels.length || filterLabel" aria-label="Label" v-model="filterLabel" class="filter-select">
-            <option value="">All Labels</option>
-            <option v-for="label in allLabels" :key="label" :value="label">
-              {{ label }}
-            </option>
-          </select>
-          <select aria-label="Poster plan" v-model="filterMode" class="filter-select" title="Poster plan">
-            <option v-for="opt in MODE_FILTER_OPTIONS" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
-          </select>
-          <select aria-label="Sent state" v-model="sentFilter" class="filter-select">
-            <option value="all">All Sent States</option>
-            <option value="sent">Sent</option>
-            <option value="unsent">Not Sent</option>
-          </select>
-          <select aria-label="Save state" v-model="savedFilter" class="filter-select">
-            <option value="all">All Save States</option>
-            <option value="saved">Saved</option>
-            <option value="unsaved">Not Saved</option>
-          </select>
-          <!-- Only shown once this library is actually linked to another
-               server via a Library Group (Quirk #62/#64) -- lets which
-               server's poster the grid displays be switched right here,
-               matching MoviesView.vue's identical control (Quirk #85). -->
-          <div v-if="libraryGroupPref.hasChoice.value" class="server-view-control">
-            <label for="server-view-select">Show posters from:</label>
-            <select
-              id="server-view-select"
-              :value="libraryGroupPref.preferredServerId.value"
-              class="filter-select"
-              :disabled="libraryGroupPref.saving.value"
-              @change="onPreferredServerChange(($event.target as HTMLSelectElement).value)"
-            >
-              <option v-for="opt in libraryGroupPref.options.value" :key="opt.id" :value="opt.id">{{ opt.label }}</option>
-            </select>
-          </div>
-        </div>
-        <input aria-label="Filter movies"
-          v-model="searchQuery"
-          type="text"
-          placeholder="Filter movies..."
-          class="filter-input"
-        />
-      </div>
-
-      <div class="selection-row">
-        <div class="selection-summary">
-          <h3>{{ selectedMovies.size }} of {{ movies.length }} selected</h3>
-          <span v-if="filteredMovies.length > posterLimit" class="limit-notice">
-            Showing {{ posterLimit }} of {{ filteredMovies.length }} movies
-          </span>
-        </div>
-        <div class="selection-actions">
-          <button class="btn-small" @click="selectAll">Select All</button>
-          <button class="btn-small" @click="deselectAll">Deselect All</button>
-          <PosterModeMenu
-            :group-id="modeGroupId"
-            media-type="movie"
-            :items="selectedModeItems"
-            run-sends
-            @changed="onModeChanged"
-          />
-        </div>
-      </div>
-    </div>
-
-    <!-- Content Area with Grid and Preview -->
-    <div class="content-area">
-      <!-- Movie Grid Container -->
-      <div class="grid-container">
-        <div v-if="loading" class="loading">Loading movies...</div>
-        <div v-else-if="error" class="error">{{ error }}</div>
-        <div v-else class="movie-grid">
-          <div
-            v-for="movie in moviesWithPosters"
-            :key="movie.key"
-            class="movie-card"
-            :class="{ selected: selectedMovies.has(movie.key) }"
-            @click="toggleMovie(movie.key)"
-          >
-            <div class="checkbox-overlay">
-              <input
-                type="checkbox"
-                :aria-label="`Select ${movie.title}`"
-                :checked="selectedMovies.has(movie.key)"
-                @click.stop="toggleMovie(movie.key)"
-                class="movie-checkbox"
-              />
-            </div>
-            <div class="poster">
-              <img
-                :src="posterThumbUrl(movie.poster || `/api/movie/${movie.key}/poster?w=200${currentLibrary ? `&library_id=${encodeURIComponent(currentLibrary)}` : ''}`)!"
-                :alt="movie.title"
-                loading="lazy"
-              />
-            </div>
-            <div class="movie-info">
-              <p class="title">{{ movie.title }}</p>
-              <p class="year">{{ movie.year }}</p>
-              <div class="status-row">
-                <span class="pill pill-template" :title="`Design: ${getTemplatePresetText(movie.key)}`">
-                  {{ getTemplatePresetText(movie.key) }}
-                </span>
-                <span
-                  class="pill"
-                  :class="getSentText(movie.key) ? 'pill-sent' : 'pill-unsent'"
-                  :title="getSentTooltip(movie.key)"
-                >
-                  {{ getSentText(movie.key) ? 'Sent' : 'Not sent' }}
-                </span>
-                <span
-                  class="pill"
-                  :class="getSavedText(movie.key) ? 'pill-saved' : 'pill-unsaved'"
-                  :title="getSavedTooltip(movie.key)"
-                >
-                  {{ getSavedText(movie.key) ? 'Saved' : 'Not saved' }}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Pagination Controls -->
-        <div v-if="!loading && !error && totalPages > 1" class="pagination-controls">
-          <button class="page-btn" @click="prevPage" :disabled="currentPage === 1">
-            ← Previous
-          </button>
-          <span class="page-info">
-            Page {{ currentPage }} of {{ totalPages }}
-          </span>
-          <button class="page-btn" @click="nextPage" :disabled="currentPage === totalPages">
-            Next →
-          </button>
-        </div>
-      </div>
-
       <!-- Preview Sidebar -->
       <div v-if="currentPreviewMovie" class="preview-sidebar">
-        <h3>Preview</h3>
+        <h2>Preview</h2>
 
         <!-- Title and Year Header -->
         <div class="preview-header">
@@ -1307,6 +1302,7 @@ onMounted(async () => {
           </div>
         </div>
       </div>
+      </aside>
     </div>
     <BatchActionBar
       :count="selectedMovies.size"
@@ -1324,26 +1320,21 @@ onMounted(async () => {
       @guide="mediuxRef?.openGuide()"
       @select-all="selectAll"
       @clear="deselectAll"
-      @settings="scrollToControls"
+      :needs="runNeeds"
+      @settings="showOptions"
     />
 
   </div>
 
 </template>
 
+<style scoped src="@/components/batch/batchLayout.css"></style>
 <style scoped>
 .batch-edit-view {
   padding: 0;
   max-width: 100%;
 }
 
-.controls-panel {
-  background: var(--surface, #1a1f2e);
-  border-radius: 8px;
-  padding: 1.5rem;
-  margin-bottom: 1.5rem;
-  border: 1px solid var(--border, #2a2f3e);
-}
 
 /* Batch Results Panel */
 .batch-mode { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 4px 0 18px; max-width: 640px; }
@@ -1565,12 +1556,6 @@ onMounted(async () => {
   color: #ff6b6b;
 }
 
-.content-area {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1.5rem;
-}
-.content-area:has(> .preview-sidebar) { grid-template-columns: minmax(0, 1fr) 300px; }
 
 .grid-container {
   display: flex;
@@ -1628,21 +1613,7 @@ onMounted(async () => {
   text-align: center;
 }
 
-.preview-sidebar {
-  background: var(--surface, #1a1f2e);
-  border-radius: 8px;
-  padding: 1.5rem;
-  border: 1px solid var(--border, #2a2f3e);
-  position: sticky;
-  top: 1.5rem;
-  height: fit-content;
-}
 
-.preview-sidebar h3 {
-  margin: 0 0 1rem 0;
-  color: var(--text-primary, #fff);
-  font-size: var(--fs-title);
-}
 
 /* Preview header with title and year */
 .preview-header {
@@ -2040,35 +2011,9 @@ onMounted(async () => {
 }
 
 /* Mobile responsive styles */
-@media (max-width: 1200px) {
-  .content-area,
-  .content-area:has(> .preview-sidebar) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .preview-sidebar {
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    top: auto;
-    max-height: 50vh;
-    overflow-y: auto;
-    border-radius: 12px 12px 0 0;
-    z-index: 50;
-    box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.4);
-  }
-}
 
 @media (max-width: 900px) {
-  .batch-edit-view {
-    padding: 0;
-  }
 
-  .controls-panel {
-    padding: 1rem;
-    margin-bottom: 1rem;
-  }
 
   .selection-row.template-row {
     grid-template-columns: 1fr;
@@ -2179,13 +2124,7 @@ onMounted(async () => {
 }
 
 @media (max-width: 600px) {
-  .batch-edit-view {
-    padding: 0.75rem;
-  }
 
-  .controls-panel {
-    padding: 0.75rem;
-  }
 
   .movie-controls {
     padding: 0.5rem;
@@ -2328,14 +2267,6 @@ onMounted(async () => {
 
 }
 
-@media (max-width: 1200px) {
-  .batch-edit-view:has(.batch-bar) { padding-bottom: 90px; }
-  .batch-edit-view:has(.batch-bar) .preview-sidebar { bottom: 76px; max-height: calc(50vh - 76px); }
-}
-@media (max-width: 600px) {
-  .batch-edit-view:has(.batch-bar) { padding-bottom: 130px; }
-  .batch-edit-view:has(.batch-bar) .preview-sidebar { bottom: 112px; max-height: calc(50vh - 112px); }
-}
 </style>
 
 <style scoped>

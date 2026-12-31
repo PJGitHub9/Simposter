@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadingBlock from '@/components/ui/LoadingBlock.vue'
 import { useSettingsStore } from '@/stores/settings'
 import { thumbSlot } from '@/services/thumbTargets'
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
@@ -344,7 +345,7 @@ onMounted(() => {
         <p class="section-desc">Choose what to back up. Each type is stored, restored, and deleted independently.</p>
 
         <!-- Per-type checklist + status -->
-        <div v-if="loading" class="status-row muted">Loading...</div>
+        <LoadingBlock v-if="loading" label="Loading backups" />
         <div v-else class="asset-type-list">
           <div v-for="t in shownAssetTypes" :key="t.value" class="asset-type-row">
             <label class="asset-type-check">

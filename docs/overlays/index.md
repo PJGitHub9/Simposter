@@ -50,7 +50,7 @@ Simposter renders the poster from the original artwork with the overlay baked in
 
 The **Overlays** page (under **Workspace** in the sidebar) starts with a short "How overlays work" guide.
 
-- **Starter overlays**: ready-made overlays (resolution/audio badges, audience rating, Maintainerr "leaving soon", critic stamps, a spec strip, award banners and more). One click adds them with their images.
+- **Ready-made overlays**: ready-made overlays (resolution/audio badges, audience rating, Maintainerr "leaving soon", critic stamps, a spec strip, award banners and more). One click adds them with their images.
 - **Import**: a Simposter overlay file, or your Kometa overlay files (beta).
 - **New overlay**: build your own.
 - **Your images**: images for badges and image layers. Each one says which overlays use it. **Upload images** takes several at once, or drag files onto the box.
@@ -63,7 +63,7 @@ An overlay does nothing until it's added to a design: tick it in the poster edit
 
 ## Starter overlays
 
-**📐 Overlays → Starter overlays** lists ready-made overlays you can add with one click. The list comes from the [simposter-assets](https://github.com/PJGitHub9/simposter-assets/tree/main/starter_overlays) repository, so new ones appear without updating Simposter (**Check for new** looks again right away). Tabs at the top split them into **Posters**, **Title cards** and **Thumb art & backdrops** (a starter file says which with `"shape": "card"` or `"thumb"`). Inside each tab they're sorted into groups, with a button per group to show only that group: **Ratings**, **Informative**, **Awards**, **Networks & streaming**, **Spoilers** and **Needs another app** (like Maintainerr). A starter file in simposter-assets names its group with `"group": "awards"` (`ratings`, `informative`, `awards`, `network`, `spoilers`, `third_party`).
+**📐 Overlays → Ready-made overlays** lists ready-made overlays you can add with one click. The list comes from the [simposter-assets](https://github.com/PJGitHub9/simposter-assets/tree/main/starter_overlays) repository, so new ones appear without updating Simposter (**Check for new** looks again right away). Tabs at the top split them into **Posters**, **Title cards** and **Thumb art & backdrops** (a starter file says which with `"shape": "card"` or `"thumb"`). Inside each tab they're sorted into groups, with a button per group to show only that group: **Ratings**, **Informative**, **Awards**, **Networks & streaming**, **Spoilers** and **Needs another app** (like Maintainerr). A starter file in simposter-assets names its group with `"group": "awards"` (`ratings`, `informative`, `awards`, `network`, `spoilers`, `third_party`).
 
 - **MediaInfo - jmxd**: resolution, HDR/Dolby Vision, audio codec and edition badges (needs TRaSH-style file names).
 - **Audience Rating - jmxd**: a green/yellow/red audience score badge, using your media server's audience rating (or MDBList, see [Ratings](ratings-and-lists.md#ratings)).
@@ -101,7 +101,7 @@ When a starter you added gets a new version in simposter-assets, Simposter says 
 
 ## Add a 4K or rating badge
 
-1. **Overlays → Starter overlays → Add** next to "MediaInfo - jmxd" (resolution and audio) or "Audience Rating - jmxd".
+1. **Overlays → Ready-made overlays → Add** next to "MediaInfo - jmxd" (resolution and audio) or "Audience Rating - jmxd".
 2. Open a poster in the editor, go to **Extras → Overlays**, tick the overlay and save the design.
 3. Send posters as usual. To update posters you already sent, use **Tools → Overlay Refresh**.
 
@@ -133,7 +133,7 @@ Since v2.1.5 the package is one folder, `starter_overlays/user_submitted/<your G
 
 ## Starter overlay gallery
 
-Every ready-made overlay you can add from **📐 Overlays → Starter overlays**, with its picture. Pick a tab for the kind of image, a group to narrow it down, and select an overlay to read what it shows and what it needs.
+Every ready-made overlay you can add from **📐 Overlays → Ready-made overlays**, with its picture. Pick a tab for the kind of image, a group to narrow it down, and select an overlay to read what it shows and what it needs.
 
 <div class="sp-gallery"></div>
 
@@ -144,7 +144,7 @@ Every ready-made overlay you can add from **📐 Overlays → Starter overlays**
 
 ### Add one
 
-1. In Simposter, open **📐 Overlays** and press **Starter overlays**.
+1. In Simposter, open **📐 Overlays** and press **Ready-made overlays**.
 2. Find the overlay (the same tabs and groups as above) and press **Add**. Its images and any font come with it.
 3. Tick it in a design: the poster editor's **Extras → Overlays**, or the **Overlays** tab of a design on the Designs page. Then save the design.
 

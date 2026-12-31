@@ -41,7 +41,7 @@ onBeforeUnmount(() => { document.removeEventListener('click', onDoc); document.r
 
 <template>
   <div class="lib-toolbar">
-    <div class="chips" role="group" aria-label="Show">
+    <div v-if="named || chips.length > 1" class="chips" role="group" aria-label="Show">
       <button v-if="named" type="button" class="chip on" :aria-label="`Remove filter: ${named}`" @click="emit('clear-named')">
         {{ named }}<span aria-hidden="true">×</span>
       </button>

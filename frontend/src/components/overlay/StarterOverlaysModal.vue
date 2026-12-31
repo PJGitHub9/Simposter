@@ -13,6 +13,7 @@
 // v2.1.5: "Show on" one of your own movies or shows: every picture is the
 // starter drawn on that title with its own values (backend/overlay_try.py),
 // before you add it. Overlays people submitted are in a Community group.
+import LoadingBlock from '@/components/ui/LoadingBlock.vue'
 import { titleYear } from '@/utils/titleYear'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { getApiBase } from '@/services/apiBase'
@@ -201,7 +202,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
       <div class="so-modal" :role="inline ? 'region' : 'dialog'" :aria-modal="inline ? undefined : 'true'" aria-labelledby="so-title">
         <header class="so-head">
           <div>
-            <component :is="inline ? 'h2' : 'h3'" id="so-title">Starter overlays</component>
+            <component :is="inline ? 'h2' : 'h3'" id="so-title">Ready-made overlays</component>
             <p class="so-intro">Ready-made overlays. Add one, then tick it in a design to use it.</p>
           </div>
           <span class="so-head-actions">
@@ -243,8 +244,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
         </div>
 
         <div class="so-body">
-          <div v-if="loading" class="so-empty">Loading...</div>
-          <div v-else-if="!starters.length" class="so-empty">No starter overlays available. Check for new looks again.</div>
+          <LoadingBlock v-if="loading" label="Loading ready-made overlays" kind="posters" :count="8" />
+          <div v-else-if="!starters.length" class="so-empty">No ready-made overlays available. Check for new looks again.</div>
           <div v-else-if="!inShape.length" class="so-empty">No starter {{ shapeFilter === 'card' ? 'title card' : 'thumb art' }} overlays yet. Check for new ones later, or build your own with New {{ shapeFilter === 'card' ? 'title card' : 'thumb art' }} overlay.</div>
           <template v-else>
             <div class="so-grid" :class="{ wide: shapeFilter !== 'poster' }">

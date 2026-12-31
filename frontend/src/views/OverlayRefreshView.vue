@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadingBlock from '@/components/ui/LoadingBlock.vue'
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { getApiBase } from '@/services/apiBase'
@@ -94,7 +95,7 @@ const mediaType = computed(() => (isTV.value ? 'tv' : 'movie'))
 const libraryId = computed(() => (route.query.library as string) || '')
 const serverId = computed(() => (route.query.server as string) || 'plex-1')
 
-const loading = ref(false)
+const loading = ref(true)   // until the group is known: no "not in a group" on the way in
 const group = ref<Group | null>(null)
 const tracked = ref(0)
 // v1.9.128: title cards with overlays, and whether the library draws them.
@@ -128,6 +129,11 @@ const SCHEDULE_PRESETS: [string, string][] = [
   ['0 */6 * * *', 'Every 6 hours'],
   ['0 4 * * 0', 'Weekly, Sunday 4 AM'],
 ]
+
+// The cron line shows only for a schedule of your own.
+const ownSchedule = ref(false)
+const customSchedule = computed(() => ownSchedule.value || !SCHEDULE_PRESETS.some(p => p[0] === scheduleCron.value))
+const pickSchedule = (cron: string) => { ownSchedule.value = !cron; if (cron) scheduleCron.value = cron }
 
 const hasPlexMember = computed(() => !!group.value?.members.some(m => m.serverId === 'plex-1'))
 
@@ -313,6 +319,7 @@ const applyConfig = (cfg?: RefreshConfig | null) => {
 const fetchGroup = async () => {
   if (!libraryId.value) {
     group.value = null
+    loading.value = false
     return
   }
   loading.value = true
@@ -481,7 +488,7 @@ onUnmounted(() => {
       </template>
     </PageHeader>
 
-    <div v-if="loading && !group" class="state-msg">Loading...</div>
+    <LoadingBlock v-if="loading && !group" label="Loading the overlay check" />
 
     <div v-else-if="!group" class="state-msg">
       This library isn't in a library group yet. Open Settings → Library groups and save once to create it.
@@ -493,7 +500,7 @@ onUnmounted(() => {
           <h3>Schedule</h3>
           <label class="enable-toggle">
             <input type="checkbox" v-model="enabled" />
-            Refresh on a schedule
+            Check on a schedule
           </label>
         </div>
 
@@ -501,13 +508,13 @@ onUnmounted(() => {
           <div class="config-field">
             <label class="field-label">When</label>
             <div class="schedule-row">
-              <select class="toolbar-select" :disabled="!enabled" @change="scheduleCron = ($event.target as HTMLSelectElement).value">
-                <option value="" disabled :selected="!SCHEDULE_PRESETS.some(p => p[0] === scheduleCron)">Custom</option>
-                <option v-for="p in SCHEDULE_PRESETS" :key="p[0]" :value="p[0]" :selected="p[0] === scheduleCron">{{ p[1] }}</option>
+              <select class="toolbar-select" :disabled="!enabled" @change="pickSchedule(($event.target as HTMLSelectElement).value)">
+                <option v-for="p in SCHEDULE_PRESETS" :key="p[0]" :value="p[0]" :selected="!customSchedule && p[0] === scheduleCron">{{ p[1] }}</option>
+                <option value="" :selected="customSchedule">Custom…</option>
               </select>
-              <input v-model="scheduleCron" type="text" class="text-input cron-input" :disabled="!enabled" placeholder="0 4 * * *" />
+              <input v-if="customSchedule" v-model="scheduleCron" type="text" aria-label="Schedule in cron format" class="text-input cron-input" :disabled="!enabled" placeholder="0 4 * * *" />
             </div>
-            <span class="help-text">Cron format: minute hour day month weekday. Each run only re-sends posters whose overlay changed.</span>
+            <span class="help-text"><template v-if="customSchedule">Cron format: minute hour day month weekday. </template>Each run only re-sends posters whose overlay changed.</span>
             <span v-if="enabled && nextRun" class="next-run-note">Next run: {{ formatDate(nextRun) }}</span>
             <span v-if="maintainerrOverlays && !(enabled && cronRunsDaily(scheduleCron))" class="daily-hint">
               An overlay uses Maintainerr leaving dates, and <code>{leaving}</code> changes every day ("Wednesday", then
@@ -529,7 +536,7 @@ onUnmounted(() => {
           <button class="btn-primary" :disabled="saving" @click="saveConfig">{{ saving ? 'Saving...' : 'Save' }}</button>
           <span v-if="saveMessage" class="save-msg">{{ saveMessage }}</span>
           <span v-if="group.overlayRefresh?.lastRunAt" class="last-run">
-            Last refresh {{ formatDate(group.overlayRefresh.lastRunAt) }}<template v-if="lastStats">
+            Last check {{ formatDate(group.overlayRefresh.lastRunAt) }}<template v-if="lastStats">
               <template v-if="lastStats.scope !== 'cards' && lastStats.scope !== 'thumbs'">
                 — posters: {{ lastNum('updated') }} updated, {{ lastNum('failed') }} failed, {{ lastNum('checked') }} checked<template v-if="lastNum('gone')">, {{ lastNum('gone') }} no longer in the library</template></template><template v-if="lastCards">
                 — title cards: {{ lastCardNum('updated') }} updated, {{ lastCardNum('failed') }} failed, {{ lastCardNum('checked') }} checked</template><template v-if="lastThumbs">
@@ -557,7 +564,7 @@ onUnmounted(() => {
             </div>
             <div class="run-actions">
               <button class="btn-secondary" :disabled="running || starting || !tracked" @click="startRun(false, undefined, false, false, false, 'posters')">Check for changes</button>
-              <button class="btn-primary" :disabled="running || starting || !tracked" @click="startRun(true, undefined, false, false, false, 'posters')">Refresh changed posters</button>
+              <button class="btn-primary" :disabled="running || starting || !tracked" @click="startRun(true, undefined, false, false, false, 'posters')">Update changed posters</button>
               <button class="btn-link" :disabled="running || starting || !tracked" @click="startRun(true, undefined, true, false, false, 'posters')">Re-send all</button>
             </div>
           </div>
@@ -568,11 +575,11 @@ onUnmounted(() => {
               <span class="tracked-count">{{ plural(trackedCards, 'title card with overlays', 'title cards with overlays') }}</span>
             </div>
             <span v-if="!cardOverlays" class="help-text">
-              This library doesn't draw overlays on title cards any more. A refresh puts the server's own images back.
+              This library doesn't draw overlays on title cards any more. The next check puts the server's own images back.
             </span>
             <div class="run-actions">
               <button class="btn-secondary" :disabled="running || starting" @click="startRun(false, undefined, false, false, false, 'cards')">Check for changes</button>
-              <button class="btn-primary" :disabled="running || starting" @click="startRun(true, undefined, false, false, false, 'cards')">Refresh changed title cards</button>
+              <button class="btn-primary" :disabled="running || starting" @click="startRun(true, undefined, false, false, false, 'cards')">Update changed title cards</button>
               <button class="btn-link" :disabled="running || starting || !trackedCards" @click="startRun(true, undefined, true, false, false, 'cards')">Re-send all</button>
             </div>
           </div>
@@ -583,20 +590,20 @@ onUnmounted(() => {
               <span class="tracked-count">{{ plural(trackedThumbs, 'thumb art with overlays', 'thumb art images with overlays') }}</span>
             </div>
             <span v-if="!thumbOverlays" class="help-text">
-              This library doesn't draw overlays on thumb art any more. A refresh puts the server's own images back.
+              This library doesn't draw overlays on thumb art any more. The next check puts the server's own images back.
             </span>
-            <span v-else class="help-text">Overlays on the server's own thumb art, on Jellyfin and Emby. New titles get them on the next refresh.</span>
+            <span v-else class="help-text">Overlays on the server's own thumb art, on Jellyfin and Emby. New titles get them on the next check.</span>
             <div class="run-actions">
               <button class="btn-secondary" :disabled="running || starting" @click="startRun(false, undefined, false, false, false, 'thumbs')">Check for changes</button>
-              <button class="btn-primary" :disabled="running || starting" @click="startRun(true, undefined, false, false, false, 'thumbs')">Refresh changed thumb art</button>
+              <button class="btn-primary" :disabled="running || starting" @click="startRun(true, undefined, false, false, false, 'thumbs')">Update changed thumb art</button>
               <button class="btn-link" :disabled="running || starting || !trackedThumbs" @click="startRun(true, undefined, true, false, false, 'thumbs')">Re-send all</button>
             </div>
           </div>
         </div>
 
         <div v-if="multi" class="run-both">
-          <span class="help-text">A scheduled refresh does {{ showCards && showThumbs ? 'all three' : 'both' }}, posters first.</span>
-          <button class="btn-link" :disabled="running || starting" @click="startRun(true)">Refresh {{ showCards && showThumbs ? 'all' : 'both' }} now</button>
+          <span class="help-text">A scheduled check does {{ showCards && showThumbs ? 'all three' : 'both' }}, posters first.</span>
+          <button class="btn-link" :disabled="running || starting" @click="startRun(true)">Update {{ showCards && showThumbs ? 'all' : 'both' }} now</button>
         </div>
 
         <div v-if="running" class="progress">
@@ -615,7 +622,7 @@ onUnmounted(() => {
             <template v-if="status.mode === 'check'">
               {{ plural(status.changed || 0, 'poster', 'posters') }} would change, {{ status.unchanged || 0 }} unchanged.
               <button v-if="pendingPosterKeys.length" class="btn-primary btn-small" @click="startRun(true, pendingPosterKeys)">
-                Refresh these {{ pendingPosterKeys.length }}
+                Update these {{ pendingPosterKeys.length }}
               </button>
             </template>
             <template v-else-if="status.mode === 'remove'">
@@ -630,7 +637,7 @@ onUnmounted(() => {
             <template v-if="status.mode === 'check'">
               {{ status.cards.changed || 0 }} would change, {{ status.cards.unchanged || 0 }} unchanged.
               <button v-if="pendingCardKeys.length" class="btn-primary btn-small" @click="startRun(true, pendingCardKeys)">
-                Refresh these {{ pendingCardKeys.length }}
+                Update these {{ pendingCardKeys.length }}
               </button>
             </template>
             <template v-else-if="status.mode === 'remove'">overlays removed from {{ status.cards.removed || 0 }}, {{ status.cards.failed || 0 }} failed.</template>
@@ -641,7 +648,7 @@ onUnmounted(() => {
             <template v-if="status.mode === 'check'">
               {{ status.thumbs.changed || 0 }} would change, {{ status.thumbs.unchanged || 0 }} unchanged.
               <button v-if="pendingThumbKeys.length" class="btn-primary btn-small" @click="startRun(true, pendingThumbKeys)">
-                Refresh these {{ pendingThumbKeys.length }}
+                Update these {{ pendingThumbKeys.length }}
               </button>
             </template>
             <template v-else-if="status.mode === 'remove'">overlays removed from {{ status.thumbs.removed || 0 }}, {{ status.thumbs.failed || 0 }} failed.</template>
@@ -758,7 +765,7 @@ onUnmounted(() => {
 
       <div class="section">
         <button class="collapse-header" @click="toggleLog">
-          <span>{{ showLog ? '▾' : '▸' }}</span> Refresh log
+          <span>{{ showLog ? '▾' : '▸' }}</span> Check log
         </button>
         <template v-if="showLog">
           <table v-if="logEntries.length" class="result-table">
@@ -774,7 +781,7 @@ onUnmounted(() => {
               </tr>
             </tbody>
           </table>
-          <div v-else class="state-msg small">No refreshes yet.</div>
+          <div v-else class="state-msg small">No checks yet.</div>
         </template>
       </div>
     </template>

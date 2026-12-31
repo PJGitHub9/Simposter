@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadingBlock from '@/components/ui/LoadingBlock.vue'
 import { posterThumbUrl } from '@/services/posterThumb'
 import { templateLabel } from '@/services/templateNames'
 import { ref, onMounted, computed, onUnmounted, watch, type Ref } from 'vue'
@@ -1119,7 +1120,7 @@ const tabCount = (tab: Tab) => tab === 'retry-queue' ? retryCount.value : tab ==
 
       <p v-if="driftMessage" class="drift-message">{{ driftMessage }}</p>
 
-      <div v-if="driftLoading && driftItems.length === 0" class="loading">Loading...</div>
+      <LoadingBlock v-if="driftLoading && driftItems.length === 0" label="Loading changes" />
       <div v-else-if="driftItems.length === 0" class="empty-state">
         <p>Nothing changed on the server.</p>
         <p class="hint">Only art Simposter sent is tracked, and it's checked when a scan sees the server's copy change.</p>
@@ -1473,18 +1474,18 @@ const tabCount = (tab: Tab) => tab === 'retry-queue' ? retryCount.value : tab ==
 }
 
 .source-auto {
-  background: rgba(34, 197, 94, 0.15);
-  color: #22c55e;
+  background: rgba(148, 163, 184, 0.13);
+  color: var(--text-secondary);
 }
 
 .source-batch {
-  background: rgba(168, 85, 247, 0.15);
-  color: #a855f7;
+  background: rgba(148, 163, 184, 0.13);
+  color: var(--text-secondary);
 }
 
 .source-webhook {
-  background: rgba(14, 165, 233, 0.15);
-  color: #0ea5e9;
+  background: rgba(148, 163, 184, 0.13);
+  color: var(--text-secondary);
 }
 
 .source-manual {
@@ -1493,8 +1494,8 @@ const tabCount = (tab: Tab) => tab === 'retry-queue' ? retryCount.value : tab ==
 }
 
 .action-plex {
-  background: rgba(229, 160, 13, 0.15);
-  color: #e5a00d;
+  background: color-mix(in srgb, var(--success) 14%, transparent);
+  color: var(--success);
 }
 
 .action-resent {
@@ -2258,9 +2259,6 @@ const tabCount = (tab: Tab) => tab === 'retry-queue' ? retryCount.value : tab ==
 /* light theme: generated overrides (simposter-v2 UI polish) */
 :root[data-theme='light'] .error-message { color: color-mix(in srgb, #ef4444 55%, black); }
 :root[data-theme='light'] .btn-open-item { color: color-mix(in srgb, var(--accent) 75%, black); }
-:root[data-theme='light'] .source-auto { color: color-mix(in srgb, #22c55e 55%, black); }
-:root[data-theme='light'] .source-batch { color: color-mix(in srgb, #a855f7 55%, black); }
-:root[data-theme='light'] .source-webhook { color: color-mix(in srgb, #0ea5e9 55%, black); }
 :root[data-theme='light'] .source-manual { color: var(--text-secondary); }
 :root[data-theme='light'] .action-plex { color: color-mix(in srgb, #e5a00d 55%, black); }
 :root[data-theme='light'] .action-resent { color: var(--text-secondary); }

@@ -21,6 +21,7 @@ Links to the older tabs (such as `/settings?tab=ratings` or `?tab=security`) sti
 ![Settings → Connections](../images/settings-media-servers.png)
 
 - **Plex, Jellyfin, Emby and Silo**: add, name, test and remove. Only the servers you have are shown, each on one line; **Edit** opens it. Add more with the **Add a server** buttons. Removing a server purges its cached data on save.
+- **A new backdrop replaces all old ones** (Jellyfin and Emby, on): turned off, only the backdrop shown first is replaced and the others stay.
 - **Radarr and Sonarr** (**+ Radarr** / **+ Sonarr**):
     - **Libraries**: tick the libraries each one serves (the same choice as step 2 on the group's page).
     - Their tags, for poster plan rules.
@@ -120,7 +121,7 @@ Each card says whether it is set up and has its own **Test** button.
 - **Where**: Discord webhook and Apprise URLs.
 - **What**: per-event toggles (batch, manual, webhook, auto-generate, Media Mirror, Overlay Refresh, app updates), and which library groups to notify for.
 
-**What a Discord message looks like:**
+**What a Discord message looks like:** the small line on top says what it's about (**Media Mirror**, **Overlay check · scheduled**), the title says what happened (**12 items copied**, **38 posters sent, 2 failed**). Apprise gets the same in its title.
 
 | Part | Details |
 |---|---|
@@ -154,7 +155,7 @@ Each card says whether it is set up and has its own **Test** button.
 
 ![System → Storage](../images/settings-cleanup.png)
 
-- **Clean up Simposter's files**: find and clear its own stale cache (reversible, through the trash).
+- **Clean up Simposter's files**: find and clear its own stale cache (reversible, through the trash). **Records of removed titles** are Simposter's notes about titles that left every library more than 30 days ago; History stays.
 - **Scheduled cleanup**.
 - **Compact the database**.
 - **Media server maintenance** for each of your servers, explained in [Media servers](../servers/index.md#server-maintenance).

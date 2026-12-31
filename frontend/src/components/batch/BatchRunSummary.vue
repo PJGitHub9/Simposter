@@ -130,7 +130,7 @@ async function checkProgress(): Promise<void> {
       pollTimer = setInterval(checkProgress, 3000)
     } else if (!batchRunning.value) {
       stopPolling()
-      if (wasRunning) await loadRuns(data.run_id)
+      if (wasRunning) { await loadRuns(data.run_id); opened.value = run.value?.id ?? null }
     }
   } catch { /* ignore */ }
 }
@@ -144,12 +144,18 @@ async function refresh(runId?: number | null) {
   batchRunning.value = false
   stopPolling()
   await loadRuns(runId)
+  opened.value = run.value?.id ?? null
 }
 
 /** Called by the parent right before it starts a batch. */
 function markRunning() {
   batchRunning.value = true
 }
+
+// An earlier run that went well is one line; what you just ran, and problems, are open.
+const opened = ref<number | null>(null)
+const open = computed(() => batchRunning.value || !run.value || opened.value === run.value.id
+  || run.value.state === 'interrupted' || !!run.value.failed || !!run.value.not_sent)
 
 defineExpose({ refresh, markRunning })
 
@@ -322,16 +328,17 @@ const hasFallbacks = computed(() => !!run.value && (run.value.poster_fallback + 
 </script>
 
 <template>
-  <div v-if="visible" class="batch-results-panel">
+  <div v-if="visible" class="batch-results-panel" :class="{ closed: !open }">
     <div class="batch-results-header">
       <div>
-        <h3>Batch Results</h3>
+        <h3>{{ open ? 'Results' : `Last run: ${run?.ok ?? 0} done` }}</h3>
         <span v-if="run" class="batch-results-age">
           {{ runAge }}<template v-if="run.preset_id"> · {{ run.preset_id }}</template><template v-if="targetsText"> · {{ targetsText }}</template>
         </span>
       </div>
       <div class="header-actions">
-        <select v-if="runs.length > 1" class="run-picker" :value="selectedRunId ?? ''"
+        <button v-if="!open" class="btn-dismiss" @click="opened = run?.id ?? null">Show</button>
+        <select v-if="open && runs.length > 1" class="run-picker" :value="selectedRunId ?? ''"
                 @change="loadRun(Number(($event.target as HTMLSelectElement).value))">
           <option v-for="r in runs" :key="r.id" :value="r.id">{{ runLabel(r) }}</option>
         </select>
@@ -345,7 +352,7 @@ const hasFallbacks = computed(() => !!run.value && (run.value.poster_fallback + 
     </div>
     <div v-else-if="run && run.state === 'running' && !batchRunning" class="run-note">This run is still being recorded.</div>
 
-    <template v-if="run && (run.state !== 'interrupted' || run.items?.length)">
+    <template v-if="open && run && (run.state !== 'interrupted' || run.items?.length)">
       <div class="batch-summary-row">
         <div class="summary-stat ok">
           <span class="stat-num">{{ run.ok }}</span>
@@ -427,6 +434,9 @@ const hasFallbacks = computed(() => !!run.value && (run.value.poster_fallback + 
   flex-wrap: wrap;
   margin-bottom: 1rem;
 }
+.batch-results-panel.closed { padding: 8px 14px; margin-bottom: var(--space-4); }
+.closed .batch-results-header { align-items: center; margin: 0; }
+.closed .batch-results-header > div:first-child { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
 .batch-results-header h3 { margin: 0; font-size: var(--fs-body); font-weight: 600; color: var(--text-primary); }
 .batch-results-age { display: block; font-size: var(--fs-caption); color: var(--text-secondary); margin-top: 2px; }
 .header-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }

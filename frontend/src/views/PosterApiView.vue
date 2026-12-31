@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadingBlock from '@/components/ui/LoadingBlock.vue'
 import { ref, computed, onMounted, watch } from 'vue'
 import { getApiBase } from '@/services/apiBase'
 import { copyToClipboard } from '@/services/clipboard'
@@ -586,7 +587,7 @@ onMounted(async () => {
         </template>
       </div>
 
-      <div v-if="listLoading && !items.length" class="muted pad">Loading…</div>
+      <LoadingBlock v-if="listLoading && !items.length" label="Loading posters" kind="posters" :count="8" />
       <div v-else-if="!items.length" class="muted pad">No posters yet. Request one through the API or add one below.</div>
       <div v-else class="poster-grid">
         <div v-for="it in pagedItems" :key="it.id" class="card" :class="{ selected: selected.has(it.id) }">

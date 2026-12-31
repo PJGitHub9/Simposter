@@ -47,8 +47,8 @@
              a second Plex server exists, since only this one can be sent to. -->
         <div v-if="group.type === 'plex' && showPrimaryPlexForm" class="server-card">
           <div class="server-card-summary">
-            <span class="server-type-badge plex">PLEX</span>
-            <span class="server-summary-name">{{ primaryPlexName || 'Plex' }}</span>
+            <span class="server-type-badge plex">Plex</span>
+            <span v-if="primaryPlexName && primaryPlexName.trim().toLowerCase() !== 'plex'" class="server-summary-name">{{ primaryPlexName }}</span>
             <span class="server-summary-host">{{ hostOf(localPlexUrl) }}</span>
             <span v-if="hasExtraPlex" class="primary-badge" title="Simposter sends to this Plex server; additional Plex servers can be browsed but not sent to yet">Primary</span>
             <span v-if="!primaryPlexEnabled" class="server-off-chip">Off</span>
@@ -95,7 +95,7 @@
         <div v-for="server in group.servers" :key="server.id" class="server-card">
           <div class="server-card-summary">
             <span class="server-type-badge" :class="server.type">{{ typeLabel(server.type) }}</span>
-            <span class="server-summary-name">{{ server.name || typeLabel(server.type) }}</span>
+            <span v-if="server.name && server.name.trim().toLowerCase() !== typeLabel(server.type).toLowerCase()" class="server-summary-name">{{ server.name }}</span>
             <span class="server-summary-host">{{ hostOf(server.url) }}</span>
             <span v-if="server.enabled === false" class="server-off-chip">Off</span>
             <button type="button" class="card-edit-toggle" @click="toggleCard(server.id, serverSaved(server))">{{ cardIsOpen(server.id, serverSaved(server)) ? 'Done' : 'Edit' }}</button>
@@ -134,6 +134,13 @@
               Send thumb art as the backdrop
             </label>
             <span class="scan-hint pin-hint">Silo has no thumb art of its own and shows the backdrop in its place. On: thumb art you send (by hand, Batch Edit or automatically) replaces Silo's backdrop.</span>
+          </div>
+          <div v-if="server.type === 'jellyfin' || server.type === 'emby'" class="server-card-row">
+            <label class="silo-thumb-toggle">
+              <input type="checkbox" :checked="server.replaceAllBackdrops !== false" @change="server.replaceAllBackdrops = ($event.target as HTMLInputElement).checked" />
+              A new backdrop replaces all old ones
+            </label>
+            <span class="scan-hint pin-hint">Off: only the first one is replaced; a title's other backdrops stay.</span>
           </div>
           <p
             v-if="keyNeedsReentry(server.url, server.type === 'plex' ? server.token : server.apiKey, settingsStore.savedServerUrls.value[`ms:${server.id}`])"

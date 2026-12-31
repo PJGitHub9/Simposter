@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Settings, Library groups: one card per group: its libraries, its Radarr or
 // Sonarr, what its titles get. Every line opens the group at that step.
+import LoadingBlock from '@/components/ui/LoadingBlock.vue'
 import { computed, ref } from 'vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import { useSettingsStore, type LibraryGroup, type LibraryGroupMember } from '@/stores/settings'
@@ -132,7 +133,8 @@ const onServers = (g: LibraryGroup) => g.members.map(m => serverName(m.serverId)
   </div>
   <section v-for="kind in kinds" :key="kind.type" class="lgt-kind">
     <div class="lgt-head"><h4>{{ kind.label }}</h4><UiButton size="sm" @click="emit('new-group', kind.type)">{{ kind.add }}</UiButton></div>
-    <p v-if="!kind.groups.length" class="lgt-none">None yet.</p>
+    <LoadingBlock v-if="!kind.groups.length && !settings.loaded.value" label="Loading your groups" :count="2" />
+    <p v-else-if="!kind.groups.length" class="lgt-none">None yet.</p>
     <div v-else class="lgt">
       <article v-for="g in kind.groups" :key="g.id" class="lgt-card" :class="{ warn: groupMissing(g, presets) }">
         <header class="lgt-name">

@@ -106,7 +106,7 @@ A library can also keep the thumb art Jellyfin or Emby already has and draw a th
 
 Title cards can give away an episode before you've watched it. The spoiler blur blurs the card and hides its name until the episode is watched, then puts the card back sharp. Added in v2.1.0.
 
-Add one from **Overlays → Starter overlays**, then tick it in a title card design (or in the library's title card overlays).
+Add one from **Overlays → Ready-made overlays**, then tick it in a title card design (or in the library's title card overlays).
 
 | Starter | Blurs | Until | Servers |
 | --- | --- | --- | --- |
@@ -177,7 +177,7 @@ A poster's overlay can change after it's been sent: a better rating, a new list 
 ![Overlay Refresh](../images/overlay-refresh.png)
 
 - **Check for changes** lists the posters that would change, with the reason: what changed in the item's data, then the layers, e.g. "now on list Trending: added Trending frame" or "Audience rating 8.4 → 8.7: added High score". Only data that crossed one of the overlay's rules is named, so a rating moving from 8.4 to 8.5 without crossing a threshold isn't a change. It doesn't send anything.
-- **Refresh changed posters** re-renders and sends those posters. **Re-send all** re-sends every tracked poster.
+- **Update changed posters** re-renders and sends those posters. **Re-send all** re-sends every tracked poster.
 - **Posters and Title cards**: a TV library that draws overlays on its title cards has a **Title cards** part next to **Posters**, each with its own Check, Refresh and Re-send all, and the results are listed apart. **Refresh both now** does both, as a scheduled run does.
 - **Schedule** runs it automatically (e.g. nightly). A scheduled run that changes nothing sends no notification.
 - **Plex label**: posters refreshed on Plex get this label (default `Simposter-Overlay`), like Kometa's `Overlay` label.

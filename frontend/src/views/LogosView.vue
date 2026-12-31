@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadingBlock from '@/components/ui/LoadingBlock.vue'
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useDriftKeys } from '@/composables/useDriftKeys'
@@ -207,7 +208,7 @@ onMounted(() => {
       </div>
     </div>
 
-    <div v-if="loading" class="state-msg">Loading logos…</div>
+    <LoadingBlock v-if="loading" label="Loading logos" kind="wide" />
 
     <div v-else-if="displayItems.length === 0" class="state-msg">
       <template v-if="search">No results for "{{ search }}".</template>

@@ -7,6 +7,7 @@
 // Unlike Logos/Backdrops/Square Art, Thumb Art isn't stored in the library
 // cache or fetched by scans: each tile loads /api/thumb-art/{id}, which fetches
 // it from the server the first time and caches it on disk after that.
+import LoadingBlock from '@/components/ui/LoadingBlock.vue'
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import ThumbArtModal from '@/components/ThumbArtModal.vue'
@@ -230,7 +231,7 @@ onMounted(() => refresh())
       </div>
     </div>
 
-    <div v-if="loading" class="state-msg">Loading…</div>
+    <LoadingBlock v-if="loading" label="Loading thumb art" kind="wide" />
 
     <div v-else-if="displayItems.length === 0" class="state-msg">
       <template v-if="search">No results for "{{ search }}".</template>

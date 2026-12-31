@@ -592,7 +592,7 @@ onBeforeUnmount(() => window.clearInterval(timer))
 .tc-card-btn { cursor: pointer; font: inherit; color: inherit; }
 .tc-card-btn:disabled { cursor: default; }
 .tc-edit:not(:disabled):hover { border-color: var(--accent); }
-.tc-edit-tag { position: absolute; right: 6px; bottom: 6px; padding: 1px 6px; border-radius: 4px; font-size: 11px;
+.tc-edit-tag { position: absolute; right: 6px; bottom: 6px; padding: 1px 6px; border-radius: 4px; font-size: var(--fs-caption);
   background: rgba(0, 0, 0, 0.65); color: #fff; opacity: 0; transition: opacity 0.15s; }
 .tc-edit:not(:disabled):hover .tc-edit-tag, .tc-edit:focus-visible .tc-edit-tag { opacity: 1; }
 .tc-on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
@@ -617,7 +617,7 @@ onBeforeUnmount(() => window.clearInterval(timer))
 .tc-tag-made { color: var(--text-secondary); }
 .tc-badge {
   position: absolute; left: 6px; top: 6px; display: inline-flex; align-items: center; gap: 4px;
-  padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; line-height: 16px;
+  padding: 2px 7px; border-radius: 999px; font-size: var(--fs-caption); font-weight: 600; line-height: 16px;
   background: var(--accent); color: var(--accent-contrast); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
 }
 .tc-sources { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: var(--space-3); margin-bottom: var(--space-3); }

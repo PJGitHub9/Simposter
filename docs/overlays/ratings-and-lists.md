@@ -128,7 +128,7 @@ Example: a text layer `Requested by {requested_by}`. Titles nobody requested (ad
 
 ## Ratings & info pills
 
-A ready-made overlay: rating pills in the top-left corner and info pills in the top-right, clear of the logo. Add it from **Overlays → Starter overlays → Ratings & info pills** (v2.1.0 and newer).
+A ready-made overlay: rating pills in the top-left corner and info pills in the top-right, clear of the logo. Add it from **Overlays → Ready-made overlays → Ratings & info pills** (v2.1.0 and newer).
 
 - **A pill only shows when its value is known.** The others move up, so there are no gaps.
 - **Icons are Simposter's own drawings**, not the services' logos.
@@ -215,7 +215,7 @@ In the editor's preview, **Rotten Tomatoes critics %** and **RT audience %** tes
 
 Shows a title's nominations in the weeks before an awards ceremony, then how many it won and didn't win. Added in v2.1.1.
 
-Add **Awards season - Oscars**, **Awards season - Golden Globes** or **Awards season - Emmys** from **Overlays → Starter overlays**, one for each award you follow, then tick it in a design.
+Add **Awards season - Oscars**, **Awards season - Golden Globes** or **Awards season - Emmys** from **Overlays → Ready-made overlays**, one for each award you follow, then tick it in a design.
 
 | When | Shows (bottom left) |
 | --- | --- |

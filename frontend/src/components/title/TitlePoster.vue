@@ -2,6 +2,7 @@
 // The title page's Poster tab: the poster now and after the plan, the "should
 // have overlays" banner, the poster plan, why it looks like this and what each
 // server got.
+import LoadingBlock from '@/components/ui/LoadingBlock.vue'
 import { computed, ref, watch } from 'vue'
 import PlanBox from '@/components/common/PlanBox.vue'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -14,7 +15,7 @@ import type { PosterPlan } from './usePosterPlan'
 import type { CopyFacts } from './titleFacts'
 import type { MovieInput } from '@/services/types'
 
-const props = defineProps<{ movie: MovieInput; p: PosterPlan; poster: string | null; facts: CopyFacts[] }>()
+const props = defineProps<{ movie: MovieInput; p: PosterPlan; poster: string | null; posterLoading?: boolean; facts: CopyFacts[]; factsLoading?: boolean }>()
 const emit = defineEmits<{ (e: 'edit'): void; (e: 'image-error'): void }>()
 
 const apiBase = getApiBase()
@@ -200,7 +201,8 @@ function state(f: CopyFacts): { text: string; tone: 'success' | 'warning' | 'dan
         <button type="button" class="tpo-poster" aria-label="Edit poster in the designer" @click="emit('edit')">
           <img v-if="view === 'after' && after" :src="after" alt="Poster after the plan" />
           <img v-else-if="poster" :src="poster" alt="Current poster" @error="emit('image-error')" />
-          <span v-else class="tpo-none">No poster cached</span>
+          <span v-else-if="posterLoading" class="tpo-wait"><span class="sr-only">Loading the poster…</span></span>
+          <span v-else class="tpo-none">No poster found</span>
           <span v-if="drawing" class="tpo-drawing">Drawing preview…</span>
         </button>
         <div v-if="canPreview" class="tpo-seg" role="group" aria-label="Poster shown">
@@ -217,7 +219,7 @@ function state(f: CopyFacts): { text: string; tone: 'success' | 'warning' | 'dan
             <StatusBadge>{{ p.sourceText }}</StatusBadge>
             <UiButton v-if="p.isManual" size="sm" variant="ghost" :disabled="p.saving || !p.loaded || !!p.draft" @click="p.backToDefault()">Back to library default</UiButton>
           </template>
-          <p v-if="!p.plan" class="tpo-note">Loading the plan…</p>
+          <LoadingBlock v-if="!p.plan" label="Loading the plan" :count="3" />
           <template v-else>
             <PlanBox rows :value="p.shown" :presets="p.overlayPresets" :missing-presets="p.missingPresets"
               :inherit-missing-label="`${p.missingInherited} (rule or library)`" :set-label="p.following ? `MediUX: ${p.following}'s set` : undefined"
@@ -264,7 +266,8 @@ function state(f: CopyFacts): { text: string; tone: 'success' | 'warning' | 'dan
         </div>
         <div class="tpo-col">
         <SectionCard title="On your servers">
-          <p v-if="!facts.length" class="tpo-note">Nothing to show yet.</p>
+          <LoadingBlock v-if="!facts.length && factsLoading" label="Loading what each server has" :count="2" />
+          <p v-else-if="!facts.length" class="tpo-note">No server has this title.</p>
           <table v-else class="tpo-table">
             <thead><tr><th>Server</th><th>What was sent</th><th>When</th><th>Now</th></tr></thead>
             <tbody>
@@ -308,6 +311,8 @@ function state(f: CopyFacts): { text: string; tone: 'success' | 'warning' | 'dan
 .tpo-poster { position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: 2 / 3; width: 100%; padding: 0; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-strong); color: var(--text-secondary); cursor: pointer; }
 .tpo-poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .tpo-none { font-size: var(--fs-small); }
+.tpo-wait { position: absolute; inset: 0; background: color-mix(in srgb, var(--text-secondary) 13%, transparent); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .tpo-drawing { position: absolute; inset: auto 0 0 0; padding: var(--space-1); background: rgba(0, 0, 0, 0.7); color: #fff; font-size: var(--fs-small); }
 .tpo-seg { display: flex; border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; }
 .tpo-seg button { flex: 1; min-height: 34px; border: 0; background: transparent; color: var(--text-secondary); font: inherit; font-size: var(--fs-small); cursor: pointer; }

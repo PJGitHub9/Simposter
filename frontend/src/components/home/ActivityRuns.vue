@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Activity, Runs tab: Batch Edit runs (GET /api/batch-runs) and what the
 // overlay check logged (GET /api/overlay-refresh/log). Read only.
+import LoadingBlock from '@/components/ui/LoadingBlock.vue'
 import { computed, onMounted, ref } from 'vue'
 import { getApiBase } from '@/services/apiBase'
 import { useSettingsStore } from '@/stores/settings'
@@ -151,7 +152,7 @@ onMounted(load)
       <UiButton size="sm" :busy="loading" @click="load">Refresh</UiButton>
     </div>
     <p v-if="error" class="runs-error" role="alert">Some runs couldn't be loaded. The log has the details.</p>
-    <p v-if="loading && !runs.length" class="runs-note" role="status">Loading runs…</p>
+    <LoadingBlock v-if="loading && !runs.length" label="Loading runs" />
     <EmptyState v-else-if="!runs.length && !error" title="No runs yet" message="Batch Edit runs and overlay checks show up here." />
     <ul v-else class="runs-list">
       <li v-for="run in runs" :key="run.key">

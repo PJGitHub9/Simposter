@@ -6712,6 +6712,73 @@ def get_all_item_keys() -> set:
     return keys
 
 
+# v2.3: tables that remember what was sent to a title, and the column that says
+# which title a row is about. A row whose title left every library is only
+# weight: nothing reads it again (a re-imported title gets a new id).
+_SENT_RECORD_TABLES = (
+    ("poster_fingerprints", "rating_key", "sent_at"),
+    ("overlay_only_hashes", "rating_key", "sent_at"),
+    ("thumb_overlays", "item_id", "updated_at"),
+    ("title_card_overlays", "show_key", "updated_at"),
+    ("title_card_sent", "show_key", "changed_at"),
+)
+GONE_RECORD_DAYS = 30
+
+
+def get_gone_title_records(days: int = GONE_RECORD_DAYS) -> List[Dict[str, Any]]:
+    """[{table, rowid, row}] for titles no library has any more, sent more than
+    ``days`` ago. A server with no scanned title at all is left out: that means
+    "not scanned", not "everything is gone"."""
+    known = {str(k) for k in get_all_item_keys()}
+    out: List[Dict[str, Any]] = []
+    if not known:
+        return out
+    with get_db() as conn:
+        servers = set()
+        for table in ("movie_cache", "tv_cache"):
+            servers.update(str(r[0] or "plex-1") for r in conn.execute(f"SELECT DISTINCT server_id FROM {table}").fetchall())
+        for table, key, when in _SENT_RECORD_TABLES:
+            try:
+                rows = conn.execute(
+                    f"SELECT rowid AS _rowid, * FROM {table} WHERE {key} IS NOT NULL AND {key} != '' "
+                    f"AND ({when} IS NULL OR datetime({when}) IS NULL OR datetime({when}) < datetime('now', ?))",
+                    (f"-{int(days)} days",)).fetchall()
+            except sqlite3.Error:
+                continue   # made on first use, so it may not be there yet
+            for r in rows:
+                row = dict(r)
+                rowid = row.pop("_rowid")
+                if str(row[key]) in known or str(row.get("server_id") or "plex-1") not in servers:
+                    continue
+                out.append({"table": table, "rowid": rowid, "row": row})
+    return out
+
+
+def delete_gone_title_records(records: List[Dict[str, Any]]) -> int:
+    with get_db() as conn:
+        for r in records:
+            conn.execute(f"DELETE FROM {_sent_record_table(r['table'])} WHERE rowid = ?", (r["rowid"],))
+    return len(records)
+
+
+def restore_gone_title_records(records: List[Dict[str, Any]]) -> int:
+    """Puts trashed records back; one made since then wins."""
+    with get_db() as conn:
+        for r in records:
+            table = _sent_record_table(r["table"])
+            have = {c[1] for c in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+            cols = [c for c in r["row"] if c in have]
+            conn.execute(f"INSERT OR IGNORE INTO {table} ({','.join(cols)}) VALUES ({','.join('?' * len(cols))})",
+                         [r["row"][c] for c in cols])
+    return len(records)
+
+
+def _sent_record_table(name: str) -> str:
+    if name not in {t[0] for t in _SENT_RECORD_TABLES}:
+        raise ValueError(f"not a sent-records table: {name}")
+    return name
+
+
 def get_referenced_history_thumbnails() -> set:
     """File names of the History thumbnails some row still points at."""
     names = set()

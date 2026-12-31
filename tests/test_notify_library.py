@@ -88,11 +88,11 @@ def test_auto_summary_groups_by_library():
         {"title": "Survivor", "year": 2000, "library_id": "2", "_servers": ["plex-1"], "_actions": ["sent_to_plex"]},
         {"title": "I Play Rocky", "year": 2026, "library_id": "1", "_servers": ["plex-1"], "_actions": ["sent_to_plex"]},
     ]
-    embed, body, _title = n._auto_summary(entries)
+    embed, body, title = n._auto_summary(entries)
     d = embed["description"].split("\n")
-    assert d[0] == "**3** titles updated" and d[2] == "**Movies**", d
-    assert d[3].startswith("• Dune: Part Three (2026): ") and d[4].startswith("• I Play Rocky (2026): "), d
-    assert d[5] == "**TV Shows**" and d[6].startswith("• Survivor (2000): "), d
+    assert title == embed["title"] == "3 titles updated" and d[0] == "**Movies**", d
+    assert d[1].startswith("• Dune: Part Three (2026): ") and d[2].startswith("• I Play Rocky (2026): "), d
+    assert d[3] == "**TV Shows**" and d[4].startswith("• Survivor (2000): "), d
     assert "Library" not in [f["name"] for f in embed["fields"]]   # the headings say it
     assert "Movies:\n- Dune: Part Three (2026)" in body and "TV Shows:\n- Survivor (2000)" in body, body
 

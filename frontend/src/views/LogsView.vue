@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadingBlock from '@/components/ui/LoadingBlock.vue'
 import { computed, onMounted, ref, onUnmounted } from 'vue'
 import { getApiBase } from '@/services/apiBase'
 import { splitCategory } from '@/services/logCategories'
@@ -483,7 +484,7 @@ const clearLogs = async () => {
       <div v-if="error" class="callout error">
         {{ error }}
       </div>
-      <div v-else-if="loading" class="callout">Loading logs…</div>
+      <LoadingBlock v-else-if="loading" label="Loading logs" :count="8" />
       <div v-else class="log-container">
         <div v-if="!filteredLogs.length" class="empty-state">
           <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
@@ -1220,18 +1221,18 @@ const clearLogs = async () => {
 
   .log-level-badge {
     padding: 2px 4px;
-    font-size: 10px;
+    font-size: var(--fs-caption);
     min-width: 40px;
   }
 
   .log-category-badge {
     padding: 2px 4px;
-    font-size: 10px;
+    font-size: var(--fs-caption);
     min-width: 35px;
   }
 
   .log-timestamp {
-    font-size: 10px;
+    font-size: var(--fs-caption);
   }
 
   .log-text {

@@ -323,6 +323,9 @@ const displayVersion = computed(() => {
   return APP_VERSION
 })
 
+// Only what tells two versions apart: "beta.14" on a test branch, else "v2.3.0". Hover has it all.
+const shortVersion = computed(() => /-(beta\.\d+)/.exec(displayVersion.value)?.[1] || displayVersion.value.replace(/^(v?\d+\.\d+\.\d+).*$/, '$1'))
+
 const versionTitle = computed(() => {
   const v = versionInfo.value
   if (v?.update_available) {
@@ -330,7 +333,7 @@ const versionTitle = computed(() => {
     const how = v.docker_tag ? `Pull the "${v.docker_tag}" image to update.` : 'Pull the latest code to update.'
     return `Update available${where}: ${v.latest_version}\n${how}\nClick to view changelog`
   }
-  return 'View changelog'
+  return `Simposter ${displayVersion.value}\nClick for the changelog`
 })
 
 /** The running branch was merged, retired or deleted on GitHub: say where to go instead. */
@@ -466,7 +469,7 @@ onUnmounted(() => {
           @click="emit('showChangelog')"
           :title="versionTitle"
         >
-          {{ displayVersion }}
+          {{ shortVersion }}
           <span v-if="versionInfo?.update_available" class="update-dot"></span>
         </button>
         <a

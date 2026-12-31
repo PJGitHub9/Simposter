@@ -110,7 +110,7 @@ async function download() {
         <header class="sb-head">
           <div>
             <h3 id="sb-title">Submit to simposter-assets</h3>
-            <p>Offer this overlay to everyone in Starter overlays. You download a package here and upload it on GitHub, which opens a pull request for review.</p>
+            <p>Offer this overlay to everyone in Ready-made overlays. You download a package here and upload it on GitHub, which opens a pull request for review.</p>
           </div>
           <button type="button" class="sb-close" aria-label="Close" @click="emit('close')">✕</button>
         </header>

@@ -2,6 +2,7 @@
 // The starter poster and title card designs (presets): the same bundle as
 // "Import Simposter defaults" on the designs pages. Adding one never replaces
 // a preset you have; replacing asks first.
+import LoadingBlock from '@/components/ui/LoadingBlock.vue'
 import { computed, onMounted, ref } from 'vue'
 import { getApiBase } from '@/services/apiBase'
 import { confirmDialog } from '@/composables/useConfirm'
@@ -85,12 +86,12 @@ const add = async (templateId: string, p: Starter) => {
   <section class="sd" aria-labelledby="sd-title">
     <div class="sd-head">
       <div>
-        <h2 id="sd-title">Starter designs</h2>
+        <h2 id="sd-title">Ready-made designs</h2>
         <p>Ready-made designs for posters, title cards and other art.</p>
       </div>
       <UiButton size="sm" variant="ghost" :disabled="loading" @click="load(true)">Check for new</UiButton>
     </div>
-    <p v-if="loading">Loading…</p>
+    <LoadingBlock v-if="loading" label="Loading ready-made designs" kind="posters" :count="8" />
     <p v-else-if="failed">The starter designs couldn't be loaded. Check for new to try again.</p>
     <p v-else-if="!groups.length">No starter designs available.</p>
     <template v-for="g in loading ? [] : groups" :key="g.id">

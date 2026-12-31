@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadingBlock from '@/components/ui/LoadingBlock.vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -146,7 +147,7 @@ onBeforeUnmount(() => { gone = true; if (timer) clearTimeout(timer) })
         </tbody>
       </table>
       <EmptyState v-else-if="loaded" title="No tasks" message="Tasks show here once a media server is set up." />
-      <p v-else class="hint">Loading…</p>
+      <LoadingBlock v-else label="Loading tasks" />
       <p v-if="idle.length" class="idle">
         {{ idle.length }} {{ idle.length === 1 ? 'task that is' : 'tasks that are' }} off and never ran.
         <UiButton size="sm" variant="ghost" :aria-expanded="showIdle" @click="showIdle = !showIdle">{{ showIdle ? 'Hide' : 'Show' }}</UiButton>

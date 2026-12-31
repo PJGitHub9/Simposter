@@ -14,6 +14,7 @@ import { usePresetRefreshPrompt } from '@/composables/usePresetRefreshPrompt'
 import type { PresetOverlayLists } from '@/services/presetOverlayLists'
 import { onBeforeRouteLeave, useRoute } from 'vue-router'
 import { flash, motionOn } from '@/directives/flash'
+import DesignPicture from '@/components/designs/DesignPicture.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import { confirmDialog } from '@/composables/useConfirm'
 
@@ -145,7 +146,7 @@ const fetchUsage = async () => {
 }
 const usedBy = (id: string) => {
   const u = presetUsage.value[id]
-  return u ? [...u.libraries, ...u.rules.map(r => `${r.name} (${r.library})`)].join(' · ') : ''
+  return u ? [...u.libraries, ...u.rules.map(r => `${r.name} (${r.library})`)] : []
 }
 
 // ---- Jump bar (v1.9.124) ----
@@ -454,6 +455,7 @@ const hasSeasonOptions = (preset: Preset) => {
 
 // The loading state (which unmounts every card) only on the first load or when asked;
 // later reloads keep open cards and their unsaved edits.
+const pictureStamp = ref('')
 const fetchPresets = async (quiet = false) => {
   if (!quiet && !Object.keys(presets.value || {}).length) loading.value = true
   try {
@@ -463,6 +465,7 @@ const fetchPresets = async (quiet = false) => {
     // The Thumb art block shows even before the first thumb art preset exists.
     presets.value = { ...data, thumbart: data?.thumbart || { presets: [] }, titlecard: data?.titlecard || { presets: [] },
       backdrop: data?.backdrop || { presets: [] }, collection: data?.collection || { presets: [] } }
+    pictureStamp.value = String(Date.now())   // asks again; only a changed design is drawn again
   } catch (e) {
     showError(e instanceof Error ? e.message : 'Failed to load designs')
   } finally {
@@ -1177,9 +1180,10 @@ function autoPreview() {
 
             <div v-if="tpl.presets?.length" class="preset-cards">
                 <div
-                  v-for="preset in tpl.presets"
+                  v-for="(preset, i) in tpl.presets"
                   :key="preset.id"
                   class="preset-card"
+                  :style="{ '--i': i }"
                   :class="{
                     expanded: expandedPresets.has(`${templateId}::${preset.id}`),
                     selected: selectedPresets.has(`${templateId}::${preset.id}`)
@@ -1194,6 +1198,8 @@ function autoPreview() {
                         @change="toggleSelected(templateId, preset.id)"
                       />
                     </label>
+
+                    <DesignPicture :template-id="String(templateId)" :preset-id="preset.id" :name="preset.name || preset.id" :stamp="pictureStamp" @open="previewPreset(templateId, preset)" />
 
                     <div class="preset-card-title">
                       <template v-if="renamingPreset === `${templateId}::${preset.id}`">
@@ -1210,7 +1216,7 @@ function autoPreview() {
                       <template v-else>
                         <span class="preset-name" @click="toggleEdit(String(templateId), preset)">{{ preset.name || preset.id }}</span>
                       </template>
-                      <div v-if="usedBy(preset.id)" class="used-by">Used by: {{ usedBy(preset.id) }}</div>
+                      <div v-if="usedBy(preset.id).length" class="used-by" :title="`Used by ${usedBy(preset.id).join(', ')}`">Used by {{ usedBy(preset.id).slice(0, 2).join(', ') }}{{ usedBy(preset.id).length > 2 ? ` and ${usedBy(preset.id).length - 2} more` : '' }}</div>
                     </div>
 
                     <!-- Summary chips -->
@@ -1698,10 +1704,10 @@ select:focus, textarea:focus, input:focus {
   flex-direction: column;
   align-items: flex-start;
   min-width: 0;
-  flex-shrink: 0;
-  width: 130px;
+  flex: 0 1 170px;
+  overflow-wrap: anywhere;
 }
-.preset-name { max-width: 100%; font-weight: 600; font-size: var(--fs-body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.preset-name { max-width: 100%; font-weight: 600; font-size: var(--fs-body); line-height: 1.25; cursor: pointer; }
 .rename-input {
   font-weight: 600;
   font-size: var(--fs-body);
@@ -1878,7 +1884,7 @@ select:focus, textarea:focus, input:focus {
   .template-manager { gap: 14px; }
   /* name on its own line; the action buttons used to squeeze it to zero width */
   .preset-card-header { flex-wrap: wrap; }
-  .preset-card-title { flex: 1 1 calc(100% - 40px); min-width: 0; }
+  .preset-card-title { flex: 1 1 calc(100% - 180px); min-width: 0; }
   .preset-actions { flex-wrap: wrap; }
   .pill { white-space: nowrap; padding: 6px 10px; font-size: var(--fs-small); }
   .section { padding: 14px; }

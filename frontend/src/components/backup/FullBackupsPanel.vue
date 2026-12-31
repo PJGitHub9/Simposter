@@ -3,6 +3,7 @@
 // season posters, logos, backdrops, square art, thumb art, title cards), made
 // by the setup wizard before Simposter changes anything or from here. A copy is
 // never overwritten. Restore one title, one library or the whole copy.
+import LoadingBlock from '@/components/ui/LoadingBlock.vue'
 import { titleYear } from '@/utils/titleYear'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { getApiBase } from '@/services/apiBase'
@@ -240,7 +241,7 @@ onMounted(async () => {
       </div>
     </div>
 
-    <div v-if="loading && !copies.length" class="fb-muted">Loading…</div>
+    <LoadingBlock v-if="loading && !copies.length" label="Loading backups" :count="2" />
     <div v-else-if="!copies.length" class="fb-muted">No full backups yet.</div>
 
     <div v-for="c in copies" :key="c.id" class="fb-copy">

@@ -1667,6 +1667,7 @@ const here = computed(() => SECTIONS.find(x => x.id === activeTab.value)!)
 // A word on each section in the menu, so you see what is set up without opening it.
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 const status = computed<Partial<Record<Section, { text: string; todo?: boolean }>>>(() => {
+  if (!settings.loaded.value) return {}   // nothing is "none yet" before the settings are here
   const servers = settings.mediaServers.value.filter(x => x.enabled !== false && (x.id !== 'plex-1' || settings.plexActive.value)).length
     + (settings.plexActive.value && !settings.mediaServers.value.some(x => x.id === 'plex-1') ? 1 : 0)
   const arrs = settings.arrInstances.value.filter(x => x.enabled !== false).length

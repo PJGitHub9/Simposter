@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // v2.2.0: the optional login. Saved on its own (not with the page's Save button),
 // because changing it asks for your current password.
+import LoadingBlock from '@/components/ui/LoadingBlock.vue'
 import SettingsCard from '@/components/settings/SettingsCard.vue'
 import SettingsRow from '@/components/settings/SettingsRow.vue'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -159,7 +160,7 @@ onMounted(load)
 
 <template>
   <div class="tab-content">
-    <p v-if="!loaded" class="help-text">Loading…</p>
+    <LoadingBlock v-if="!loaded" label="Loading" :count="2" />
     <template v-else>
       <div v-if="saved?.env_override_off" class="warn-box">
         The login is turned off by <code>SIMPOSTER_AUTH=off</code> on the container. Remove it and restart to use the login below.

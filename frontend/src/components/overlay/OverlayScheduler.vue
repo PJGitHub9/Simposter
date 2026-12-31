@@ -4,6 +4,7 @@
 // group's Overlay check schedule, which re-checks posters against that
 // stored data with no API calls of its own. See backend/list_sources.py
 // (get_refresh_settings) and backend/overlay_refresh.py (prepare_data).
+import LoadingBlock from '@/components/ui/LoadingBlock.vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { getApiBase } from '@/services/apiBase'
 import { cronRunsDaily } from '@/services/cronDaily'
@@ -199,7 +200,7 @@ onMounted(load)
       (a new rating, joining or leaving a list, a label change after a scan). It uses the stored ratings and lists, and
       first fetches any that are due, so it makes no other API calls. Each library group has its own schedule.
     </p>
-    <p v-if="loading" class="intro">Loading…</p>
+    <LoadingBlock v-if="loading" label="Loading" />
     <table v-else-if="groups.length" class="groups">
       <thead>
         <tr><th>Library group</th><th>Schedule</th><th>Next run</th><th></th></tr>

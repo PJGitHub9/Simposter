@@ -121,6 +121,9 @@ class MediaServerEntry(BaseModel):
     # Silo has no thumb image slot it lets apps set, and shows the backdrop as
     # the thumb: send thumb art to Silo's backdrop instead (v1.9.98, opt-in).
     thumbArtAsBackdrop: bool = False
+    # Jellyfin/Emby keep a list of backdrops per title. True: a sent backdrop
+    # replaces them all. False: it only takes the first one's place (v2.3).
+    replaceAllBackdrops: bool = True
     enabled: bool = True
 
 

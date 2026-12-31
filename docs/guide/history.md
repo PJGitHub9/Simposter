@@ -128,7 +128,7 @@ To share a few designs instead of everything, use **Export** and **Import** on t
 
 ## Library tools
 
-Every library page has these as tabs at the top: **MediUX import**, **Batch Edit**, **Overlay check**, **Media Mirror** (when the library is on more than one server), and **Files and backup** (Poster Import, Local Assets, Backup and restore). Overlay check and Media Mirror are also listed on each group in Settings → Library groups, with a button to set them up.
+Every library page has these at the top: **MediUX import**, **Batch Edit** and **Media Mirror** (when the library is on more than one server) as tabs, and **Overlay check** and **Files and backup** (Poster Import, Local Assets, Backup and restore) under **More**. Overlay check and Media Mirror are also listed on each group in Settings → Library groups, with a button to set them up.
 
 ### Overlay check
 
@@ -137,8 +137,8 @@ Re-renders posters whose overlay would now look different, for example when a ra
 | Button | What it does |
 |---|---|
 | **Check for changes** | Lists them without sending anything |
-| **Refresh changed posters** | Sends them |
-| **Refresh on a schedule** | Does it automatically |
+| **Update changed posters** | Sends them |
+| **Check on a schedule** | Does it automatically |
 
 Libraries that draw overlays on title cards or on the server's own thumb art get a **Title cards** or **Thumb art** part next to Posters, each with its own buttons. See [Overlay Refresh](../overlays/other-artwork.md#overlay-refresh) and [Overlays on the server's own thumb art](../overlays/other-artwork.md#overlays-on-the-servers-own-thumb-art).
 
