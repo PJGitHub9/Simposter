@@ -59,7 +59,7 @@ const lines = computed<Line[]>(() => {
     { id: 'arr', title: 'Connect Radarr and Sonarr', text: 'New downloads get posters right away, and tags can pick a plan.',
       done: settings.arrInstances.value.length > 0, action: 'Connections', to: '/settings?tab=media-servers' },
     { id: 'overlays', title: 'Add overlays to a design', text: 'Resolution, audio, ratings and other badges on your posters.',
-      done: hasOverlays.value, action: 'Starters', to: '/designs/starters' },
+      done: hasOverlays.value, action: 'See ready-made ones', to: '/designs/starters?for=overlays' },
     { id: 'existing', title: 'Make posters for titles you already have', text: 'Open a library, press Select, Select all, then Preview and send. Nothing goes out before you confirm.',
       done: hasSent.value, action: 'Open movies', to: '/movies' },
     { id: 'extras', title: 'Title cards, thumb art and backdrops', text: 'What new titles get besides a poster, set for each library.',

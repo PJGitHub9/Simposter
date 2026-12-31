@@ -576,7 +576,7 @@ async function runDbVacuum() {
           days
         </label>
         <button @click="runScan" :disabled="scanning" class="secondary">
-          {{ scanning ? 'Scanning...' : 'Scan' }}
+          {{ scanning ? 'Looking...' : 'Find files to clean' }}
         </button>
       </div>
 
@@ -750,7 +750,7 @@ async function runDbVacuum() {
       <p class="section-description">Run a server's own maintenance now instead of waiting for its schedule.</p>
 
       <p v-if="maintenanceServers.length === 0" class="note">
-        No media servers configured yet -- add one in Settings &rarr; Media Servers.
+        No media server is connected yet. Add one in Settings, Connections.
       </p>
 
       <details v-for="server in maintenanceServers" :key="server.id" class="fold server-maint">

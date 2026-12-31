@@ -1,6 +1,6 @@
 # History, backups and tools
 
-The **History** page (under **Workspace** in the sidebar) has three tabs: every poster Simposter made or sent, the retry queue, and art that was changed on the server after Simposter sent it.
+The **History** page in the menu has four tabs: **Sent and made** (every poster Simposter made or sent), **Waiting for art**, **Changed on server** and **Runs**.
 
 ## History
 
@@ -10,7 +10,7 @@ Every poster Simposter made or sent, one row each: a small picture of the poster
 
 ## Retry queue
 
-The **Retry Queue** tab lists titles waiting for better artwork, for example a textless poster or a logo that doesn't exist yet. They're tried again on a schedule and sent once the result matches your design.
+The **Waiting for art** tab lists titles waiting for better artwork, for example a textless poster or a logo that doesn't exist yet. They're tried again on a schedule and sent once the result matches your design.
 
 ![Retry Queue](../images/retry-queue.png)
 
@@ -128,9 +128,9 @@ To share a few designs instead of everything, use **Export** and **Import** on t
 
 ## Library tools
 
-The **Tools** page of each library group (in the sidebar, under the library) has these tabs: Overlay Refresh, Media Mirror, Poster Import, Local Assets and Backup / Restore.
+Every library page has these as tabs at the top: **MediUX import**, **Batch Edit**, **Overlay check**, **Media Mirror** (when the library is on more than one server), and **Files and backup** (Poster Import, Local Assets, Backup and restore). Overlay check and Media Mirror are also listed on each group in Settings → Library groups, with a button to set them up.
 
-### Overlay Refresh
+### Overlay check
 
 Re-renders posters whose overlay would now look different, for example when a rating changed, a movie was upgraded to 4K or a title joined a list.
 
@@ -146,7 +146,7 @@ Libraries that draw overlays on title cards or on the server's own thumb art get
 
 ### Media Mirror
 
-Copies artwork from one server to the others in the group (for example Plex → Jellyfin), once or on a schedule. The table below confirms which title on each server matches. See [Media Mirror](../servers/index.md#media-mirror).
+Copies artwork from one server to the others in the group (for example Plex → Jellyfin), once or on a schedule. **Save and copy now** saves what is on the screen and copies it. The table below shows which title on each server matches. See [Media Mirror](../servers/index.md#media-mirror).
 
 ![Media Mirror](../images/media-mirror.png)
 

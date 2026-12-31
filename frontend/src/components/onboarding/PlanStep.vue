@@ -54,7 +54,7 @@ const toggleStarter = async (x: Starter, on: boolean) => {
       if (!res.ok) throw new Error()
       x.installed = true
     } catch {
-      startersError.value = `Couldn't add "${x.name}". You can add it later in Designs, Starters.`
+      startersError.value = `Couldn't add "${x.name}". You can add it later in Designs, Ready-made.`
       installing.value = ''
       return
     }

@@ -10,6 +10,27 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.3.0-beta.11',
+    date: '2026-12-31',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Home has a big picture of your newest posters, rows that slide, new titles and a card for each library.',
+          'Overlays and Designs are separate entries in the menu. Activity is now History.',
+          'MediUX import, Batch Edit, Overlay check, Media Mirror and backups are tabs on each library, no longer in a Library tools menu.',
+          'Each library group in Settings shows Overlay check and Media Mirror, with a button to set them up.',
+          'Media Mirror says what is missing before it can copy, and copies what is on the screen.',
+          'System, Storage starts with cleaning up; folder sizes are folded at the bottom.',
+        ],
+      },
+      {
+        title: 'Fixed',
+        items: ['Radarr and Sonarr that can\'t be reached say so in plain words.'],
+      },
+    ],
+  },
+  {
     version: 'v2.3.0-beta.10',
     date: '2026-12-30',
     sections: [

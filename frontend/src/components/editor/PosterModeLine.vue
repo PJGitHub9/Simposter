@@ -131,8 +131,8 @@ const plan = ref<Plan | null>(null)
 const ON_CHANGE_TEXT: Record<string, string> = {
   put_back: 'put our poster back',
   redraw: 'draw the overlays on the new poster',
-  notify: 'tell me (and list it in Activity)',
-  list: 'list it in Activity',
+  notify: 'tell me (and list it in History)',
+  list: 'list it in History',
   ignore: 'nothing',
 }
 async function loadPlan() {
@@ -238,7 +238,7 @@ const onChangeChoice = computed(() => (onChangeValue.value ? choiceOf(onChangeVa
 const defaultChoiceText = computed(() => {
   const d = plan.value?.on_change_default || ''
   if (d === 'notify') return 'Leave it and tell me'
-  if (d === 'list') return 'Leave it (listed in Activity)'
+  if (d === 'list') return 'Leave it (listed in History)'
   return CHOICE_TEXT[choiceOf(d)] || d
 })
 // The box shows whenever the title ends up on Leave it, its own choice or the

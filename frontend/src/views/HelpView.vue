@@ -110,10 +110,10 @@ const MISSING: [string, string, string][] = [
 const MORE_TIPS: Tip[] = [
   { title: 'A design that can\'t be made yet',
     how: 'Titles that got another design, no logo or nothing at all are tried again when Retry is on. A poster with text stays until you send again. Set what they get in the design\'s fallback settings.',
-    where: 'Activity, Waiting for art' },
+    where: 'History, Waiting for art' },
   { title: 'Someone changed a poster on the server',
     how: 'Choose per library or per title: put our poster back, draw the overlays again, or leave it. Changes are listed so you can review them.',
-    where: 'Activity, Changed on server' },
+    where: 'History, Changed on server' },
   { title: 'Overlays on any poster',
     how: 'Ratings, resolution and other badges can go on your design, a MediUX poster or the server\'s own poster.',
     where: 'Designs, overlays' },

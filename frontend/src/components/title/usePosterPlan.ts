@@ -50,7 +50,7 @@ export type ListRow = {
 
 const ON_CHANGE_TEXT: Record<string, string> = {
   put_back: 'Put our poster back', redraw: 'Draw the overlays again', notify: 'Leave it and tell me',
-  list: 'Leave it (listed in Activity)', ignore: 'Leave it',
+  list: 'Leave it (listed in History)', ignore: 'Leave it',
 }
 const LEAVE = ['list', 'notify', 'ignore']
 export const keyOfPreset = (p: { template_id?: string; preset_id: string }) => `${p.template_id || 'uniformlogo'}:${p.preset_id}`

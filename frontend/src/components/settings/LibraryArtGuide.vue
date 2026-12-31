@@ -333,7 +333,7 @@ const lines = computed<string[]>(() => {
       <ul class="g-summary">
         <li v-for="(l, i) in lines" :key="i">{{ l }}</li>
       </ul>
-      <p class="g-note">"Use these choices" fills in the library's plan. Press Save to keep it. For {{ kind }} you already have, Library tools, Batch Edit sends backdrops{{ hasThumb ? (isTv ? ', thumb art and title cards' : ' and thumb art') : isTv ? ' and title cards' : '' }} in one go.</p>
+      <p class="g-note">"Use these choices" fills in the library's plan. Press Save to keep it. For {{ kind }} you already have, the library's Batch Edit sends backdrops{{ hasThumb ? (isTv ? ', thumb art and title cards' : ' and thumb art') : isTv ? ' and title cards' : '' }} in one go.</p>
     </template>
   </GuideShell>
 </template>

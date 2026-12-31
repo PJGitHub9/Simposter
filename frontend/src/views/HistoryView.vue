@@ -86,7 +86,7 @@ const resolvePresetName = (templateId: string | null, presetId: string | null): 
 // Tab state: the address's ?tab= is the tab, so links, back and reload keep it.
 type Tab = 'history' | 'retry-queue' | 'drift' | 'runs'
 const TABS: Array<{ key: Tab; label: string }> = [
-  { key: 'history', label: 'History' },
+  { key: 'history', label: 'Sent and made' },
   { key: 'retry-queue', label: 'Waiting for art' },
   { key: 'drift', label: 'Changed on server' },
   { key: 'runs', label: 'Runs' },
@@ -767,9 +767,9 @@ const tabCount = (tab: Tab) => tab === 'retry-queue' ? retryCount.value : tab ==
 
 <template>
   <div class="history-view">
-    <PageHeader title="Activity" subtitle="Everything Simposter made or sent, what failed and what changed since." />
+    <PageHeader title="History" subtitle="Everything Simposter made or sent, what failed and what changed since." />
 
-    <nav class="tab-bar" aria-label="Activity">
+    <nav class="tab-bar" aria-label="History">
       <button
         v-for="t in TABS" :key="t.key" type="button"
         :class="['tab-btn', { active: activeTab === t.key }]"

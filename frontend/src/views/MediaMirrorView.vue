@@ -189,9 +189,9 @@ const assetDisabled = (id: string) =>
   (id === 'square_art' && !squareArtAvailable.value) || (id === 'thumb_art' && !thumbArtAvailable.value)
 const assetDisabledReason = (id: string) => {
   if (id === 'square_art' && !squareArtAvailable.value)
-    return 'Square Art only works when both the source and at least one target are Plex — Jellyfin/Emby have no square art equivalent.'
+    return 'Plex to Plex only'
   if (id === 'thumb_art' && !thumbArtAvailable.value)
-    return 'Thumb Art only works when both the source and at least one target are Jellyfin/Emby — Plex and Silo have no thumb art slot.'
+    return 'Jellyfin and Emby only'
   return undefined
 }
 watch([squareArtAvailable, thumbArtAvailable], () => {
@@ -298,7 +298,17 @@ watch(sourceServerId, (val) => {
   }
 })
 
-async function saveConfig() {
+/** Why nothing can be copied yet, or ''. */
+const runNeeds = computed(() => {
+  if (!enabled.value) return 'Turn Media Mirror on first.'
+  if (!sourceServerId.value) return 'Pick a server under Copy from.'
+  if (!targetServerIds.value.size) return 'Tick a server under Copy to.'
+  if (!assetTypes.value.size && !(mirrorCollections.value && collectionAssetTypes.value.size)) return 'Tick the artwork to copy.'
+  return ''
+})
+
+async function saveConfig(): Promise<boolean> {
+  let ok = false
   saving.value = true
   saveMessage.value = ''
   // A saved config invalidates whatever an earlier run's error was about --
@@ -329,6 +339,7 @@ async function saveConfig() {
     })
     if (res.ok) {
       const data = await res.json()
+      ok = true
       group.value = data.group || group.value
       saveMessage.value = 'Saved.'
       await fetchMapping()
@@ -343,6 +354,7 @@ async function saveConfig() {
     saving.value = false
     setTimeout(() => { saveMessage.value = '' }, 3000)
   }
+  return ok
 }
 
 async function fetchMapping() {
@@ -396,6 +408,15 @@ async function fetchCollectionMapping() {
     collectionMappingLoading.value = false
   }
 }
+
+// A changed server choice shows its titles at once (one look for quick clicks).
+let lookTimer: ReturnType<typeof setTimeout> | undefined
+watch([sourceServerId, targetServerIds, mirrorCollections], () => {
+  mappingLoading.value = !!sourceServerId.value && targetServerIds.value.size > 0
+  clearTimeout(lookTimer)
+  lookTimer = setTimeout(() => { void fetchMapping(); void fetchCollectionMapping() }, 300)
+}, { deep: true })
+onUnmounted(() => clearTimeout(lookTimer))
 
 const unmappedCount = computed(() => mapping.value.filter(m => !Object.values(m.targets || {}).some(v => v)).length)
 const unmappedCollectionCount = computed(() => collectionMapping.value.filter(m => !Object.values(m.targets || {}).some(v => v)).length)
@@ -464,7 +485,7 @@ function sendResultLabel(status: string): string {
   if (status === 'updated') return '✓ Sent'
   if (status === 'skipped') return '— Nothing to send'
   if (status === 'unchanged') return '— Already up to date'
-  if (status === 'unmapped') return '— No match'
+  if (status === 'unmapped') return 'Not there'
   if (status === 'failed') return '✗ Failed'
   return '✗ Error'
 }
@@ -536,10 +557,12 @@ const forceRecopy = ref(false)
 
 async function runNow() {
   const ok = await confirmDialog({ title: 'Copy the artwork now?',
-    message: 'The artwork types ticked here replace what the target servers have for each matched title, using the saved configuration.', confirmLabel: 'Copy' })
+    message: 'The artwork types ticked here replace what the target servers have for each matched title, and your choices here are saved.', confirmLabel: 'Copy' })
   if (!ok) return
   starting.value = true
   try {
+    // What is on the screen is what runs.
+    if (!(await saveConfig())) return
     const res = await fetch(`${apiBase}/api/media-mirror/run`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -596,7 +619,7 @@ onUnmounted(() => {
   <div class="media-mirror-view">
     <PageHeader flush title="Media Mirror">
       <template #subtitle>
-        Copies posters, logos, backdrops and square art from one server's library to the others in this group. Only art that changed since the last run is copied.
+        Makes your other servers' artwork the same as one server's. Set up separately for each library.
       </template>
       <template #actions>
         <span v-if="saveMessage" class="save-msg">{{ saveMessage }}</span>
@@ -610,30 +633,29 @@ onUnmounted(() => {
     </div>
 
     <div v-else-if="!hasEnoughMembers" class="state-msg">
-      This group only has one linked server so far — link a second one in Settings → Library groups before
-      configuring Media Mirror.
+      This library is only on one server. Add it from a second server in Settings, Library groups, and you can copy artwork between them.
     </div>
 
     <template v-else>
       <div class="section">
         <div class="section-header-inline">
-          <h3>Configuration</h3>
+          <h3>What to copy</h3>
           <label class="enable-toggle">
             <input type="checkbox" v-model="enabled" />
-            Enabled
+            Media Mirror on for this library
           </label>
         </div>
 
         <div class="config-grid">
           <div class="config-field">
-            <label class="field-label">Source (the truth)</label>
+            <label class="field-label">Copy from</label>
             <select aria-label="Source server" v-model="sourceServerId" class="toolbar-select">
               <option v-for="opt in memberOptions" :key="opt.id" :value="opt.id">{{ opt.label }}</option>
             </select>
           </div>
 
           <div class="config-field">
-            <label class="field-label">Mirror to</label>
+            <label class="field-label">Copy to</label>
             <div class="checkbox-list">
               <label v-for="opt in targetOptions" :key="opt.id" class="checkbox-item">
                 <input
@@ -644,13 +666,13 @@ onUnmounted(() => {
                 {{ opt.label }}
               </label>
               <div v-if="targetOptions.length === 0" class="no-labels-hint">
-                No other server to mirror to — link one in Settings → Library groups.
+                No other server to copy to. Link one in Settings → Library groups.
               </div>
             </div>
           </div>
 
           <div class="config-field">
-            <label class="field-label">Asset types</label>
+            <label class="field-label">Artwork</label>
             <div class="checkbox-list">
               <label
                 v-for="(label, id) in ASSET_TYPE_LABELS"
@@ -665,17 +687,17 @@ onUnmounted(() => {
                   :disabled="assetDisabled(id)"
                   @change="toggleAssetType(id)"
                 />
-                {{ label }}
+                {{ label }}<small v-if="assetDisabled(id)" class="why">{{ assetDisabledReason(id) }}</small>
               </label>
             </div>
           </div>
 
           <div class="config-field">
             <label class="field-label checkbox-field-label">
-              <input type="checkbox" v-model="mirrorCollections" @change="fetchCollectionMapping" />
-              Also mirror Collections
+              <input type="checkbox" v-model="mirrorCollections" />
+              Collections too
             </label>
-            <span class="help-text">Uses the same source/targets above, matched by collection name. Has its own asset-type selection below.</span>
+            <span class="help-text">Same servers, matched by collection name.</span>
             <div v-if="mirrorCollections" class="checkbox-list collection-asset-types">
               <label
                 v-for="(label, id) in ASSET_TYPE_LABELS"
@@ -690,7 +712,7 @@ onUnmounted(() => {
                   :disabled="assetDisabled(id)"
                   @change="toggleCollectionAssetType(id)"
                 />
-                {{ label }}
+                {{ label }}<small v-if="assetDisabled(id)" class="why">{{ assetDisabledReason(id) }}</small>
               </label>
             </div>
           </div>
@@ -709,19 +731,20 @@ onUnmounted(() => {
         </div>
 
         <div class="config-actions">
-          <button class="primary" :disabled="saving || runStatus.state === 'running'" @click="saveConfig">
-            {{ saving ? 'Saving...' : 'Save Configuration' }}
+          <button class="primary" :disabled="saving || runStatus.state === 'running'" @click="saveConfig()">
+            {{ saving ? 'Saving...' : 'Save' }}
           </button>
           <button
             class="secondary"
-            :disabled="starting || !enabled || runStatus.state === 'running' || sourceServerId === '' || targetServerIds.size === 0 || (assetTypes.size === 0 && !(mirrorCollections && collectionAssetTypes.size > 0))"
+            :disabled="starting || saving || runStatus.state === 'running' || !!runNeeds"
             @click="runNow"
           >
-            {{ starting ? 'Starting...' : (runStatus.state === 'running' ? 'Running...' : 'Run Now') }}
+            {{ starting ? 'Starting...' : (runStatus.state === 'running' ? 'Copying...' : 'Save and copy now') }}
           </button>
-          <label class="checkbox-item force-toggle" title="Normally only items whose source art changed since the last run are copied.">
+          <span v-if="runNeeds" class="help-text">{{ runNeeds }}</span>
+          <label v-else class="checkbox-item force-toggle" title="Normally only items whose source art changed since the last run are copied.">
             <input type="checkbox" v-model="forceRecopy" />
-            Re-copy everything
+            Copy everything again, not only what changed
           </label>
         </div>
 
@@ -759,9 +782,9 @@ onUnmounted(() => {
 
       <div class="section">
         <div class="section-header-inline">
-          <h3>Confirm Mappings</h3>
+          <h3>Titles that will be copied</h3>
           <button class="secondary-small" :disabled="activeMappingLoading" @click="refreshActiveMapping">
-            {{ activeMappingLoading ? 'Checking...' : 'Refresh Mapping' }}
+            {{ activeMappingLoading ? 'Checking...' : 'Check again' }}
           </button>
         </div>
 
@@ -785,26 +808,23 @@ onUnmounted(() => {
 
         <div class="section-description">
           <template v-if="isCollectionsTab">
-            Collections are matched by NAME (not TMDb ID) across servers, since Jellyfin/Emby append "Collection" to
-            the end of a collection's name — e.g. Plex's "Marvel Cinematic Universe" matches Jellyfin's
-            "Marvel Cinematic Universe Collection" automatically.
+            Matched by name. "Marvel Cinematic Universe" and "Marvel Cinematic Universe Collection" are the same one.
           </template>
           <template v-else>
-            Which items on the source server have a match on each target (by TMDb ID). Items with no match are skipped. Send on a row copies just that one now.
+            A title that isn't on the other server is skipped. Send copies one title now.
           </template>
         </div>
 
         <div v-if="sourceServerId === '' || targetServerIds.size === 0" class="state-msg small">
-          Pick a source and at least one target above to preview the mapping.
+          Tick a server under Copy to, and the titles show here.
         </div>
-        <div v-else-if="activeMappingLoading" class="state-msg small">Checking mapping...</div>
+        <div v-else-if="activeMappingLoading" class="state-msg small">Looking...</div>
         <div v-else-if="activeMapping.length === 0" class="state-msg small">
-          {{ isCollectionsTab ? 'No collections found on the source server.' : 'No items found on the source server.' }}
+          {{ isCollectionsTab ? 'No collections on the server you copy from.' : 'No titles on the server you copy from.' }}
         </div>
         <template v-else>
           <div v-if="activeUnmappedCount > 0" class="unmapped-warning">
-            ⚠ {{ activeUnmappedCount }} {{ isCollectionsTab ? 'collection(s)' : 'item(s)' }} have no match on any
-            selected target server and will be skipped.
+            {{ activeUnmappedCount }} {{ isCollectionsTab ? 'collection(s)' : 'item(s)' }} aren't on the other servers and will be skipped.
           </div>
           <div class="mapping-toolbar">
             <input
@@ -815,7 +835,7 @@ onUnmounted(() => {
             />
             <select aria-label="Show" v-model="mappingFilter" class="toolbar-select">
               <option value="all">All</option>
-              <option value="mapped">Mapped</option>
+              <option value="mapped">Found</option>
               <option value="unmapped">No match</option>
             </select>
             <select aria-label="Sort" v-model="mappingSort" class="toolbar-select">
@@ -841,8 +861,8 @@ onUnmounted(() => {
                   <tr v-for="entry in pagedMapping" :key="entry.source_rating_key || entry.title || ''">
                     <td>{{ entry.title }}<span v-if="entry.year" class="mapping-year"> ({{ entry.year }})</span></td>
                     <td v-for="id in Array.from(targetServerIds)" :key="id">
-                      <span v-if="entry.targets && entry.targets[id]" class="mapped-ok">✓ Mapped</span>
-                      <span v-else class="mapped-missing">— No match</span>
+                      <span v-if="entry.targets && entry.targets[id]" class="mapped-ok">✓ Found</span>
+                      <span v-else class="mapped-missing">Not there</span>
                     </td>
                     <td class="mapping-send-cell">
                       <button
@@ -882,6 +902,8 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+.why { margin-left: 6px; color: var(--text-tertiary); font-size: var(--fs-meta); }
+.section-header-inline:has(> .enable-toggle) { justify-content: flex-start; gap: var(--space-4); flex-wrap: wrap; }
 .media-mirror-view {
   display: flex;
   flex-direction: column;
@@ -1332,6 +1354,8 @@ button.secondary-small:disabled {
 </style>
 
 <style scoped>
+.why { margin-left: 6px; color: var(--text-tertiary); font-size: var(--fs-meta); }
+.section-header-inline:has(> .enable-toggle) { justify-content: flex-start; gap: var(--space-4); flex-wrap: wrap; }
 /* light theme: generated overrides (simposter-v2 UI polish) */
 :root[data-theme='light'] .save-msg { color: color-mix(in srgb, var(--accent) 75%, black); }
 :root[data-theme='light'] .state-msg { color: var(--text-secondary); }

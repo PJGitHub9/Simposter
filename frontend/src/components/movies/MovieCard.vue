@@ -156,7 +156,7 @@ async function doResend(includeSeasons: boolean, targetServerIds: string[]) {
       <button
         v-if="posterChanged"
         class="changed-badge"
-        title="This poster was changed on the server after Simposter sent it. Click to see it in Activity."
+        title="This poster was changed on the server after Simposter sent it. Click to see it in History."
         @click.stop="router.push({ name: 'history', query: { tab: 'drift' } })"
       >Changed</button>
       <span v-if="posterModeWarning && !modeBadge" class="mode-badge mode-warning" :title="posterModeWarning">

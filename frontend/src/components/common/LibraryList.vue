@@ -166,7 +166,7 @@ function badges(it: T, r: Row): Badge[] {
   if (b.isFailed(it)) out.push({ tone: 'danger', text: 'Failed', why: 'The last send failed. History has the reason.' })
   if (r.overlays?.missing) out.push({ tone: 'warning', text: r.overlays.reason?.text || 'Should have overlays', why: 'Fix sends this poster again with its overlays. This is fine stops flagging it until its plan changes.' })
   if (r.conflict) out.push({ tone: 'warning', text: r.conflict.label, why: r.conflict.why })
-  if (b.isChanged(it)) out.push({ tone: 'info', text: 'Changed on server', why: 'The poster was changed outside Simposter. See Activity, Changed on server.' })
+  if (b.isChanged(it)) out.push({ tone: 'info', text: 'Changed on server', why: 'The poster was changed outside Simposter. See History, Changed on server.' })
   if (!out.length && b.isWaiting(it)) out.push({ tone: 'neutral', text: 'Waiting', why: 'In the retry queue, or waiting for MediUX to have a poster.' })
   if (!out.length && b.isLeftAlone(r)) out.push({ tone: 'neutral', text: "Don't touch", why: "Simposter doesn't send to this title on its own." })
   return out

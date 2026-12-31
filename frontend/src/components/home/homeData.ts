@@ -5,6 +5,12 @@ export type HomeLibrary = {
   server_id: string
   library_id: string
   titles: number
+  posters?: string[]
+}
+/** A title added to a library lately. */
+export type NewTitle = {
+  rating_key: string; library_id: string; server_id: string; library: string; media_type: 'movie' | 'tv'
+  title: string; year: number | null; poster: string; backdrop: string | null
 }
 export type RecentSend = {
   id: number
@@ -18,6 +24,7 @@ export type RecentSend = {
   servers: string[]
   time: string
   thumb: { url: string; wide: boolean } | null
+  backdrop?: string | null
 }
 /** One title card on the shelf; `more`: how many others that send had. */
 export type RecentCard = {
@@ -42,6 +49,7 @@ export type HomeEvent = {
 export type HomeData = {
   recent: RecentSend[]
   cards?: RecentCard[]
+  added?: NewTitle[]
   stats: {
     libraries: HomeLibrary[]
     with_overlays: number | null

@@ -94,6 +94,10 @@ def _get(path_or_url: str, params: Optional[Dict[str, Any]] = None,
     try:
         r = requests.get(url, params=params, timeout=20, allow_redirects=False,
                          headers={"Authorization": f"Bearer {tok}", "User-Agent": f"Simposter/{app_version()}"})
+    except requests.Timeout:
+        raise ListSourceError(f"Floppy at {root} didn't answer in time")
+    except requests.ConnectionError:
+        raise ListSourceError(f"Couldn't connect to Floppy at {root} (is it running, and is the address right?)")
     except requests.RequestException as e:
         raise ListSourceError(f"Couldn't reach Floppy: {redact_secrets(e)}")
     if r.status_code in (401, 403):

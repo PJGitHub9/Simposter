@@ -184,10 +184,26 @@
 
       <slot name="labels" />
 
-      <details class="fold" data-setting="Library advanced settings" data-help="If a poster changes on the server, show a title on several servers as one card, Media Mirror, Overlay check">
+      <SettingsCard v-if="hasAnyMember" title="Kept up to date" description="Jobs for this library. Each opens on its own page.">
+        <div v-if="!groupSaved" class="help-text">Save this group first, then set these up.</div>
+        <div v-else class="group-status" data-setting="Overlay check and Media Mirror" data-help="Redraw overlays when they change, and copy artwork from one server to the others">
+          <div class="group-status-row">
+            <span class="group-status-main"><span class="group-status-name">Overlay check</span>
+              <span class="group-status-text">Redraws posters when a rating, resolution or list changes. {{ refreshSummary }}.</span></span>
+            <router-link :to="pageLink('overlay-refresh')" class="group-status-link">{{ status?.overlayRefresh?.enabled ? 'Change' : 'Set up' }}<span class="sr-only"> Overlay check</span></router-link>
+          </div>
+          <div class="group-status-row">
+            <span class="group-status-main"><span class="group-status-name">Media Mirror</span>
+              <span class="group-status-text">Copies artwork from one server to the others. {{ hasMultipleMembers ? `${mirrorSummary}.` : 'Needs this library on a second server.' }}</span></span>
+            <router-link v-if="hasMultipleMembers" :to="pageLink('media-mirror')" class="group-status-link">{{ status?.mirror?.enabled ? 'Change' : 'Set up' }}<span class="sr-only"> Media Mirror</span></router-link>
+          </div>
+        </div>
+      </SettingsCard>
+
+      <details class="fold" data-setting="Library advanced settings" data-help="If a poster changes on the server, show a title on several servers as one card">
         <summary>
           <span class="fold-name">Advanced</span>
-          <span class="fold-what">Server changes, Media Mirror, Overlay check and merging</span>
+          <span class="fold-what">Server changes and merging</span>
           <span v-if="advChanged" class="fold-status on">Advanced · changed</span>
         </summary>
         <div class="fold-body">
@@ -195,26 +211,14 @@
             <label class="auto-send-thumb on-change-field">
               <span class="label-text">If a poster changes on the server</span>
               <select :value="group.onServerChange || ''" @change="setGroupField('onServerChange', ($event.target as HTMLSelectElement).value || null)">
-                <option value="">Same as in Activity, Changed on server</option>
-                <option value="list">Leave it, list it in Activity</option>
+                <option value="">Same as in History, Changed on server</option>
+                <option value="list">Leave it, list it in History</option>
                 <option value="notify">Leave it and tell me</option>
                 <option value="resend">Put Simposter's poster back</option>
                 <option value="off">Don't check</option>
               </select>
             </label>
             <span class="help-text">When a scan finds art changed by someone else, like Kometa or a manual edit. A title's own Poster plan wins.</span>
-          </div>
-          <div v-if="status && hasAnyMember && groupSaved" class="group-status">
-            <div class="group-status-row">
-              <span class="group-status-name">Media Mirror</span>
-              <span class="group-status-text">{{ mirrorSummary }}</span>
-              <router-link :to="pageLink('media-mirror')" class="group-status-link">Open</router-link>
-            </div>
-            <div class="group-status-row">
-              <span class="group-status-name">Overlay check</span>
-              <span class="group-status-text">{{ refreshSummary }}</span>
-              <router-link :to="pageLink('overlay-refresh')" class="group-status-link">Open</router-link>
-            </div>
           </div>
           <div v-if="hasMultipleMembers" class="merge-toggle-section">
             <label class="checkbox-label">
@@ -1172,39 +1176,15 @@ async function removeGroup() {
 }
 .silo-shared-hint { color: #e5a00d; }
 
-.group-status {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: 10px 0 4px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  font-size: var(--fs-small);
-}
-.group-status-row {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.group-status-name {
-  flex: 0 0 110px;
-  color: var(--text-primary);
-  font-weight: 600;
-}
-.group-status-text {
-  flex: 1;
-  min-width: 0;
-  color: var(--text-secondary, #9aa4b2);
-}
-.group-status-link {
-  color: var(--accent, #3dd6b7);
-  text-decoration: none;
-  font-weight: 600;
-}
-.group-status-link:hover { text-decoration: underline; }
+.group-status { display: flex; flex-direction: column; }
+.group-status-row { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) 0; }
+.group-status-row + .group-status-row { border-top: 1px solid var(--border); }
+.group-status-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.group-status-name { color: var(--text-primary); font-weight: 600; font-size: var(--fs-body); }
+.group-status-text { color: var(--text-secondary); font-size: var(--fs-small); }
+.group-status-link { flex: none; display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 1px solid color-mix(in srgb, var(--text-primary) 18%, transparent); border-radius: var(--radius-md); background: var(--surface-soft); color: var(--text-primary); font-size: var(--fs-small); font-weight: 500; text-decoration: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.group-status-link:hover { border-color: var(--accent); }
 </style>
 
 <style scoped>
@@ -1224,7 +1204,6 @@ async function removeGroup() {
 :root[data-theme='light'] .remove-btn { color: color-mix(in srgb, #ff6b6b 55%, black); }
 :root[data-theme='light'] .scan-error { color: color-mix(in srgb, #f05d7b 55%, black); }
 :root[data-theme='light'] .silo-shared-hint { color: color-mix(in srgb, #e5a00d 55%, black); }
-:root[data-theme='light'] .group-status-link { color: color-mix(in srgb, var(--accent) 75%, black); }
 
 /* v1.9.109: the pop-out's numbered sections (same pieces as the Settings pages). */
 </style>

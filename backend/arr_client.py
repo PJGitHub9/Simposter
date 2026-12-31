@@ -113,6 +113,19 @@ def get_instance(instance_id: Optional[str]) -> Optional[Dict[str, Any]]:
     return None
 
 
+def _why_unreachable(base: str, e: Exception) -> str:
+    """What to check, in plain words; the technical text goes to the log."""
+    base = redact_secrets(base)
+    logger.debug("[ARR] %s: %s", base, redact_secrets(str(e)))
+    if isinstance(e, requests.Timeout):
+        return f"{base} didn't answer in time"
+    if isinstance(e, requests.exceptions.SSLError):
+        return f"Couldn't connect to {base} securely; check its certificate, or use http://"
+    if isinstance(e, requests.ConnectionError):
+        return f"Couldn't connect to {base}. Is it running, and is the address right?"
+    return redact_secrets(f"Couldn't reach {base}: {e}")
+
+
 def _get(url: str, api_key: str, path: str, timeout: int) -> Any:
     base = str(url or "").strip().rstrip("/")
     if not base.lower().startswith(("http://", "https://")):
@@ -121,7 +134,7 @@ def _get(url: str, api_key: str, path: str, timeout: int) -> Any:
         r = requests.get(f"{base}{path}", headers={"X-Api-Key": str(api_key or ""), "User-Agent": api_user_agent()},
                          timeout=timeout, allow_redirects=False)
     except requests.RequestException as e:
-        raise ArrError(redact_secrets(f"Couldn't reach {base}: {e}"))
+        raise ArrError(_why_unreachable(base, e))
     if r.status_code in (401, 403):
         raise ArrError("The API key was rejected")
     if 300 <= r.status_code < 400:
@@ -146,9 +159,9 @@ def _send(method: str, url: str, api_key: str, path: str, json_body: Any = None,
                              headers={"X-Api-Key": str(api_key or ""), "User-Agent": api_user_agent()},
                              timeout=timeout, allow_redirects=False) if method in ("POST", "PUT", "DELETE") else None
     except requests.exceptions.ReadTimeout as e:
-        raise ArrTimeout(redact_secrets(f"Couldn't reach {base}: {e}"))
+        raise ArrTimeout(_why_unreachable(base, e))
     except requests.RequestException as e:
-        raise ArrError(redact_secrets(f"Couldn't reach {base}: {e}"))
+        raise ArrError(_why_unreachable(base, e))
     if r is None:
         raise ArrError(f"Unsupported method {method}")
     if r.status_code in (401, 403):

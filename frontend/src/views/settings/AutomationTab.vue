@@ -398,7 +398,7 @@ const webhookInstructions = computed(() => {
       </SettingsRow>
     </SettingsCard>
 
-    <SettingsCard title="When its art isn't there yet" description="Say a design needs a logo and there is none yet. Those titles are in Activity, Waiting for art.">
+    <SettingsCard title="When its art isn't there yet" description="Say a design needs a logo and there is none yet. Those titles are in History, Waiting for art.">
       <SettingsRow label="Retry titles waiting for art" group :help="retryUntilTemplateMet ? `On, every ${retryIntervalHours} hour${retryIntervalHours === 1 ? '' : 's'}${retryMaxAttempts ? `, up to ${retryMaxAttempts} times` : ''}.` : 'Off.'" more="Tries again until the design can be made. A manual send stops retries for that title.">
         <router-link to="/system/tasks">Change in Tasks</router-link>
       </SettingsRow>

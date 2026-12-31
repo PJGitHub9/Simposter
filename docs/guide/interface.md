@@ -31,7 +31,9 @@ A quick tour of what you see when Simposter opens: the top bar, the sidebar and 
 
 
 - **Top bar**: the version, a status pill for each media server (green = reachable), and a search box that finds any movie, show or collection. Picking a search result asks what you want to edit: poster, logo, backdrop or square art.
-- **Sidebar**: under **Libraries**, one entry per library group (for example "Movies" and "Movies (4k)"), each with its sub-pages always listed under it: **Batch Edit**, **Collections** (movies only) and **Tools**. Under **Workspace** are Designs, Overlays and History. **Settings** and **Logs** sit at the bottom, with the button that narrows the sidebar. The sidebar stays in view while you scroll; if the list is longer than the window, it scrolls by itself.
+- **Menu**: Home, Movies, TV Shows, **Designs** (how posters look), **Overlays** (badges a design can use), History, System, Logs and Settings. The button at the bottom narrows it.
+- **Home**: your newest posters as a big picture, what needs you, rows of posters, title cards and new titles, and a card for each library. With **UI animations** on (Settings → General and security), the rows slide by themselves and stop while you point at them. **Stop sliding** at the top turns that off.
+- **Library pages**: pick the library at the top, then a tab: Titles, Collections, Other art, MediUX import, Batch Edit, Overlay check, Media Mirror, or Files and backup.
 - **Activity** pill, bottom right: shows whenever something runs in the background, with a ring that fills as the job progresses. It stays on whatever page you go to.
     - Jobs it tracks: a MediUX set or batch import, title cards, a Kometa YML import, Batch Edit, Poster Import, Overlay Refresh, Media Mirror, the boxset scan, the follow check.
     - Click it for the list of jobs, each with its progress and how it ended. Finished jobs drop off after about 30 seconds, or close them with the x.

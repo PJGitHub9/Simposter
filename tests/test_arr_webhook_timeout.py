@@ -30,7 +30,7 @@ def test_send_raises_timeout_on_read_timeout():
         try:
             arr_client._send("POST", "http://10.0.0.3:7878", "k", "/api/v3/notification", {})
         except arr_client.ArrTimeout as e:
-            assert "Read timed out" in str(e)
+            assert "didn't answer in time" in str(e)
         else:
             raise AssertionError("no ArrTimeout")
 

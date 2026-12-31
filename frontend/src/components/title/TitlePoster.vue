@@ -163,7 +163,7 @@ function when(at?: string | null): string {
 function state(f: CopyFacts): { text: string; tone: 'success' | 'warning' | 'danger' | 'neutral' | 'info'; tip: string } {
   if (props.p.waiting.includes(`${f.server_id}:${f.rating_key}`)) return { text: 'Sending', tone: 'info', tip: 'On its way. This changes when the server has it.' }
   if (f.failed) return { text: 'Failed', tone: 'danger', tip: f.failed.error || 'The last send failed.' }
-  if (f.changed_at) return { text: 'Changed on the server', tone: 'warning', tip: `Noticed ${when(f.changed_at)}. See Activity, Changed on server.` }
+  if (f.changed_at) return { text: 'Changed on the server', tone: 'warning', tip: `Noticed ${when(f.changed_at)}. See History, Changed on server.` }
   if (!f.sent) return { text: 'Not sent', tone: 'neutral', tip: 'No send from Simposter is recorded.' }
   if (f.tracked) return { text: 'Matches', tone: 'success', tip: 'No change seen since it was sent.' }
   return { text: 'Sent', tone: 'neutral', tip: 'Simposter keeps nothing to compare it with.' }
@@ -274,7 +274,7 @@ function state(f: CopyFacts): { text: string; tone: 'success' | 'warning' | 'dan
                 <td data-label="When" class="tpo-when">{{ when(f.sent?.at) || '-' }}</td>
                 <td data-label="Now">
                   <StatusBadge :tone="state(f).tone" :title="state(f).tip">{{ state(f).text }}</StatusBadge>
-                  <StatusBadge v-if="f.retry" tone="info" title="Waiting in Activity, Waiting for art">Waiting for art</StatusBadge>
+                  <StatusBadge v-if="f.retry" tone="info" title="Waiting in History, Waiting for art">Waiting for art</StatusBadge>
                 </td>
               </tr>
             </tbody>

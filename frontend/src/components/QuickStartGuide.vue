@@ -46,19 +46,24 @@ const SERVER_FEATURES = [
     nav: 'Movies, TV Shows',
   },
   {
-    name: 'Library tools',
-    desc: 'Batch Edit, Media Mirror, Poster Import, Local Assets, and Backup and restore.',
-    nav: 'Movies or TV Shows, Library tools',
+    name: 'For a whole library',
+    desc: 'MediUX import, Batch Edit, Overlay check, Media Mirror, and files and backups.',
+    nav: 'Movies or TV Shows, the tabs at the top',
   },
   {
     name: 'Designs',
-    desc: 'Poster designs, title card designs, overlays and ready-made starters.',
+    desc: 'How your posters, title cards and other art look. A design can use overlays.',
     nav: 'Designs',
   },
   {
-    name: 'Activity',
+    name: 'Overlays',
+    desc: 'Badges and text on top, like 4K or a rating. Make them here, then add them to a design.',
+    nav: 'Overlays',
+  },
+  {
+    name: 'History',
     desc: 'What was sent, what is waiting to be tried again and what changed outside Simposter.',
-    nav: 'Activity',
+    nav: 'History',
   },
   {
     name: 'System',

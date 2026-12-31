@@ -142,7 +142,7 @@ From v2.0.0, `latest` is Simposter v2.
 
 ### Before you upgrade
 
-Make a **Full backup** of your artwork first: open any library's **Tools → Backup / Restore** and press **Back up everything now** (see [Full backups](../guide/history.md#full-backups)). New installs get a **Before Simposter** backup from the setup wizard, but an upgrade doesn't, so this is the copy to restore from if you don't like what v2 sends.
+Make a **Full backup** of your artwork first: open any library's **Files and backup → Backup and restore** and press **Back up everything now** (see [Full backups](../guide/history.md#full-backups)). New installs get a **Before Simposter** backup from the setup wizard, but an upgrade doesn't, so this is the copy to restore from if you don't like what v2 sends.
 
 ### Upgrading
 

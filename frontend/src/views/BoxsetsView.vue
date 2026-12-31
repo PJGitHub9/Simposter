@@ -193,7 +193,7 @@ onBeforeUnmount(() => { unmounted = true; if (poll) clearTimeout(poll) })
   <div class="view boxsets">
     <PageHeader flush title="Import from MediUX">
       <template #subtitle>
-        A boxset is one MediUX creator's artwork for a whole series of titles, such as every Marvel film. Apply one and each title in this library gets its artwork and keeps it up to date. For one title, open it and use its MediUX import tab; for many, Library tools, Batch Edit.
+        A boxset is one MediUX creator's artwork for a whole series of titles, such as every Marvel film. Apply one and each title in this library gets its artwork and keeps it up to date. For one title, open it and use its MediUX import tab; for many, this library's Batch Edit tab.
       </template>
     </PageHeader>
 

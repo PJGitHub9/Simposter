@@ -82,6 +82,9 @@ const sections = computed(() => (['change', 'check', 'same', 'skip'] as Group[])
 }).filter(s => s.count))
 
 const open = ref<Set<string>>(new Set())
+// The poster each title has now, so it's plain which ones these are.
+const noPic = ref<Set<string>>(new Set())
+const picture = (key: string) => `${apiBase}/api/${props.request.base.media_type === 'tv' ? 'tv-show' : 'movie'}/${encodeURIComponent(key)}/poster?thumb=1`
 function showAll(id: string) { open.value = new Set([...open.value, id]) }
 
 const actionable = computed(() => (data.value?.items || []).filter(i => i.group === 'change' || i.group === 'check'))
@@ -169,7 +172,7 @@ async function send() {
       }
       // As many at once as Settings allows for renders, like Batch Edit.
       await Promise.all(Array.from({ length: Math.max(1, Math.min(4, settings.performance.value.concurrentRenders || 1)) }, worker))
-      if (problems.length) notifyError(`${problems.length} of ${n} didn't arrive everywhere. ${problems[0]}${problems.length > 1 ? '. Activity has the rest.' : ''}`)
+      if (problems.length) notifyError(`${problems.length} of ${n} didn't arrive everywhere. ${problems[0]}${problems.length > 1 ? '. History has the rest.' : ''}`)
       else success(stop ? `Stopped after ${n} of ${d.calls.length}` : `Sent ${sent} title${sent === 1 ? '' : 's'}`)
     } else if (action.value === 'fix-overlays') {
       const todo = wire(new Set(actionable.value.map(i => i.key)))
@@ -184,7 +187,7 @@ async function send() {
       if (errors.length) notifyError(errors[0]!)
     } else if (action.value === 'recheck') {
       await post('/api/overlay-refresh/run', { group_id: d.group_id, apply: true, keys: d.keys })
-      success('Overlay check started. Its results are under Library tools, Overlay check.')
+      success('Overlay check started. Its results are in the library tab called Overlay check.')
     } else {
       const items = wire()
       let n = 0
@@ -241,7 +244,9 @@ onBeforeUnmount(() => { stop = true; dialog.value?.close() })
           <div v-for="r in s.reasons" :key="r.reason" class="pv-reason">
             <p>{{ r.reason }} <span class="pv-muted">({{ r.list.length }})</span></p>
             <ul>
-              <li v-for="i in (open.has(s.group + r.reason) ? r.list : r.list.slice(0, FIRST))" :key="i.key">{{ i.title }}</li>
+              <li v-for="i in (open.has(s.group + r.reason) ? r.list : r.list.slice(0, FIRST))" :key="i.key">
+                <span class="pv-pic"><img v-if="!noPic.has(i.key)" :src="picture(i.key)" alt="" loading="lazy" @error="noPic = new Set(noPic).add(i.key)" /></span>{{ i.title }}
+              </li>
             </ul>
             <button v-if="r.list.length > FIRST && !open.has(s.group + r.reason)" type="button" class="pv-all" @click="showAll(s.group + r.reason)">See all {{ r.list.length }}</button>
           </div>
@@ -278,9 +283,12 @@ h2 { margin: 0; font-size: var(--fs-title); }
 .pv-count.is-skip { background: color-mix(in srgb, var(--warning) 16%, transparent); }
 h3 { margin: 0 0 var(--space-1); font-size: var(--fs-body); }
 .pv-reason { padding: var(--space-2) 0; border-top: 1px solid var(--border); }
-.pv-reason ul { margin: var(--space-1) 0 0; padding-left: 18px; font-size: var(--fs-small); color: var(--text-secondary); }
+.pv-reason ul { display: flex; flex-direction: column; gap: 6px; margin: var(--space-2) 0 0; padding: 0; list-style: none; font-size: var(--fs-small); color: var(--text-primary); }
+.pv-reason li { display: flex; align-items: center; gap: var(--space-3); }
 .pv-all { margin-top: var(--space-1); padding: 0; border: 0; background: none; color: var(--accent); font-size: var(--fs-small); cursor: pointer; }
 .pv-all:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .pv-foot { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: var(--space-2); padding: var(--space-3) var(--space-5); border-top: 1px solid var(--border); }
 .pv-foot .pv-muted { margin-right: auto; }
+.pv-pic { flex: none; width: 32px; aspect-ratio: 2 / 3; border-radius: 4px; background: var(--surface-soft); overflow: hidden; }
+.pv-pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
 </style>

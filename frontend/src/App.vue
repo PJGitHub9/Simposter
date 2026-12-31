@@ -102,7 +102,10 @@ const defaultLibrary = (kind: 'movie' | 'tv') => {
   return list.find(t => t.key === lastLibrary.value[kind]) || list[0]
 }
 
-const DESIGN_ROUTES = ['overlay-config-manager', 'template-manager', 'starters']
+// Starters has both kinds: ?for=designs is the Designs half, anything else Overlays.
+const designArea = (name: string): 'overlays' | 'designs' | null =>
+  name === 'overlay-config-manager' || (name === 'starters' && route.query.for !== 'designs') ? 'overlays'
+    : name === 'template-manager' || name === 'starters' ? 'designs' : null
 const SYSTEM_ROUTES = ['system', 'system-tasks', 'system-storage', 'system-backups', 'system-updates', 'poster-api']
 const menu = computed<MenuItem[]>(() => {
   const name = String(route.name || '')
@@ -123,8 +126,9 @@ const menu = computed<MenuItem[]>(() => {
           ...lib('movie', 'Movies'),
           ...lib('tv', 'TV Shows'),
         ]),
-    { key: 'designs', label: 'Designs', icon: 'designs', to: { name: 'overlay-config-manager' }, active: DESIGN_ROUTES.includes(name) },
-    ...(apiOnly ? [] : [{ key: 'activity', label: 'Activity', icon: 'activity', to: { name: 'history' }, active: name === 'history' } as MenuItem]),
+    { key: 'designs', label: 'Designs', icon: 'designs', to: { name: 'template-manager' }, active: designArea(name) === 'designs' },
+    { key: 'overlays', label: 'Overlays', icon: 'overlays', to: { name: 'overlay-config-manager' }, active: designArea(name) === 'overlays' },
+    ...(apiOnly ? [] : [{ key: 'history', label: 'History', icon: 'history', to: { name: 'history' }, active: name === 'history' } as MenuItem]),
     { key: 'system', label: 'System', icon: 'system', to: { name: 'system' }, active: SYSTEM_ROUTES.includes(name) && !(apiOnly && name === 'poster-api') },
     { key: 'logs', label: 'Logs', icon: 'logs', to: { name: 'logs' }, active: name === 'logs' },
     settingsItem,
@@ -553,25 +557,35 @@ watch(
 )
 
 // The bar above a page: the library switcher with Titles / Collections / Other art
-// and the Library tools menu, or the tabs of Designs and System.
+// and every library page as a tab, or the tabs of Designs, Overlays and System.
 const ART_ROUTES = ['logos', 'backdrops', 'square-art', 'thumb-art']
+const FILE_ROUTES = ['poster-import', 'local-assets', 'backup']
 const sectionBar = computed<SectionBar | null>(() => {
   const name = String(route.name || '')
   const tab = (key: string, label: string, to: RouteLocationRaw, active: boolean): SectionTab => ({ key, label, to, active })
-  if (DESIGN_ROUTES.includes(name)) {
+  const area = designArea(name)
+  if (area === 'overlays') {
     const kind = String(route.query.kind || 'poster')
+    const page = name === 'overlay-config-manager'
+    return {
+      title: 'Overlays',
+      tabs: [
+        tab('ov-poster', 'Posters', { name: 'overlay-config-manager' }, page && kind === 'poster'),
+        tab('ov-card', 'Title cards', { name: 'overlay-config-manager', query: { kind: 'card' } }, page && kind !== 'poster'),
+        tab('ov-starters', 'Ready-made', { name: 'starters', query: { for: 'overlays' } }, name === 'starters'),
+      ],
+    }
+  }
+  if (area === 'designs') {
     const show = String(route.query.show || 'posters')
-    const overlays = name === 'overlay-config-manager'
-    const designs = name === 'template-manager'
+    const page = name === 'template-manager'
     return {
       title: 'Designs',
       tabs: [
-        tab('ov-poster', 'Overlays for posters', { name: 'overlay-config-manager' }, overlays && kind === 'poster'),
-        tab('ov-card', 'Overlays for title cards', { name: 'overlay-config-manager', query: { kind: 'card' } }, overlays && kind !== 'poster'),
-        tab('d-poster', 'Poster designs', { name: 'template-manager' }, designs && show === 'posters'),
-        tab('d-card', 'Title card designs', { name: 'template-manager', query: { show: 'cards' } }, designs && show === 'cards'),
-        tab('d-other', 'Other art designs', { name: 'template-manager', query: { show: 'other' } }, designs && show === 'other'),
-        tab('starters', 'Starters', { name: 'starters' }, name === 'starters'),
+        tab('d-poster', 'Posters', { name: 'template-manager' }, page && show === 'posters'),
+        tab('d-card', 'Title cards', { name: 'template-manager', query: { show: 'cards' } }, page && show === 'cards'),
+        tab('d-other', 'Other art', { name: 'template-manager', query: { show: 'other' } }, page && show === 'other'),
+        tab('d-starters', 'Ready-made', { name: 'starters', query: { for: 'designs' } }, name === 'starters'),
       ],
     }
   }
@@ -610,6 +624,11 @@ const sectionBar = computed<SectionBar | null>(() => {
     ...(hasPlex ? [lt(`${p}square-art`, 'Square art')] : []),
     ...(hasNonPlex ? [lt(`${p}thumb-art`, 'Thumb art')] : []),
   ]
+  const isFiles = FILE_ROUTES.includes(name.replace(/^tv-/, ''))
+  const files = [
+    lt(`${p}poster-import`, 'Poster Import'), lt(`${p}local-assets`, 'Local Assets'),
+    tab('backup', 'Backup and restore', { name: 'backup', query: { ...query, type: isTv ? 'tv-show' : 'movie' } }, name === 'backup'),
+  ]
   return {
     title: isTv ? 'TV Shows' : 'Movies',
     // Switching library keeps you on the same kind of page.
@@ -621,17 +640,13 @@ const sectionBar = computed<SectionBar | null>(() => {
       lt(grid, 'Titles'),
       lt(`${p}collections`, 'Collections'),
       tab('art', 'Other art', { name: `${p}logos`, query }, isArt),
+      lt(`${p}boxsets`, 'MediUX import'),
+      lt(isTv ? 'tv-batch-edit' : 'batch-edit', 'Batch Edit'),
+      lt(`${p}overlay-refresh`, 'Overlay check'),
+      ...(members.length > 1 ? [lt(`${p}media-mirror`, 'Media Mirror')] : []),
+      tab('files', 'Files and backup', { name: `${p}poster-import`, query }, isFiles),
     ],
-    subTabs: isArt ? art : [],
-    action: { label: 'Import from MediUX', to: { name: `${p}boxsets`, query }, active: name === `${p}boxsets` },
-    tools: [
-      ...(members.length > 1 ? [{ ...lt(`${p}media-mirror`, 'Media Mirror'), hint: 'Copy artwork from one server to the others' }] : []),
-      { ...lt(`${p}poster-import`, 'Poster Import'), hint: 'Posters from Kometa YML files' },
-      { ...lt(`${p}local-assets`, 'Local Assets'), hint: 'Artwork files in your own folder' },
-      { ...tab('backup', 'Backup and restore', { name: 'backup', query: { ...query, type: isTv ? 'tv-show' : 'movie' } }, name === 'backup'), hint: "Copies of this library's artwork" },
-      { ...lt(`${p}overlay-refresh`, 'Overlay check'), hint: "This library's overlay check: settings, log and re-send" },
-      { ...lt(isTv ? 'tv-batch-edit' : 'batch-edit', 'Batch Edit'), hint: 'The full batch page, with every option' },
-    ],
+    subTabs: isArt ? art : isFiles ? files : [],
   }
 })
 

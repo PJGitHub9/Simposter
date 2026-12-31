@@ -1,5 +1,22 @@
 # Changelog
 
+## v2.3.0-beta.11 (2026-12-31)
+
+A livelier Home, nothing hidden behind a Library tools menu, and Overlays and Designs each on their own. Saved settings don't change, and nothing is sent by updating.
+
+### Changed
+- **Home** opens with your newest posters as a big picture that slides to the next one, over the title's backdrop. Below it: what needs you, rows of posters, title cards and new titles with arrows, and a card with posters for each library. With UI animations on, the rows slide by themselves and stop while you point at them; **Stop sliding** turns that off. A line at the top says if anything needs you (`tests/test_beta11.py`).
+- **Overlays and Designs are separate entries in the menu.** A design is a look; an overlay is a badge a design can use. Old links still work.
+- **Activity is now History.**
+- **Library tools is gone from its menu**: MediUX import, Batch Edit, Overlay check, Media Mirror, and Files and backup are tabs of each library.
+- **Media Mirror and Overlay check show on each library group** in Settings, out of Advanced, with their state and a button.
+- **Media Mirror** uses plain words, says what is still missing before it can copy, and **Save and copy now** always copies what is on the screen. Before, it used the last saved choices. Ticking a server lists its titles at once.
+- **System, Storage** starts with cleaning up. The size of each folder is folded at the bottom, and Home no longer shows storage.
+- **Preview and send** shows each title's poster.
+
+### Fixed
+- A Radarr or Sonarr that is off or has a wrong address says so in plain words instead of a long technical error. The same for Floppy.
+
 ## v2.3.0-beta.10 (2026-12-30)
 
 Changing a poster plan lets you pick everything first, then sends once. Saved settings don't change, and nothing is sent by updating.

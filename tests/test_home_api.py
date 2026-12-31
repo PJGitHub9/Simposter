@@ -72,10 +72,10 @@ def test_one_send_to_two_servers_is_one_recent_send():
 
 
 def test_recent_is_capped():
-    for i in range(20):
+    for i in range(home.RECENT_LIMIT + 6):
         send(str(i), f"T{i}")
     r = home.api_home(since=None)["recent"]
-    assert len(r) == home.RECENT_LIMIT and r[0]["title"] == "T19"
+    assert len(r) == home.RECENT_LIMIT and r[0]["title"] == f"T{home.RECENT_LIMIT + 5}"
 
 
 def test_events_group_many_titles_into_one_line():

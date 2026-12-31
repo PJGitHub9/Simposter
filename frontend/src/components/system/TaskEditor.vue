@@ -59,7 +59,7 @@ const fullPage = computed(() => {
     case 'sync': return { to: '/settings?tab=libraries', label: 'Library settings' }
     case 'mediux': return { to: '/settings?tab=sources', label: 'MediUX settings' }
     case 'cleanup': return { to: '/system/storage', label: 'Choose what is cleaned up' }
-    case 'retry': return { to: '/activity?tab=retry-queue', label: 'Waiting for art' }
+    case 'retry': return { to: '/history?tab=retry-queue', label: 'Waiting for art' }
     default: return null
   }
 })

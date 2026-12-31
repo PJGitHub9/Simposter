@@ -179,7 +179,7 @@ const saveSilo = async () => {
 }
 const MORE = [
   { title: 'Title page', text: 'Click any movie or show: its poster plan, why it has this poster, what each server shows, and MediUX import.' },
-  { title: 'MediUX boxsets', text: 'Import from MediUX, at the top of a library: every MediUX boxset your titles are in.' },
+  { title: 'MediUX boxsets', text: 'The MediUX import tab of a library: every MediUX boxset your titles are in.' },
   { title: 'Thumb Art page', text: 'Other art, on the library page: every title\'s thumb, with a Missing filter.' },
   { title: 'Activity tray', text: 'A pill at the bottom right while scans, batches and imports run.' },
   { title: 'Help page', text: 'The ? button, top right: the poster setup guide, the page tour and What\'s new, any time.' },

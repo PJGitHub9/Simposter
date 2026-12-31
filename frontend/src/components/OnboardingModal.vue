@@ -197,7 +197,7 @@ const runBackup = async (wait: boolean) => {
     busyText.value = `Backing up your artwork first. ${step ? `${step.replace(/[….]+$/, '')}. ` : ''}Keep this page open.`
     waiting.value = true
     await new Promise(r => setTimeout(r, 2000))
-    if (!waiting.value) throw new Error('You stopped waiting. The backup goes on by itself, and Activity shows when it is done')
+    if (!waiting.value) throw new Error('You stopped waiting. The backup goes on by itself, and the Activity list shows when it is done')
     const state = await (await fetch(`${apiBase}/api/backup/full-copy/status`)).json()
     if (state.state === 'error') throw new Error(`The artwork backup stopped: ${state.error || 'see Logs'}`)
     if (state.state !== 'running') break

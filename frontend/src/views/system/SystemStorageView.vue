@@ -1,8 +1,7 @@
 <script setup lang="ts">
-// What Simposter keeps on disk, then the clean-up tools of Settings > Cleanup.
+// The clean-up tools, then what Simposter keeps on disk, folded.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
-import SectionCard from '@/components/ui/SectionCard.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import CleanupTab from '@/views/settings/CleanupTab.vue'
 import { formatBytes } from '@/components/system/schedule'
@@ -73,25 +72,28 @@ onBeforeUnmount(() => { gone = true; if (timer) clearTimeout(timer) })
 
 <template>
   <div class="page">
-    <PageHeader title="Storage" subtitle="What Simposter keeps on disk, and how to clean it up." flush />
-
-    <SectionCard title="On disk" :description="ready ? `${formatBytes(total)} in Simposter's config folder` : undefined">
-      <template #actions><UiButton size="sm" variant="ghost" :disabled="!ready" @click="load(true)">Measure again</UiButton></template>
-      <p v-if="loadError" class="error" role="alert">{{ loadError }}</p>
-      <p v-else-if="!ready" class="quiet" aria-live="polite">Measuring folders…</p>
-      <ul v-else>
-        <li v-for="row in rows" :key="row.folder">
-          <div class="what">
-            <strong>{{ row.name }}</strong>
-            <p v-if="row.note">{{ row.note }}</p>
-          </div>
-          <span class="files">{{ row.files.toLocaleString() }} {{ row.files === 1 ? 'file' : 'files' }}</span>
-          <span class="size">{{ formatBytes(row.bytes) }}</span>
-        </li>
-      </ul>
-    </SectionCard>
+    <PageHeader title="Storage and cleanup" subtitle="Free up space. Files go to the trash first, so you can put them back." flush />
 
     <CleanupTab class="cleanup" />
+
+    <details class="usage">
+      <summary><span>What takes up space</span><b>{{ ready ? formatBytes(total) : loadError ? '' : 'Measuring…' }}</b></summary>
+      <div class="usage-body">
+        <p v-if="loadError" class="error" role="alert">{{ loadError }}</p>
+        <p v-else-if="!ready" class="quiet" aria-live="polite">Measuring folders…</p>
+        <ul v-else>
+          <li v-for="row in rows" :key="row.folder">
+            <div class="what">
+              <strong>{{ row.name }}</strong>
+              <p v-if="row.note">{{ row.note }}</p>
+            </div>
+            <span class="files">{{ row.files.toLocaleString() }} {{ row.files === 1 ? 'file' : 'files' }}</span>
+            <span class="size">{{ formatBytes(row.bytes) }}</span>
+          </li>
+        </ul>
+        <UiButton size="sm" :disabled="!ready" @click="load(true)">Measure again</UiButton>
+      </div>
+    </details>
   </div>
 </template>
 
@@ -99,7 +101,17 @@ onBeforeUnmount(() => { gone = true; if (timer) clearTimeout(timer) })
 .page { display: flex; flex-direction: column; gap: var(--space-4); }
 .cleanup { padding: 0; max-width: none; }
 .cleanup :deep(.tab-content) { padding: 0; }
-.cleanup :deep(h2) { font-size: var(--fs-heading); margin-bottom: var(--space-3); }
+.cleanup :deep(h2) { display: none; }
+.usage { border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
+summary { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-4); cursor: pointer; list-style: none; color: var(--text-primary); }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: '›'; font-size: 1.2em; line-height: 1; transition: transform 0.15s; }
+.usage[open] > summary::before { transform: rotate(90deg); }
+summary span { flex: 1; font-weight: 500; }
+summary b { font-weight: 500; font-size: var(--fs-small); color: var(--text-secondary); }
+summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--radius-md); }
+.usage-body { padding: 0 var(--space-4) var(--space-4); }
+.usage-body > button { margin-top: var(--space-3); }
 ul { list-style: none; margin: 0; padding: 0; }
 li { display: grid; grid-template-columns: minmax(0, 1fr) auto 90px; align-items: center; gap: var(--space-3); padding: var(--space-3) 0; }
 li + li { border-top: 1px solid var(--border); }

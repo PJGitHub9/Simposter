@@ -21,7 +21,9 @@ from ..config import logger, settings
 
 router = APIRouter()
 
-RECENT_LIMIT = 14
+RECENT_LIMIT = 24          # one title can be there more than once; Home shows it once
+ADDED_LIMIT = 16           # "New in your libraries"
+LIBRARY_POSTERS = 4        # pictures on a library's card
 CARD_LIMIT = 10            # title card pictures on the shelf
 CARDS_PER_SEND = 3         # ... from one show's send, so one show doesn't fill it
 RECENT_SCAN = 400          # history rows read to find the recent sends
@@ -111,6 +113,47 @@ def _libraries(ui: Dict[str, Any]) -> List[Dict[str, Any]]:
             add(m.get("displayName") or m.get("title") or member[1], media_type, [member], None)
     out.sort(key=lambda lib: lib["media_type"] != "movie")
     return out
+
+
+def _newest(libraries: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """The titles added last, from every library together (a title in two
+    libraries once). Also gives each library its few newest posters."""
+    out: List[Dict[str, Any]] = []
+    for lib in libraries:
+        lib["posters"] = []
+        if not lib["titles"]:
+            continue
+        table = "tv_cache" if lib["media_type"] == "tv" else "movie_cache"
+        rows = _rows(f"SELECT rating_key, title, year, tmdb_id, added_at, poster_url, art_url FROM {table} "
+                     "WHERE server_id = ? AND library_id = ? AND poster_url IS NOT NULL AND poster_url != '' "
+                     "ORDER BY added_at DESC LIMIT ?", (lib["server_id"], lib["library_id"], ADDED_LIMIT))
+        lib["posters"] = [_small(r["poster_url"]) for r in rows[:LIBRARY_POSTERS]]
+        out += [{"rating_key": r["rating_key"], "library_id": lib["library_id"], "server_id": lib["server_id"],
+                 "library": lib["name"], "media_type": lib["media_type"], "title": r["title"], "year": r["year"],
+                 "poster": _small(r["poster_url"]), "backdrop": r["art_url"] or None,
+                 "_at": r["added_at"] or 0, "_who": (lib["media_type"], r["tmdb_id"] or r["rating_key"])} for r in rows]
+    out.sort(key=lambda r: r["_at"], reverse=True)
+    seen: set = set()
+    kept = []
+    for r in out:
+        who = r.pop("_who")
+        at = r.pop("_at")
+        if who in seen or not at:
+            continue
+        seen.add(who)
+        kept.append(r)
+    return kept[:ADDED_LIMIT]
+
+
+def _small(url: str) -> str:
+    """The grid-sized copy of a cached poster."""
+    return f"{url}{'&' if '?' in url else '?'}thumb=1" if url.startswith("/api/") else url
+
+
+def _backdrop(rating_key: str, media_type: str) -> Optional[str]:
+    table = "tv_cache" if media_type == "tv" else "movie_cache"
+    rows = _rows(f"SELECT art_url FROM {table} WHERE rating_key = ?", (rating_key,))
+    return (rows[0]["art_url"] or None) if rows else None
 
 
 def _media_types(libraries: List[Dict[str, Any]]) -> Dict[str, str]:
@@ -303,6 +346,7 @@ def recent_sends(types: Dict[str, str]) -> List[Dict[str, Any]]:
         open_rows[key] = item
     for item in out:
         item.pop("_t")
+        item["backdrop"] = _backdrop(item["rating_key"], item["media_type"])
         item["servers"].sort(key=lambda s: s != "plex-1")
     return out
 
@@ -401,6 +445,7 @@ def api_home(since: Optional[datetime] = Query(default=None)):
     ui = _safe("settings", db.get_ui_settings, None) or {}
     libraries = _safe("libraries", lambda: _libraries(ui), [])
     types = _media_types(libraries)
+    added = _safe("new titles", lambda: _newest(libraries), [])
     events = None
     if since:
         if not since.tzinfo:
@@ -408,6 +453,7 @@ def api_home(since: Optional[datetime] = Query(default=None)):
         events = _safe("events", lambda: events_since(since, types), None)
     return {
         "recent": _safe("recent sends", lambda: recent_sends(types), []),
+        "added": added,
         "cards": _safe("recent title cards", recent_cards, []),
         "stats": {
             "libraries": [{k: v for k, v in lib.items() if k != "members"} for lib in libraries],
