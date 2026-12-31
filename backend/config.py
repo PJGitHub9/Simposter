@@ -1823,7 +1823,8 @@ def plex_add_label(rating_key: str, label: str, content_type: Optional[str] = No
 # ==============================================================================
 
 def _render_cache_path(rating_key: str) -> Path:
-    return Path(settings.CONFIG_DIR) / "cache" / "poster_renders" / f"{rating_key}.jpg"
+    from .kept_files import finished_path   # the mapped /posters folder, or config/cache
+    return finished_path("poster_renders", f"{rating_key}.jpg")
 
 
 # v2.2.0: every send saves the same poster twice (by rating key and by TMDb id).
@@ -1890,8 +1891,9 @@ def _write_render_file(p: Path, data: bytes) -> None:
 def save_render_cache(rating_key: str, img_bytes: bytes) -> None:
     """Persist rendered poster bytes so they can be resent later."""
     try:
-        p = _render_cache_path(rating_key)
-        _write_render_file(p, _shrunk_render(img_bytes))
+        from .kept_files import write_finished
+        data = _shrunk_render(img_bytes)
+        write_finished("poster_renders", f"{rating_key}.jpg", lambda p: _write_render_file(p, data))
     except Exception as e:
         logger.debug("[RENDER_CACHE] Failed to save for %s: %s", rating_key, e)
 
@@ -1932,8 +1934,13 @@ def load_render_cache(rating_key: str) -> Optional[bytes]:
 # ==============================================================================
 
 def _render_cache_path_by_tmdb(media_type: str, tmdb_id: int, season_index: Optional[int] = None) -> Path:
+    from .kept_files import finished_path
+    return finished_path("poster_renders_by_tmdb", _render_name_by_tmdb(media_type, tmdb_id, season_index))
+
+
+def _render_name_by_tmdb(media_type: str, tmdb_id: int, season_index: Optional[int] = None) -> str:
     season_part = f"_s{season_index}" if season_index is not None else ""
-    return Path(settings.CONFIG_DIR) / "cache" / "poster_renders_by_tmdb" / f"{media_type}_{tmdb_id}{season_part}.jpg"
+    return f"{media_type}_{tmdb_id}{season_part}.jpg"
 
 
 def save_render_cache_by_tmdb(media_type: str, tmdb_id: Optional[int], img_bytes: bytes, season_index: Optional[int] = None,
@@ -1945,24 +1952,21 @@ def save_render_cache_by_tmdb(media_type: str, tmdb_id: Optional[int], img_bytes
     if not tmdb_id:
         return
     try:
-        p = _render_cache_path_by_tmdb(media_type, tmdb_id, season_index)
-        _write_render_file(p, _shrunk_render(img_bytes))
+        from .kept_files import drop_finished, write_finished
+        sub, name = "poster_renders_by_tmdb", _render_name_by_tmdb(media_type, tmdb_id, season_index)
+        data = _shrunk_render(img_bytes)
         # What the poster was made with (template/preset, fallback, source), read
         # by the "reuse cached poster" shortcut to decide whether the new item
         # still needs a retry. Removed when not given, so it never describes an
         # older image.
-        side = render_cache_info_path(p)
+        side = str(Path(name).with_suffix(".json"))
+        drop_finished(sub, side)
+        write_finished(sub, name, lambda p: _write_render_file(p, data))
         if info:
             import json as _json
-            side.write_text(_json.dumps(info), encoding="utf-8")
-        elif side.exists():
-            side.unlink()
+            write_finished(sub, side, lambda p: p.write_text(_json.dumps(info), encoding="utf-8"))
     except Exception as e:
         logger.debug("[RENDER_CACHE] Failed to save by-tmdb cache for %s tmdb_id=%s: %s", media_type, tmdb_id, e)
-
-
-def render_cache_info_path(cache_path: Path) -> Path:
-    return cache_path.with_suffix(".json")
 
 
 def load_render_cache_info_by_tmdb(media_type: str, tmdb_id: Optional[int], season_index: Optional[int] = None) -> Optional[dict]:
@@ -1972,7 +1976,9 @@ def load_render_cache_info_by_tmdb(media_type: str, tmdb_id: Optional[int], seas
         return None
     try:
         import json as _json
-        side = render_cache_info_path(_render_cache_path_by_tmdb(media_type, tmdb_id, season_index))
+        from .kept_files import finished_path
+        side = finished_path("poster_renders_by_tmdb",
+                             str(Path(_render_name_by_tmdb(media_type, tmdb_id, season_index)).with_suffix(".json")))
         if side.exists():
             return _json.loads(side.read_text(encoding="utf-8"))
     except Exception as e:
@@ -2017,12 +2023,10 @@ def purge_stale_render_cache_by_tmdb(max_age_days: float) -> None:
         stale = db.purge_stale_tmdb_last_seen(max_age_days)
         for row in stale:
             try:
-                p = _render_cache_path_by_tmdb(row["media_type"], row["tmdb_id"], row["season_index"])
-                if p.exists():
-                    p.unlink()
-                side = render_cache_info_path(p)
-                if side.exists():
-                    side.unlink()
+                from .kept_files import drop_finished
+                name = _render_name_by_tmdb(row["media_type"], row["tmdb_id"], row["season_index"])
+                drop_finished("poster_renders_by_tmdb", name)
+                drop_finished("poster_renders_by_tmdb", str(Path(name).with_suffix(".json")))
             except Exception as e:
                 logger.debug("[RENDER_CACHE] Failed to purge by-tmdb cache file for %s: %s", row, e)
         if stale:

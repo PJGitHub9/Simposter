@@ -731,3 +731,10 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, input[type
   .icon-btn, .more-btn, .chips .chip, .lib-toolbar .views button { min-height: 40px; }
   input[type='checkbox'], input[type='radio'] { min-width: 20px; min-height: 20px; }
 }
+
+/* Silo rounds every card by 16 px, whatever its size: 185 px wide posters and
+   315 px wide pictures on a computer, down to 120 and 260 on a phone. */
+:root[data-silo-corners='computer'] .silo-cut { border-radius: 8.65% / 5.77% !important; overflow: hidden; }
+:root[data-silo-corners='phone'] .silo-cut { border-radius: 13.33% / 8.89% !important; overflow: hidden; }
+:root[data-silo-corners='computer'] .silo-cut.wide { border-radius: 5.08% / 9.03% !important; }
+:root[data-silo-corners='phone'] .silo-cut.wide { border-radius: 6.15% / 10.94% !important; }

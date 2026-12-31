@@ -52,10 +52,11 @@ def api_purge_media_server_cache(server_id: str):
         raise HTTPException(status_code=500, detail="Couldn't clear the server's cache. The log has the details.")
 
     cache_dirs = [Path(d) for d in (POSTER_CACHE_DIR, LOGO_CACHE_DIR, ART_CACHE_DIR, SQUARE_ART_CACHE_DIR, THUMB_ART_CACHE_DIR)]
-    render_dir = Path(settings.CONFIG_DIR) / "cache" / "poster_renders"
+    from ..kept_files import finished_dirs
+    render_dirs = finished_dirs("poster_renders")
     removed_files = 0
     for rk in result["rating_keys"]:
-        candidates = [render_dir / f"{rk}.jpg"]
+        candidates = [d / f"{rk}.jpg" for d in render_dirs]
         for d in cache_dirs:
             candidates.append(d / "thumbs" / f"{rk}.jpg")
             for ext in ("jpg", "jpeg", "png", "webp"):

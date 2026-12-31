@@ -112,3 +112,16 @@ def resend_check(rating_key: str, template_id: Optional[str], preset_id: Optiona
     except Exception as e:
         logger.debug("[RESEND] check failed for %s: %s", rating_key, e)
         return False, "could not check the saved poster"
+
+
+def saved_out_of_reach(rating_key: str, template_id: Optional[str], preset_id: Optional[str]) -> str:
+    """Why nothing should be sent now, or "". The saved poster would be sent
+    again, but the folder finished posters are kept in can't be reached. Drawing
+    a fresh one would replace a poster that may have been tuned by hand, so the
+    one on the server stays."""
+    from . import kept_files
+    if not kept_files.posters_folder()["path"] or kept_files.posters_folder(fresh=True)["ok"]:
+        return ""
+    if not resend_check(rating_key, template_id, preset_id)[0]:
+        return ""
+    return "its saved poster can't be reached (the finished posters folder is offline), so the server's poster stays"

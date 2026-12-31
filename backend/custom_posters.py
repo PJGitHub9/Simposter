@@ -112,9 +112,8 @@ def ensure_tables() -> None:
 # --------------------------------------------------------------------------
 
 def _image_dir() -> Path:
-    d = Path(settings.CONFIG_DIR) / "cache" / "custom_posters"
-    d.mkdir(parents=True, exist_ok=True)
-    return d
+    from .kept_files import originals_dir
+    return originals_dir("custom_posters")
 
 
 def _url_stem(url: str) -> str:
@@ -127,7 +126,7 @@ def cached_path(url: str) -> Optional[Path]:
         return None
     try:
         stem = _url_stem(url)
-        d = Path(settings.CONFIG_DIR) / "cache" / "custom_posters"
+        d = _image_dir()
         for ext in (".jpg", ".png", ".webp"):
             p = d / f"{stem}{ext}"
             if p.is_file():

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SiloCorners from '@/components/ui/SiloCorners.vue'
 import LoadingBlock from '@/components/ui/LoadingBlock.vue'
 import { titleYear } from '@/utils/titleYear'
 import { ref, computed, onMounted, onUnmounted, watch, nextTick, toRaw, shallowRef, type Ref } from 'vue'
@@ -3502,7 +3503,8 @@ onMounted(() => {
           <UiButton size="sm" variant="primary" @click="editConfig(detail!)">Edit overlay</UiButton>
         </template>
         <template #preview>
-          <canvas ref="listCanvas" class="list-canvas" :class="{ wide: overlayKind !== 'poster' }" role="img" :aria-label="`${detail.name} on ${listTitle?.title || 'an example'}`"></canvas>
+          <canvas ref="listCanvas" class="list-canvas silo-cut" :class="{ wide: overlayKind !== 'poster' }" role="img" :aria-label="`${detail.name} on ${listTitle?.title || 'an example'}`"></canvas>
+          <SiloCorners />
           <p class="list-note">
             <template v-if="listLoading">Loading the preview…</template>
             <template v-else-if="!listTitle">No title from your libraries to preview on yet. Example values are shown.</template>
@@ -4597,6 +4599,7 @@ onMounted(() => {
                 <div class="preview-as">
                   <span class="preview-as-label">Made for</span>
                   <span class="preview-kind">{{ selectedConfig?.shape === 'card' ? 'Title cards (16:9 episode images)' : selectedConfig?.shape === 'thumb' ? 'Thumb art (16:9 images of the movie or show)' : 'Posters' }}</span>
+                  <SiloCorners />
                 </div>
                 <div class="poster-search-row">
                   <button class="btn-search" @click="openMovieSearch" :disabled="posterLoading">
@@ -4639,7 +4642,7 @@ onMounted(() => {
                     <canvas
                       ref="previewCanvas"
                       :style="{ width: PREVIEW_W + 'px', height: PREVIEW_H + 'px', cursor: dragEnabled ? (draggingIdx !== null ? 'grabbing' : 'grab') : 'default' }"
-                      :class="['preview-canvas', previewWide && 'is-card']"
+                      :class="['preview-canvas', 'silo-cut', previewWide && 'is-card wide']"
                       @mousedown="onCanvasMouseDown"
                       @mousemove="onCanvasMouseMove"
                       @mouseup="onCanvasMouseUp"

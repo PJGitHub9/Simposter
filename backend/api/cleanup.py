@@ -25,6 +25,7 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from .. import database as db
+from .. import kept_files
 from ..auth import is_login_file
 from ..config import (
     settings,
@@ -228,7 +229,7 @@ def api_cleanup_scan(history_days: int = Query(180, ge=1)):
 
     # --- Resend cache, kept sent copies, History thumbnails ------------------
     all_item_keys = db.get_all_item_keys()
-    resend_orphans = _scan_dir_orphans(Path(settings.CONFIG_DIR) / "cache" / "poster_renders", all_item_keys)
+    resend_orphans = [p for d in kept_files.finished_dirs("poster_renders") for p in _scan_dir_orphans(d, all_item_keys)]
     scan["poster_renders"] = [str(p) for p in resend_orphans]
     categories.append({
         "id": "poster_renders",
@@ -682,7 +683,7 @@ def _prune_shared() -> None:
     from .. import shared_files
     for name in ("title_card_base", "thumb_base"):
         try:
-            shared_files.prune(Path(settings.CONFIG_DIR) / "cache" / name)
+            shared_files.prune(kept_files.originals_dir(name))
         except Exception as e:
             logger.debug("[CLEANUP] Shared file prune in %s: %s", name, e)
 

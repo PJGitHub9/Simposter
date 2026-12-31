@@ -1,5 +1,17 @@
 # Changelog
 
+## v2.3.0-beta.15 (2026-12-31)
+
+What is cache and what isn't. Saved settings don't change, and nothing is sent by updating.
+
+### Added
+- **Finished posters on another share**: map a folder to `/posters` in the container (or set `POSTERS_DIR`) and Simposter keeps every poster it sends there, to send again. The ones you have move over by themselves, each compared before the old one is removed. While the share can't be reached, new ones stay in the config folder and move later; sending goes on, and an automatic resend leaves the server's poster alone instead of making a new one over it. Without the mapping nothing changes. Status in **Settings → Files and Kometa** (`backend/kept_files.py`, `tests/test_beta15.py`).
+- **Corners** next to poster previews, when you have a Silo server: see a poster with Silo's rounded corners, on a computer or a phone. Only the preview changes. In the designers, Batch Edit, Designs, a title's page and the overlay editor.
+
+### Changed
+- **Originals are out of `config/cache`**: clean posters and title cards that overlays are drawn on, sent logos and backdrops for Put back, and imported posters are now in `config/originals`. They can't be made again, and sat among files that can. They move once, at the first start; a link stays at the old place, so an older version still finds them.
+- **System → Storage → What takes up space** has three parts: **Cache** (safe to delete), **Finished posters**, and **Yours to keep**.
+
 ## v2.3.0-beta.14 (2026-12-31)
 
 A calmer look and clearer pages. Saved settings don't change, and nothing is sent by updating.

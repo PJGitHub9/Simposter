@@ -254,10 +254,8 @@ def on_sent(server_id: str, item_id: str, data: bytes) -> None:
 # --------------------------------------------------------------------------
 
 def _clean_dir() -> Path:
-    from .config import settings
-    d = Path(settings.CONFIG_DIR) / "cache" / "thumb_base"
-    d.mkdir(parents=True, exist_ok=True)
-    return d
+    from .kept_files import originals_dir
+    return originals_dir("thumb_base")
 
 
 def _safe(part: Any) -> str:

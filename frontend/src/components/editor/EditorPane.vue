@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SiloCorners from '@/components/ui/SiloCorners.vue'
 import { pickLogo } from '@/services/logoPick'
 import PresetRefreshPrompt from '@/components/presets/PresetRefreshPrompt.vue'
 import { candidateThumb, mediuxDisplayUrl } from '@/services/mediuxImage'
@@ -2965,6 +2966,7 @@ watch(
               <span v-else-if="lastPreview && previewDirty" class="status-badge stale" title="Settings changed since this render. It re-renders on its own after a moment; click Preview if it does not.">Not up to date</span>
               <span v-else-if="lastPreview" class="status-badge success">Up to date</span>
             </div>
+            <SiloCorners />
           </div>
           <SendToServerModal
             v-if="showSendModal"
@@ -2986,7 +2988,7 @@ watch(
             </button>
           </div>
           <div class="preview-container" :class="{ 'has-image': !!lastPreview }">
-            <img v-if="lastPreview" ref="previewImgRef" :src="lastPreview" alt="Preview" class="preview-img" />
+            <img v-if="lastPreview" ref="previewImgRef" :src="lastPreview" alt="Preview" class="preview-img silo-cut" />
             <div v-else-if="selectedPoster && !overlayOnly" class="placeholder-state">
               <img :src="mediuxDisplayUrl(selectedPoster)" alt="Selected poster" class="placeholder-img" referrerpolicy="no-referrer" />
               <div class="placeholder-overlay">

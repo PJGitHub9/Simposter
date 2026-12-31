@@ -607,16 +607,34 @@ def _measure() -> Dict[str, Any]:
     tops = []
     for parent in (cache, root):
         if parent.is_dir():
-            tops += sorted(p for p in parent.iterdir() if p.is_dir() and p != cache)
+            tops += sorted(p for p in parent.iterdir() if p.is_dir() and not p.is_symlink() and p != cache
+                           and p.name != "originals")
+    if (root / "originals").is_dir():
+        tops += sorted(p for p in (root / "originals").iterdir() if p.is_dir())
     for top in tops:
         found = walk(str(top))
         if found["files"]:
             folders.append({"folder": top.relative_to(root).as_posix(), **found})
+    # Finished posters on their own share (/posters): not in the config folder's total.
+    from .. import kept_files
+    mapped = kept_files.posters_folder()["path"]
+    for sub in kept_files.FINISHED if mapped else ():
+        found = walk(str(Path(mapped) / sub))
+        if found["files"]:
+            folders.append({"folder": f"posters:{sub}", "elsewhere": True, **found})
     folders.sort(key=lambda f: -f["bytes"])
-    return {"folders": folders, "total_bytes": sum(f["bytes"] for f in folders), "measured_at": time.time()}
+    return {"folders": folders, "total_bytes": sum(f["bytes"] for f in folders if not f.get("elsewhere")), "measured_at": time.time()}
 
 
 _sizes = _Background(_measure, 300, None)
+
+
+@router.get("/posters-folder")
+def api_posters_folder():
+    """Where finished posters are kept: {path, ok, error, waiting}. path is null
+    when no folder is mapped to /posters (they're in config/cache then)."""
+    from .. import kept_files
+    return {**kept_files.posters_folder(fresh=True), "waiting": kept_files.waiting()}
 
 
 @router.get("/storage")

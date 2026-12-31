@@ -278,7 +278,8 @@ def shrink_sent_copies(force: bool = False) -> dict:
                     return {"skipped": True}
         except Exception:
             pass
-    folder = _cache_root() / "drift_sent"
+    from .kept_files import originals_dir
+    folder = originals_dir("drift_sent")
     changed = before = after = 0
     if folder.is_dir():
         for path in list(folder.iterdir()):
@@ -469,8 +470,9 @@ def share_title_card_bases(force: bool = False) -> dict:
         return {"skipped": True}
     total_n = total_freed = 0
     no_links = False
+    from .kept_files import originals_dir
     for name in ("title_card_base", "thumb_base"):
-        folder = _cache_root() / name
+        folder = originals_dir(name)
         if not folder.is_dir():
             continue
         result = shared_files.share_existing(folder)
@@ -480,7 +482,7 @@ def share_title_card_bases(force: bool = False) -> dict:
         n, freed = result
         total_n += n
         total_freed += freed
-        logger.info("[CACHE] cache/%s: %d file(s) now share an identical copy, %.2f GB freed",
+        logger.info("[CACHE] %s: %d file(s) now share an identical copy, %.2f GB freed",
                     name, n, freed / 1e9)
     if no_links:
         return {"files": total_n, "freed": total_freed, "no_links": True}

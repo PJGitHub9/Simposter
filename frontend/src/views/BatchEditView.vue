@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SiloCorners from '@/components/ui/SiloCorners.vue'
 import LoadingBlock from '@/components/ui/LoadingBlock.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import { libraryDesign } from '@/services/libraryDesign'
@@ -1226,7 +1227,7 @@ onMounted(async () => {
 
       <!-- Preview Sidebar -->
       <div v-if="currentPreviewMovie" class="preview-sidebar">
-        <h2>Preview</h2>
+        <div class="preview-top"><h2>Preview</h2><SiloCorners /></div>
 
         <!-- Title and Year Header -->
         <div class="preview-header">
@@ -1235,7 +1236,7 @@ onMounted(async () => {
         </div>
 
         <!-- Preview Poster -->
-        <div class="preview-poster">
+        <div class="preview-poster silo-cut">
           <div v-if="previewLoading" class="preview-loading">Rendering...</div>
           <img
             v-else-if="previewImage"

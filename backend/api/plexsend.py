@@ -718,8 +718,8 @@ def api_render_cache_cached_keys():
     # with whatever the asset-folder check below finds -- a strict no-op for any
     # existing Plex-only install (nothing else writes a hidden-cache entry while
     # this setting is on, since every Plex send path passes a real ctx).
-    cache_dir = Path(settings.CONFIG_DIR) / "cache" / "poster_renders"
-    hidden_keys = set(p.stem for p in cache_dir.glob("*.jpg")) if cache_dir.exists() else set()
+    from ..kept_files import finished_dirs
+    hidden_keys = {p.stem for d in finished_dirs("poster_renders") if d.is_dir() for p in d.glob("*.jpg")}
 
     if not save_to_asset_folder_on_send_enabled():
         return {"cached_keys": sorted(hidden_keys)}
@@ -921,7 +921,11 @@ def api_render_cache_resend(rating_key: str, req: ResendCachedRequest):
     # same bytes rather than each needing its own cached copy.
     cached = load_cached_render(rating_key, top_ctx)
     if not cached:
-        raise HTTPException(404, f"No cached poster for {rating_key}")
+        from .. import kept_files
+        folder = kept_files.posters_folder(fresh=True)
+        if folder["path"] and not folder["ok"]:
+            raise HTTPException(503, f"Finished posters are in {folder['path']}, and Simposter can't use it now: {folder['error']}")
+        raise HTTPException(404, "Simposter has no saved poster for this title. Make one first.")
 
     sent_to: List[str] = []
     failed: List[str] = []

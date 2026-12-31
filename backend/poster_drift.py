@@ -224,10 +224,8 @@ def compare(a: Any, b: Any) -> Dict[str, Any]:
 
 
 def _sent_dir() -> Path:
-    from .config import settings
-    d = Path(settings.CONFIG_DIR) / "cache" / "drift_sent"
-    d.mkdir(parents=True, exist_ok=True)
-    return d
+    from .kept_files import originals_dir
+    return originals_dir("drift_sent")
 
 
 def _safe(part: str) -> str:

@@ -478,10 +478,8 @@ def remove_server(server_id: str) -> int:
 # --------------------------------------------------------------------------
 
 def _clean_dir() -> Path:
-    from .config import settings
-    d = Path(settings.CONFIG_DIR) / "cache" / "title_card_base"
-    d.mkdir(parents=True, exist_ok=True)
-    return d
+    from .kept_files import originals_dir
+    return originals_dir("title_card_base")
 
 
 def _safe(part: Any) -> str:

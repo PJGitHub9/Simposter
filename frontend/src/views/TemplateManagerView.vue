@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SiloCorners from '@/components/ui/SiloCorners.vue'
 import { templateLabel } from '@/services/templateNames'
 import { nextTick, onBeforeUnmount, onMounted, ref, computed, watch } from 'vue'
 import { getApiBase } from '@/services/apiBase'
@@ -1050,6 +1051,14 @@ function autoPreview() {
     if (first) { previewPreset(templateId, first); return }
   }
 }
+
+// Silo shows posters and 16:9 pictures as cards; logos and square art aren't cut.
+function siloShape(e: Event) {
+  const img = e.target as HTMLImageElement
+  const ratio = img.naturalWidth / (img.naturalHeight || 1)
+  img.classList.toggle('silo-cut', ratio < 0.8 || (ratio > 1.6 && ratio < 1.9))
+  img.classList.toggle('wide', ratio > 1.6)
+}
 </script>
 
 <template>
@@ -1386,6 +1395,7 @@ function autoPreview() {
             <span class="chip-title">{{ selectedPreviewMovie.title }}</span>
             <button class="icon-btn tiny" @click="clearSelectedPreviewMovie" title="Clear">×</button>
           </div>
+          <SiloCorners />
         </div>
         <div class="preview-box">
           <div v-if="previewLoading" class="loading-state">
@@ -1394,7 +1404,7 @@ function autoPreview() {
           </div>
           <div v-else-if="previewError" class="error-state"><p>{{ previewError }}</p></div>
           <div v-else-if="previewUrl" class="preview-content">
-            <img :src="previewUrl" alt="Preview" class="preview-img" />
+            <img :src="previewUrl" alt="Preview" class="preview-img" @load="siloShape" />
             <div class="preview-info">
               <div class="preview-details">
                 <p class="preview-template" v-if="previewTemplate">

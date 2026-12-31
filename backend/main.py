@@ -50,6 +50,9 @@ async def startup_event():
     # first batch render of a preset is already fast.
     from .overlay_cache import warm_all
     threading.Thread(target=warm_all, daemon=True, name="overlay-cache-warm").start()
+    # v2.3.0-beta.15: originals out of config/cache, finished posters to /posters if mapped.
+    from .kept_files import start as start_kept_files
+    start_kept_files()
     # Shrink image caches written before cached images were stored downscaled (once).
     from .cache_images import start_shrink_existing
     start_shrink_existing()

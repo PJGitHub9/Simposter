@@ -2,6 +2,7 @@
 // The title page's Poster tab: the poster now and after the plan, the "should
 // have overlays" banner, the poster plan, why it looks like this and what each
 // server got.
+import SiloCorners from '@/components/ui/SiloCorners.vue'
 import LoadingBlock from '@/components/ui/LoadingBlock.vue'
 import { computed, ref, watch } from 'vue'
 import PlanBox from '@/components/common/PlanBox.vue'
@@ -198,7 +199,7 @@ function state(f: CopyFacts): { text: string; tone: 'success' | 'warning' | 'dan
 
     <div class="tpo-cols">
       <div class="tpo-art">
-        <button type="button" class="tpo-poster" aria-label="Edit poster in the designer" @click="emit('edit')">
+        <button type="button" class="tpo-poster silo-cut" aria-label="Edit poster in the designer" @click="emit('edit')">
           <img v-if="view === 'after' && after" :src="after" alt="Poster after the plan" />
           <img v-else-if="poster" :src="poster" alt="Current poster" @error="emit('image-error')" />
           <span v-else-if="posterLoading" class="tpo-wait"><span class="sr-only">Loading the poster…</span></span>
@@ -209,6 +210,7 @@ function state(f: CopyFacts): { text: string; tone: 'success' | 'warning' | 'dan
           <button type="button" :class="{ on: view === 'now' }" :aria-pressed="view === 'now'" @click="view = 'now'">Now</button>
           <button type="button" :class="{ on: view === 'after' }" :aria-pressed="view === 'after'" :disabled="drawing" @click="showAfter()">After</button>
         </div>
+        <SiloCorners />
         <p v-if="afterNote" class="tpo-note" role="status">{{ afterNote }}</p>
       </div>
 

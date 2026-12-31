@@ -582,7 +582,7 @@ def cache_sizes(limit_seconds: float = CACHE_SCAN_SECONDS) -> Dict[str, Any]:
     tops: List[Path] = []
     cache = root / "cache"
     if cache.is_dir():
-        tops += sorted(p for p in cache.iterdir() if p.is_dir())
+        tops += sorted(p for p in cache.iterdir() if p.is_dir() and not p.is_symlink())
     if root.is_dir():
         tops += sorted(p for p in root.iterdir() if p.is_dir() and p.name not in ("cache", "logs"))
     for top in tops:

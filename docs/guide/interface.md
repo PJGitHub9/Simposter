@@ -34,6 +34,7 @@ A quick tour of what you see when Simposter opens: the top bar, the sidebar and 
 - **Menu**: Home, Movies, TV Shows, **Designs** (how posters look), **Overlays** (badges a design can use) and History, with Settings, System, Logs and Help at the bottom. The arrow under them narrows the menu.
 - **Home**: your newest posters as a big picture, what needs you, rows of posters, title cards and new titles, and a card for each library. With **UI animations** on (Settings → General), the rows slide by themselves and stop while you point at them. **Stop sliding** at the top turns that off.
 - **Library pages**: pick the library at the top, then a tab: Titles, Collections, Other art, MediUX import, Batch Edit, Overlay check, Media Mirror, or Files and backup.
+- **Corners**, next to a poster preview (only with a Silo server): Silo rounds the corners of posters, more on a phone than on a computer. Pick one to see what it cuts off. Only the preview changes; the poster is sent as it is.
 - **Activity** pill, bottom right: shows whenever something runs in the background, with a ring that fills as the job progresses. It stays on whatever page you go to.
     - Jobs it tracks: a MediUX set or batch import, title cards, a Kometa YML import, Batch Edit, Poster Import, Overlay Refresh, Media Mirror, the boxset scan, the follow check.
     - Click it for the list of jobs, each with its progress and how it ended. Finished jobs drop off after about 30 seconds, or close them with the x.

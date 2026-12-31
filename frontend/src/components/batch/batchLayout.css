@@ -20,3 +20,6 @@
   .batch-edit-view { padding-bottom: 90px; }
 }
 @media (max-width: 600px) { .batch-edit-view { padding-bottom: 130px; } }
+
+.preview-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-3); }
+.preview-top h2 { margin: 0; }

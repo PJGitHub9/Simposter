@@ -112,6 +112,7 @@ Each card says whether it is set up and has its own **Test** button.
 - **Image format and quality** for Preview and Save to Disk.
 - **Poster uploads: Send posters to media servers as JPEG** (off by default): lossless PNG otherwise. JPEG is about 6 times smaller on the media server's disk; very sharp text can show faint smudging up close.
 - **Title card uploads** (v2.2.0-beta.18): **JPEG** (default) or **PNG**, with its own JPEG quality (85 by default, 50 to 100; TitleCardMaker uses about 70). A 1920x1080 card is about 350 KB at 85 instead of about 2 MB as PNG. A card that's already a smaller JPEG (from MediUX, for example) goes as it is. Over Plex's upload size limit the quality steps down until it fits.
+- **Finished posters**: where the posters Simposter sent are kept, and how to put them [on another share](environment.md#posters-folder).
 - **Kometa**: **Kometa compatibility** always removes Kometa's "Overlay" label from Plex titles when a poster is sent, **Also save a copy when sending** fills Kometa's asset folders, and one button names files the way Kometa reads them.
 
 ## Notifications

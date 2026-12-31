@@ -36,5 +36,11 @@ chmod 0644 "$DB_FILE" || true
 # Docker's overlay filesystem copied all of /app into the container's own layer.
 find /config /app \( ! -user "$PUID" -o ! -group "$PGID" \) -exec chown -h "$PUID:$PGID" {} + >/dev/null 2>&1 || true
 
+# A finished posters folder Docker just made is empty and owned by root. One with
+# files in it is never touched.
+if [ -d /posters ] && [ -z "$(ls -A /posters 2>/dev/null)" ]; then
+  chown "$PUID:$PGID" /posters >/dev/null 2>&1 || true
+fi
+
 # Drop privileges and exec
 exec gosu "$PUID:$PGID" "$@"

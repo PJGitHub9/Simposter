@@ -25,6 +25,10 @@ def _jpg(color, quality=95, size=(400, 225)) -> bytes:
 
 
 def _cache(name: str) -> Path:
+    if name in ("title_card_base", "thumb_base"):
+        from backend.kept_files import originals_dir
+        shutil.rmtree(originals_dir(name), ignore_errors=True)
+        return originals_dir(name)   # config/originals since v2.3.0-beta.15
     d = Path(settings.CONFIG_DIR) / "cache" / name
     shutil.rmtree(d, ignore_errors=True)
     d.mkdir(parents=True, exist_ok=True)

@@ -57,10 +57,8 @@ def _mx_headers(url):
 
 def _clean_dir() -> Path:
     # Always from settings at call time (tests and installs override CONFIG_DIR).
-    from .config import settings
-    d = Path(settings.CONFIG_DIR) / "cache" / "clean_base"
-    d.mkdir(parents=True, exist_ok=True)
-    return d
+    from .kept_files import originals_dir
+    return originals_dir("clean_base")
 
 
 def _safe(part: Any) -> str:

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SiloCorners from '@/components/ui/SiloCorners.vue'
 import LoadingBlock from '@/components/ui/LoadingBlock.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import { libraryDesign } from '@/services/libraryDesign'
@@ -1740,7 +1741,7 @@ onMounted(async () => {
 
       <!-- Preview Sidebar -->
       <div v-if="currentPreviewMovie" class="preview-sidebar">
-        <h2>Preview</h2>
+        <div class="preview-top"><h2>Preview</h2><SiloCorners /></div>
 
         <!-- Title and Year Header -->
         <div class="preview-header">
@@ -1751,7 +1752,7 @@ onMounted(async () => {
         <!-- Title cards mode (v1.9.136): the first episode's card, not the poster -->
         <template v-if="batchMode === 'cards'">
           <template v-if="cardChoice.action === 'design'">
-            <div class="preview-thumb tc-preview">
+            <div class="preview-thumb tc-preview silo-cut wide">
               <div v-if="cardPreview.loading" class="preview-loading">Rendering...</div>
               <img v-else-if="cardPreview.image" :src="cardPreview.image" :alt="`${currentPreviewMovie.title} title card`" />
               <div v-else-if="!cardChoice.presetId" class="preview-loading tc-msg">Pick a title card design to preview</div>
@@ -1763,7 +1764,7 @@ onMounted(async () => {
 
         <template v-else>
         <!-- Preview Poster -->
-        <div class="preview-poster">
+        <div class="preview-poster silo-cut">
           <div v-if="previewLoading" class="preview-loading">Rendering...</div>
           <img
             v-else-if="previewImage"

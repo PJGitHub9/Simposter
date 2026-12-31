@@ -12,4 +12,6 @@ services:
       #- LOG_DIR=/config/logs
     volumes:
       - ./config:/config
+      # Optional: keep finished posters (to send again) on another share
+      #- /path/to/share:/posters
     restart: unless-stopped

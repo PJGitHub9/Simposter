@@ -192,9 +192,14 @@ def process_new_content_for_library(
 
                             # Resend cached poster if setting requests it and one exists
                             if auto_send and ui_settings.get("automation", {}).get("existingContentMode") == "resend":
+                                from .resend_policy import resend_check, saved_out_of_reach
                                 cached = load_render_cache(rating_key)
+                                _away = "" if cached else saved_out_of_reach(rating_key, template_id, preset_id)
+                                if _away:
+                                    logger.warning(f"[AUTO_GEN] Nothing sent for {title}: {_away}")
+                                    results["movies_skipped"] += 1
+                                    continue
                                 if cached:
-                                    from .resend_policy import resend_check
                                     _ok, _why = resend_check(rating_key, template_id, preset_id)
                                     if not _ok:
                                         logger.info(f"[AUTO_GEN] Not resending the saved poster for {title}: {_why}; rendering fresh")
@@ -374,9 +379,14 @@ def process_new_content_for_library(
 
                             # Resend cached poster if setting requests it and one exists
                             if auto_send and ui_settings.get("automation", {}).get("existingContentMode") == "resend":
+                                from .resend_policy import resend_check, saved_out_of_reach
                                 cached = load_render_cache(rating_key)
+                                _away = "" if cached else saved_out_of_reach(rating_key, template_id, preset_id)
+                                if _away:
+                                    logger.warning(f"[AUTO_GEN] Nothing sent for {title}: {_away}")
+                                    results["tv_shows_skipped"] += 1
+                                    continue
                                 if cached:
-                                    from .resend_policy import resend_check
                                     _ok, _why = resend_check(rating_key, template_id, preset_id)
                                     if not _ok:
                                         logger.info(f"[AUTO_GEN] Not resending the saved poster for {title}: {_why}; rendering fresh")

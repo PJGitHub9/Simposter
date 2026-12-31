@@ -733,9 +733,14 @@ def _process_webhook_poster_generation(
             try:
                 _ui = db.get_ui_settings()
                 if _ui.get("automation", {}).get("existingContentMode") == "resend":
+                    from ..resend_policy import resend_check, saved_out_of_reach
                     cached = load_render_cache(rating_key)
+                    _away = "" if cached else saved_out_of_reach(rating_key, template_id, preset_id)
+                    if _away:
+                        logger.warning("[WEBHOOK] Nothing sent for %s [%s]: %s", title_hint, rating_key, _away)
+                        send_outcome.add("plex-1", False, _away)
+                        return
                     if cached:
-                        from ..resend_policy import resend_check
                         _ok, _why = resend_check(rating_key, template_id, preset_id)
                         if not _ok:
                             logger.info("[WEBHOOK] Not resending the saved poster for %s [%s]: %s; rendering fresh",

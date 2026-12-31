@@ -10,6 +10,26 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.3.0-beta.15',
+    date: '2026-12-31',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          'Keep finished posters on another share: map a folder to /posters. Yours move over by themselves.',
+          "With a Silo server, previews can show Silo's rounded corners.",
+        ],
+      },
+      {
+        title: 'Changed',
+        items: [
+          "Clean originals moved out of the cache folder, so deleting the cache can't lose them.",
+          'System, Storage tells what is safe to delete and what is not.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.3.0-beta.14',
     date: '2026-12-31',
     sections: [

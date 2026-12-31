@@ -48,8 +48,10 @@ config/
 ├── logs/
 │   └── simposter.log      # Application logs
 ├── cache/
-│   ├── poster_renders/    # Cached rendered posters for resend mode
-│   └── title_card_base/   # Clean copies of the server's title cards (overlays are drawn on these)
+│   ├── posters/, backdrops/, logos/ …  # Small copies to show, downloaded again when missing
+│   └── poster_renders/    # Finished posters, kept to send again (see below)
+├── originals/             # Not cache: clean posters and title cards that overlays are drawn on,
+│                          # sent logos and backdrops (Put back), imported posters
 ├── overlays/              # Pre-rendered effect layers (matte/fade/vignette), rebuilt automatically
 ├── assets/                # Overlay images (uploaded or imported from Kometa files)
 ├── fonts/                 # Your own fonts, and fonts added with Kometa imports
@@ -61,9 +63,28 @@ config/
 
 Legacy `presets.json` and `ui_settings.json` migrate automatically to SQLite on first run. A database backup is created automatically on version upgrades.
 
+### Finished posters on another share {#posters-folder}
+
+Simposter keeps every poster it sends, about 1 to 2 MB each, so it can send it again without making it again. They are in `config/cache/poster_renders*` unless you map a folder to `/posters`:
+
+```yaml
+    volumes:
+      - ./config:/config
+      - /mnt/user/media/simposter-posters:/posters
+```
+
+On Unraid, add a **Path** with container path `/posters`. Restart the container, and the posters you have move over by themselves. **Settings → Files and Kometa** shows the folder and if Simposter can write there (it needs write access for `PUID`/`PGID`).
+
+- While the share can't be reached, sending goes on. New posters stay in `config/cache` and move once it works. Only sending a saved poster again has to wait: Simposter then leaves the poster on your server as it is, and says so in Logs.
+- If you take the mapping away, Simposter no longer sees the posters there. Move `poster_renders` and `poster_renders_by_tmdb` back into `config/cache` to keep them.
+- To use another path inside the container, set `POSTERS_DIR`.
+- This is not the same as **Also save a copy when sending**, which writes posters with readable names, for Kometa.
+
+Only `config/cache` is safe to delete, and with it go the finished posters if you haven't mapped a folder. Never delete `config/originals`.
+
 ### How much space the cache really takes {#cache-size}
 
-Since 2.2.0-beta.27, identical images in `config/cache` are kept once: the same title card on two servers (`title_card_base/`) and the two resend copies of a poster (`poster_renders/` and `poster_renders_by_tmdb/`) are **hard links** to one file. That needs a disk that can make hard links. Most can: ext4, XFS, btrfs and ZFS on Linux, Synology and other NAS volumes, and NFS. Some can't, for example a Windows folder or an SMB share mounted into Docker.
+Since 2.2.0-beta.27, identical images are kept once: the same title card on two servers (`originals/title_cards/`) and the two resend copies of a poster (`poster_renders/` and `poster_renders_by_tmdb/`) are **hard links** to one file. That needs a disk that can make hard links. Most can: ext4, XFS, btrfs and ZFS on Linux, Synology and other NAS volumes, and NFS. Some can't, for example a Windows folder or an SMB share mounted into Docker.
 
 - **Simposter checks this itself** for each folder when it starts. Where hard links don't work, the log says `Hard links don't work in …`, and the copies are kept as separate files, as before. Nothing breaks or is lost; it only takes more space. Simposter checks again on the next start, so turning hard links on later still saves the space.
 - **Check the real size** with `du -sh /path/to/config/cache` on the host, which counts a shared file once. File managers and some NAS screens add up every name, so they can show the old size.

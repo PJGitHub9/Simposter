@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, type WritableComputedRef } from 'vue'
+import PostersFolder from '@/components/settings/PostersFolder.vue'
 import SettingsCard from '@/components/settings/SettingsCard.vue'
 import SettingsRow from '@/components/settings/SettingsRow.vue'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -435,11 +436,13 @@ function insertVar(key: FieldKey, token: string) {
       </SettingsRow>
     </SettingsCard>
 
+    <PostersFolder />
+
     <SettingsCard title="Kometa" description="Only if you run Kometa on the same libraries." :unsaved="changed?.kometa">
       <SettingsRow v-if="settingsStore.plexActive.value" label="Kometa compatibility" help="Plex only. Takes Kometa's &quot;Overlay&quot; label off when a poster is sent, so Kometa puts its overlays on the new one.">
         <template #default="{ id }"><input :id="id" type="checkbox" role="switch" :checked="kometaCompatibility" @change="emit('update:kometaCompatibility', ($event.target as HTMLInputElement).checked)" /></template>
       </SettingsRow>
-      <SettingsRow label="Also save a copy when sending to a media server" help="For Kometa's asset folders. Off: sent posters stay in Simposter's cache (still resendable).">
+      <SettingsRow label="Also save a copy when sending to a media server" help="For Kometa's asset folders. Off: only Simposter keeps them, to send again.">
         <template #default="{ id }"><input :id="id" v-model="localSaveToAssetFolderOnSend" type="checkbox" role="switch" /></template>
       </SettingsRow>
       <SettingsRow label="Name files the way Kometa reads them" group :help="activePresetKey === 'assetFolders' ? 'In use: a folder for each movie or show.' : 'Sets File naming to Kometa asset folders.'">
