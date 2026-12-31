@@ -231,7 +231,9 @@ def apply(group: Dict[str, Any], ui: Dict[str, Any], plan: Dict[str, Any]) -> No
     if not cfg:  # the Plex library has no mapping entry yet
         plex = next(m for m in group.get("members") or [] if m.get("serverId") == "plex-1")
         key = "libraryMappings" if group.get("mediaType") == "movie" else "tvShowLibraryMappings"
-        cfg = {"id": str(plex.get("libraryId"))}
+        name = str(plex.get("libraryName") or group.get("name") or "")
+        # Named, or its tab says "Library 2" (v2.3.0-beta.13).
+        cfg = {"id": str(plex.get("libraryId")), "title": name, "displayName": str(group.get("name") or name)}
         ui.setdefault("plex", {}).setdefault(key, []).append(cfg)
     cfg.update(auto)
 

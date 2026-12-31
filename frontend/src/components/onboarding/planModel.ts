@@ -32,7 +32,8 @@ export function currentPlan(groups: LibraryGroup[]): PlanChoice {
 export interface PlanState {
   plan: PlanChoice
   presetId: string
-  overlayIds: string[]     // starter overlays ticked here
+  overlayIds: string[]     // starter poster overlays ticked here
+  cardOverlayIds: string[] // starter title card overlays ticked here
   creators: string[]       // MediUX creators, best first
   auraLabel: string        // '' = no label rule
   initialPlan: PlanChoice
@@ -60,6 +61,53 @@ const artPlanFor = (g: LibraryGroup, plan: Exclude<PlanChoice, 'keep_current'>, 
     waitingTemplateId: 'uniformlogo', waitingPresetId: preset,
   }
   return base
+}
+
+// ── Title card overlays ──
+// They come from a title card design. A library that sends or draws on its title
+// cards already keeps the one it uses; any other gets this one, on the server's cards.
+export const CARD_DESIGN = 'title-card-overlays'
+const cardSource = (plan: ArtPlan) => {
+  const t = plan.titlecard
+  if (plan.poster.source === 'mediux' || t.source === 'mediux') return { from: 'mediux' as const, design: t.mediuxOverlayPresetId }
+  if (t.auto && t.source === 'design' && t.presetId) return { from: 'design' as const, design: t.presetId }
+  return { from: 'server' as const, design: t.overlays ? t.overlayPresetId : null }
+}
+const usedDesign = (id?: string | null) => (id && id !== 'none' ? id : CARD_DESIGN)
+
+export const picksCardOverlays = (st: PlanState) => st.cardOverlayIds.length > 0 && st.plan !== 'mediux'
+
+/** Point the TV libraries at a design with the ticked title card overlays (store
+ *  only, not saved here). Returns the designs that need them. */
+export function applyCardOverlays(s: SetupState, st: PlanState): string[] {
+  if (!picksCardOverlays(st)) return []
+  const designs = new Set<string>()
+  s.settings.libraryGroups.value = s.settings.libraryGroups.value.map(g => {
+    if (g.mediaType !== 'tv' || !g.members.length) return g
+    const plan: ArtPlan = g.artPlan ? JSON.parse(JSON.stringify(g.artPlan)) : artPlanFor(g, 'design', st.presetId, s.isRerun)
+    const { from, design } = cardSource(plan)
+    const id = usedDesign(design)
+    designs.add(id)
+    if (from === 'design') return g
+    plan.titlecard = from === 'mediux'
+      ? { ...plan.titlecard, source: 'mediux', mediuxOverlayPresetId: id }
+      : { ...plan.titlecard, auto: false, source: 'server', overlays: true, overlayPresetId: id }
+    return { ...g, artPlan: plan }
+  })
+  return [...designs]
+}
+
+/** Put the ticked title card overlays in these designs, making the new one when needed. */
+export async function saveCardOverlays(st: PlanState, designs: string[]): Promise<void> {
+  if (!designs.length) return
+  const have: { id: string }[] = (await (await fetch(`${getApiBase()}/api/presets?include_thumb=1`)).json())?.titlecard?.presets || []
+  for (const id of designs) {
+    if (id === CARD_DESIGN && !have.some(p => p.id === id)) {
+      await post('presets/save', { template_id: 'titlecard', preset_id: id, name: 'Title card overlays', options: { overlay_config_ids: st.cardOverlayIds } })
+    } else {
+      await post('presets/add-overlays', { template_id: 'titlecard', preset_id: id, config_ids: st.cardOverlayIds })
+    }
+  }
 }
 
 /** Write the plan into the settings store (not saved here). True when changed. */

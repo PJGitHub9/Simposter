@@ -68,7 +68,7 @@ const title = computed(() => ({
   'set-plan': !plan.value ? 'Set plan: back to rules' : `Set the poster plan of ${props.request.items.length} title${props.request.items.length === 1 ? '' : 's'}`,
 }[action.value]))
 const intro = computed(() => ({
-  send: 'Carries out each title\'s current poster plan now. For shows, only the main poster goes: season posters and title cards are not sent from here.',
+  send: 'Each title gets the poster its plan says: its own plan, else a tag rule, else the library default. For shows, only the main poster goes.',
   'fix-overlays': 'Gives the titles that are missing overlays the ones their plan wants.',
   recheck: 'Draws the overlays again and sends a poster only if it would now look different. An overlay check covers the posters Simposter has on record.',
   'set-plan': plan.value ? 'Pick where the posters come from and the overlays. Nothing is saved or sent until you press the button.' : 'The tag rules and the library default decide again.',

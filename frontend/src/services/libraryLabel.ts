@@ -5,7 +5,7 @@
 // used to do) shows a raw GUID for every Jellyfin/Emby library -- so every
 // place that turns a library_id into a name should go through here.
 import { ref } from 'vue'
-import { useSettingsStore } from '@/stores/settings'
+import { useSettingsStore, type LibraryGroup } from '@/stores/settings'
 import { getApiBase } from '@/services/apiBase'
 
 // v1.9.110: names the servers report for libraries that are in no group yet
@@ -34,15 +34,24 @@ export type LibraryInfo = {
   serverId: string | null
 }
 
+/** A Plex library's name: its library group's, as everywhere else. A group holding
+ *  several Plex libraries keeps their own names, so they can be told apart. */
+export function plexLibraryName(lib: { id?: string | number; displayName?: string; title?: string }, mediaType: 'movie' | 'tv', groups: LibraryGroup[]): string {
+  const mine = (m: { serverId: string; libraryId: string }) => m.serverId === 'plex-1' && String(m.libraryId) === String(lib.id)
+  const group = groups.find(g => g.mediaType === mediaType && (g.members || []).some(mine))
+  if (group?.name && group.members.filter(m => m.serverId === 'plex-1').length === 1) return group.name
+  return lib.displayName || lib.title || group?.members.find(mine)?.libraryName || group?.name || ''
+}
+
 export function libraryInfo(libraryId: string | null | undefined): LibraryInfo | null {
   if (!libraryId) return null
   const settings = useSettingsStore()
   const id = String(libraryId)
 
   const movieLib = settings.plex.value.libraryMappings?.find(m => String(m.id) === id)
-  if (movieLib) return { label: movieLib.displayName || movieLib.title || id, mediaType: 'movie', serverId: 'plex-1' }
+  if (movieLib) return { label: plexLibraryName(movieLib, 'movie', settings.libraryGroups.value || []) || id, mediaType: 'movie', serverId: 'plex-1' }
   const tvLib = settings.plex.value.tvShowLibraryMappings?.find(m => String(m.id) === id)
-  if (tvLib) return { label: tvLib.displayName || tvLib.title || id, mediaType: 'tv', serverId: 'plex-1' }
+  if (tvLib) return { label: plexLibraryName(tvLib, 'tv', settings.libraryGroups.value || []) || id, mediaType: 'tv', serverId: 'plex-1' }
 
   for (const g of settings.libraryGroups.value || []) {
     const member = (g.members || []).find(m => String(m.libraryId) === id)

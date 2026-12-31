@@ -29,7 +29,7 @@ import { useServerless } from './composables/useServerless'
 import { LIBRARY_ROUTE_NAMES } from './router'
 import { useOperationStatus } from './stores/operationStatus'
 import { getApiBase } from '@/services/apiBase'
-import { libraryInfo } from '@/services/libraryLabel'
+import { libraryInfo, plexLibraryName } from '@/services/libraryLabel'
 import { onboardingLaunchRequested, notifyOnboardingSaved, v2TourLaunchRequested } from '@/composables/useOnboardingLauncher'
 const V2TourModal = defineAsyncComponent(() => import('./components/V2TourModal.vue'))
 import { apiEditorRequest } from '@/composables/useApiEditorLauncher'
@@ -76,11 +76,11 @@ const libraryTabs = computed<{ movie: LibraryTab[]; tv: LibraryTab[] }>(() => {
   const tvLibs = plex ? settings.plex.value.tvShowLibraryMappings || [] : []
   return {
     movie: [
-      ...movieLibs.map((lib, idx) => ({ key: `movies-${lib.id || idx}`, label: lib.displayName || lib.title || `Library ${idx + 1}` })),
+      ...movieLibs.map((lib, idx) => ({ key: `movies-${lib.id || idx}`, label: plexLibraryName(lib, 'movie', settings.savedLibraryGroups.value || []) || `Library ${idx + 1}` })),
       ...nonPlexGroupTabs('movie'),
     ],
     tv: [
-      ...tvLibs.map((lib, idx) => ({ key: `tv-shows-${lib.id || idx}`, label: lib.displayName || lib.title || `TV Library ${idx + 1}` })),
+      ...tvLibs.map((lib, idx) => ({ key: `tv-shows-${lib.id || idx}`, label: plexLibraryName(lib, 'tv', settings.savedLibraryGroups.value || []) || `TV Library ${idx + 1}` })),
       ...nonPlexGroupTabs('tv'),
     ],
   }

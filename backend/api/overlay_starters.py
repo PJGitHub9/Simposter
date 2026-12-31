@@ -328,6 +328,8 @@ def api_list_starters(refresh: bool = False):
             "preview_url": asset_url(s.get("preview")),
             "group": starter_group(s),
             "shape": starter_shape(s),
+            # Does nothing until a person is picked in its Watched by rule.
+            "needs_person": '"Pick a person"' in json.dumps([s.get("conditions"), s.get("elements")]),
             # v2.1.5: who submitted it (simposter-assets' user_submitted folders).
             "community_author": s.get("_community") or None,
         })

@@ -12,12 +12,14 @@ const error = ref('')
 const noNow = ref(false)
 
 let run = 0
+let drawnFor = ''
 const load = async () => {
   const mine = ++run
   busy.value = true
   error.value = ''
-  preview.value = null
-  noNow.value = false
+  // The last picture stays, dimmed, while the next is drawn: no flicker.
+  if (drawnFor !== props.title.key) { preview.value = null; noNow.value = false }
+  drawnFor = props.title.key
   emit('ready', null)
   try {
     const p = await renderPreview(props.s, props.st, props.title)
@@ -26,6 +28,7 @@ const load = async () => {
     emit('ready', p)
   } catch (e) {
     if (mine !== run) return
+    preview.value = null
     error.value = e instanceof Error ? e.message : 'Preview failed'
     emit('failed')
   }
@@ -44,9 +47,9 @@ watch(() => [props.title.key, props.st.plan, props.st.presetId, props.st.overlay
         <span class="pp-tag">Now</span>
       </div>
       <div class="pp-box">
-        <img v-if="preview?.image" :src="preview.image" :alt="`${title.title} with this plan`" />
+        <img v-if="preview?.image" :class="{ old: busy }" :src="preview.image" :alt="`${title.title} with this plan`" />
         <span v-else class="pp-empty" role="status">{{ busy ? 'Drawing…' : 'No preview' }}</span>
-        <span class="pp-tag">With this plan</span>
+        <span class="pp-tag">{{ busy && preview?.image ? 'Drawing…' : 'With this plan' }}</span>
       </div>
     </div>
     <figcaption>
@@ -62,6 +65,7 @@ watch(() => [props.title.key, props.st.plan, props.st.presetId, props.st.overlay
 .pp-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
 .pp-box { position: relative; aspect-ratio: 2 / 3; border-radius: var(--radius-md); border: 1px solid var(--border); background: var(--surface-soft); display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .pp-box img { width: 100%; height: 100%; object-fit: cover; }
+.pp-box img.old { opacity: 0.45; }
 .pp-empty { font-size: var(--fs-small); color: var(--text-secondary); padding: var(--space-2); text-align: center; }
 .pp-tag { position: absolute; left: 6px; bottom: 6px; font-size: var(--fs-caption); background: rgba(0, 0, 0, 0.7); color: #fff; border-radius: 4px; padding: 1px 6px; }
 figcaption { font-size: var(--fs-small); color: var(--text-primary); }

@@ -10,6 +10,27 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.3.0-beta.13',
+    date: '2026-12-31',
+    sections: [
+      {
+        title: 'Added',
+        items: ['Setup lists overlays for posters and for title cards apart, and you can pick both.'],
+      },
+      {
+        title: 'Fixed',
+        items: [
+          'A library called "Library 2" in the menus shows its library group\'s name.',
+          'The setup preview no longer goes blank while it redraws.',
+        ],
+      },
+      {
+        title: 'Changed',
+        items: ['Set plan is optional when you select titles: Preview and send alone uses the plan each title already has.'],
+      },
+    ],
+  },
+  {
     version: 'v2.3.0-beta.12',
     date: '2026-12-31',
     sections: [

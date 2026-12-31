@@ -33,7 +33,7 @@ const MODES: PosterMode[] = ['full', 'mediux', 'mediux_overlay', 'leave_alone', 
     <strong class="sel-n" role="status">{{ count }} selected</strong>
     <UiButton v-if="!allShown" variant="ghost" size="sm" @click="b.setPicked(shown.map(i => i.key), true)">Select all {{ shown.length }}</UiButton>
     <select v-model="choice" class="sel-plan" :disabled="off" aria-label="Set the poster plan of the selected titles" @change="setPlan">
-      <option value="">Set plan</option>
+      <option value="">Set plan (optional)</option>
       <option v-for="m in MODES" :key="m" :value="m" :title="MODE_HELP[m]">{{ MODE_LABELS[m] }}</option>
       <option value="rules">Back to rules</option>
     </select>
@@ -45,7 +45,7 @@ const MODES: PosterMode[] = ['full', 'mediux', 'mediux_overlay', 'leave_alone', 
     <UiButton v-if="conflicts" size="sm" :disabled="off" title="Keep the posters you sent by hand. Sends nothing" @click="b.quiet('keep-mine', items)">
       Keep mine ({{ conflicts }})
     </UiButton>
-    <UiButton class="sel-send" variant="primary" size="sm" :disabled="off" @click="b.ask('send', items)">Preview and send</UiButton>
+    <UiButton class="sel-send" variant="primary" size="sm" :disabled="off" title="Uses the plan each title already has. Shows what would change first" @click="b.ask('send', items)">Preview and send</UiButton>
     <UiButton variant="ghost" size="sm" @click="b.clearPicked()">Clear</UiButton>
     <span v-if="!b.groupId.value && b.loaded.value" class="sel-note">Pick a library to act on these.</span>
   </div>

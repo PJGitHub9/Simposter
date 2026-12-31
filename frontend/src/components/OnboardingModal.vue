@@ -16,7 +16,7 @@ import PlanStep from './onboarding/PlanStep.vue'
 import TryStep from './onboarding/TryStep.vue'
 import PosterApiStep from './onboarding/PosterApiStep.vue'
 import { useSetupState } from './onboarding/setupState'
-import { applyPlan, currentPlan, loadTitles, planTouchesExisting, sendTitle, type PlanState, type SetupTitle } from './onboarding/planModel'
+import { applyCardOverlays, applyPlan, currentPlan, loadTitles, planTouchesExisting, saveCardOverlays, sendTitle, type PlanState, type SetupTitle } from './onboarding/planModel'
 
 const emit = defineEmits<{ (e: 'done', info?: { cancelled?: boolean }): void }>()
 const router = useRouter()
@@ -62,7 +62,7 @@ const initialPlan = isRerun ? currentPlan(settings.libraryGroups.value) : 'desig
 const mediuxWasOn = !!settings.mediux.value?.enabled
 const st = reactive<PlanState>({
   plan: initialPlan, initialPlan, presetId: initialPreset, initialPresetId: initialPreset,
-  overlayIds: [], creators: [...(settings.mediux.value?.creatorRanking || [])], auraLabel: '',
+  overlayIds: [], cardOverlayIds: [], creators: [...(settings.mediux.value?.creatorRanking || [])], auraLabel: '',
 })
 // On a re-run with no preset in use, showing the first one isn't a change.
 let presetSeen = !!initialPreset
@@ -145,7 +145,7 @@ const applyNewInstallDefaults = () => {
 }
 
 const installStarters = async () => {
-  for (const id of st.overlayIds) {
+  for (const id of [...st.overlayIds, ...st.cardOverlayIds]) {
     // Already there: left as it is (the backend doesn't replace it unasked).
     await fetch(`${apiBase}/api/overlay-starters/${encodeURIComponent(id)}/install`, { method: 'POST' }).catch(() => null)
   }
@@ -171,7 +171,11 @@ const commit = async () => {
     await installStarters()
   }
   applyNewInstallDefaults()
-  if (!noServer.value) applyPlan(s, st)
+  if (!noServer.value) {
+    applyPlan(s, st)
+    // The design first: the libraries point at it.
+    await saveCardOverlays(st, applyCardOverlays(s, st))
+  }
   // MediUX was switched on only for the preview.
   if (!isRerun && !mediuxWasOn && st.plan !== 'mediux' && st.plan !== 'mediux_overlay') {
     settings.mediux.value = { ...settings.mediux.value, enabled: false }

@@ -35,7 +35,9 @@ The first scan of your libraries starts when you leave this step. It only reads.
 | **Server's poster + overlays** | Your current posters stay, with overlays added |
 | **MediUX, no overlays** | Community poster sets as they are, your design where there are none |
 
-Tick the overlays you like. Each one shows its picture, and the preview at the side shows them on one of your own titles.
+Tick the overlays you like. They're in two lists: **On posters**, and **On title cards (episodes)** when you have a TV library. The preview at the side shows the poster ones on one of your own titles.
+
+Title card overlays go into the title card design your TV library already uses. Without one, they are drawn on your server's own title cards, from a new design called **Title card overlays**. New episodes get them by themselves; the episodes you have now get them at the next [overlay check](../overlays/other-artwork.md#overlay-refresh). One that needs a person (Watched tick, Spoiler blur) does nothing until you pick them in **Overlays**.
 
 <img src="../images/setup-overlays.png" alt="Overlays to pick from, each with a picture" width="560">
 
@@ -61,7 +63,7 @@ With the backup ticked, sending waits until it is done. The copy is called **Bef
 
 Home shows a **Finish setup** list with what the setup didn't ask: Radarr and Sonarr, ratings, notifications and more. None of it is required.
 
-To do more titles, open a library, press **Select** and then **Preview and send**. Designs → **Import** → **Import Simposter defaults** brings a deleted starter design back.
+To do more titles, open a library, press **Select**, tick them, and then **Preview and send**. That uses the plan each title already has, and shows what would change before anything is sent. Designs → **Import** → **Import Simposter defaults** brings a deleted starter design back.
 
 ## Your first poster
 

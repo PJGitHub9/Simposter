@@ -12,7 +12,7 @@ const props = defineProps<{ s: SetupState; st: PlanState; titles: SetupTitle[]; 
 const s = props.s
 const st = props.st
 
-interface Starter { id: string; name: string; description: string; installed: boolean; needs_version?: string | null; credit?: { author?: string }; community_author?: string | null; shape?: string; preview_url?: string | null }
+interface Starter { id: string; name: string; description: string; installed: boolean; needs_version?: string | null; credit?: { author?: string }; community_author?: string | null; shape?: string; preview_url?: string | null; needs_person?: boolean }
 const presets = ref<{ id: string; name?: string; options?: Record<string, any> }[]>([])
 const starters = ref<Starter[]>([])
 const startersError = ref('')
@@ -34,8 +34,7 @@ onMounted(async () => {
   try {
     const res = await fetch(`${s.apiBase}/api/overlay-starters`)
     if (!res.ok) throw new Error()
-    // Title card and thumb art overlays can't go on a poster.
-    starters.value = ((await res.json())?.starters || []).filter((x: Starter) => (x.shape || 'poster') === 'poster')
+    starters.value = (await res.json())?.starters || []
   } catch {
     startersError.value = "Couldn't load the overlay starters. You can add them later in Designs."
   }
@@ -44,6 +43,17 @@ onMounted(async () => {
 
 const broken = ref<Set<string>>(new Set())
 const picture = (x: Starter) => (x.preview_url && !broken.value.has(x.id) ? `${s.apiBase}/api/proxy-image?url=${encodeURIComponent(x.preview_url)}` : '')
+// Posters and title cards apart: each kind only fits its own picture. (Thumb art ones are in Overlays.)
+const hasTv = computed(() => s.picked.value.some(c => c.mediaType === 'tv') || s.settings.libraryGroups.value.some(g => g.mediaType === 'tv' && g.members.length))
+const kinds = computed(() => [
+  { shape: 'poster' as const, title: 'On posters', list: starters.value.filter(x => (x.shape || 'poster') === 'poster') },
+  ...(hasTv.value && !props.designOnly ? [{ shape: 'card' as const, title: 'On title cards (episodes)', list: starters.value.filter(x => x.shape === 'card') }] : []),
+].filter(k => k.list.length))
+const ticked = (x: Starter) => (x.shape === 'card' ? st.cardOverlayIds : st.overlayIds).includes(x.id)
+const setTicked = (x: Starter, on: boolean) => {
+  const key = x.shape === 'card' ? 'cardOverlayIds' : 'overlayIds'
+  st[key] = [...st[key].filter(i => i !== x.id), ...(on ? [x.id] : [])]
+}
 // The design's own overlays count too: a ticked one can land on top of them.
 const allOverlays = computed(() => {
   const o = presets.value.find(p => p.id === st.presetId)?.options || {}
@@ -54,7 +64,7 @@ const allOverlays = computed(() => {
 // A re-run adds it when you finish (Cancel changes nothing).
 const toggleStarter = async (x: Starter, on: boolean) => {
   if (!on) {
-    st.overlayIds = st.overlayIds.filter(i => i !== x.id)
+    setTicked(x, false)
     return
   }
   if (!s.isRerun && !x.installed) {
@@ -70,7 +80,7 @@ const toggleStarter = async (x: Starter, on: boolean) => {
     }
     installing.value = ''
   }
-  st.overlayIds = [...st.overlayIds, x.id]
+  setTicked(x, true)
 }
 
 // The previewed title stays put while the scan keeps adding newer ones.
@@ -170,22 +180,27 @@ watch(usesMediux, async on => {
       <div v-if="st.plan !== 'mediux'">
         <div class="ob-label">Overlays <span class="ob-optional">pick any, or none</span></div>
         <p v-if="startersLoading" class="ob-hint-text" role="status">Getting the overlay starters…</p>
-        <div class="ps-starters">
-          <label v-for="x in starters" :key="x.id" class="ps-card" :class="{ on: st.overlayIds.includes(x.id), off: !!x.needs_version }" :title="x.description">
-            <img v-if="picture(x)" :src="picture(x)" alt="" loading="lazy" @error="broken = new Set([...broken, x.id])" />
-            <span v-else class="ps-nopic" aria-hidden="true">No picture</span>
-            <span class="ps-row">
-              <input type="checkbox" :checked="st.overlayIds.includes(x.id)" :disabled="!!x.needs_version || installing === x.id"
-                @change="toggleStarter(x, ($event.target as HTMLInputElement).checked)" />
-              <span class="ps-name">{{ x.name }}</span>
-            </span>
-            <span v-if="x.needs_version" class="ps-by">Needs {{ x.needs_version }}</span>
-            <span v-else-if="installing === x.id" class="ps-by" role="status">Adding…</span>
-            <span v-else-if="x.credit?.author || x.community_author" class="ps-by">by {{ x.credit?.author || x.community_author }}</span>
-          </label>
-        </div>
+        <section v-for="k in kinds" :key="k.shape" class="ps-kind">
+          <h3>{{ k.title }}</h3>
+          <div class="ps-starters" :class="{ wide: k.shape === 'card' }">
+            <label v-for="x in k.list" :key="x.id" class="ps-card" :class="{ on: ticked(x), off: !!x.needs_version }" :title="x.description">
+              <img v-if="picture(x)" :src="picture(x)" alt="" loading="lazy" @error="broken = new Set([...broken, x.id])" />
+              <span v-else class="ps-nopic" aria-hidden="true">No picture</span>
+              <span class="ps-row">
+                <input type="checkbox" :checked="ticked(x)" :disabled="!!x.needs_version || installing === x.id"
+                  @change="toggleStarter(x, ($event.target as HTMLInputElement).checked)" />
+                <span class="ps-name">{{ x.name }}</span>
+              </span>
+              <span v-if="x.needs_version" class="ps-by">Needs {{ x.needs_version }}</span>
+              <span v-else-if="installing === x.id" class="ps-by" role="status">Adding…</span>
+              <span v-else-if="x.needs_person" class="ps-by">Pick the person later, in Overlays</span>
+              <span v-else-if="x.credit?.author || x.community_author" class="ps-by">by {{ x.credit?.author || x.community_author }}</span>
+            </label>
+          </div>
+          <p class="ob-hint-text">{{ k.shape === 'card' ? "New episodes get them. Episodes you have now get them when you run an overlay check. The preview shows posters only."
+            : `They go on movie and show posters, not season posters.${s.isRerun ? " They're added when you finish, so the preview doesn't show new ones." : ''}` }}</p>
+        </section>
         <p v-if="startersError" class="ob-hint-text" role="alert">{{ startersError }}</p>
-        <p class="ob-hint-text">They go on movie and show posters, not season posters.<template v-if="s.isRerun"> They're added when you finish, so the preview doesn't show new ones.</template></p>
       </div>
 
       <div v-if="usesMediux">
@@ -221,6 +236,11 @@ watch(usesMediux, async on => {
 .ps-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .ps-select { appearance: auto; background: var(--surface-soft); }
 .ps-starters { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: var(--space-3); max-height: 520px; overflow-y: auto; padding: 2px; }
+/* Title cards are wide, so fewer fit in a row. */
+.ps-starters.wide { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); max-height: 340px; }
+.ps-starters.wide img, .ps-starters.wide .ps-nopic { aspect-ratio: 16 / 9; }
+.ps-kind + .ps-kind { margin-top: var(--space-5); }
+.ps-kind h3 { margin: var(--space-2) 0; font-size: var(--fs-body); font-weight: 600; color: var(--text-primary); }
 .ps-card { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 6px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-soft); cursor: pointer; }
 .ps-card:hover { border-color: var(--accent); }
 .ps-card.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }

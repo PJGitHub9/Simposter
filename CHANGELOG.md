@@ -1,5 +1,19 @@
 # Changelog
 
+## v2.3.0-beta.13 (2026-12-31)
+
+From setting up over an older install. Saved settings don't change (only missing library names are filled in), and nothing is sent by updating.
+
+### Added
+- **Setup, Overlays** has two lists: **On posters** and **On title cards (episodes)**. Ticked title card overlays go into the title card design each TV library already uses, or into a new one called "Title card overlays" that is drawn on the server's own title cards. The second list shows when you have a TV library.
+
+### Fixed
+- **A library could be called "Library 2"** in the menus, though its group had a name. Saving a poster plan for a Plex library Simposter had no entry for stored it without a name. Those entries now get their library group's name, and the menus use the group's name first (`tests/test_beta13.py`).
+- **Setup, preview**: the last picture stays, dimmed, while the next one is drawn, instead of going blank.
+
+### Changed
+- **Selecting titles**: the plan box says **Set plan (optional)**. **Preview and send** alone uses the plan each title already has, and its window now says so.
+
 ## v2.3.0-beta.12 (2026-12-31)
 
 The rough edges a first-time user ran into. Saved settings don't change, and nothing is sent by updating.

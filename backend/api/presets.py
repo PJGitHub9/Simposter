@@ -1112,7 +1112,7 @@ def api_add_overlays(req: PresetAddOverlaysRequest):
         if i not in merged:
             merged.append(i)
     season_full = None
-    if "overlay_config_ids" not in stored_season:
+    if template_id not in ("thumbart", "titlecard", "backdrop") and "overlay_config_ids" not in stored_season:
         season_full = db.resolve_season_options(options, stored_season)
         season_full["overlay_config_ids"] = []
         season_full["overlay_config_ids_below"] = []

@@ -439,6 +439,38 @@ def check_and_update_version() -> None:
         logger.debug(f"[DB] Database version {db_version} matches app version")
 
 
+def _name_plex_libraries(cursor) -> int:
+    """Plex libraries saved without a name (by an artwork plan, before
+    v2.3.0-beta.13) get their library group's. Returns how many."""
+    def _load(key):
+        row = cursor.execute("SELECT value FROM settings WHERE key = ? LIMIT 1", (key,)).fetchone()
+        try:
+            val = json.loads(row[0]) if row and row[0] else []
+        except (json.JSONDecodeError, TypeError):
+            val = []
+        return val if isinstance(val, list) else []
+
+    named = 0
+    groups = [g for g in _load("libraryGroups") if isinstance(g, dict)]
+    for key, media_type in (("plex.libraryMappings", "movie"), ("plex.tvShowLibraryMappings", "tv")):
+        mappings = _load(key)
+        before = named
+        for m in mappings:
+            if not isinstance(m, dict) or not m.get("id") or m.get("displayName") or m.get("title"):
+                continue
+            for g in groups:
+                mem = next((x for x in g.get("members") or [] if isinstance(x, dict) and x.get("serverId") == "plex-1"
+                            and str(x.get("libraryId")) == str(m["id"])), None)
+                if g.get("mediaType") == media_type and mem and (g.get("name") or mem.get("libraryName")):
+                    m["title"] = mem.get("libraryName") or g["name"]
+                    m["displayName"] = g.get("name") or mem["libraryName"]
+                    named += 1
+                    break
+        if named > before:
+            cursor.execute("UPDATE settings SET value = ? WHERE key = ?", (json.dumps(mappings), key))
+    return named
+
+
 def _migrate_ignore_labels_to_modes(cursor) -> List[str]:
     """Move webhookIgnoreLabels from each Plex library mapping into Leave alone
     rules on its LibraryGroup. Returns the ids of the groups that changed."""
@@ -2134,6 +2166,17 @@ def init_database():
                 conn.commit()
         except Exception as mdx_err:
             logger.warning(f"[DB] mediux_on_by_default_v1 migration failed: {mdx_err}")
+
+        # Plex libraries an artwork plan saved without a name (v2.3.0-beta.13).
+        try:
+            if not cursor.execute("SELECT 1 FROM applied_migrations WHERE name = 'name_plex_libraries'").fetchone():
+                named = _name_plex_libraries(cursor)
+                cursor.execute("INSERT INTO applied_migrations (name) VALUES ('name_plex_libraries')")
+                conn.commit()
+                if named:
+                    logger.info("[DB] Named %d Plex libraries after their library groups", named)
+        except Exception as name_err:
+            logger.warning(f"[DB] name_plex_libraries migration failed: {name_err}")
 
         # Plex "webhook ignore labels" become Leave alone poster-mode rules on
         # the library's group (created here for an ungrouped Plex library).
