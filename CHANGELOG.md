@@ -1,5 +1,49 @@
 # Changelog
 
+## v2.2.0 (2026-12-31)
+
+Everything from the v2.2.0 betas, on top of v2.1.24.
+
+### Added
+- **Optional login** (Settings → Security): Simposter's own login page, or your reverse proxy's (Authelia, Authentik). With the login on, webhooks need a webhook secret and the Poster API needs its key. Public address and reverse proxy IP settings.
+- **"Should have overlays" flag** in the List view, with **Fix** and **This is fine**, and a **Needs a look** filter.
+- **Change poster plans from the List view**, an **Overlays** column, and badges on hand-sent posters a plan will replace.
+- **A title's own "If missing"** in the editor's plan card.
+- **Title card uploads as JPEG** (quality 85, default) and an opt-in JPEG option for posters (PNG stays the default).
+- **Download logs** and a **Debug package** button on the Logs page.
+- **`{season name}`** in custom text, for a season's own name.
+- Title cards in History show small pictures of the cards sent.
+
+### Faster
+- Overlay Refresh reads settings and plans once per run, renders once for all servers, and only re-checks the title cards an edit can change.
+- Title cards for a whole show are sent to every server at the same time.
+- TMDb answers are cached, so missing seasons aren't asked for again all day.
+- The TV List view and the vignette effect are much quicker.
+
+### Smaller
+- The database stores MediUX data compressed and tidies old History daily (one test database went from 201 MB to 112 MB).
+- Cache trims: title card clean copies kept once, smaller resend copies and History thumbnails, with a fallback for disks that can't make hard links.
+- Old logs are trimmed every day, and only the newest 5 upgrade backups are kept.
+
+### Changed
+- One set of poster plan names everywhere, with older options under Advanced.
+- The first-run wizard is shorter.
+- Clearer logs: one category per line, one line per send, and Problems grouped by kind.
+- Docs folded from 63 pages into 30.
+- The unused scripts API key is gone.
+
+### Fixed
+- The webhook send switch in Settings → Automation is now read.
+- MediUX + overlays never quietly sends nothing; "Keep the server's" with overlays draws them.
+- "Database is locked" errors at busy times.
+- Many editor fixes: lost TMDb ids, wrong logos, save-to-disk names, season thumbnails on Jellyfin, Emby and Silo.
+- Security: login bypasses, an open redirect after login, DNS rebinding, and scripts hidden in shared overlay files.
+
+### Before you update
+- **You can't go back to v2.1.x with the upgraded database.** To go back, restore the upgrade backup Simposter makes (`settings/simposter_<old version>.db.bak`).
+
+The v2.1.15, v2.1.16, v2.1.22 and v2.1.23 notes below were missing from the v2.2-test changelog and are back in place; their fixes were already in the betas.
+
 ## v2.2.0-beta.34 (2026-12-30)
 
 ### Fixed
@@ -77,6 +121,20 @@ Merges PR 130 by Xornop (thank you!).
 - **Maintainerr on title cards and season posters**: the show is also found by its own id on the media server, so its leaving date no longer goes missing when the TMDb/TVDB ids differ.
 - **Full backup size estimate**: it comes from the real file sizes in the last backup, per title, season and title card, instead of a fixed guess.
 - **Presets**: the Logo tag says "No logo" when a preset's logo is off, instead of "Any".
+
+## v2.1.23 (2026-12-29)
+
+### Fixed
+- **A new show on Jellyfin/Emby gets its poster from Sonarr's webhook**: a show Sonarr had just added (All the Love Our Hearts Carry, in a user's log) was looked for 5 times 15 seconds apart, by its TVDB id only, and then given up. Jellyfin 10.9 and later has no TheTVDB without its plugin, so a new show there often has only TMDb and IMDb ids, and Jellyfin may still be adding it. Now:
+  - The lookup also uses the TMDb and IMDb ids Sonarr sends (Radarr's IMDb id too), then the title's name and year. A name match is used only when exactly one show or movie in the library fits and the server has no other id for it that disagrees.
+  - It keeps looking for about 10 minutes, with growing waits (15 s up to 2.5 min), instead of 75 seconds.
+  - A lookup that gives up clears the webhook's 5-minute cooldown, so the show's next import event tries again. Before, every later episode event was skipped as a duplicate and the show never got a poster.
+  - The log says plainly what happened: "Gave up on tv … after about 10 minutes: no library has it by TVDB …, TMDb … or by its name and year", and a miss on one library while still waiting is info, not a warning.
+
+## v2.1.22 (2026-12-29)
+
+### Fixed
+- **Preset names fit in the plan box**: the Overlays (and Preset) box beside From in Settings → Libraries and in tag rules was squeezed to half the row and cut off preset names ("simposter-main" showed as "simposter-mair"). It now grows to fit the name and moves under From when the row is too narrow; on phones each box keeps its own line. Pointing at a box shows the full choice, here and in the editor's Poster plan card.
 
 ## v2.2.0-beta.29 (2026-12-29)
 
@@ -228,6 +286,22 @@ Nothing you've set changes: every library default, rule and title keeps its plan
 
 ### Changed
 - **The overlay log says what Seerr matched**: when an overlay uses Seerr (requester text or picture), the Data line now ends with "Seerr: requested by …", "(no picture in Seerr)" when the requester has none, or why nothing matched and which ids were tried (TMDb, IMDb, the title's id on its server). A missing requester picture now shows its cause in the log.
+
+## v2.1.16 (2026-12-28)
+
+### Fixed
+- **Seerr requester on a title with no TMDb id**: a Jellyfin movie with only an IMDb id (no TMDb id, no TMDb key) got its poster and Maintainerr overlay, but no Seerr requester name or picture, because Seerr requests were matched by TMDb id only. Seerr keeps each title's item id on your media server (Jellyseerr's Jellyfin/Emby id, Overseerr's Plex rating key) and its IMDb id, so a title is now also matched by those. Plex keys and Jellyfin/Emby ids are kept apart, so a Plex key never matches an Emby item with the same number.
+- **TMDb id from Seerr**: since Seerr keys every request by TMDb id, a requested movie with no TMDb id in the library now gets Seerr's id, in a scan, Batch Edit or the preview, with no TMDb key. Rules and overlays that use the TMDb id then work for it too. The Seerr list picks up the new ids at its next update (hourly, or at the start of an Overlay Refresh run).
+
+## v2.1.15 (2026-12-28)
+
+### Fixed
+- **Movies with no TMDb id on Jellyfin/Emby get a poster**: a movie the media server knows only by IMDb id (no TMDb id), on a setup with no TMDb key, failed Batch Edit and webhooks with "No TMDb ID found.", while its preview worked from the server's poster. Batch now does what the preview does: with no TMDb id, or no TMDb key, it draws the preset on the media server's own poster. It never draws on a poster that already has Simposter's overlays (it uses the clean copy, or the art Simposter last drew on). No logo is added, since the server's poster already shows the title, and designs built from TMDb art (a textless poster with a logo, a backdrop, TMDb text) get the server's poster as it is, with the preset's overlays and effects.
+- **IMDb-only movies are matched on TMDb**: with a TMDb key set, a scan, Batch Edit and the preview look up the TMDb id for a movie the server knows only by IMDb id, and keep it in the library cache.
+- **A movie identified after the last scan**: when the library cache has no TMDb id for a Jellyfin or Emby movie, Batch Edit and the preview ask its server again, instead of waiting for the next scan.
+- **ProviderIds in any case**: Jellyfin/Emby ids written as "tmdb" or "TMDb" by other metadata plugins were missed; they're now read without regard to case.
+- **No TMDb key is no longer an error**: with no key set, each TMDb lookup logged an ERROR, which the Logs page listed as "TMDb request failed", and every preview warned "TMDB lookup failed". It's now said once at info level, and the preview and batch say plainly why they used the server's poster (e.g. "no TMDb id in Jellyfin, only IMDb id tt…, and no TMDb key is set to look it up").
+- **Overlay Refresh draws a changed Seerr requester picture**: the picture was kept for a week by its link, and Seerr gives a local or Jellyfin user's picture the same link after it changes, so a refresh drew the old one and saw no change. Each Overlay Refresh run now downloads the pictures again (once per run), and a new picture counts as a change ("new requester picture"). A second refresh of the same title no longer reuses the first refresh's render either. Posters with a requester picture are redrawn once on the first refresh after updating.
 
 ## v2.1.14 (2026-12-28)
 
