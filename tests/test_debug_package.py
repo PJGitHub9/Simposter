@@ -169,6 +169,24 @@ def test_cleaner_patterns():
     assert c.text("C:\\\\Users\\\\me\\\\Movies\\\\Film (2020).mkv") == "[folder]/Film (2020).mkv"
 
 
+def test_search_patterns_are_not_folders():
+    # A MediaInfo overlay's file name rules came out as "(?i)[folder]/b".
+    c = dp.Cleaner()
+    for rule in (r"(?i)\bDV\b(?!.*HDR)", r"(?i)\bTrueHD[ .]Atmos[ .][57]\.1\b", r"\{(edition-)Special[^}]*\}",
+                 r"(?i:\bCAM\b)", r"S\d+E\d+", r"(?!.*(\bDV\b))(?=.*\bHDR10\b)", r"\d{4}\.\w+", r"\b(HDTS|TS)\b"):
+        for text in (json.dumps({"value": rule}), json.dumps({"o": json.dumps({"value": rule})})):
+            assert c.text(text) == text, (text, c.text(text))
+    for f in Path(dp.__file__).parent.glob("starter_overlays/*.json"):
+        text = json.dumps(json.loads(f.read_text(encoding="utf-8")))
+        assert "[folder]" not in c.text(text), f.name
+    # Real paths still go, in plain text, in JSON and in JSON inside JSON.
+    for path in (r"\\nas\films\Film (2020).mkv", r"\\backup\data\Film (2020).mkv", r"D:\films\Film (2020).mkv"):
+        for text in (path, json.dumps([path]), json.dumps([json.dumps([path])]), json.dumps([r"\bDV\b", path]),
+                     json.dumps(["saved to\n" + path]), "copied " + path):
+            out = c.text(text)
+            assert "films" not in out and "nas" not in out and "backup" not in out and "Film (2020).mkv" in out, (text, out)
+
+
 def test_denied_keys():
     for k in ("apiKey", "url", "token", "webhookSecret", "discordWebhookUrl", "clientId", "username", "pin",
               "posterApi.key", "appriseUrls", "trustedProxies"):
@@ -201,5 +219,5 @@ def test_api_makes_and_downloads_the_package():
 
 if __name__ == "__main__":
     _harness.run([test_package_has_no_private_values, test_package_keeps_what_a_bug_report_needs,
-                  test_empty_columns_and_list_signins, test_cleaner_patterns, test_denied_keys,
+                  test_empty_columns_and_list_signins, test_cleaner_patterns, test_search_patterns_are_not_folders, test_denied_keys,
                   test_api_makes_and_downloads_the_package])

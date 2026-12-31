@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.3.0-beta.18 (2026-12-31)
+
+### Fixed
+- **Home counted only one server's titles per library** (your preferred server, else Plex). With servers that don't have the same titles the number was too low. It now counts every title once across all linked servers, by the same rules as the library page, and **New in your libraries** also shows titles your preferred server doesn't have (`backend/api/home.py`).
+- **The debug package garbled overlay rules**: search patterns such as `\bDV\b` were taken for a network folder and came out as `[folder]`. They now stay as they are; folders of media files are still removed. Your own overlays were never changed (`backend/debug_package.py`).
+
 ## v2.3.0-beta.17 (2026-12-31)
 
 ### Changed

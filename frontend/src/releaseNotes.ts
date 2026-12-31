@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.3.0-beta.18',
+    date: '2026-12-31',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          "Home counts titles from all your servers, not only the preferred one. New titles show up there from every server too.",
+          'The debug package keeps overlay rules readable.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.3.0-beta.17',
     date: '2026-12-31',
     sections: [

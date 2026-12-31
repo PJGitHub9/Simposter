@@ -73,23 +73,43 @@ def _rows(sql: str, args: tuple = ()) -> List[Any]:
 
 # --- Libraries ----------------------------------------------------------------
 
+def _titles(media_type: str, members: List[tuple], preferred: Optional[str], merge: bool) -> List[Dict[str, Any]]:
+    """The titles the library page shows for these linked libraries, by the same
+    rules (database._dedupe_by_tmdb_id): a title on several servers counts once,
+    as the preferred server's copy, else the last updated one. With merging off,
+    every copy counts, or only the preferred server's."""
+    table = "tv_cache" if media_type == "tv" else "movie_cache"
+    where = " OR ".join(["(server_id = ? AND library_id = ?)"] * len(members))
+    rows = _rows("SELECT server_id, library_id, rating_key, title, year, tmdb_id, added_at, poster_url, art_url "
+                 f"FROM {table} WHERE {where} ORDER BY COALESCE(updated_at, added_at) DESC",
+                 tuple(v for m in members for v in m))
+    if len(members) < 2:
+        return rows
+    if not merge:
+        return [r for r in rows if r["server_id"] == preferred] if preferred else rows
+    kept: Dict[Any, Any] = {}
+    for i, r in enumerate(rows):
+        who = r["tmdb_id"] or f"no id {i}"
+        if who not in kept or (r["server_id"] == (preferred or "plex-1") != kept[who]["server_id"]):
+            kept[who] = r
+    return list(kept.values())
+
+
 def _libraries(ui: Dict[str, Any]) -> List[Dict[str, Any]]:
     """One entry per linked library as the user knows it: a library group, or a
     Plex library that is in no group. `server_id`/`library_id` are the copy the
-    counts and links use (preferred server, then Plex, then any with titles)."""
-    counts: Dict[tuple, int] = {}
-    for table in ("movie_cache", "tv_cache"):
-        for r in _rows(f"SELECT server_id, library_id, COUNT(*) AS n FROM {table} GROUP BY 1, 2"):
-            counts[(table[:-6], r["server_id"] or "plex-1", str(r["library_id"]))] = r["n"]
+    links use (preferred server, then Plex, then any with titles); `titles`
+    counts all its servers together."""
     out: List[Dict[str, Any]] = []
     grouped = set()
 
-    def add(name: str, media_type: str, members: List[tuple], preferred: Optional[str]) -> None:
+    def add(name: str, media_type: str, members: List[tuple], preferred: Optional[str], merge: bool = True) -> None:
         members = sorted(members, key=lambda m: (m[0] != preferred, m[0] != "plex-1"))
-        table = "tv" if media_type == "tv" else "movie"
-        home = next((m for m in members if counts.get((table, m[0], m[1]))), members[0])
+        rows = _titles(media_type, members, preferred, merge)
+        filled = {(r["server_id"], str(r["library_id"])) for r in rows}
+        home = next((m for m in members if m in filled), members[0])
         out.append({"name": name, "media_type": media_type, "server_id": home[0], "library_id": home[1],
-                    "titles": counts.get((table, home[0], home[1]), 0), "members": members})
+                    "titles": len(rows), "members": members, "_rows": rows})
 
     for g in ui.get("libraryGroups") or []:
         if not isinstance(g, dict):
@@ -100,7 +120,8 @@ def _libraries(ui: Dict[str, Any]) -> List[Dict[str, Any]]:
             continue
         media_type = "tv" if g.get("mediaType") == "tv" else "movie"
         grouped.update((media_type,) + m for m in members)
-        add(g.get("name") or members[0][1], media_type, members, g.get("preferredServerId"))
+        add(g.get("name") or members[0][1], media_type, members, g.get("preferredServerId"),
+            g.get("mergeItems", True) is not False)
 
     plex = ui.get("plex") or {}
     for key, media_type in (("libraryMappings", "movie"), ("tvShowLibraryMappings", "tv")):
@@ -120,15 +141,10 @@ def _newest(libraries: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     libraries once). Also gives each library its few newest posters."""
     out: List[Dict[str, Any]] = []
     for lib in libraries:
-        lib["posters"] = []
-        if not lib["titles"]:
-            continue
-        table = "tv_cache" if lib["media_type"] == "tv" else "movie_cache"
-        rows = _rows(f"SELECT rating_key, title, year, tmdb_id, added_at, poster_url, art_url FROM {table} "
-                     "WHERE server_id = ? AND library_id = ? AND poster_url IS NOT NULL AND poster_url != '' "
-                     "ORDER BY added_at DESC LIMIT ?", (lib["server_id"], lib["library_id"], ADDED_LIMIT))
+        rows = sorted((r for r in lib["_rows"] if r["poster_url"]), key=lambda r: r["added_at"] or 0,
+                      reverse=True)[:ADDED_LIMIT]
         lib["posters"] = [_small(r["poster_url"]) for r in rows[:LIBRARY_POSTERS]]
-        out += [{"rating_key": r["rating_key"], "library_id": lib["library_id"], "server_id": lib["server_id"],
+        out += [{"rating_key": r["rating_key"], "library_id": str(r["library_id"]), "server_id": r["server_id"],
                  "library": lib["name"], "media_type": lib["media_type"], "title": r["title"], "year": r["year"],
                  "poster": _small(r["poster_url"]), "backdrop": r["art_url"] or None,
                  "_at": r["added_at"] or 0, "_who": (lib["media_type"], r["tmdb_id"] or r["rating_key"])} for r in rows]
@@ -456,7 +472,7 @@ def api_home(since: Optional[datetime] = Query(default=None)):
         "added": added,
         "cards": _safe("recent title cards", recent_cards, []),
         "stats": {
-            "libraries": [{k: v for k, v in lib.items() if k != "members"} for lib in libraries],
+            "libraries": [{k: v for k, v in lib.items() if k not in ("members", "_rows")} for lib in libraries],
             "with_overlays": _safe("overlays", _with_overlays, None),
             "failed_waiting": _safe("retry queue", db.get_retry_queue_count, None),
             "database_bytes": _database_size(),

@@ -61,6 +61,39 @@ def test_one_row_per_group_and_ungrouped_library():
         ("Films", "plex-1", "1", 3), ("Spare", "plex-1", "9", 0), ("TV Shows", "plex-1", "2", 0)]
 
 
+def _three_servers(**group):
+    """Plex has titles 1-3, Jellyfin 2-5 and one without an id, Silo only 1."""
+    db.save_ui_settings({"libraryGroups": [{"id": "g", "name": "Shows", "mediaType": "tv", "preferredServerId": "silo-1",
+        "members": [{"serverId": "plex-1", "libraryId": "2"}, {"serverId": "jellyfin-1", "libraryId": "t"},
+                    {"serverId": "silo-1", "libraryId": "s"}], **group}]})
+    rows = [("plex-1", "2", i) for i in (1, 2, 3)] + [("jellyfin-1", "t", i) for i in (2, 3, 4, 5, None)] + [("silo-1", "s", 1)]
+    with db.get_db() as conn:
+        conn.executemany("INSERT INTO tv_cache (rating_key, title, tmdb_id, library_id, server_id, added_at, poster_url) "
+                         "VALUES (?,?,?,?,?,?,?)",
+                         [(f"{s}-{i}", f"Show {i}", i, lib, s, 1000 + (i or 0), f"/api/{s}/{i}") for s, lib, i in rows])
+
+
+def test_titles_count_once_across_servers_like_the_library_page():
+    from backend.api.tv_shows import api_tv_shows
+    for group, want in (({}, 6), ({"preferredServerId": None}, 6), ({"mergeItems": False}, 1),
+                        ({"mergeItems": False, "preferredServerId": None}, 9)):
+        db.clear_tv_cache()
+        _three_servers(**group)
+        lib = home.api_home(since=None)["stats"]["libraries"][0]
+        page = api_tv_shows(library_id=lib["library_id"], server_id=lib["server_id"])
+        assert lib["titles"] == want == len(page), (group, lib["titles"], len(page))
+        assert "_rows" not in lib and "members" not in lib
+
+
+def test_new_titles_come_from_every_server():
+    db.clear_tv_cache()
+    _three_servers()
+    added = home.api_home(since=None)["added"]
+    assert [a["title"] for a in added] == ["Show 5", "Show 4", "Show 3", "Show 2", "Show 1", "Show None"]
+    assert added[0]["server_id"] == "jellyfin-1" and added[0]["library_id"] == "t"
+    assert next(a for a in added if a["title"] == "Show 1")["server_id"] == "silo-1"
+
+
 def test_one_send_to_two_servers_is_one_recent_send():
     send("1", "Heat (1995)")
     send("j1", "HEAT", action="sent_to_media_server", server="jellyfin-1")

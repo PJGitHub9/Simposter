@@ -82,7 +82,11 @@ _EMAIL_RE = re.compile(r"(?i)\b[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}\b")
 _POSIX_PATH_RE = re.compile(
     r"(?<![\w/.])/(?:mnt|media|data|share|shares|srv|home|Users|volume\d*|storage|downloads|"
     r"Volumes|nas|disk\d*)/[^\"'<>|\r\n]*")
-_WIN_PATH_RE = re.compile(r"(?<![\w])(?:[A-Za-z]:|\\\\[^\\\s\"']+)(?:\\\\|\\|/)[^\"'<>|\r\n]*")
+# "C:\\Users\\me" or "\\\\nas\\share" (backslashes are doubled in JSON). "(?i:\\b"
+# is the start of a search pattern, not drive I.
+_WIN_PATH_RE = re.compile(r"(?:(?<!\w)(?<!\(\?)[A-Za-z]:|(?<!\\)(\\{2,})([^\\\s\"']+)(?=(\\+|/)[^\\\"']))(?:\\\\|\\|/)[^\"'<>|\r\n]*")
+# What follows the backslash in a search pattern: \b, \d+, \., \{ and so on.
+_PATTERN_RE = re.compile(r"[^\w]|\d(?!\w)|[bBdDsSwW](?:(?!\w)|.*?\\[bBdDsSwW](?!\w))")
 # Folder names have spaces, so a path runs to the end of its quotes (or line):
 # everything after its last slash is kept, the folders before it aren't.
 # mdblist.com/lists/<user>/<list>: the list's owner is a username.
@@ -129,7 +133,7 @@ class Cleaner:
         if "/" in s:
             s = _POSIX_PATH_RE.sub(_basename, s)
         if ":" in s or "\\\\" in s:
-            s = _WIN_PATH_RE.sub(_basename, s)
+            s = _WIN_PATH_RE.sub(_win_path, s)
         for rx in self._name_res:
             s = rx.sub("[user]", s)
         return s
@@ -159,6 +163,19 @@ def _basename(m: "re.Match[str]") -> str:
     p = m.group(0).rstrip("\\/")
     tail = re.split(r"[\\/]+", p)[-1] if p else ""
     return f"[folder]/{tail}" if tail else "[folder]"
+
+
+def _win_path(m: "re.Match[str]") -> str:
+    r"""The file name only, but an overlay rule's search pattern ("\\bDV\\b") is
+    kept: a network path starts with twice the backslashes it has further on,
+    a pattern doesn't."""
+    lead, name, sep = m.group(1), m.group(2), m.group(3)
+    after_word = m.start() > 0 and m.string[m.start() - 1].isalnum()  # "S\\\\d+E\\\\d+"
+    if lead and len(lead) != 2 * len(sep) and (
+            after_word or lead == sep and _PATTERN_RE.match(m.group(0)[len(lead):])):
+        kept = len(lead) + len(name)
+        return m.group(0)[:kept] + _WIN_PATH_RE.sub(_win_path, m.group(0)[kept:])
+    return _basename(m)
 
 
 def _public_host(host: str) -> bool:
