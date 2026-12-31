@@ -2,13 +2,25 @@
 // every browser agrees (it used to be per browser, in localStorage only).
 import { getApiBase } from '@/services/apiBase'
 import { useSettingsStore } from '@/stores/settings'
+import { APP_VERSION } from '@/version'
 
 export const LAST_SEEN_KEY = 'simposter-last-seen-version'
 
+/** v1.2.3 or v2.1.0-beta.1 as [major, minor, patch, release?, pre-release number]:
+ *  a pre-release sorts before its release (v2.1.0-beta.3 < v2.1.0). */
+function versionParts(v: string): number[] {
+  const [core, ...rest] = String(v || '').trim().replace(/^v/i, '').split('-')
+  const nums = (core || '').split('.').map((n) => parseInt(n, 10) || 0)
+  while (nums.length < 3) nums.push(0)
+  const pre = rest.join('-')
+  if (!pre) return [...nums.slice(0, 3), 1, 0]
+  const m = pre.match(/(\d+)$/)
+  return [...nums.slice(0, 3), 0, m ? Number(m[1]) : 0]
+}
+
 export function compareVersions(a: string, b: string): number {
-  const parts = (v: string) => v.replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0)
-  const [pa, pb] = [parts(a), parts(b)]
-  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+  const [pa, pb] = [versionParts(a), versionParts(b)]
+  for (let i = 0; i < pa.length; i++) {
     const diff = (pa[i] || 0) - (pb[i] || 0)
     if (diff !== 0) return diff
   }
@@ -31,7 +43,11 @@ export async function markVersionSeen(version: string): Promise<void> {
   try { localStorage.setItem(LAST_SEEN_KEY, version) } catch { /* ignore */ }
   const settings = useSettingsStore()
   const cur = settings.lastSeenVersion.value
-  if (!cur || compareVersions(cur, version) < 0) settings.lastSeenVersion.value = version
+  // A seen version newer than the app itself is left from a build that was taken
+  // back (the 2.1.0 betas on webui-overhaul-dev, v2.0.3), so it may move down.
+  if (!cur || compareVersions(cur, version) < 0 || compareVersions(cur, APP_VERSION) > 0) {
+    settings.lastSeenVersion.value = version
+  }
   try {
     await fetch(`${getApiBase()}/api/ui-settings/last-seen-version`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version }),

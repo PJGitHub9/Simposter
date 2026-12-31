@@ -203,11 +203,19 @@ def normalize(data: Dict[str, Any], batch: bool = False) -> Dict[str, Any]:
         value = _num(data.get(field))
         if value is not None:
             raw[key] = value
-    return {
+    out = {
         "raw": raw,
         "imdb_id": data.get("imdbid") or data.get("imdb_id") or (data.get("ids") or {}).get("imdb"),
         "certification": data.get("certification"),
     }
+    if not batch:
+        # v2.1.0-beta.5: MDBList's free-text awards summary (IMDb's), e.g. "Won: Best
+        # Picture (Oscars, 2020). Plus 11 more wins & 18 nominations." Kept from the
+        # single-item call only (None when the response has none), so a batch-cached
+        # item can be told apart and fetched once on its own (get_awards).
+        awards = data.get("awards")
+        out["awards"] = str(awards).strip() if isinstance(awards, str) and awards.strip() else None
+    return out
 
 
 def _to_ten(source: str, value: Optional[float]) -> Optional[float]:
@@ -290,6 +298,33 @@ def get_ratings(media_type: str, tmdb_id: Any = None, tvdb_id: Any = None, imdb_
     db.save_item_ratings(_item_key(media_type, provider, item_id), data, time.time())
     logger.info("[MDBLIST] Ratings for %s %s %s: %s", media_type, provider, item_id, data.get("raw"))
     return data or None
+
+
+def get_awards(media_type: str, tmdb_id: Any = None, imdb_id: Any = None) -> Tuple[Optional[str], str]:
+    """(awards text, "") from MDBList, or (None, why). Uses the cached ratings when
+    they came from a single-item call; an item cached from a batch call (no
+    "awards" key) is fetched once on its own, which also refreshes its ratings."""
+    from . import database as db
+
+    data = get_ratings(media_type, tmdb_id=tmdb_id, imdb_id=imdb_id)
+    if data and "awards" in data:
+        return (data["awards"], "") if data["awards"] else (None, "MDBList has no awards for this title")
+    if not has_key():
+        return None, "no MDBList API key"
+    provider, item_id = ("tmdb", tmdb_id) if tmdb_id else ("imdb", imdb_id)
+    if not item_id:
+        return None, "no TMDb or IMDb ID for this item"
+    try:
+        payload, _ = _request(f"{provider}/{media_type}/{item_id}/")
+    except MDBListNotFound:
+        return None, "MDBList doesn't know this title"
+    except MDBListError as e:
+        return None, f"MDBList lookup failed: {e}"
+    fresh = normalize(payload) if isinstance(payload, dict) else {}
+    if fresh:
+        db.save_item_ratings(_item_key(media_type, provider, item_id), fresh, time.time())
+    text = fresh.get("awards")
+    return (text, "") if text else (None, "MDBList has no awards for this title")
 
 
 def prefetch_ratings(media_type: str, tmdb_ids: Iterable[Any], force: bool = False) -> int:

@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import type { PosterModeRule, RulePieces } from '@/stores/settings'
 import { fetchRuleCounts, ruleMatchCounts } from '@/services/posterModes'
 import { getApiBase } from '@/services/apiBase'
+import PlanBox, { type PlanValue } from '@/components/common/PlanBox.vue'
 import { piecesFor, PIECE_LABELS, ruleKey, ruleName, ruleSets, stackFor, type StackPiece } from '@/services/ruleStack'
 
 const props = defineProps<{
@@ -40,14 +41,6 @@ function rulePresetValue(rule: PosterModeRule): string {
 // pr-116 edits: a MediUX + overlays rule's own poster overlay preset.
 function ruleOverlayValue(rule: PosterModeRule): string {
   return rule.overlayPresetId ? `${rule.overlayTemplateId || 'uniformlogo'}:${rule.overlayPresetId}` : ''
-}
-function setRuleOverlay(i: number, value: string) {
-  const [t, p] = value.includes(':') ? value.split(':') : ['uniformlogo', value]
-  update(i, value ? { overlayTemplateId: t || 'uniformlogo', overlayPresetId: p || null } : { overlayTemplateId: null, overlayPresetId: null })
-}
-function setRulePreset(i: number, value: string) {
-  const [t, p] = value.includes(':') ? value.split(':') : ['uniformlogo', value]
-  update(i, value ? { templateId: t || 'uniformlogo', presetId: p || null } : { templateId: null, presetId: null })
 }
 
 // v1.9.104: a rule's other pieces (season posters, backdrop, thumb art,
@@ -95,13 +88,69 @@ function waitingValue(rule: PosterModeRule): string {
   if (w.waiting === 'server') return 'server'
   return w.presetId ? `${w.templateId || 'uniformlogo'}:${w.presetId}` : 'design'
 }
-function onWaiting(i: number, v: string) {
-  if (!v) { setPiece(i, 'poster', null); return }
-  if (v === 'server' || v === 'design') { setPiece(i, 'poster', { waiting: v }); return }
-  const [t, p] = v.includes(':') ? v.split(':') : ['uniformlogo', v]
-  setPiece(i, 'poster', { waiting: 'design', templateId: t || 'uniformlogo', presetId: p || null })
-}
 const isMediux = (rule: PosterModeRule) => rule.mode === 'mediux' || rule.mode === 'mediux_overlay'
+
+// v2.1.21: the rule's poster plan in the same box as the library and the editor.
+function rulePlan(rule: PosterModeRule): PlanValue {
+  const overlay = ruleOverlayValue(rule) || 'inherit'
+  const missing = waitingValue(rule)
+  const design = rulePresetValue(rule)
+  switch (rule.mode) {
+    case 'full': return { from: 'design', overlay: '', missing, design }
+    case 'mediux': return { from: 'mediux', overlay: '', missing, design }
+    case 'mediux_overlay': return { from: 'mediux', overlay, missing, design }
+    case 'overlay_only': return { from: 'server', overlay, missing, design }
+    case 'leave_alone': return { from: 'leave', overlay: '', missing, design }
+    default: return { from: '', overlay: '', missing, design }
+  }
+}
+function splitId(v: string): [string, string | null] {
+  const [t, p] = v.includes(':') ? v.split(':') : ['uniformlogo', v]
+  return [t || 'uniformlogo', p || null]
+}
+function onRulePlan(i: number, nv: PlanValue) {
+  const rule = props.rules[i]
+  if (!rule) return
+  const patch: Partial<PosterModeRule> = {}
+  const withOverlays = nv.overlay !== ''
+  patch.mode = nv.from === 'design' ? 'full'
+    : nv.from === 'mediux' ? (withOverlays ? 'mediux_overlay' : 'mediux')
+    : nv.from === 'server' ? 'overlay_only'
+    : nv.from === 'leave' ? 'leave_alone'
+    : 'library'
+  if (nv.from === 'mediux' || nv.from === 'server') {
+    if (withOverlays && nv.overlay !== 'inherit') {
+      const [t, p] = splitId(nv.overlay)
+      patch.overlayTemplateId = t
+      patch.overlayPresetId = p
+    } else {
+      patch.overlayTemplateId = null
+      patch.overlayPresetId = null
+    }
+  }
+  if (nv.from === 'design') {
+    if (nv.design) {
+      const [t, p] = splitId(nv.design)
+      patch.templateId = t
+      patch.presetId = p
+    } else {
+      patch.templateId = null
+      patch.presetId = null
+    }
+  }
+  if (nv.from === 'mediux' && nv.missing !== waitingValue(rule)) {
+    const pieces: RulePieces = { ...(rule.pieces || {}) }
+    const v = nv.missing
+    if (!v) delete pieces.poster
+    else if (v === 'server' || v === 'design') pieces.poster = { waiting: v }
+    else {
+      const [t, p] = splitId(v)
+      pieces.poster = { waiting: 'design', templateId: t, presetId: p }
+    }
+    patch.pieces = Object.keys(pieces).length ? pieces : null
+  }
+  update(i, patch)
+}
 
 function sendValue(rule: PosterModeRule, key: 'backdrop' | 'thumb' | 'titlecard'): string {
   const p = rule.pieces?.[key]
@@ -241,19 +290,23 @@ function inactiveNote(rule: PosterModeRule): string {
         <li>A title uses <b>every</b> rule whose label or tag it has.</li>
         <li>Each piece ({{ pieceList.map(p => PIECE_LABELS[p].toLowerCase()).join(', ') }}) is decided on its own, only by the rules that set it.</li>
         <li><b>Same as library</b> means the rule leaves that piece alone (shown dimmed below).</li>
-        <li>If two rules set a piece differently, the hands-off choice wins: <b>Keep server poster</b>, <b>Keep the server's</b> or <b>Don't send</b>. If they still tie, the higher rule wins.</li>
+        <li>If two rules set a piece differently, the hands-off choice wins: <b>Don't touch</b>, <b>Keep the server's</b> or <b>Don't send</b>. If they still tie, the higher rule wins.</li>
         <li>A piece no rule sets follows the Library default. A plan you set by hand on a title beats every rule.</li>
       </ol>
     </div>
     <details class="rules-help">
       <summary>Learn more</summary>
       The label is a Plex label, or a tag in the linked {{ arrLabel }}.
-      For the poster, "Keep server poster" beats "Server poster + overlays" and MediUX, and those beat "Simposter design".
-      A MediUX rule's "Until then" is what the title gets while none of your ranked creators has the poster.
-      "+ overlays" adds the overlays of the preset picked for the title, else this library's overlay or design preset.
+      Each rule's poster box works like the library's: <b>From</b> picks where the poster comes from,
+      <b>Overlays</b> sits beside MediUX or the server's poster, and <b>If missing</b> (MediUX only) is what the title
+      gets while none of your ranked creators has the poster, and for pieces a followed set doesn't have.
+      For the poster, "Don't touch" beats "Server's poster" and MediUX, and those beat "Simposter design".
+      Overlays come from the preset picked for the title, else the rule's overlay preset, else this library's
+      overlay preset, else its design preset, whether or not scans make posters. They're drawn as soon as a title gets the tag.
     </details>
     <div v-for="(rule, i) in rules" :key="i" class="rule-row">
       <span class="rule-num" :title="`Rule ${i + 1}: wins a tie with the rules below it`">{{ i + 1 }}</span>
+      <span class="rule-word">When a title has the</span>
       <select
         :value="sourceOf(rule)"
         class="rule-select"
@@ -270,52 +323,17 @@ function inactiveNote(rule: PosterModeRule): string {
         :list="sourceOf(rule) === 'arr_tag' ? tagListId : labelListId"
         @input="update(i, { value: ($event.target as HTMLInputElement).value })"
       />
-      <select
-        :value="rule.mode"
-        class="rule-select"
-        @change="update(i, { mode: ($event.target as HTMLSelectElement).value as PosterModeRule['mode'] })"
-      >
-        <option value="library">Poster: same as library</option>
-        <option value="full">Simposter design</option>
-        <option value="mediux">MediUX (auto pick)</option>
-        <option value="mediux_overlay">MediUX (auto pick) + overlays</option>
-        <option value="leave_alone">Keep server poster</option>
-        <option value="overlay_only">Server poster + overlays</option>
-      </select>
-      <select
-        v-if="rule.mode === 'full'"
-        :value="rulePresetValue(rule)"
-        class="rule-select"
-        aria-label="Preset for this rule"
-        @change="setRulePreset(i, ($event.target as HTMLSelectElement).value)"
-      >
-        <option value="">Library design preset{{ designLabel }}</option>
-        <option v-for="p in presets || []" :key="p.id" :value="p.id">{{ p.name }}</option>
-      </select>
-      <select
-        v-if="isMediux(rule)"
-        :value="waitingValue(rule)"
-        class="rule-select"
-        aria-label="Until a ranked creator has it"
-        title="What these titles get while none of your ranked creators has the piece"
-        @change="onWaiting(i, sel($event))"
-      >
-        <option value="">Until then: the library's choice</option>
-        <option value="server">Until then: keep the server's</option>
-        <option value="design">Until then: the library design preset{{ designLabel }}</option>
-        <option v-for="p in presets || []" :key="p.id" :value="p.id">Until then: make it with {{ p.name }}</option>
-      </select>
-      <select
-        v-if="rule.mode === 'mediux_overlay'"
-        :value="ruleOverlayValue(rule)"
-        class="rule-select"
-        aria-label="Overlays on this rule's MediUX posters"
-        title="Whose overlays go on the MediUX posters of these titles"
-        @change="setRuleOverlay(i, sel($event))"
-      >
-        <option value="">Poster overlays: the library's</option>
-        <option v-for="p in presets || []" :key="p.id" :value="p.id">Poster overlays from {{ p.name }}</option>
-      </select>
+      <PlanBox
+        class="rule-plan"
+        :value="rulePlan(rule)"
+        :presets="presets || []"
+        :aria-prefix="`Rule ${i + 1} poster`"
+        inherit-from-label="Same as the library"
+        :inherit-overlay-label="`the library's${designLabel}`"
+        inherit-missing-label="the library's choice"
+        :inherit-design-label="`the library design preset${designLabel}`"
+        @change="onRulePlan(i, $event)"
+      />
       <select
         v-if="isMediux(rule) && isTv"
         :value="rule.cardOverlayPresetId || ''"
@@ -467,6 +485,7 @@ function inactiveNote(rule: PosterModeRule): string {
 .rules-help > summary { cursor: pointer; color: var(--text-secondary); font-size: var(--fs-small); width: fit-content; }
 .rules-help[open] > summary { margin-bottom: 6px; }
 
+.rule-plan { flex: 1 1 100%; order: 0; }
 .rule-row {
   display: flex;
   flex-wrap: wrap;
@@ -574,6 +593,7 @@ function inactiveNote(rule: PosterModeRule): string {
   .rule-pieces .rp-label:not(:first-child) { margin-top: 6px; }
 }
 
+.rule-word { color: var(--text-secondary, inherit); font-size: var(--fs-small); white-space: nowrap; }
 .rule-num {
   display: inline-flex;
   align-items: center;

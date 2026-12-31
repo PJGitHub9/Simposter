@@ -554,6 +554,29 @@ def init_database():
             )
             cursor.execute("INSERT INTO applied_migrations (name) VALUES ('api_order_mediux')")
 
+        # v2.1.21: a "keep the server's poster, add overlays" rule can now pick
+        # its own overlay preset. Before, that rule had no overlay picker, so an
+        # overlay preset left on it from an earlier MediUX choice did nothing.
+        # Clear those so no title draws differently after the update.
+        if not cursor.execute("SELECT 1 FROM applied_migrations WHERE name = 'overlay_only_rule_preset_v1'").fetchone():
+            cleared = 0
+            row = cursor.execute("SELECT value FROM settings WHERE key = 'libraryGroups'").fetchone()
+            try:
+                groups = json.loads(row[0]) if row and row[0] else []
+            except (ValueError, TypeError):
+                groups = []
+            if isinstance(groups, list):
+                for g in groups:
+                    for r in (g.get("posterModeRules") or []) if isinstance(g, dict) else []:
+                        if isinstance(r, dict) and r.get("mode") == "overlay_only" and (r.get("overlayPresetId") or r.get("overlayTemplateId")):
+                            r["overlayPresetId"] = None
+                            r["overlayTemplateId"] = None
+                            cleared += 1
+                if cleared:
+                    cursor.execute("UPDATE settings SET value = ? WHERE key = 'libraryGroups'", (json.dumps(groups),))
+                    logger.info("[DB] Cleared an unused overlay preset on %d server-poster rule(s)", cleared)
+            cursor.execute("INSERT INTO applied_migrations (name) VALUES ('overlay_only_rule_preset_v1')")
+
         # Create indexes for better query performance
         cursor.execute("""
             CREATE INDEX IF NOT EXISTS idx_presets_template
@@ -1561,7 +1584,9 @@ def init_database():
         """)
         # v1.9.115: requested seasons ("1,2,3") and each season's Seerr status ({"1": 5}).
         _srr_cols = {r[1] for r in cursor.execute("PRAGMA table_info(seerr_requests)").fetchall()}
-        for _col in ("seasons", "season_status"):
+        # v2.1.16: the title's IMDb id and its item ids on the media servers
+        # (",<id>,<id>,"), to match a title the library knows by no TMDb id.
+        for _col in ("seasons", "season_status", "imdb_id", "item_ids"):
             if _col not in _srr_cols:
                 cursor.execute(f"ALTER TABLE seerr_requests ADD COLUMN {_col} TEXT")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_seerr_requests_tmdb ON seerr_requests(tmdb_id)")
@@ -2535,8 +2560,30 @@ def get_all_overlay_configs() -> List[Dict[str, Any]]:
     ]
 
 
+# v2.1.5: overlays that aren't saved (a starter tried on one of your titles, a
+# preview), visible to get_overlay_config() in this thread only while
+# overlay_config_overrides() is active.
+import contextlib as _contextlib
+import contextvars as _contextvars
+_CONFIG_OVERRIDES: "_contextvars.ContextVar[Optional[Dict[str, Dict[str, Any]]]]" = _contextvars.ContextVar(
+    "overlay_config_overrides", default=None)
+
+
+@_contextlib.contextmanager
+def overlay_config_overrides(configs: Dict[str, Dict[str, Any]]):
+    """get_overlay_config(id) returns configs[id] inside the block."""
+    token = _CONFIG_OVERRIDES.set({**(_CONFIG_OVERRIDES.get() or {}), **configs})
+    try:
+        yield
+    finally:
+        _CONFIG_OVERRIDES.reset(token)
+
+
 def get_overlay_config(config_id: str) -> Optional[Dict[str, Any]]:
     """Get a specific overlay configuration by ID."""
+    overrides = _CONFIG_OVERRIDES.get()
+    if overrides and config_id in overrides:
+        return overrides[config_id]
     with get_db() as conn:
         cursor = conn.cursor()
         cursor.execute("""
@@ -5780,6 +5827,10 @@ RETRY_REASON_MANUAL_TEXTLESS = "manual_textless_pending"
 # creator wait itself lives in the creator_wait column, so a row can also carry any
 # other reason; this value is only used when there's no other reason.
 RETRY_REASON_MEDIUX_CREATOR = "mediux_creator"
+
+# TMDb/Fanart had no poster art at all for the title yet (NoPosterAvailableError):
+# nothing was rendered or sent, and the retry job tries again until art exists.
+RETRY_REASON_NO_POSTER = "no_poster"
 _KEEP = object()
 
 

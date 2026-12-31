@@ -7,6 +7,17 @@ from backend import mediux_client, custom_posters, mediux_follow as mf, mediux_n
 
 G, KEY = "g-ns", "tmdb:55"
 COPY = {"server_id": "plex-1", "rating_key": "rk", "library_id": "2", "title": "The Show", "year": 2024}
+INCOMPLETE = {"sets": set(), "entities": set(), "names": set(), "incomplete": True}
+
+
+def full_set(sid, creator):
+    e = {"url": "u", "image_id": "i" + sid}
+    return {"set_id": sid, "creator": creator, "poster": e, "backdrop": None, "logo": None, "square_art": None,
+            "thumb": None, "season_posters": {}, "title_cards": {}}
+
+
+def feed(entities=(), names=()):
+    return lambda stamp: {"sets": set(), "entities": set(entities), "names": set(names), "incomplete": False}
 
 
 def _fake():
@@ -14,6 +25,7 @@ def _fake():
     importlib.reload(mf)
     mf._copies = lambda *a: (G, [dict(COPY)])
     mf.schedule_check = lambda: True
+    mediux_client.changes_after = lambda stamp: dict(INCOMPLETE)  # the feed: "can't tell"
     fills = []
     mediux_gaps.fill = lambda *a, **k: fills.append((a, k)) or {"filled": ["show poster made with mine"], "kept": [],
                                                                   "errors": []}
@@ -76,6 +88,90 @@ def test_outage_leaves_it_waiting():
     mediux_client.fetch_sets_now = lambda mt, t: None
     res = mediux_noset.check()
     assert res["skipped_outage"] and mediux_noset.is_waiting(G, "movie", "tmdb:9")
+
+
+def _two_waiting():
+    _fake()
+    mediux_noset._GAP = 0
+    mediux_noset.add(G, "tv", "tmdb:1", "plex-1", "2", 1, None, "Show One", ["poster"], "popular", "", True, False,
+                     None, None)
+    mediux_noset.add(G, "tv", "tmdb:2", "plex-1", "2", 2, None, "Show Two", ["poster"], "popular", "", True, False,
+                     None, None)
+    mediux_client._remember_id("shows", 1, 100, None)
+    mediux_client._remember_id("shows", 2, 200, None)
+    reads = []
+    mediux_client.fetch_sets_now = lambda mt, t: reads.append(t) or []
+    return reads
+
+
+def test_feed_decides_which_titles_are_read():
+    """v2.1.1-beta.3: MediUX asks apps to sync from its feeds, not check every
+    title. Only a title whose MediUX id is in the changed-sets feed is read;
+    the others are marked looked at without a request."""
+    reads = _two_waiting()
+    mediux_noset._touch(mediux_noset.row(G, "tv", "tmdb:2"), "2026-01-01T00:00:00+00:00")
+    mediux_client.changes_after = feed(entities={("show", 100), ("movie", 200)})  # a film with id 200: not ours
+    res = mediux_noset.check()
+    assert reads == [1] and res["checked"] == 1 and res["feed_skipped"] == 1, (reads, res)
+    assert mediux_noset.row(G, "tv", "tmdb:2")["checked_at"] > "2026-01-01", "unchanged title marked looked at"
+    # A feed that can't tell (day missing or truncated) reads both.
+    reads.clear()
+    mediux_client.changes_after = lambda stamp: dict(INCOMPLETE)
+    mediux_noset.check()
+    assert sorted(reads) == [1, 2], reads
+    # The feed is down: nothing read, nothing marked.
+    reads.clear()
+    mediux_client.changes_after = lambda stamp: None
+    res = mediux_noset.check()
+    assert res["skipped_outage"] and not reads, res
+
+
+def test_title_mediux_didnt_know():
+    """No MediUX id (its lookup was a 404): read when a feed entry has its
+    name, and on the weekly full check; never learnt yet: read."""
+    reads = _two_waiting()
+    mediux_client._remember_id("shows", 1, None, None)
+    mediux_client.changes_after = feed()
+    mediux_noset.check()
+    assert reads == [], reads
+    mediux_client.changes_after = feed(names={("show", "showone")})
+    mediux_noset.check()
+    assert reads == [1], reads
+    reads.clear()
+    mediux_client.changes_after = feed()
+    mediux_noset.check(full=True)
+    assert reads == [1], reads  # the weekly full check asks again; title 2 is known and unchanged
+    reads.clear()
+    with mediux_noset.db.get_db() as c:
+        mediux_client._ids_table(c)
+        c.execute("DELETE FROM mediux_ids WHERE tmdb_id=2"); c.commit()
+    mediux_noset.check()
+    assert reads == [2], reads  # id never learnt
+
+
+def test_cached_set_it_would_take_is_read():
+    """A ranking change: the cached sets already have a set the title would
+    take, so it's read fresh (and imported) though the feed shows nothing."""
+    reads = _two_waiting()
+    mediux_client.changes_after = feed()
+    mediux_client._write_cache("tv", 2, [full_set("4", "c")])
+    mediux_noset.check()
+    assert reads == [2], reads
+
+
+def test_daily_limit_leaves_the_rest_due():
+    reads = _two_waiting()
+    mediux_noset._DAILY_LIMIT = 1
+    mediux_noset._touch(mediux_noset.row(G, "tv", "tmdb:1"), "2026-01-02T00:00:00+00:00")
+    mediux_noset._touch(mediux_noset.row(G, "tv", "tmdb:2"), "2026-01-01T00:00:00+00:00")
+    try:
+        mediux_client.changes_after = feed(entities={("show", 100), ("show", 200)})
+        mediux_noset.check()
+        assert reads == [2], reads                       # oldest look first
+        mediux_noset.check()
+        assert reads == [2, 1], reads                    # the other one stayed due
+    finally:
+        mediux_noset._DAILY_LIMIT = 100
 
 
 def test_a_set_imported_another_way_ends_the_wait():

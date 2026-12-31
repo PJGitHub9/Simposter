@@ -9,6 +9,7 @@ import { mediaServerLabel } from '@/services/mediaServerLabel'
 import DateRangeInput from '@/components/overlay/DateRangeInput.vue'
 import { useSettingsStore } from '@/stores/settings'
 import { listDisplayName, providerLabel, useListSources } from '@/composables/useListSources'
+import { getApiBase } from '@/services/apiBase'
 
 /** subject: what the conditions decide about, for the wording (a layer, or a whole overlay). */
 const props = defineProps<{ element: OverlayRuleFields; subject?: 'layer' | 'overlay' }>()
@@ -45,6 +46,27 @@ const fieldsFor = (c: OverlayCondition) => {
 // ---- List picker for "On a list" conditions
 const listSources = useListSources()
 onMounted(() => { if (props.element.conditions?.some(c => isListField(c))) listSources.load() })
+
+// ---- People for "Watched by" (spoiler blur): names from every media server
+const watchedUsers = ref<string[]>([])
+const watchedNote = ref('')
+let watchedLoaded = false
+const loadWatchedUsers = async () => {
+  if (watchedLoaded) return
+  watchedLoaded = true
+  try {
+    const res = await fetch(`${getApiBase()}/api/watched-users`)
+    const data = await res.json()
+    const names = new Set<string>()
+    for (const s of data.servers || []) for (const n of s.users || []) names.add(String(n))
+    watchedUsers.value = [...names].sort((a, b) => a.localeCompare(b))
+    const failed = Object.keys(data.errors || {})
+    watchedNote.value = failed.length ? `Couldn't list the people on ${failed.join(', ')}.` : ''
+  } catch {
+    watchedNote.value = "Couldn't list the people on your servers; type the name as your server shows it."
+  }
+}
+watchEffect(() => { if (props.element.conditions?.some(c => String(c.field || '').toLowerCase() === 'watched_by')) void loadWatchedUsers() })
 const isListField = (c: OverlayCondition) => fieldDef(String(c.field || ''))?.kind === 'list'
 const pasteText = ref<Record<number, string>>({})
 const pasteMsg = ref<Record<number, { ok: boolean; text: string } | null>>({})
@@ -261,9 +283,14 @@ const removeCondition = (i: number) => {
             step="any"
             :value="valueText(c)"
             :placeholder="isMulti(c) ? 'several, separated by commas' : (fieldDef(String(c.field))?.placeholder || 'value')"
+            :list="String(c.field || '').toLowerCase() === 'watched_by' ? 'simposter-watched-users' : undefined"
             @change="setValueText(c, ($event.target as HTMLInputElement).value)"
           />
+          <datalist v-if="String(c.field || '').toLowerCase() === 'watched_by'" id="simposter-watched-users">
+            <option v-for="n in watchedUsers" :key="n" :value="n" />
+          </datalist>
         </div>
+        <p v-if="String(c.field || '').toLowerCase() === 'watched_by' && watchedNote" class="cond-note inline warn">{{ watchedNote }}</p>
 
         <div v-if="!isUnsupported(c) && fieldDef(String(c.field))?.regional" class="cond-value-row cond-region">
           <span class="cond-region-label">Country</span>

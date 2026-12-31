@@ -173,6 +173,9 @@ def refresh_tv_from_list(shows: List[Dict]):
                 "library_id": s.get("library_id") or "default",
                 "edition": s.get("edition"),
             })
+        # v2.1.13: a show with only a TVDB id gets its TMDb id from TMDb.
+        from .tvdb_match import fill_tmdb_from_tvdb
+        fill_tmdb_from_tvdb(payload, "[PLEX_SCAN]")
         by_lib: Dict[str, List[Dict]] = {}
         for item in payload:
             by_lib.setdefault(item["library_id"], []).append(item)

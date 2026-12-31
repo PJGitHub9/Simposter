@@ -322,7 +322,7 @@ def _describe_facts(old: Optional[Dict[str, Any]], new: Dict[str, Any], conditio
 # What a changed layer setting means to a person, by key (first match wins).
 _DESIGN_WORDS = [
     ("position", ("position_x", "position_y", "anchor", "horizontal_align", "vertical_align",
-                  "horizontal_offset", "vertical_offset", "queue", "queue_positions")),
+                  "horizontal_offset", "vertical_offset", "queue", "queue_positions", "queue_stack", "weight")),
     ("size", ("scale", "max_width", "max_height", "font_size", "addon_scale", "width", "height")),
     ("image", ("asset_id", "url", "image", "badge_assets", "full_cover", "avatar_round")),
     ("text", ("text",)),
@@ -352,6 +352,16 @@ def _design_change_words(old: Optional[dict], new: Optional[dict]) -> List[str]:
     return words
 
 
+def _split_avatar(value: Any) -> Tuple[str, str]:
+    """(text, avatar part) of a summary value: a Seerr avatar layer's value is
+    "avatar:<link>#<picture hash>", after any text it draws."""
+    text = str(value or "")
+    i = text.find("avatar:")
+    if i < 0:
+        return text, ""
+    return text[:i].strip(), text[i:]
+
+
 def _describe_change(old: List[dict], new: List[dict],
                      old_designs: Optional[Dict[str, Any]] = None,
                      new_designs: Optional[Dict[str, Any]] = None) -> str:
@@ -367,7 +377,12 @@ def _describe_change(old: List[dict], new: List[dict],
         if before is None:
             continue
         if before.get("value") != e.get("value"):
-            parts.append(f"{label}: {before.get('value') or '—'} → {e.get('value') or '—'}")
+            old_text, old_pic = _split_avatar(before.get("value"))
+            new_text, new_pic = _split_avatar(e.get("value"))
+            if (old_pic or new_pic) and old_text == new_text:
+                parts.append(f"{label}: new requester picture")
+            else:
+                parts.append(f"{label}: {old_text or '—'} → {new_text or '—'}")
         elif before.get("design") != e.get("design"):
             words = _design_change_words(old_designs.get(before.get("design")), new_designs.get(e.get("design")))
             parts.append(f"{label} restyled" + (f" ({', '.join(words)})" if words else ""))
@@ -568,7 +583,8 @@ _RENDER_MEMO_LOCK = threading.Lock()
 _RENDER_MEMO_SIZE = 2  # a drawn poster is ~25 MB in memory; copies of one title come one after another
 
 
-def _render_shared(state: Dict[str, Any], opts: Dict[str, Any], for_plex: bool) -> Tuple[bytes, str]:
+def _render_shared(state: Dict[str, Any], opts: Dict[str, Any], for_plex: bool,
+                   signature: Optional[str] = None) -> Tuple[bytes, str]:
     from .rendering import render_poster_image
     from .api.save import encode_poster_for_plex
     key: Optional[str] = None
@@ -582,8 +598,11 @@ def _render_shared(state: Dict[str, Any], opts: Dict[str, Any], for_plex: bool) 
             meta = dict(opts.get("metadata") or {})
             meta.pop("media_server", None)
             key_opts = {**opts, "metadata": meta}
-        key = json.dumps([state.get("template_id"), state.get("background_url"), state.get("logo_url"), key_opts],
-                         sort_keys=True, default=str)
+        # v2.1.15: with the overlay signature too, since some of what the overlays
+        # draw isn't in the options (a Seerr requester and their picture). Without
+        # it a second refresh of the same title reused the first render.
+        key = json.dumps([state.get("template_id"), state.get("background_url"), state.get("logo_url"), key_opts,
+                          signature], sort_keys=True, default=str)
     except Exception:
         key = None
     entry: Optional[Dict[Any, Any]] = None
@@ -637,7 +656,7 @@ def refresh_state(state: Dict[str, Any], checked: Optional[Dict[str, Any]] = Non
         img = overlay_only.render_overlay_only(base, opts, template_id=state["template_id"])
         payload, content_type = encode_poster_for_plex(img, for_plex=is_plex)
     else:
-        payload, content_type = _render_shared(state, opts, is_plex)
+        payload, content_type = _render_shared(state, opts, is_plex, checked.get("signature"))
     original_key = rating_key
     rating_key = _upload_tracked(client, server_id, state, payload, content_type)
     if clean_base and str(rating_key) != str(original_key):
@@ -1109,6 +1128,9 @@ def prepare_data(states: List[Dict[str, Any]]) -> Dict[str, int]:
             from . import seerr_client, seerr_data
             if seerr_client.is_configured() and seerr_data.sync(force=True):
                 out["seerr"] = 1
+            # v2.1.15: download each requester's picture again in this run, so a
+            # changed picture is drawn (and counts as a change).
+            seerr_client.refresh_avatars()
         if needs["lists"]:
             out["lists"] = list_sources.refresh_due(needs["lists"])
         if needs["ratings"]:

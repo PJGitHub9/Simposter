@@ -163,6 +163,7 @@
 import { ref, computed, watch } from "vue";
 import { useNotification } from "@/composables/useNotification";
 import type { Movie } from "@/services/types";
+import { newRequestId } from "@/services/batchEdit";
 
 interface Template {
   id: string;
@@ -328,6 +329,8 @@ const processBatch = async () => {
       labels: autoRemoveLabels.value && sendToPlex.value
         ? ["old_poster", "temp", "edited"] // Common labels to remove
         : [],
+      // v2.1.14: one id per press, so a request the browser sends again runs once.
+      request_id: newRequestId(),
     };
 
     // Start batch progress polling in App.vue

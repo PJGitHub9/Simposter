@@ -19,6 +19,26 @@ from ..config import logger
 from .base import ImageType, Library, MediaItem, MediaItemMetadata, MediaServerClient
 
 
+def _name_key(name: Any) -> str:
+    """A title for comparing: lower case, letters and digits only."""
+    return "".join(ch for ch in str(name or "").casefold() if ch.isalnum())
+
+
+def provider_id(provider_ids: Optional[dict], name: str) -> Optional[str]:
+    """One id from an item's ProviderIds, matched without regard to case
+    (v2.1.15). Jellyfin's own TMDb plugin writes "Tmdb", but other metadata
+    plugins and older servers write "tmdb" or "TMDb"; the exact-case lookup
+    missed those, so an identified movie was cached with no TMDb id. Blank
+    values count as missing."""
+    if not provider_ids:
+        return None
+    want = name.lower()
+    for key, value in provider_ids.items():
+        if str(key).lower() == want and value not in (None, "") and str(value).strip():
+            return str(value).strip()
+    return None
+
+
 def _parse_jellyfin_datetime(value: Optional[str]) -> Optional[int]:
     """Jellyfin's `DateCreated` is an ISO 8601 string with .NET-style
     variable-precision fractional seconds and a trailing 'Z'
@@ -160,8 +180,9 @@ class JellyfinClient(MediaServerClient):
                 id=item_id,
                 title=item.get("Name") or "",
                 year=item.get("ProductionYear"),
-                tmdb_id=provider_ids.get("Tmdb"),
-                tvdb_id=provider_ids.get("Tvdb"),
+                tmdb_id=provider_id(provider_ids, "Tmdb"),
+                tvdb_id=provider_id(provider_ids, "Tvdb"),
+                imdb_id=provider_id(provider_ids, "Imdb"),
                 added_at=_parse_jellyfin_datetime(item.get("DateCreated")),
                 library_id=library_id,
                 file_path=item.get("Path"),
@@ -311,8 +332,9 @@ class JellyfinClient(MediaServerClient):
                 audio_language = self._normalize_language(stream.get("Language"))
 
         return MediaItemMetadata(
-            tmdb_id=provider_ids.get("Tmdb"),
-            tvdb_id=provider_ids.get("Tvdb"),
+            tmdb_id=provider_id(provider_ids, "Tmdb"),
+            tvdb_id=provider_id(provider_ids, "Tvdb"),
+            imdb_id=provider_id(provider_ids, "Imdb"),
             video_resolution=video_resolution,
             video_codec=video_codec,
             audio_codec=audio_codec,
@@ -487,6 +509,16 @@ class JellyfinClient(MediaServerClient):
             return None
         raise RuntimeError(f"the server answered {r.status_code}")
 
+    def remote_image_urls(self, item_id: str) -> List[str]:
+        """The pictures the server's own metadata providers have for an item's
+        Primary image (an episode's still), best first, those without text
+        before those with a language. Raises on a failed request."""
+        r = requests.get(f"{self.url}/Items/{item_id}/RemoteImages", headers=self._headers(),
+                         params={"type": "Primary", "limit": 20}, timeout=30)
+        r.raise_for_status()
+        found = [i for i in r.json().get("Images") or [] if str(i.get("Url") or "").startswith(("http://", "https://"))]
+        return [i["Url"] for i in sorted(found, key=lambda i: bool(i.get("Language")))]
+
     def remove_label(self, item_id: str, label: str, content_type: Optional[str] = None) -> bool:
         # Deliberately a no-op -- no Jellyfin/Emby tag-write mechanism is
         # confirmed to exist in practice. Simposter's own dedup doesn't need
@@ -500,7 +532,9 @@ class JellyfinClient(MediaServerClient):
         return False
 
     def find_item_by_external_id(self, tmdb_id: Optional[Any], tvdb_id: Optional[Any],
-                                  media_type: str, library_id: Optional[str] = None) -> Optional[str]:
+                                  media_type: str, library_id: Optional[str] = None,
+                                  imdb_id: Optional[str] = None, title: Optional[str] = None,
+                                  year: Optional[Any] = None) -> Optional[str]:
         # Deliberately does NOT use title+year+path matching (a known-fragile
         # approach, per plan doc sec10) or a guessed server-side ProviderIds
         # filter parameter (unconfirmed against Jellyfin's real API). Instead
@@ -512,11 +546,15 @@ class JellyfinClient(MediaServerClient):
         # checked (plan doc sec13's closing recommendation).
         # A show is matched by TVDB id, else TMDb id: Plex stops using TheTVDB
         # on Dec 3, 2026, so a Plex copy's cached show may only have a TMDb id.
-        if media_type == "movie" and tmdb_id:
-            item_type, checks = "Movie", [("Tmdb", str(tmdb_id))]
-        elif media_type == "tv" and (tvdb_id or tmdb_id):
+        # v2.1.23: then by IMDb id, then by name and year (below), so a title
+        # its server knows by other ids still matches; Jellyfin 10.9+ has no
+        # TheTVDB without its plugin, so a new show often has no Tvdb id.
+        if media_type == "movie" and (tmdb_id or imdb_id or title):
+            item_type = "Movie"
+            checks = [(k, str(v)) for k, v in (("Tmdb", tmdb_id), ("Imdb", imdb_id)) if v]
+        elif media_type == "tv" and (tvdb_id or tmdb_id or imdb_id or title):
             item_type = "Series"
-            checks = [(k, str(v)) for k, v in (("Tvdb", tvdb_id), ("Tmdb", tmdb_id)) if v]
+            checks = [(k, str(v)) for k, v in (("Tvdb", tvdb_id), ("Tmdb", tmdb_id), ("Imdb", imdb_id)) if v]
         else:
             return None
 
@@ -524,7 +562,7 @@ class JellyfinClient(MediaServerClient):
             params = {
                 "Recursive": "true",
                 "IncludeItemTypes": item_type,
-                "Fields": "ProviderIds",
+                "Fields": "ProviderIds,OriginalTitle",
                 # Without this, a library with "group movies into collections"
                 # returns a movie that's in a BoxSet (Rocky, Moana...) only as
                 # the BoxSet, so the lookup never finds it (Quirk #230).
@@ -542,12 +580,44 @@ class JellyfinClient(MediaServerClient):
             items = r.json().get("Items", [])
             for target_key, target_val in checks:
                 for item in items:
-                    if str((item.get("ProviderIds") or {}).get(target_key, "")) == target_val:
+                    if str(provider_id(item.get("ProviderIds"), target_key) or "").lower() == target_val.lower():
                         return item.get("Id")
-            return None
+            return self._match_by_name(items, title, year, checks)
         except Exception as e:
             logger.error("[JELLYFIN_CLIENT:%s] find_item_by_external_id failed (tmdb=%s tvdb=%s): %s", self.server_id, tmdb_id, tvdb_id, e)
             return None
+
+    def _match_by_name(self, items: List[dict], title: Optional[str], year: Optional[Any],
+                       checks: List[tuple]) -> Optional[str]:
+        """The one item with this name (and year, one either side) that has
+        none of the given ids set to something else (v2.1.23). None when no
+        name was given, or when none or several items fit."""
+        want = _name_key(title)
+        if not want:
+            return None
+        try:
+            y = int(year) if year not in (None, "") else None
+        except (TypeError, ValueError):
+            y = None
+        fits = []
+        for item in items:
+            names = {_name_key(item.get("Name")), _name_key(item.get("OriginalTitle"))}
+            if want not in names:
+                continue
+            iy = item.get("ProductionYear")
+            if y is not None and iy and abs(int(iy) - y) > 1:
+                continue
+            ids = item.get("ProviderIds") or {}
+            if any((provider_id(ids, k) or "").lower() not in ("", v.lower()) for k, v in checks):
+                continue  # another title with the same name
+            fits.append(item)
+        if len(fits) != 1:
+            if len(fits) > 1:
+                logger.info("[JELLYFIN_CLIENT:%s] %d items are named %r; not matching by name", self.server_id, len(fits), title)
+            return None
+        logger.info("[JELLYFIN_CLIENT:%s] Matched %r by name and year (its ids on the server: %s)",
+                    self.server_id, title, ", ".join(f"{k} {v}" for k, v in (fits[0].get("ProviderIds") or {}).items()) or "none")
+        return fits[0].get("Id")
 
     def get_folder_name(self, item_id: str, is_tv: bool = False) -> Optional[str]:
         # Confirmed: Path is directly on the item (no need for Plex's

@@ -178,6 +178,29 @@ def _server_type_of(rating_key: str) -> str:
         return "plex"
 
 
+def _season_owner(key: str) -> Optional[tuple]:
+    """(server type, show's id) of a season id from the last scan, or None.
+    Seasons aren't in the title caches, so _server_type_of() takes a
+    Jellyfin/Emby season for a Plex one."""
+    try:
+        with db.get_db() as conn:
+            row = conn.execute("SELECT server_id, show_rating_key FROM season_media_info WHERE rating_key = ?",
+                               (str(key),)).fetchone()
+    except Exception:
+        return None
+    return (str(row[0] or "plex-1").split("-")[0].lower(), row[1]) if row else None
+
+
+def _own_id_rows(key: str, kinds: tuple, item_type: str) -> list:
+    # Maintainerr's ids belong to the one server it manages; an Emby id can
+    # equal an unrelated Plex rating key, so ids are only compared within the
+    # same server type (an item not in the scan cache counts as Plex).
+    with db.get_db() as conn:
+        return conn.execute("SELECT collection_name, deletion_date FROM maintainerr_items WHERE media_type IN (%s) "
+                            "AND media_server_id = ? AND (media_server_type IS NULL OR media_server_type = ?)"
+                            % ",".join("?" * len(kinds)), (*kinds, str(key), item_type)).fetchall()
+
+
 def lookup_episode(episode_key: Optional[str], server_type: Optional[str] = None) -> Optional[Dict[str, Any]]:
     """An episode's own removal date and collections (Maintainerr's episode
     collections), or None. Matched by the episode's id on its server only: an
@@ -205,27 +228,32 @@ def _match(rows) -> Optional[Dict[str, Any]]:
     return {"deletion": min(dates), "collections": names}
 
 
-def lookup(rating_key: Optional[str], tmdb_id: Any, tvdb_id: Any, media_type: str) -> Optional[Dict[str, Any]]:
+def lookup(rating_key: Optional[str], tmdb_id: Any, tvdb_id: Any, media_type: str,
+           show_key: Optional[str] = None) -> Optional[Dict[str, Any]]:
     """The item's removal date (earliest of its collections) and collection
     names, or None. Matches the item's own id first, then TMDb/TVDB ids, so
     every server's copy of a title gets the same date. For TV the own id is
     checked against show and season rows (a season render carries the
     season's id and the show's TMDb/TVDB ids), and the id fallback only uses
     show rows: a season of a leaving show gets the show's date, a show never
-    gets one of its seasons' dates."""
+    gets one of its seasons' dates. Before the TMDb/TVDB ids, the show's own id
+    is tried (`show_key`, given for a title card, else the season's show from
+    the last scan): the server and Maintainerr can disagree on those ids."""
     kind = "show" if str(media_type).lower() in ("show", "tv", "tv-show") else "movie"
     kinds = ("show", "season") if kind == "show" else ("movie",)
     tmdb, tvdb = _to_int(tmdb_id), _to_int(tvdb_id)
     rows = []
     if rating_key not in (None, ""):
-        # Maintainerr's ids belong to the one server it manages; an Emby id can
-        # equal an unrelated Plex rating key, so ids are only compared within the
-        # same server type (an item not in the scan cache counts as Plex).
-        item_type = _server_type_of(str(rating_key))
-        with db.get_db() as conn:
-            rows = conn.execute("SELECT collection_name, deletion_date FROM maintainerr_items WHERE media_type IN (%s) "
-                                "AND media_server_id = ? AND (media_server_type IS NULL OR media_server_type = ?)"
-                                % ",".join("?" * len(kinds)), (*kinds, str(rating_key), item_type)).fetchall()
+        season = _season_owner(str(rating_key)) if kind == "show" else None
+        if season:
+            item_type = season[0]
+            show_key = show_key or season[1]
+        else:
+            # A title card's season may not be scanned yet: it's on its show's server.
+            item_type = _server_type_of(str(show_key or rating_key))
+        rows = _own_id_rows(str(rating_key), kinds, item_type)
+    if not rows and kind == "show" and show_key not in (None, ""):
+        rows = _own_id_rows(str(show_key), ("show",), _server_type_of(str(show_key)))
     with db.get_db() as conn:
         if not rows and kind == "movie" and tmdb:
             rows = conn.execute("SELECT collection_name, deletion_date FROM maintainerr_items "

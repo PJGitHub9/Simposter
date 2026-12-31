@@ -138,3 +138,22 @@ def art(kind: str, key: str) -> Path:
 
 def episode_title(show_index: int, season: int, episode: int) -> str:
     return EPISODE_WORDS[(show_index * 3 + season * 2 + episode) % len(EPISODE_WORDS)]
+
+
+def air_date(show: dict, season: int, episode: int) -> str:
+    """Made-up air dates. Orbit Kitchen is on air now (a new episode every
+    week, the first two days ago), so its title cards show NEW EPISODE."""
+    import datetime as dt
+    if show["id"] == 992004:
+        return (dt.date.today() - dt.timedelta(days=2) + dt.timedelta(weeks=episode - 1)).isoformat()
+    return f"{show['year'] + season - 1}-0{min(season, 9)}-1{episode % 10}"
+
+
+def episode_type(show: dict, season: int, episode: int) -> str:
+    """TMDb's episode_type: the last episode of a season is its finale; Harbor
+    Lights' second season breaks halfway (a mid-season finale)."""
+    if episode == show["episodes"]:
+        return "finale"
+    if show["id"] == 992001 and season == 2 and episode == 3:
+        return "mid_season"
+    return "standard"

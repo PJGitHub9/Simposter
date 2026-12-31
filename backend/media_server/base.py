@@ -43,6 +43,7 @@ class MediaItem:
     year: Optional[int] = None
     tmdb_id: Optional[str] = None
     tvdb_id: Optional[str] = None
+    imdb_id: Optional[str] = None  # v2.1.15: for a movie with no TMDb id on the server
     added_at: Optional[int] = None  # Unix epoch seconds, matching Plex's own `addedAt`
                                      # XML attribute convention -- schemas.py's Movie.addedAt
                                      # is typed the same way. A non-Plex client whose native
@@ -73,6 +74,8 @@ class MediaItem:
 class MediaItemMetadata:
     tmdb_id: Optional[Any] = None
     tvdb_id: Optional[Any] = None
+    # v2.1.15: lets a movie the server knows only by IMDb id be matched on TMDb.
+    imdb_id: Optional[str] = None
     video_resolution: Optional[str] = None
     video_codec: Optional[str] = None
     audio_codec: Optional[str] = None

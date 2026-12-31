@@ -310,6 +310,13 @@ def process_new_content_for_library(
                                     send_apprise_notification(**_notif_kwargs, poster_data=result.get("poster_data"))
                                 except Exception as notif_err:
                                     logger.debug(f"[AUTO_GEN] Apprise notification failed: {notif_err}")
+                            elif result.get("status") == "no_poster_available":
+                                # No poster art yet: not a failure, queued for the retry job (v2.1.4).
+                                results["movies_skipped"] += 1
+                                retry_queue.queue_no_poster(
+                                    result, enabled=retry_enabled, media_type="movie", rating_key=rating_key,
+                                    library_id=library_id, template_id=template_id, preset_id=preset_id,
+                                    title=title, log_tag="[AUTO_GEN]")
                             else:
                                 results["movies_failed"] += 1
                                 logger.warning(f"[AUTO_GEN] Failed to generate poster for {title}")
@@ -487,6 +494,13 @@ def process_new_content_for_library(
                                     send_apprise_notification(**_notif_kwargs, poster_data=result.get("poster_data"))
                                 except Exception as notif_err:
                                     logger.debug(f"[AUTO_GEN] Apprise notification failed: {notif_err}")
+                            elif result.get("status") == "no_poster_available":
+                                # No poster art yet: not a failure, queued for the retry job (v2.1.4).
+                                results["tv_shows_skipped"] += 1
+                                retry_queue.queue_no_poster(
+                                    result, enabled=retry_enabled, media_type="tv", rating_key=rating_key,
+                                    library_id=library_id, template_id=template_id, preset_id=preset_id,
+                                    title=title, log_tag="[AUTO_GEN]")
                             else:
                                 results["tv_shows_failed"] += 1
                                 logger.warning(f"[AUTO_GEN] Failed to generate posters for {title}")

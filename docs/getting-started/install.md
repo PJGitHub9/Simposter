@@ -102,7 +102,7 @@ Both scripts accept an optional tag argument (e.g. `build-docker.bat dev`) if yo
 
 ## Local development (no Docker)
 
-Requires Python 3.x and Node.js `^20.19.0` or `>=22.12.0` (see `frontend/package.json`).
+Requires Python 3.12 or newer (the Docker image uses 3.12; `requirements.txt` pins numpy 2.5, which needs it) and Node.js `^20.19.0` or `>=22.12.0` (see `frontend/package.json`).
 
 The simplest path — one command, one terminal, both servers with hot-reload:
 

@@ -25,10 +25,10 @@ The plan is then turned into what an automatic path actually does:
 flowchart TD
   P[Title's plan] --> M{MediUX auto pick?}
   M -- yes --> N["Nudge MediUX to look for new pieces"] --> MF{Poster follows a set<br/>with overlays?}
-  MF -- yes --> OO[Server poster + overlays]
+  MF -- yes --> OO[Keep the server's poster, add overlays]
   MF -- no --> LA1[Keep server poster]
   M -- no --> F{Simposter design?}
-  F -- no --> SAME[Keep server poster or<br/>Server poster + overlays, as set]
+  F -- no --> SAME[Keep server poster or<br/>Keep the server's poster, add overlays, as set]
   F -- yes --> FS{Poster follows a MediUX set<br/>you imported?}
   FS -- "yes, with overlays" --> OO
   FS -- "yes, no overlays" --> LA2[Keep server poster]
@@ -40,7 +40,7 @@ flowchart TD
 | Result | What the automatic path does |
 |---|---|
 | **Simposter design** | [Makes the poster](simposter-design.md) |
-| **Server poster + overlays** | Draws the preset's overlays on the clean copy of the server's poster, for this title and its copies in the library group. Nothing if sending is off or no preset is known. |
+| **Keep the server's poster, add overlays** | Draws the preset's overlays on the clean copy of the server's poster, for this title and its copies in the library group. Nothing if sending is off or no preset is known. |
 | **Keep server poster** | Sends nothing. A boxset title gets its poster from the boxset instead. |
 
 !!! info "MediUX titles are never rendered by a trigger"

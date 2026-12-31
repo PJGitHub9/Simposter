@@ -803,7 +803,7 @@ def _import_posters(gid, media_type, tmdb_id, tvdb_id, item_key, copies, entries
         else:
             from .mediux_first import library_overlay
             cfg = (library_overlay(c0["server_id"], c0.get("library_id"), media_type)
-                   or overlay_only._group_auto_generate(c0["server_id"], c0.get("library_id"), media_type) or {})
+                   or overlay_only.overlay_design_preset(c0["server_id"], c0.get("library_id"), media_type) or {})
         res = overlay_only.apply_for_title(
             c0["server_id"], c0["rating_key"], c0.get("library_id"), is_tv,
             cfg.get("template_id") or "uniformlogo", cfg.get("preset_id"), SOURCE,
@@ -1356,7 +1356,7 @@ def _run_check_locked(full: bool) -> Dict[str, Any]:
     if not result.get("skipped_outage"):
         try:
             from . import mediux_first
-            mediux_first.check_all()
+            mediux_first.check_all(full)
         except Exception as e:
             logger.warning("[MEDIUX_FIRST] Daily check failed: %s", e)
         try:
@@ -1401,7 +1401,7 @@ def _run_follow_check(full: bool = False) -> Dict[str, Any]:
         wanted = _wanted_rows()
         if not rows and not wanted:
             return result
-        today = date.today()
+        today = mediux_client._utc_today()  # the feed's days are UTC days
         followed = {str(r["set_id"]) for r in rows} | {str(w["set_id"]) for w in wanted}
         if full:
             targets = followed

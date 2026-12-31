@@ -40,6 +40,8 @@ mkdocs serve
 
 Then open `http://127.0.0.1:8000`. `mkdocs build --strict` fails on a broken link or a page missing from the nav, the same check the docs workflow runs. A new page goes in the `nav:` list in `mkdocs.yml`.
 
+The live site has two versions with a picker at the top: docs pushed to `main` publish **stable** (the default) and docs pushed to `webui-overhaul-dev` publish **dev**. The docs workflow does this with [mike](https://github.com/jimporter/mike) on the `gh-pages` branch, so don't edit that branch by hand.
+
 ## Versioning a change
 
 If your change is user-facing (a fix or a feature — not a docs-only or pure-refactor change), bump the version alongside it:

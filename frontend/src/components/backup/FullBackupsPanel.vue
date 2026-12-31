@@ -87,6 +87,7 @@ const watchProgress = () => {
         poll = null
         busy.value = false
         await load()
+        void loadEstimate() // measured from the newest copy
       }
     } catch { /* keep checking */ }
   }, 1500)

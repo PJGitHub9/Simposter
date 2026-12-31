@@ -64,6 +64,16 @@ theme:
 extra_css:
   - assets/extra.css
 
+# The question guides, starter gallery, clickable screenshots and the Enlarge
+# button on diagrams (see the file's header).
+extra_javascript:
+  - assets/javascripts/visual-guides.js
+
+# Checks the links MkDocs can't: question guide answers, diagram clicks and
+# screenshot notes (a broken one fails the strict build).
+hooks:
+  - scripts/mkdocs_visual_links.py
+
 # Versioned docs: mike publishes each branch into its own folder on the gh-pages
 # branch (main as "stable", also called "latest", and webui-overhaul-dev as "dev"),
 # and Material shows a version picker next to the site name. See docs.yml.
@@ -120,6 +130,8 @@ nav:
   - Home: index.md
   - Getting started:
       - Why Simposter?: getting-started/why-simposter.md
+      - The big picture: getting-started/big-picture.md
+      - What should I use?: getting-started/choose.md
       - Install: getting-started/install.md
       - Setup wizard: getting-started/setup-wizard.md
       - Your first poster: getting-started/first-poster.md
@@ -128,6 +140,8 @@ nav:
       - The interface: guide/interface.md
       - The title window: guide/title-window.md
       - Poster editor: guide/poster-editor.md
+      - Poster looks: guide/poster-looks.md
+      - Title behind the subject: guide/title-behind-subject.md
       - Presets and templates: guide/presets.md
       - Batch Edit: guide/batch-edit.md
       - Title cards: guide/title-cards.md
@@ -141,8 +155,12 @@ nav:
       - Logs and help: guide/logs-and-help.md
   - Overlays:
       - overlays/index.md
+      - Starter overlay gallery: overlays/gallery.md
       - Building overlays: overlays/building.md
       - Ratings and lists: overlays/ratings-and-lists.md
+      - Ratings & info pills: overlays/info-pills.md
+      - Spoiler blur: overlays/spoiler-blur.md
+      - Awards season: overlays/awards-season.md
       - Kometa overlays: overlays/kometa.md
       - Overlays on other artwork: overlays/other-artwork.md
       - Overlay Refresh: overlays/refresh.md

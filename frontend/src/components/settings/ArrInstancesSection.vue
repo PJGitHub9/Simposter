@@ -249,7 +249,7 @@ function linkedGroups(id: string): string {
         <p class="scan-hint">
           Tags titles in {{ inst.name || label }} with {{ OUR_TAGS[type].join(', ') }} when Simposter manages that piece, after each library scan. Your other tags stay as they are.
         </p>
-        <div v-if="inst.tagTitles" class="server-card-row">
+        <div v-if="inst.tagTitles" class="server-card-row settings-sub">
           <button class="secondary" :disabled="tagBusy[inst.id] || changed" :title="changed ? 'Save Changes first' : ''" @click="syncTags(inst)">
             {{ tagBusy[inst.id] ? 'Working…' : 'Sync tags now' }}
           </button>

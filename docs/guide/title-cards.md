@@ -72,7 +72,7 @@ Open the show's [title window](title-window.md). Its **Title cards** section sho
 
 Under the MediUX part of the section, **Or make your own with a title card preset** lists your title card presets. Pick one, then the current season or **All seasons**, and press **Make N title cards**.
 
-- Each episode gets its own card, drawn from its TMDb still (or the show's first textless backdrop when TMDb has no still) with the show's logo and the preset's text. It goes to every server that has the show.
+- Each episode gets its own card, drawn from its TMDb still. With no TMDb key, or no still there, it's drawn on the episode's own picture on your media server (Jellyfin and Emby also look it up online when a card already replaced it), and only then on the show's first textless backdrop. Each card has the show's logo and the preset's text. It goes to every server that has the show.
 - The job waits its turn behind other title card jobs, like an import. The Activity pill shows its progress.
 - History has one line per server, for example **Title cards on Jellyfin: 8 title cards made with Clean card**.
 - MediUX title cards you followed for those episodes stop being followed, so they aren't replaced later.
@@ -139,6 +139,6 @@ Each TV library's [artwork plan](poster-plans.md#get-posters-automatically-for-n
 
 - **Simposter design** with a title card preset: a new show gets cards for every episode, and later episodes of a show Simposter carded get one too. Older episodes without a card aren't touched.
 - **Keep the server's**, with or without the overlays of a title card preset (**Overlays from**) drawn on each episode's own image.
-- **MediUX** (your ranked creators): each episode gets the best-ranked creator's card, with **Overlays** (a title card preset's overlays, or none) and **While no ranked creator has one** (keep the server's image, or make it with a preset). It works with any poster choice; with a Simposter design poster, turn on **Auto-send** and new shows and episodes get them, checked daily for a better-ranked creator's card.
+- **MediUX** (your ranked creators): each episode gets the best-ranked creator's card, with **Overlays** (a title card preset's overlays, or none) and **If missing** (keep the server's image, or make it with a preset). It works with any poster choice; with a Simposter design poster, turn on **Auto-send** and new shows and episodes get them, checked daily for a better-ranked creator's card.
 
 **Auto-send** in the box's corner makes Simposter send cards on its own when Sonarr adds an episode. A [poster plan rule](poster-plans.md#poster-plans) can give some shows a different title card choice, for example MediUX cards for shows with a certain Plex label. The setup wizard's **Also for new titles → Title cards** turns this on for new installs.

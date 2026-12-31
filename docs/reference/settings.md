@@ -5,14 +5,14 @@ Every Settings tab at a glance. Settings only take effect when you click **Save 
 | Tab | In short |
 |-----|----------|
 | [General](#general) | Theme, posters per page, timezone, library display. |
-| [Sources](#sources) | TMDb/TVDB/Fanart.tv API keys, MediUX on/off, the Poster API switch, where overlay audience/critic ratings come from (your media server, TMDb or MDBList), the MDBList key, WeTrakr, SIMKL and Floppy lists, Maintainerr and Seerr (see [Ratings and lists](../overlays/ratings-and-lists.md#ratings)) |
+| [Sources](#sources) | TMDb/TVDB/Fanart.tv API keys, MediUX on/off, the Poster API switch, where overlay audience/critic ratings come from (your media server, TMDb or MDBList), the MDBList key, the OMDb key (awards), WeTrakr, SIMKL and Floppy lists, Maintainerr and Seerr (see [Ratings and lists](../overlays/ratings-and-lists.md#ratings)) |
 | [Libraries](#libraries) | Library groups: which libraries belong together, library default (poster plan, design preset, make posters for new titles), automatic sends (poster, backdrop, thumb art), merge items, poster plan rules, labels to remove |
 | [Media Servers](#media-servers) | Add and test Plex, Jellyfin, Emby, Silo, Radarr and Sonarr. Only the servers you have are shown, each on one line: **Edit** opens it. Add more with the **Add a server** buttons (and **+ Radarr** / **+ Sonarr**). Radarr and Sonarr can add and remove Simposter webhooks (one for each library) |
 | [Output](#output) | Where saved posters go and how they're named, image format and quality |
 | [Automation](#automation) | Webhooks and the webhook URL generator, existing-poster handling, retry queue, Plex labels |
 | [Performance](#performance) | Concurrent renders (up to 10 — see the tip below), overlay cache, **UI animations**, API rate limits, cache management |
 | [Notifications](#notifications) | Discord webhook and Apprise URLs, per-event toggles (batch / manual / webhook / auto-generate / Media Mirror / Overlay Refresh / app updates), which library groups to notify for |
-| [Advanced](#advanced) | Run the setup wizard again, run the Simposter v2 tour again, API source order, database backup and restore |
+| [Advanced](#advanced) | Run the setup wizard again, run the Simposter v2 tour again, API source order, the title-behind-the-subject add-on, database backup and restore |
 | [Cleanup](#cleanup) | Clear Simposter's old cache files, compact its database, and run each media server's own maintenance |
 
 ## General
@@ -29,6 +29,7 @@ Theme, posters per page, timezone (for schedules and History times), hiding dupl
 |---|---|
 | **Artwork and metadata** | TMDb, TVDB and Fanart.tv keys; the MediUX switch and creator ranking (below) |
 | **Overlay ratings** | Where audience and critic ratings come from: your media server, TMDb or MDBList; the MDBList key (see [Ratings and lists](../overlays/ratings-and-lists.md#ratings)) |
+| **OMDb** | Free key for the Awards pill and award rules when MDBList isn't used (MDBList goes first when both are set; see [Ratings & info pills](../overlays/info-pills.md#keys)) |
 | **Lists and other services** | WeTrakr, SIMKL and Floppy lists, Maintainerr and Seerr |
 | **Poster API** | The on/off switch (see [Poster API](../poster-api.md)) |
 
@@ -43,7 +44,7 @@ Theme, posters per page, timezone (for schedules and History times), hiding dupl
 | Topic | How it works |
 |---|---|
 | **When** | A creator higher in your list than the one a title follows posts a set for it |
-| **What happens** | The nightly check imports that set and follows it instead (up to 100 titles a night, oldest look first, all of them in the weekly full check) and sends a notification |
+| **What happens** | The nightly check imports that set and follows it instead (only titles with sets added or changed on MediUX since the last look, up to 100 a night, oldest look first; a ranking change is worked out from the sets read before) and sends a notification |
 | **Creators outside your list** | Never switched to. A title following one switches as soon as one of your creators has a set. |
 | **Kept** | Pieces you stopped or changed by hand, and title cards you picked by hand |
 | **Pieces the new set lacks** | Stay on the old set, or get the show's Batch Edit **Fill with** choice, until the new creator adds them |
@@ -139,6 +140,7 @@ See [Media servers](../servers/index.md) and [Radarr and Sonarr](../automation/r
 ![Settings → Advanced](../images/settings-advanced.png)
 
 - **API Source Priority**: the order used for every poster Simposter picks.
+- **Title behind the subject**: install or remove the subject cut-out add-on, explained in [Title behind the subject](../guide/title-behind-subject.md).
 - **Settings backup** (export and restore) and the full database copy, explained in [Backups and restore](../guide/backups.md#settings-backup).
 - **Run setup wizard** and **Run the v2 tour** again.
 

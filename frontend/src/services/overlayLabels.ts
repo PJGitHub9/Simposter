@@ -73,7 +73,7 @@ export const elementNoun = (el: LabelledElement): string => {
 /** "top-left", "bottom", "center", "whole poster". */
 export const elementPlace = (el: DescribedElement): string => {
   if (el.type === 'full_cover_image' || el.type === 'blur') return 'whole poster'
-  if ((el as { queue?: string }).queue) return `queue "${(el as { queue?: string }).queue}"`
+  if ((el as { queue?: string }).queue) return `stack "${(el as { queue?: string }).queue}"`
   let v: string
   let h: string
   if (el.placement === 'kometa') {

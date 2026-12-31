@@ -5,7 +5,9 @@ One fetch of every request replaces the whole snapshot in `seerr_requests`.
 It's used for an hour; a stale snapshot is still used while a background sync
 runs, and Overlay Refresh forces a sync before it checks posters. Declined
 requests are left out. Titles are matched by TMDb ID (Seerr's own key), then
-by TVDB ID for shows.
+by TVDB ID for shows, then (v2.1.16) by the title's item id on its media
+server (Jellyseerr's jellyfinMediaId, Overseerr's ratingKey) or its IMDb id,
+for a title the library knows by no TMDb id.
 """
 
 from __future__ import annotations
@@ -53,6 +55,41 @@ def _requester_name(user: Any) -> str:
     return ""
 
 
+# Seerr's media fields that hold the title's item id on a media server, and
+# the tag kept with it (Plex and Emby ids are both plain numbers, so a Plex
+# rating key must never match an Emby item).
+_ITEM_ID_KEYS = (("jellyfinMediaId", "jf"), ("jellyfinMediaId4k", "jf"), ("ratingKey", "plex"), ("ratingKey4k", "plex"))
+
+
+def _norm_item_id(value: Any) -> str:
+    """An item id as Simposter keeps it: Jellyfin ids without dashes, lower case."""
+    return str(value or "").strip().replace("-", "").lower()
+
+
+def _item_tag(item_id: Any) -> str:
+    """"plex:<key>" or "jf:<id>" (Jellyfin/Emby) for a library item, by the
+    server it's on. "" when unknown."""
+    norm = _norm_item_id(item_id)
+    if not norm:
+        return ""
+    try:
+        server_id = db.get_server_id_for_rating_key(str(item_id)) or "plex-1"
+    except Exception:
+        return ""
+    if server_id == "plex-1":
+        return f"plex:{norm}"
+    stype = ""
+    try:
+        for srv in (db.get_ui_settings() or {}).get("mediaServers") or []:
+            if isinstance(srv, dict) and srv.get("id") == server_id:
+                stype = str(srv.get("type") or "").lower()
+    except Exception:
+        stype = ""
+    if stype in ("jellyfin", "emby") or str(server_id).startswith(("jellyfin", "emby")):
+        return f"jf:{norm}"
+    return ""
+
+
 def _rows_from(requests_: List[Dict[str, Any]]) -> List[tuple]:
     rows = []
     for r in requests_:
@@ -63,6 +100,9 @@ def _rows_from(requests_: List[Dict[str, Any]]) -> List[tuple]:
         media_type = "show" if kind in ("tv", "show") else "movie" if kind == "movie" else None
         name = _requester_name(r.get("requestedBy"))
         tmdb, tvdb = _to_int(media.get("tmdbId")), _to_int(media.get("tvdbId"))
+        imdb = str(media.get("imdbId") or "").strip().lower()
+        item_ids = sorted({f"{tag}:{_norm_item_id(media.get(k))}" for k, tag in _ITEM_ID_KEYS
+                           if _norm_item_id(media.get(k))})
         if not media_type or not name or (tmdb is None and tvdb is None):
             continue
         status = _to_int(r.get("status"))
@@ -86,7 +126,8 @@ def _rows_from(requests_: List[Dict[str, Any]]) -> List[tuple]:
                     season_status[str(n)] = st
         rows.append((media_type, tmdb, tvdb, name, str(r.get("createdAt") or ""),
                      status, is_4k, media_status, approved_by, avatar,
-                     ",".join(str(n) for n in sorted(seasons)), json.dumps(season_status) if season_status else ""))
+                     ",".join(str(n) for n in sorted(seasons)), json.dumps(season_status) if season_status else "",
+                     imdb, ("," + ",".join(item_ids) + ",") if item_ids else ""))
     return rows
 
 
@@ -133,8 +174,8 @@ def sync(force: bool = False) -> bool:
         with db.get_db() as conn:
             conn.execute("DELETE FROM seerr_requests")
             conn.executemany("INSERT INTO seerr_requests (media_type, tmdb_id, tvdb_id, requested_by, requested_at, "
-                             "request_status, is_4k, media_status, approved_by, avatar, seasons, season_status) "
-                             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
+                             "request_status, is_4k, media_status, approved_by, avatar, seasons, season_status, "
+                             "imdb_id, item_ids) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
             now = time.time()
             conn.execute("INSERT INTO seerr_sync (id, fetched_at, last_error, last_attempt_at) "
                          "VALUES (1, ?, NULL, ?) ON CONFLICT(id) DO UPDATE SET fetched_at = excluded.fetched_at, "
@@ -214,7 +255,37 @@ def format_seasons(numbers: List[int]) -> str:
     return ", ".join(parts)
 
 
-def lookup(tmdb_id: Any, tvdb_id: Any, media_type: str, season: Any = None) -> Optional[Dict[str, Any]]:
+def _other_id_clause(imdb_id: Any, item_id: Any) -> tuple:
+    """SQL and values matching a title by its item id on a media server, then
+    its IMDb id ("" when neither is given)."""
+    parts, vals = [], []
+    item = _item_tag(item_id)
+    if item:
+        parts.append("item_ids LIKE ?")
+        vals.append(f"%,{item},%")
+    imdb = str(imdb_id or "").strip().lower()
+    if imdb:
+        parts.append("imdb_id = ?")
+        vals.append(imdb)
+    return " OR ".join(parts), vals
+
+
+def tmdb_for(media_type: str, imdb_id: Any = None, item_id: Any = None) -> Optional[int]:
+    """The TMDb id Seerr has for a title the library knows only by its item id
+    on a media server or its IMDb id (v2.1.16). Seerr keys every request by
+    TMDb id, so this needs no TMDb key. None when Seerr has no request for it."""
+    kind = "show" if str(media_type).lower() in ("show", "tv", "tv-show", "season") else "movie"
+    where, vals = _other_id_clause(imdb_id, item_id)
+    if not where:
+        return None
+    with db.get_db() as conn:
+        row = conn.execute(f"SELECT tmdb_id FROM seerr_requests WHERE media_type = ? AND tmdb_id IS NOT NULL "
+                           f"AND ({where}) LIMIT 1", [kind] + vals).fetchone()
+    return _to_int(row[0]) if row else None
+
+
+def lookup(tmdb_id: Any, tvdb_id: Any, media_type: str, season: Any = None,
+           imdb_id: Any = None, item_id: Any = None) -> Optional[Dict[str, Any]]:
     """What Seerr knows about the item, or None:
       first / all     the earliest requester, every requester (earliest first)
       date            the first request's date (YYYY-MM-DD)
@@ -225,6 +296,8 @@ def lookup(tmdb_id: Any, tvdb_id: Any, media_type: str, season: Any = None) -> O
       avatar          the first requester's avatar link (may be relative to Seerr)
       seasons         shows: every season anyone requested (sorted numbers)
       season_requested  season posters: this season was requested (bool)
+    `imdb_id` / `item_id` (the title's item id on its media server) are tried
+    when nothing matches by TMDb or TVDB id.
     With `season` (a season poster), only the requests that asked for that
     season count, and the status is that season's own; a season nobody
     requested gives None, like an unrequested title."""
@@ -238,6 +311,13 @@ def lookup(tmdb_id: Any, tvdb_id: Any, media_type: str, season: Any = None) -> O
         if not rows and kind == "show" and tvdb is not None:
             rows = conn.execute(f"SELECT {_COLUMNS} FROM seerr_requests "
                                 "WHERE media_type = 'show' AND tvdb_id = ?", (tvdb,)).fetchall()
+        if not rows:
+            # v2.1.16: a title with no TMDb id in the library (e.g. a Jellyfin
+            # movie with only an IMDb id): Seerr's own item id for it, or IMDb id.
+            where, vals = _other_id_clause(imdb_id, item_id)
+            if where:
+                rows = conn.execute(f"SELECT {_COLUMNS} FROM seerr_requests WHERE media_type = ? AND ({where})",
+                                    [kind] + vals).fetchall()
     if not rows:
         return None
     all_seasons = sorted({n for r in rows for n in _seasons_of(r)})

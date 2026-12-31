@@ -53,6 +53,7 @@ TV Batch Edit also has **Show poster** and **Season posters** under **What to ma
 - **Show all items** lists everything, including servers that simply don't have the title (shown grey, not counted as a problem). **Fallbacks**, **Skipped** and **Stopped** show those.
 - **Past runs**: the last 10 for each library, from the list at the top right.
 - **One batch at a time**: starting another while one is going is refused.
+- **Each press runs once** (v2.1.14): if your computer sleeps during a long batch, the browser may send the same request again when it wakes. Simposter recognises the same press and doesn't run it again: you get the first run's result, or a note that it's still running. Closing or reloading the page during a run is fine; the run carries on and Batch Results shows it.
 
 ### Good to know
 

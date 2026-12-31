@@ -1,5 +1,236 @@
 # Changelog
 
+## v2.1.24 (2026-12-29)
+
+Merges PR 130 by Xornop (thank you!).
+
+### Fixed
+- **Title cards without a TMDb key use the episode stills**: with no TMDb key (or no still on TMDb), Batch Edit and the title window drew every card on the show's backdrop and so replaced the stills the server had. A card is now drawn on the episode's own image on the media server, else the picture its last card was drawn on (kept in the new `title_card_sent.still` column), else the one Jellyfin or Emby finds online (`/Items/{id}/RemoteImages`), and only then on the backdrop. A card Simposter made is never taken for a still, and overlays Simposter drew on the server's image aren't drawn over again. The log says what a show's cards were drawn on. If that picture can't be downloaded (say a dead link from Jellyfin's online lookup), the card falls back to the backdrop. The title window's preview looks at every server that has the show, as making the cards does.
+- **Overlay Refresh uses a title card image replaced on the server**: after a metadata refresh put the server's own still back, a card made with a preset was still counted as Simposter's, so no overlay was drawn on the new image. It's now compared with what was sent, and a replaced image gets the overlays when the show's plan draws them on the server's cards. Re-send all still sends Simposter's own card again.
+- **Batch Edit works for shows without a TMDb key**: the poster pick, preview and render failed with "TMDB_API_KEY not set". A show and each of its seasons now draw on the media server's own poster, as movies have since v2.1.15. A season's preview no longer takes its Jellyfin id for a Plex one.
+- **Maintainerr on title cards and season posters**: the show is also found by its own id on the media server, so its leaving date no longer goes missing when the TMDb/TVDB ids differ.
+- **Full backup size estimate**: it comes from the real file sizes in the last backup, per title, season and title card, instead of a fixed guess.
+- **Presets**: the Logo tag says "No logo" when a preset's logo is off, instead of "Any".
+
+## v2.1.23 (2026-12-29)
+
+### Fixed
+- **A new show on Jellyfin/Emby gets its poster from Sonarr's webhook**: a show Sonarr had just added (All the Love Our Hearts Carry, in a user's log) was looked for 5 times 15 seconds apart, by its TVDB id only, and then given up. Jellyfin 10.9 and later has no TheTVDB without its plugin, so a new show there often has only TMDb and IMDb ids, and Jellyfin may still be adding it. Now:
+  - The lookup also uses the TMDb and IMDb ids Sonarr sends (Radarr's IMDb id too), then the title's name and year. A name match is used only when exactly one show or movie in the library fits and the server has no other id for it that disagrees.
+  - It keeps looking for about 10 minutes, with growing waits (15 s up to 2.5 min), instead of 75 seconds.
+  - A lookup that gives up clears the webhook's 5-minute cooldown, so the show's next import event tries again. Before, every later episode event was skipped as a duplicate and the show never got a poster.
+  - The log says plainly what happened: "Gave up on tv … after about 10 minutes: no library has it by TVDB …, TMDb … or by its name and year", and a miss on one library while still waiting is info, not a warning.
+
+## v2.1.22 (2026-12-29)
+
+### Fixed
+- **Preset names fit in the plan box**: the Overlays (and Preset) box beside From in Settings → Libraries and in tag rules was squeezed to half the row and cut off preset names ("simposter-main" showed as "simposter-mair"). It now grows to fit the name and moves under From when the row is too narrow; on phones each box keeps its own line. Pointing at a box shows the full choice, here and in the editor's Poster plan card.
+
+## v2.1.21 (2026-12-29)
+
+### Changed
+- **One plan box for the poster**: Settings → Libraries (the library default), each tag rule and the editor's Poster plan card now use the same box. **From** picks MediUX, Simposter design, Server's poster or Don't touch; **Overlays** sits beside MediUX or the server's poster (None or a preset; a Simposter design shows its preset instead, since it brings its own overlays); **If missing** sits under MediUX: Simposter design with a preset, or keep the server's. It replaces the five plan names in these places and takes in "While MediUX has none" and, for MediUX libraries, "Fill gaps in followed MediUX sets". On phones, Overlays goes under From. Example: From MediUX, Overlays pj2; If missing Simposter design: pj.
+- **Tag rules for the server's poster pick their overlay preset**: a "Server's poster" rule can name the preset whose overlays are drawn, before the preset last sent and the library's. An overlay preset left on such a rule from an earlier MediUX choice (it did nothing then) is cleared once on update, so nothing draws differently.
+- **Which tag won**: when a title has two labels or tags whose rules want different poster plans, "Why this poster" in the editor names the other rule and says which won and why (the more hands-off plan, or the higher rule).
+- **Why this poster in the List view**: hover over a title's poster or plan to see where its plan comes from, what the poster is now and when Simposter last sent it.
+- **Batch Edit's Set poster plan...** says after a change that Make posters (or Process) sends the Simposter design posters and that the other plans start on their own, so nothing is sent twice.
+- "Until then" and "While MediUX has none" read **If missing** everywhere. The editor no longer says a MediUX plan waits for Apply (it hasn't since v2.1.19).
+
+Nothing you've set changes: every library default, rule and title keeps its plan, overlays and fallback, and nothing is sent again because of the update.
+
+## v2.1.20 (2026-12-29)
+
+### Fixed
+- **Docs and checks for v2.1.19**: the help page link to "How Keep the server's poster, add overlays works" works again after the plan names changed, and the overlay preset tooltip names "this library's MediUX overlay preset" as the rest of the app does. Nothing else changed.
+
+## v2.1.19 (2026-12-29)
+
+### Fixed
+- **Overlays with scans off**: a library with "Also check for new titles when a library scan runs" off ignored its design preset when looking for overlays. Titles set to "Keep the server's poster, add overlays" (for example shows tagged by Aura) got no overlays when another app changed the poster, and MediUX titles no ranked creator had drawn on before stopped with "no overlays to draw", while Settings still showed the preset. Overlays now fall back to the library's overlay preset, else its design preset, whether or not scans make posters.
+
+### Changed
+- **Plans act as soon as they apply**: a title that becomes "Keep the server's poster, add overlays", by hand or through a tag rule, has the overlays drawn on its current poster about a minute later, instead of waiting for another app to change the poster. Once after updating, every such title with no overlays yet gets them (one log line, no notification per title). A poster Simposter sent itself never gets them drawn twice, and imports and Batch Edit still draw their own.
+- **No Apply step in the editor**: a plan changed in the editor's Poster plan card is sent right away. MediUX plans that were waiting for "Apply MediUX now" are sent once after updating.
+- **Why this poster**: the Poster plan card says in one line where the plan comes from (set by hand, a tag rule or the library default), what it does, and when Simposter last sent the poster or drew its overlays. **Back to rules** clears a plan set by hand.
+- **Set a plan from the List view**: tick titles in the library page's List view and pick a plan from **Set poster plan...**. After one question it's sent right away; **Back to rules** hands the titles back to the tag rules and the library default.
+- **Plainer plan names**: "MediUX, with overlays", "MediUX, no overlays", "Keep the server's poster, add overlays" and "Don't touch (keep the server's poster)". Tag rules read as a sentence ("When a title has the Plex label Aura-poster, keep its poster, add overlays") and name the preset their overlays come from.
+
+## v2.1.18 (2026-12-29)
+
+### Changed
+- **Library artwork plan is easier to read** (Settings → Libraries → a library → Artwork): rows that depend on a piece's From choice (Preset, Overlays, and what a title gets while MediUX has nothing) now sit indented under From with a guide line, in every box: Poster, Season posters, Backdrop, Thumb art and Title cards.
+- **"Until then" is now "While MediUX has none"**, in the artwork plan, the setup guide and the label/tag rules, so it says what it waits for.
+- **The design preset has its own part of the Poster box**: when posters come from MediUX or the server, Design preset sits under "Titles set to Simposter design", with a line saying it's for titles you switch to Simposter design by hand or that a rule sends there without its own preset, and for other choices that say "the design preset". It used to look like part of the MediUX rows above it. Nothing about what it does changed.
+- **Other settings that only apply when a box is ticked are indented under it**: the retry interval and attempts (Automation → Retry queue), Scheduled cleanup, Scheduled scans, the Discord and Apprise settings (Notifications, which now use the same guide line as the rest), and the Sync tags buttons on a Radarr/Sonarr card.
+
+## v2.1.17 (2026-12-28)
+
+### Fixed
+- **No Plex calls for Jellyfin/Emby titles on the library page**: the label lookup Batch Edit (movies and TV) makes for the titles on screen sent every title to Plex, even a Jellyfin or Emby one. On a setup with no Plex each failed in the log with "Invalid URL '/library/metadata/...': No scheme supplied". Jellyfin, Emby and Silo titles now get no Plex call (labels are read from Plex only, as the single-title lookup already did), and with no Plex set up a Plex title gets the labels its last scan stored.
+- **"Plex isn't set up"**: any other Plex call made while no Plex address is set now stops at once with that message instead of the "Invalid URL" error.
+
+### Changed
+- **The overlay log says what Seerr matched**: when an overlay uses Seerr (requester text or picture), the Data line now ends with "Seerr: requested by …", "(no picture in Seerr)" when the requester has none, or why nothing matched and which ids were tried (TMDb, IMDb, the title's id on its server). A missing requester picture now shows its cause in the log.
+
+## v2.1.16 (2026-12-28)
+
+### Fixed
+- **Seerr requester on a title with no TMDb id**: a Jellyfin movie with only an IMDb id (no TMDb id, no TMDb key) got its poster and Maintainerr overlay, but no Seerr requester name or picture, because Seerr requests were matched by TMDb id only. Seerr keeps each title's item id on your media server (Jellyseerr's Jellyfin/Emby id, Overseerr's Plex rating key) and its IMDb id, so a title is now also matched by those. Plex keys and Jellyfin/Emby ids are kept apart, so a Plex key never matches an Emby item with the same number.
+- **TMDb id from Seerr**: since Seerr keys every request by TMDb id, a requested movie with no TMDb id in the library now gets Seerr's id, in a scan, Batch Edit or the preview, with no TMDb key. Rules and overlays that use the TMDb id then work for it too. The Seerr list picks up the new ids at its next update (hourly, or at the start of an Overlay Refresh run).
+
+## v2.1.15 (2026-12-28)
+
+### Fixed
+- **Movies with no TMDb id on Jellyfin/Emby get a poster**: a movie the media server knows only by IMDb id (no TMDb id), on a setup with no TMDb key, failed Batch Edit and webhooks with "No TMDb ID found.", while its preview worked from the server's poster. Batch now does what the preview does: with no TMDb id, or no TMDb key, it draws the preset on the media server's own poster. It never draws on a poster that already has Simposter's overlays (it uses the clean copy, or the art Simposter last drew on). No logo is added, since the server's poster already shows the title, and designs built from TMDb art (a textless poster with a logo, a backdrop, TMDb text) get the server's poster as it is, with the preset's overlays and effects.
+- **IMDb-only movies are matched on TMDb**: with a TMDb key set, a scan, Batch Edit and the preview look up the TMDb id for a movie the server knows only by IMDb id, and keep it in the library cache.
+- **A movie identified after the last scan**: when the library cache has no TMDb id for a Jellyfin or Emby movie, Batch Edit and the preview ask its server again, instead of waiting for the next scan.
+- **ProviderIds in any case**: Jellyfin/Emby ids written as "tmdb" or "TMDb" by other metadata plugins were missed; they're now read without regard to case.
+- **No TMDb key is no longer an error**: with no key set, each TMDb lookup logged an ERROR, which the Logs page listed as "TMDb request failed", and every preview warned "TMDB lookup failed". It's now said once at info level, and the preview and batch say plainly why they used the server's poster (e.g. "no TMDb id in Jellyfin, only IMDb id tt…, and no TMDb key is set to look it up").
+- **Overlay Refresh draws a changed Seerr requester picture**: the picture was kept for a week by its link, and Seerr gives a local or Jellyfin user's picture the same link after it changes, so a refresh drew the old one and saw no change. Each Overlay Refresh run now downloads the pictures again (once per run), and a new picture counts as a change ("new requester picture"). A second refresh of the same title no longer reuses the first refresh's render either. Posters with a requester picture are redrawn once on the first refresh after updating.
+
+## v2.1.14 (2026-12-28)
+
+### Fixed
+- **A batch no longer runs again when the browser sends it again**: a computer that went to sleep while a long Batch Edit ran never got the answer, and when it woke the browser sent the same request again on its own. Simposter only refused a second batch while one was still running, so each late resend started the whole run again (one 183-movie Make posters run ran four times in a user's log, each a few minutes after the last had ended, with a notification each time). Each Make posters (movies and TV), MediUX Import and Title cards press now sends a one-time id. A request with an id Simposter has already seen isn't run again: if the first run has finished it gets that run's result back, and if it is still running the page says so. The log says when a repeat was turned away. Ids are kept in memory for a day, so a restart forgets them; requests with no id (older pages, scripts) work as before.
+
+## v2.1.13 (2026-12-28)
+
+### Fixed
+- **Shows with only a TVDB id get their TMDb id**: when a library scan (Jellyfin, Emby or Plex), a media server webhook, Batch Edit, the preview or the poster picker meets a show its media server knows only by TVDB id, Simposter now asks TMDb which show that is and keeps the TMDb id in its library cache. Title cards, MediUX import, follow and MediUX first, and copying a sent poster to the same show on another server all look a show up by its TMDb id, so they skipped such shows before. A later scan that again reports no TMDb id keeps the stored one. Needs a TMDb API key; shows TMDb doesn't know stay as they were. Existing shows get the id on their next scan or the next time Batch Edit or the preview opens them.
+
+## v2.1.12 (2026-12-28)
+
+### Fixed
+- **Batch Edit for shows with only a TVDB id**: a show its media server knows only by TVDB id (common on Jellyfin for a new show) failed Batch Edit with "No TMDB ID found for TV show", though its preview worked. Batch Edit, the poster picker and the preview now ask TMDb which show matches the TVDB id. When TMDb has no match, the show poster, season posters and logo come from TVDB and Fanart, and the poster is still sent to linked servers (they match shows by TVDB id). The poster picker no longer answers 404 for such a show.
+- **Make posters stayed greyed out after a run**: every Batch Edit run (movies and TV) cleared the template, which only opening the page sets, so the button stayed off until you left the page and came back. The template now stays, and titles that failed stay ticked with their preset so you can run them again.
+- **Plex box on a server with no Plex**: Batch Edit's Send to showed a ticked Plex box on a Jellyfin or Emby library with no Plex server. It now shows only when the library's group has a Plex library.
+
+## v2.1.11 (2026-12-27)
+
+### Added
+- **Same size for every logo**: network and streaming logo layers have a new option, *Same size for every logo*. Each logo gets the same area inside the logo box, so a long wordmark like Netflix and a square or stacked logo look alike in size; the logo width and height are now the most a logo can take. Saved as `logo_fit: "even"`; layers without it are drawn as before. The Streaming & network logos and Backdrop logos starters in simposter-assets use it.
+
+### Fixed
+- **Channel logos**: a streaming service TMDb lists as another service's channel ("HBO Max Amazon Channel", "AMC+ Roku Premium Channel", "... Apple TV Channel") now shows the service's own logo, not the channel's stacked logo.
+- **Bundled starters match simposter-assets**: the copies of the Ratings & info pills, Awards season and Spoiler blur starters that ship with Simposter (used when simposter-assets can't be reached) have the slimmer TV sizes: pills and flags about 54 px text in boxes about 1.4x the text, the award pill on its own along the bottom, and Awards season pills stacked up from the bottom left.
+
+## v2.1.10 (2026-12-27)
+
+### Fixed
+- **Tests no longer depend on simposter-assets**: the tests for the Ratings & info pills and Spoiler blur starters installed the live copies from simposter-assets, so the bigger pills pushed there on Dec 27 broke the pills' spacing test on dev. They now use the copies that ship with Simposter, with no network. Nothing in the app changed.
+
+## v2.1.9 (2026-12-27)
+
+Visual guides for the docs site. Nothing in the app changed.
+
+### Docs
+- **The big picture** (Getting started): Simposter on one page, as diagrams where every box is a link: how servers, library groups, the artwork plan, rules, presets and overlays fit together, what starts a poster, and a new movie's trip from Radarr to your server, step by step.
+- **What should I use?** (Getting started): four question-by-question guides that end on the setting to use and where to read more: where posters come from, how titles get posters, which artwork is which, and where overlays go. Each one's answers are also listed in a table on the page.
+- **Poster doctor** at the top of Troubleshooting: the same kind of guide for "no poster arrived", fallback looks, double posters and more.
+- **Clickable screenshots**: numbered points on the main screen (The interface) and the poster editor explain each part, with links.
+- **Starter overlay gallery** (Overlays): every starter overlay with its picture, read live from simposter-assets, with the app's tabs and groups.
+- **Enlarge** under every diagram opens it full screen, with + and − to zoom. The How it works overview links each box to its page.
+- The docs build checks the links in the guides, in diagram boxes and in screenshot notes, so a broken one fails the build.
+
+## v2.1.8 (2026-12-27)
+
+### Changed
+- **Logos are back to simposter-assets' set**: network and streaming logo layers and studio, network and streaming badges use the transparent, poster-ready logos again, as in v2.1.5 and before. TMDb's logos (v2.1.6 and v2.1.7) often have a background and don't sit well on a poster. The badge mode is called **Simposter Asset** again.
+- The set is lynxstrike's "Studio Icons - Coloured - Modded" pack, based on Kodi's studio icons and licensed CC BY-SA 3.0 US. Help → Credits and the README now say so.
+
+## v2.1.7 (2026-12-26)
+
+### Changed
+- **Studio, network and streaming badges** set to the logo mode (renamed **TMDb logo**, was **Simposter Asset**) now use TMDb's logos: the title's own studio or streaming service logo as TMDb lists it, else the name looked up on TMDb (a streaming service in the layer's country, a TV network or a company). They used to come from the logo collection in simposter-assets, which has no license, and Simposter no longer downloads its list. A name TMDb has no logo for falls back to text, as before.
+
+## v2.1.6 (2026-12-26)
+
+### Changed
+- **Network and streaming logos** in overlays (the Streaming & network logos and Backdrop logos starters, and any image layer whose source is a title's network or streaming logo) now come from TMDb: the network's logo and the streaming service's logo as TMDb lists them for the title. They used to come from the logo collection in simposter-assets, which has no license. The editor's preview with example values looks them up by name. Studio badges are unchanged.
+- Help has a Credits section with TMDb's notice.
+
+## v2.1.5 (2026-12-26)
+
+Try overlays on your own titles, and overlays shared by other users.
+
+### Added
+- **Show on** in Starter overlays: pick one of your movies or shows, and every starter's picture is drawn on that title with its own values (media info, ratings, awards, Maintainerr...), before you add it. Title cards use a show's backdrop and its first episode. The larger view of a starter has the same search, and the title is remembered in this browser.
+- **Community** group in Starter overlays: overlays other users shared in simposter-assets' `starter_overlays/user_submitted/` folder, with who made each one. A shared overlay never takes the place of one of Simposter's own.
+- **Submit to simposter-assets** asks for your GitHub account and builds one folder, `starter_overlays/user_submitted/<account>/<overlay>/`, with `overlay.json`, `preview.jpg`, images and fonts. Its picture can be the overlay drawn on one of your own titles.
+
+### Changed
+- The upload step of Submit is one folder to drag (`starter_overlays`) instead of two.
+
+## v2.1.4 (2026-12-26)
+
+### Fixed
+- A title with no poster art on TMDb or Fanart yet (for example a movie announced before its key art is out) logged "will retry at next interval" but was never put in the retry queue, so nothing tried it again. Batch Edit, Radarr/Sonarr and media server webhooks, and the new-title scan now queue it as **No poster art yet**, and the retry job keeps trying until art exists. With **Retry until the preset can be met** off, the log now says that it won't be tried again.
+- The new-title scan no longer counts a title with no poster art yet as failed.
+
+## v2.1.3 (2026-12-26)
+
+### Added
+- **Update available** for starter overlays: when a starter you added has a new version in simposter-assets, its card on the Overlays page says so, and in Starter overlays it's outlined in amber with an **Update** button in place of Replace and a note at the top. **Keep mine** keeps your copy and stops offering that version.
+
+## v2.1.2 (2026-12-26)
+
+Premiere and finale flags that match the episode, and layer queues that are easy to use.
+
+### Changed
+- **Queues are now stacks.** On a layer's Position tab, a stack starts at a corner and goes down, up, right or left, with a space between layers that you set. Each layer takes the room it needs, and a layer that isn't shown leaves no gap. A small picture shows how it lines up, and **Show at most** keeps only the first few.
+- A stack's order is the layer list's order: the layer highest in the list comes first. ↑ and ↓ in the stack's Order move layers in the list too.
+- Distances on the Position tab are in pixels of the overlay's own image: 1920×1080 for title cards and thumb art (2000×3000 for posters, as before).
+- Layer numbers show on the preview only for the layer under the mouse.
+- Queues from Kometa files keep their fixed spots; **Line them up automatically** turns one into a stack.
+
+### Fixed
+- **Premiere or finale**: a show's first episode is the Series premiere even when its first season isn't numbered 1; specials (season 0) get no flag; the last episode of a season is its finale once a later season exists or the show has ended, even when TMDb hasn't marked it; the last listed episode of a season still airing isn't called a finale.
+- The preview with **A real show** used example values for an episode's air date, rating and premiere or finale, so S01E01 could show NEW EPISODE and SEASON FINALE. It now uses the picked episode's own values from TMDb. With **Example values**, Premiere or finale and Days since it aired can be set.
+
+## v2.1.1 (2026-12-26)
+
+New starter overlays and the data behind them, spoiler blur for title cards, poster looks, the title behind the subject, and ways to share overlays. Tested on the `v2.1-test` image as 2.1.0 and 2.1.1 betas; this is the first dev build with all of it.
+
+### Added
+- **Starter overlays from Simposter**, in a window with Posters, Title cards and Thumb art & backdrops tabs, groups and a picture of each: ratings and info pills, awards season (Oscars, Golden Globes, Emmys), networks and streaming logos, library flags, Leaving soon (Maintainerr), show status, quality corner, episode info strip, language pills, episode rating, premiere and finale flags, watched tick and backdrop logos.
+- **New values for text and rules**: runtime, aspect ratio, subtitles, audio language, post-credits scenes, awards and nominations, Rotten Tomatoes fresh or rotten, IMDb and TMDb ratings from the media server, HDR, Dolby Vision and Atmos, next episode air date, and per-episode rating, air date and premiere or finale flags.
+- **Awards season**: nominations and wins from Wikidata and Wikipedia, kept as a daily file in simposter-assets. Awards elsewhere come from MDBList first, then a free OMDb key (Settings → Ratings & Lists).
+- **Spoiler blur for title cards** until a chosen person has watched the episode, on Plex, Jellyfin, Emby and Silo, with an instant trigger from Jellyfin's Webhook plugin.
+- **Poster looks** (duotone and halftone) in presets.
+- **Title behind the subject**: the title drawn behind the person or object on the poster. An opt-in add-on that downloads its model on first use; it isn't in the image.
+- **Title logo layers** in overlays, and **layer queues** you can set up in the editor's Position tab.
+- **Where used** on each overlay card: the presets, libraries and label or tag rules that use it.
+- **Submit to simposter-assets** in an overlay's … menu: a ready-made package and GitHub's upload page, which opens a pull request.
+
+### Changed
+- The Overlays page and the Starter overlays window are cleaner and use the full width.
+- Version numbers can carry a test tag such as `-beta.1`, which sorts before the release; only the test image uses them.
+
+### Fixed
+- An OMDb key is no longer dropped when Settings are saved. If you set one in a 2.1.0 beta and saved Settings on v2.0.3, enter it again.
+- What's new shows the notes since the version you last saw, even when that version isn't in the list.
+
+## v2.0.3 (2026-12-24)
+
+The 2.1.0 betas are off `webui-overhaul-dev` and on their own test branch.
+
+### Changed
+- **The 2.1.0 work moved to the `v2.1-test` branch** (image tag `ghcr.io/pjgithub9/simposter:v2.1-test`): the Ratings & info pills starter overlay (v2.1.0-beta.1), poster looks and the 3D logo (v2.1.0-beta.2) and spoiler blur for title cards (v2.1.0-beta.3). They are taken back off this branch with a revert commit so people running the dev image don't get unfinished features; they come back to dev when 2.1.0 is ready.
+- The version code keeps its pre-release support (v2.1.0-beta.1 sorts before v2.1.0), so the update check and What's new understand beta numbers.
+
+### Fixed
+- **Coming back from a 2.1.0 beta**: an install that ran a beta keeps working on this version. What's new shows only this version once (it no longer lists every old release, or comes back on every visit, because the last version seen is newer than the app); the last seen version may move down when it is newer than the running app.
+- Rules installed by the beta starters fail closed here: a rule on a field from the betas (`watched_by`, Rotten Tomatoes, runtime, aspect ratio, subtitles, post-credits, awards) never matches on this version, so a spoiler blur rule can't blur every title card and info pills stay hidden. Their images, presets with a look or 3D logo, and a saved OMDb key do nothing here (the OMDb key is dropped the next time settings are saved). The beta's cache table stays in the database unused.
+
+## v2.0.2 (2026-12-24)
+
+Docs and maintenance only. No changes in the app itself.
+
+### Changed
+- **The versioned docs site is live**: GitHub Pages now serves the `gh-pages` branch, so https://pjgithub9.github.io/Simposter/ opens the stable docs with the version picker, the dev docs are at `/dev/`, and old links without a version open the same page in the stable docs.
+- `.github/workflows/docs.yml`: removed the old GitHub Actions Pages deploy (the `deploy` job and the Pages upload), which can't run now that Pages deploys from a branch. Publishing is the `versions` job only; every other branch and pull request still only builds the site.
+- CONTRIBUTING.md: how the stable and dev docs are published.
+
 ## v2.0.1 (2026-12-24)
 
 Docs and maintenance only. No changes in the app itself.

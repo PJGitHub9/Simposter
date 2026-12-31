@@ -22,7 +22,7 @@ const rows = computed(() => buildMap(props.group, props.plan, props.rules, props
 const showUntil = computed(() => rows.value.some(r => r.until))
 const cols = computed(() => [
   { key: 'poster', label: 'Poster' },
-  ...(showUntil.value ? [{ key: 'until', label: 'Until then' }] : []),
+  ...(showUntil.value ? [{ key: 'until', label: 'If missing' }] : []),
   ...(props.isTv ? [{ key: 'season', label: 'Season posters' }] : []),
   { key: 'backdrop', label: 'Backdrop' },
   { key: 'thumb', label: 'Thumb art' },
@@ -66,7 +66,7 @@ const scanNote = computed(() => props.plan.scan
     </div>
     <p class="lm-foot">
       {{ scanNote }} Each piece is sent once per new title; Batch Edit and the editor send whatever you pick, whatever this says.
-      A <span class="lm-tag">rule</span> tag marks what a rule sets itself (its plan, Until then, or Other pieces); the rest comes from the Library default.
+      A <span class="lm-tag">rule</span> tag marks what a rule sets itself (its plan, If missing, or Other pieces); the rest comes from the Library default.
     </p>
   </div>
 </template>

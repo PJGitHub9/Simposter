@@ -13,6 +13,11 @@ images (Quirk #164).
 
 A starter may set "min_version" (e.g. "v1.8.40") when it uses something older
 Simposter versions can't draw; older installs list it but can't add it.
+
+v2.1.5: overlays people submit live in their own folders,
+starter_overlays/user_submitted/<github-name>/<overlay>/overlay.json, listed
+under index.json's "user_submitted" ({"path", "author"}). They show in their
+own Community group, with the author's name.
 """
 import json
 import re
@@ -35,6 +40,34 @@ _REMOTE_MAX_AGE = 600          # re-check simposter-assets at most every 10 minu
 _MAX_FILE_BYTES = 2 * 1024 * 1024
 _MAX_FONT_BYTES = 10 * 1024 * 1024
 _SAFE_FILE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*\.json$")
+# v2.1.5: a submitted overlay's file, relative to starter_overlays/.
+_USER_FILE = re.compile(r"^user_submitted/([a-z0-9](?:[a-z0-9-]{0,38}))/([a-z0-9][a-z0-9-]{0,59})/overlay\.json$")
+COMMUNITY = "community"
+
+
+def _user_entries(index: Dict[str, Any]) -> List[Tuple[str, str]]:
+    """(path, author) of each submitted overlay index.json lists, safe paths only."""
+    out = []
+    for e in index.get("user_submitted") or []:
+        if not isinstance(e, dict):
+            continue
+        path = str(e.get("path") or "")
+        m = _USER_FILE.match(path)
+        if m:
+            out.append((path, str(e.get("author") or m.group(1))))
+    return out
+
+
+def _disk_name(path: str) -> str:
+    """Where a submitted overlay's file is kept in the cache folder."""
+    m = _USER_FILE.match(path)
+    return f"user--{m.group(1)}--{m.group(2)}.json" if m else ""
+
+
+def _community(overlays: List[Dict[str, Any]], author: str) -> List[Dict[str, Any]]:
+    for o in overlays:
+        o["_community"] = author
+    return overlays
 
 _lock = threading.Lock()
 _remote: Optional[List[Dict[str, Any]]] = None
@@ -73,10 +106,15 @@ def _read_disk_copy() -> Optional[List[Dict[str, Any]]]:
         return None
     out: List[Dict[str, Any]] = []
     try:
-        for name in json.loads(index.read_text(encoding="utf-8")).get("files", []):
+        idx = json.loads(index.read_text(encoding="utf-8"))
+        for name in idx.get("files", []):
             f = d / str(name)
             if _SAFE_FILE.match(str(name)) and f.exists():
                 out += _overlays_in(f.read_text(encoding="utf-8"), "simposter-assets")
+        for path, author in _user_entries(idx):
+            f = d / _disk_name(path)
+            if f.exists():
+                out += _community(_overlays_in(f.read_text(encoding="utf-8"), "simposter-assets"), author)
         return out
     except Exception:
         return None
@@ -94,11 +132,23 @@ def _remote_starters(refresh: bool = False) -> Optional[List[Dict[str, Any]]]:
             _remote_checked = now
             try:
                 index_text = _fetch("index.json")
-                names = [str(n) for n in json.loads(index_text).get("files", []) if _SAFE_FILE.match(str(n)) and str(n) != "index.json"]
+                index = json.loads(index_text)
+                names = [str(n) for n in index.get("files", []) if _SAFE_FILE.match(str(n)) and str(n) != "index.json"]
                 files = {n: _fetch(n) for n in names}
                 overlays: List[Dict[str, Any]] = []
                 for n, text in files.items():
                     overlays += _overlays_in(text, "simposter-assets")
+                # v2.1.5: submitted overlays. One that can't be read is skipped,
+                # never the whole list.
+                for path, author in _user_entries(index):
+                    try:
+                        text = _fetch(path)
+                        got = _community(_overlays_in(text, "simposter-assets"), author)
+                    except Exception as e:
+                        logger.debug("[STARTERS] Skipped %s: %s", path, e)
+                        continue
+                    overlays += got
+                    files[_disk_name(path)] = text
                 d = _cache_dir()
                 for old in d.glob("*.json"):
                     if old.name != "index.json" and old.name not in files:
@@ -124,8 +174,13 @@ def _bundled_starters() -> List[Dict[str, Any]]:
 
 def _load_starters(refresh: bool = False) -> List[Dict[str, Any]]:
     by_id: Dict[str, Dict[str, Any]] = {s["id"]: s for s in _bundled_starters()}
-    for s in _remote_starters(refresh) or []:
-        by_id[s["id"]] = s
+    remote = _remote_starters(refresh) or []
+    for s in remote:
+        if not s.get("_community"):
+            by_id[s["id"]] = s
+    for s in remote:  # v2.1.5: a submitted overlay never takes an official one's place
+        if s.get("_community") and s["id"] not in by_id:
+            by_id[s["id"]] = s
     return list(by_id.values())
 
 
@@ -151,23 +206,147 @@ def _find(starter_id: str) -> Dict[str, Any]:
 from ..simposter_assets import asset_url  # noqa: E402
 
 
+# v2.1.1-beta.7: groups in the Starter overlays window. A starter names its
+# group with "group" (one of STARTER_GROUPS' ids); these are the groups of the
+# starters that shipped before that key existed.
+STARTER_GROUPS = [
+    ("ratings", "Ratings"),
+    ("informative", "Informative"),
+    ("awards", "Awards"),
+    ("network", "Networks & streaming"),
+    ("spoilers", "Spoilers"),
+    ("third_party", "Needs another app"),
+    ("other", "Other"),
+    (COMMUNITY, "Community"),
+]
+_KNOWN_GROUPS = {
+    "starter-jmxd-audience-rating": "ratings", "starter-critic-stamp": "ratings", "starter-info-pills": "ratings",
+    "starter-jmxd-media-info": "informative", "starter-spec-strip": "informative", "starter-library-flags": "informative",
+    "starter-award-banner": "awards", "starter-awards-season-oscars": "awards",
+    "starter-awards-season-golden-globes": "awards", "starter-awards-season-emmys": "awards",
+    "starter-spoiler-blur-user": "spoilers", "starter-spoiler-blur-label": "spoilers",
+    "starter-maintainerr-leaving-soon": "third_party",
+}
+
+
+def starter_group(starter: Dict[str, Any]) -> str:
+    if starter.get("_community"):
+        return COMMUNITY  # v2.1.5: submitted by someone, in their own group
+    ids = {g for g, _ in STARTER_GROUPS} - {COMMUNITY}
+    g = str(starter.get("group") or "").strip().lower()
+    return g if g in ids else _KNOWN_GROUPS.get(starter.get("id"), "other")
+
+
+def starter_shape(starter: Dict[str, Any]) -> str:
+    """What the starter is drawn on: poster, card (title cards) or thumb (thumb art)."""
+    shape = str(starter.get("shape") or "").strip().lower()
+    return shape if shape in ("card", "thumb") else "poster"
+
+
+# v2.1.2: "Update available". Each install records a fingerprint of the
+# starter as published (table starter_installs); when the published
+# starter's fingerprint differs, its Replace becomes Update. Starters added
+# before v2.1.2 have no fingerprint: their saved copy is compared with the
+# starter instead (image ids and links aside), and the fingerprint is recorded
+# when they match.
+_FP_KEYS = ("name", "elements", "conditions", "notes", "shape", "streaming_region", "fonts")
+_IMAGE_KEYS = ("asset_id", "url", "builtin_image")
+
+
+def starter_fingerprint(starter: Dict[str, Any]) -> str:
+    import hashlib
+    body = {k: starter.get(k) for k in _FP_KEYS}
+    return hashlib.sha1(json.dumps(body, sort_keys=True, default=str).encode("utf-8")).hexdigest()[:16]
+
+
+_FP_TABLE = ("CREATE TABLE IF NOT EXISTS starter_installs (starter_id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, "
+             "updated_at TEXT DEFAULT CURRENT_TIMESTAMP)")
+
+
+def _stored_fp(starter_id: str) -> Optional[str]:
+    with db.get_db() as conn:
+        conn.execute(_FP_TABLE)
+        row = conn.execute("SELECT fingerprint FROM starter_installs WHERE starter_id = ?", (starter_id,)).fetchone()
+    return row[0] if row else None
+
+
+def _store_fp(starter_id: str, fp: str) -> None:
+    with db.get_db() as conn:
+        conn.execute(_FP_TABLE)
+        conn.execute("INSERT INTO starter_installs (starter_id, fingerprint) VALUES (?, ?) ON CONFLICT(starter_id) "
+                     "DO UPDATE SET fingerprint = excluded.fingerprint, updated_at = CURRENT_TIMESTAMP", (starter_id, fp))
+
+
+def _same_as_installed(starter: Dict[str, Any], cfg: Dict[str, Any]) -> bool:
+    """A saved copy (from before fingerprints) matches the published starter,
+    leaving out the image ids and links that installing fills in."""
+    def els(items: Any) -> List[Dict[str, Any]]:
+        return [{k: v for k, v in e.items() if k not in _IMAGE_KEYS and v is not None}
+                for e in (items or []) if isinstance(e, dict)]
+    return (els(starter.get("elements")) == els(cfg.get("elements"))
+            and (starter.get("conditions") or []) == (cfg.get("conditions") or []))
+
+
+def update_available(starter: Dict[str, Any], cfg: Optional[Dict[str, Any]] = None) -> bool:
+    """Is the published starter newer than the copy this install added?"""
+    if cfg is None:
+        cfg = db.get_overlay_config(starter["id"])
+    if not cfg:
+        return False
+    fp = starter_fingerprint(starter)
+    try:
+        stored = _stored_fp(starter["id"])
+    except Exception:
+        stored = None
+    if stored:
+        return stored != fp
+    if _same_as_installed(starter, cfg):
+        try:
+            _store_fp(starter["id"], fp)
+        except Exception:
+            pass
+        return False
+    return True
+
+
 @router.get("/overlay-starters")
 def api_list_starters(refresh: bool = False):
     items = []
     for s in _load_starters(refresh):
+        cfg = db.get_overlay_config(s["id"])
         items.append({
             "id": s["id"],
             "name": s.get("name") or s["id"],
             "description": s.get("description") or "",
             "credit": s.get("credit") or {},
             "layers": len(s.get("elements") or []),
-            "installed": db.get_overlay_config(s["id"]) is not None,
+            "installed": cfg is not None,
+            "update_available": update_available(s, cfg) if cfg else False,
             "needs_version": _version_block(s),
             "source": s.get("_source"),
             "preview_url": asset_url(s.get("preview")),
+            "group": starter_group(s),
+            "shape": starter_shape(s),
+            # v2.1.5: who submitted it (simposter-assets' user_submitted folders).
+            "community_author": s.get("_community") or None,
         })
     items.sort(key=lambda i: i["name"].lower())
-    return {"starters": items}
+    return {"starters": items, "groups": [{"id": g, "name": n} for g, n in STARTER_GROUPS]}
+
+
+_IMAGES_DIR = _STARTER_DIR / "images"
+
+
+def _builtin_image(name: str) -> Optional[bytes]:
+    """Bytes of an image shipped in backend/starter_overlays/images, or None.
+    Only plain relative names inside that folder."""
+    try:
+        path = (_IMAGES_DIR / name).resolve()
+        if _IMAGES_DIR.resolve() not in path.parents or path.suffix.lower() not in (".png", ".webp"):
+            return None
+        return path.read_bytes() if path.is_file() else None
+    except Exception:
+        return None
 
 
 def _download_font(font: Dict[str, Any]) -> Optional[str]:
@@ -218,6 +397,17 @@ def api_install_starter(starter_id: str, replace: bool = False):
     missing: List[str] = []
     for el in starter.get("elements") or []:
         el = dict(el)
+        builtin = el.pop("builtin_image", None)
+        if builtin and not el.get("asset_id"):
+            # An image shipped with Simposter (backend/starter_overlays/images/).
+            content = _builtin_image(str(builtin))
+            asset_id = saver.save(Path(str(builtin)).name, content) if content else None
+            if asset_id:
+                el["asset_id"] = asset_id
+            elif not el.get("url"):
+                # With a url (simposter-assets' own copy) the download below
+                # decides whether the image is missing.
+                missing.append(Path(str(builtin)).name)
         url = el.get("url")
         if url and not el.get("asset_id"):
             got = download_remote_image(url)
@@ -233,8 +423,52 @@ def api_install_starter(starter_id: str, replace: bool = False):
         starter_id, starter.get("name") or starter_id, elements, starter.get("streaming_region") or "US",
         conditions=starter.get("conditions") or [],
         notes=starter.get("notes") or "",
+        shape=starter.get("shape") or None,
     )
+    try:  # v2.1.2: which version was added, for "Update available"
+        _store_fp(starter_id, starter_fingerprint(starter))
+    except Exception:
+        pass
     logger.info("[STARTERS] Added '%s': %d image(s) downloaded, %d reused, %d missing, fonts %s",
                 starter.get("name"), saver.saved, saver.reused, len(missing), fonts or "none")
     return {"status": "ok", "config_id": starter_id, "images": saver.saved + saver.reused,
             "missing": missing, "fonts": fonts}
+
+
+@router.get("/overlay-try/titles")
+def api_try_titles(q: str = "", kind: str = ""):
+    """v2.1.5: titles from your libraries to draw an overlay on (title search)."""
+    from .. import overlay_try
+    if len(q.strip()) < 1:
+        return {"titles": []}
+    return {"titles": overlay_try.search_titles(q, kind)}
+
+
+@router.get("/overlay-starters/{starter_id}/try")
+def api_try_starter(starter_id: str, rating_key: str):
+    """v2.1.5: the starter drawn on one of your titles, with its own values,
+    before you add it. Its images come from their links; its fonts are
+    downloaded as when it's added."""
+    from fastapi.responses import Response
+    from .. import overlay_try
+    starter = _find(starter_id)
+    for f in starter.get("fonts") or []:
+        _download_font(f)
+    try:
+        data = overlay_try.render(starter, rating_key)
+    except KeyError:
+        raise HTTPException(404, "That title isn't in your libraries")
+    except LookupError as e:
+        raise HTTPException(404, f"No picture of that title to draw on ({e})")
+    return Response(data, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=300"})
+
+
+@router.post("/overlay-starters/{starter_id}/keep")
+def api_keep_starter(starter_id: str):
+    """v2.1.2: "Keep mine": stop offering the update for the starter as it is
+    published now (a later change to it is offered again)."""
+    starter = _find(starter_id)
+    if not db.get_overlay_config(starter_id):
+        raise HTTPException(404, "This starter overlay isn't added")
+    _store_fp(starter_id, starter_fingerprint(starter))
+    return {"status": "ok"}

@@ -427,7 +427,8 @@ class Tmdb(BaseHTTPRequestHandler):
                 return self._json({"season_number": sn, "name": f"Season {sn}", "poster_path": f"/season-{tid}-s{sn}.jpg",
                                    "episodes": [{"episode_number": e, "season_number": sn,
                                                  "name": D.episode_title(D.SHOWS.index(item), sn, e),
-                                                 "still_path": f"/still-{tid}-s{sn}e{e}.jpg", "air_date": f"{item['year']}-0{min(sn,9)}-1{e % 10}"}
+                                                 "still_path": f"/still-{tid}-s{sn}e{e}.jpg", "air_date": D.air_date(item, sn, e),
+                                                 "episode_type": D.episode_type(item, sn, e)}
                                                 for e in range(1, item["episodes"] + 1)]})
             if k == "collection":
                 return self._json({"id": tid, "name": item["title"], "poster_path": f"/poster-text-{tid}.jpg",

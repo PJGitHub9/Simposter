@@ -67,6 +67,35 @@ def apply_result(result: Dict[str, Any], *, media_type: str, rating_key: str, li
     return "queued"
 
 
+# Results that can change the retry queue. "no_poster_available" (no art on
+# TMDb/Fanart yet) queues with reason "no_poster"; errors are left alone.
+QUEUE_STATUSES = ("ok", "no_poster_available")
+
+
+def updates_queue(result: Any) -> bool:
+    """True when ``result`` should go through ``apply_result``."""
+    return isinstance(result, dict) and result.get("status") in QUEUE_STATUSES
+
+
+def queue_no_poster(result: Dict[str, Any], *, enabled: bool, media_type: str, rating_key: str,
+                    library_id, template_id: str, preset_id: str, title: Optional[str],
+                    log_tag: str) -> str:
+    """A title with no poster art on TMDb/Fanart yet: queue it (reason "no_poster")
+    when "Retry until template met" is on, so the retry job tries again. Otherwise
+    say plainly that nothing will retry it. Returns what ``apply_result`` returns."""
+    name = title or rating_key
+    if not enabled:
+        logger.info("%s %s has no poster art yet; the retry queue is off, so it won't be tried again "
+                    "automatically (turn on Retry until template met)", log_tag, name)
+        return "unchanged"
+    try:
+        return apply_result(result, media_type=media_type, rating_key=rating_key, library_id=library_id,
+                            template_id=template_id, preset_id=preset_id, title=title, log_tag=log_tag)
+    except Exception as e:  # never let the queue break the caller
+        logger.debug("%s Failed to queue %s for retry: %s", log_tag, name, e)
+        return "unchanged"
+
+
 def batch_updates_queue(req: Any) -> bool:
     """A Batch Edit only changes the retry queue when it can upload something; a
     save-only run leaves the server's poster (and so the queue) as it was."""

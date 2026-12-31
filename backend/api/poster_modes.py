@@ -19,6 +19,8 @@ class PosterModeSetRequest(BaseModel):
     mode: Optional[str] = None  # None clears the manual mode
     # The editor: a MediUX first title waits for "Apply MediUX first now" (v1.9.35).
     wait_for_apply: bool = False
+    # v2.1.19: also make the Simposter design posters now (the other plans start on their own).
+    send_now: bool = False
 
 
 class PosterModeReevaluateRequest(BaseModel):
@@ -58,13 +60,16 @@ def api_set_poster_modes(req: PosterModeSetRequest):
         if req.wait_for_apply:
             from .. import mediux_first
             with mediux_first.deferring():
-                updated = poster_mode.set_manual(req.group_id, media_type, req.items, req.mode)
+                updated = poster_mode.set_manual(req.group_id, media_type, req.items, req.mode, draw_overlays=True)
         else:
-            updated = poster_mode.set_manual(req.group_id, media_type, req.items, req.mode)
+            updated = poster_mode.set_manual(req.group_id, media_type, req.items, req.mode, draw_overlays=True)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     logger.info("[MODE] %s: %d title(s) set to %s by hand", req.group_id, updated, req.mode or "rule/default")
-    return {"updated": updated}
+    queued = 0
+    if req.send_now and updated:
+        queued = poster_mode.send_now(req.group_id, media_type, req.items)
+    return {"updated": updated, "queued": queued}
 
 
 @router.post("/poster-modes/dismiss-warning")

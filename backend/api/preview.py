@@ -359,23 +359,19 @@ def _render_preview(req: PreviewRequest):
                 # Simposter-managed item is already-composited output, not raw
                 # source art (the exact class of bug Quirk #43 already fixed for
                 # Square Art, recurring here via a different code path).
-                if db.get_server_id_for_rating_key(rating_key) != "plex-1":
-                    tmdb_id, _ = db.get_ids_for_rating_key(rating_key)
-                    if tmdb_id:
-                        logger.debug("[PREVIEW] Resolved tmdb_id=%s for non-Plex rating_key=%s%s from DB cache", tmdb_id, rating_key, _dt)
-                else:
-                    # Also prefer the cached tmdb_id over a live fetch for a
-                    # genuine Plex item, same as batch.py's own fix -- the
-                    # scan already resolves and caches tmdb_id for Plex items
-                    # too (Quirk #120), so re-fetching it live on every single
-                    # preview is both slow (a real Plex round-trip/timeout per
-                    # click) and, when Plex happens to be unreachable, fails
-                    # outright -- even for a preview that has nothing to do
-                    # with Plex being reachable right now. Only falls through
-                    # to the live fetch when nothing's cached yet.
-                    cached_tmdb_id, _ = db.get_ids_for_rating_key(rating_key)
-                    tmdb_id = cached_tmdb_id or get_movie_tmdb_id(rating_key)
-                if tmdb_id:
+                # The cached id (Quirk #90/#120), else Plex live for a Plex item,
+                # else the item's own server and an IMDb-only match (v2.1.15).
+                from ..item_ids import resolve_movie_tmdb_id, why_no_tmdb_id
+                from .. import tmdb_client as _tmdb_client
+                tmdb_id = resolve_movie_tmdb_id(rating_key, "[PREVIEW]")
+                _no_tmdb_why = None
+                if not tmdb_id:
+                    _no_tmdb_why = why_no_tmdb_id(rating_key)
+                elif not _tmdb_client.has_key():
+                    # v2.1.15: no key means no TMDb lookups, so don't try one (it
+                    # failed and logged "TMDB lookup failed" on every preview).
+                    _no_tmdb_why = "no TMDb key set"
+                if tmdb_id and not _no_tmdb_why:
                     logger.debug("[PREVIEW] Found tmdb_id=%s for rating_key=%s%s", tmdb_id, rating_key, _dt)
 
                     # Fetch TMDB images (respect language preference with original language fallback)
@@ -517,8 +513,11 @@ def _render_preview(req: PreviewRequest):
                 else:
                     # Collections (the Kometa creator) have no TMDb id of their own,
                     # so that's expected there, not worth a warning on every preview.
-                    (logger.debug if (template_id == "kometa" or getattr(req, "is_collection", False)) else logger.warning)(
-                        "[PREVIEW] Could not find TMDB ID for rating_key=%s%s, trying the media server's poster", rating_key, _dt)
+                    # v2.1.15: an expected outcome on a setup without TMDb (or for a
+                    # title the server knows only by IMDb id), so info, not a warning.
+                    (logger.debug if (template_id == "kometa" or getattr(req, "is_collection", False)) else logger.info)(
+                        "[PREVIEW] Using the media server's poster for rating_key=%s%s (%s)", rating_key, _dt,
+                        _no_tmdb_why or "no TMDb id")
                     # Fallback: the media server's own poster. Also treated as
                     # "not yet resolved" when background_url is still the
                     # frontend's own internal marker URL (/api/movie/.../poster)
@@ -554,8 +553,11 @@ def _render_preview(req: PreviewRequest):
                 # the Plex XML fetch below always 404s for a Jellyfin/Emby item
                 # id, so use the tmdb_id/tvdb_id already cached from the last
                 # scan for a non-Plex item instead.
-                if db.get_server_id_for_rating_key(rating_key) != "plex-1":
-                    tmdb_id, tvdb_id = db.get_ids_for_rating_key(rating_key)
+                # A season's poster URL has the season's key, which isn't in the
+                # scan cache (it would count as a Plex item): go by its show.
+                _show_key = req.tv_show_rating_key or rating_key
+                if db.get_server_id_for_rating_key(_show_key) != "plex-1":
+                    tmdb_id, tvdb_id = db.get_ids_for_rating_key(_show_key)
                     if tmdb_id or tvdb_id:
                         logger.debug("[PREVIEW] Resolved tmdb_id=%s tvdb_id=%s for non-Plex TV rating_key=%s%s from DB cache", tmdb_id, tvdb_id, rating_key, _dt)
                 else:
@@ -580,7 +582,25 @@ def _render_preview(req: PreviewRequest):
                     except Exception:
                         pass
 
-                if tmdb_id:
+                # v2.1.12: only a TVDB id -- ask TMDb which show it is first, so
+                # the preview shows the same art a batch render picks.
+                if not tmdb_id and tvdb_id:
+                    from .tv_shows import tmdb_id_from_tvdb
+                    tmdb_id = tmdb_id_from_tvdb(tmdb_id, tvdb_id, "[PREVIEW]", _dt.strip(" []"), rating_key=_show_key)
+
+                # No TMDb key (or no ids): the media server's own poster, as a
+                # batch render uses.
+                from .. import server_art
+                _server_why = server_art.why_for_show(tmdb_id, tvdb_id)
+                if _server_why and not (background_url and "/api/movie/" not in background_url
+                                        and "/api/tv-show/" not in background_url):
+                    _server_url, _from = server_art.show_poster(
+                        _show_key, req.season_index, rating_key if _show_key != rating_key else None)
+                    logger.info("[PREVIEW] %s, so using %s", _server_why, _from)
+                    background_url = _server_url or _media_server_poster_fallback(rating_key, is_tv=True)
+                elif _server_why:
+                    logger.debug("[PREVIEW] %s: using the poster it was sent", _server_why)
+                elif tmdb_id:
                     logger.debug("[PREVIEW] Found TV show tmdb_id=%s for rating_key=%s%s", tmdb_id, rating_key, _dt)
 
                     # Get TV show details and images

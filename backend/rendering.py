@@ -57,12 +57,42 @@ _OWN_POSTER_PATH = re.compile(r"^/api/(movie|tv-show)/([A-Za-z0-9_-]+)/poster(?:
 # v1.9.135: a title's backdrop or logo from the media server, as the thumb art
 # and title card designers use them when TMDb has none (or no TMDb key is set).
 _OWN_ART_PATH = re.compile(r"^/api/(backdrop|logo)/([A-Za-z0-9_-]+)(?:\?[^#]*)?$")
+# v2.1.15: the media server's own poster a batch drew on when there was no
+# TMDb art (no TMDb id or no TMDb key), kept by content so Overlay Refresh can
+# draw on the same picture later (store_render_source()).
+_RENDER_SOURCE_PATH = re.compile(r"^/api/render-source/([0-9a-f]{40}\.(?:jpg|png|webp))$")
+
+
+def _render_source_dir() -> Path:
+    from .config import settings as _settings
+    return Path(_settings.CONFIG_DIR) / "cache" / "render_sources"
+
+
+def store_render_source(data: bytes) -> str:
+    """Keep a base image Simposter drew on and return the path the renderer
+    reads it from (/api/render-source/<sha1>.<ext>). Same bytes, same file."""
+    import hashlib
+    try:
+        fmt = (Image.open(BytesIO(data)).format or "").upper()
+    except Exception:
+        fmt = ""
+    ext = {"PNG": "png", "WEBP": "webp"}.get(fmt, "jpg")
+    name = f"{hashlib.sha1(data).hexdigest()}.{ext}"
+    d = _render_source_dir()
+    d.mkdir(parents=True, exist_ok=True)
+    path = d / name
+    if not path.is_file():
+        tmp = path.with_name(name + ".tmp")
+        tmp.write_bytes(data)
+        tmp.replace(path)
+    return f"/api/render-source/{name}"
 
 
 def is_own_image_path(url: Optional[str]) -> bool:
     """True for Simposter's own cached poster, backdrop or logo path, which
     _download_image() reads from disk and never fetches over HTTP."""
-    return bool(url and (_OWN_POSTER_PATH.match(url) or _OWN_ART_PATH.match(url)))
+    return bool(url and (_OWN_POSTER_PATH.match(url) or _OWN_ART_PATH.match(url)
+                         or _RENDER_SOURCE_PATH.match(url)))
 
 
 def _read_own_cached_poster(url: str) -> Optional[bytes]:
@@ -71,6 +101,13 @@ def _read_own_cached_poster(url: str) -> Optional[bytes]:
     /api/preview falls back to for a Jellyfin/Emby title with no TMDb poster).
     Read from disk, never fetched over HTTP. None for any other URL, or when the
     poster isn't cached."""
+    src = _RENDER_SOURCE_PATH.match(url or "")
+    if src:
+        candidate = _render_source_dir() / src.group(1)
+        try:
+            return candidate.read_bytes() if candidate.is_file() else None
+        except OSError:
+            return None
     art = _OWN_ART_PATH.match(url or "")
     if art:
         from .api import asset_cache
@@ -496,11 +533,13 @@ def render_with_overlay_cache(
                 from .templates.universal import place_on_short_canvas
                 base, paste_y = place_on_short_canvas(bg, canvas_w, canvas_h, zoom=poster_zoom, shift_y=poster_shift_y,
                                                       shift_x=poster_shift_x, thumb=render_options.get("canvas_mode") == "thumb")
-                canvas.paste(base, (0, paste_y))
+                from .poster_looks import apply_look
+                canvas.paste(apply_look(base, render_options), (0, paste_y))
             else:
                 base = _resize_cover(bg, canvas_w, canvas_h, zoom=poster_zoom, shift_x=poster_shift_x)
                 shift_px = int(poster_shift_y * canvas_h)
-                canvas.paste(base, (0, shift_px))
+                from .poster_looks import apply_look
+                canvas.paste(apply_look(base, render_options), (0, shift_px))
 
             # Composite cached overlay
             overlay = Image.open(overlay_path).convert("RGBA")
@@ -526,6 +565,14 @@ def render_with_overlay_cache(
                 canvas = apply_overlay_config(canvas, None, template_id, metadata, overlay_config_ids_below)
 
             # Logo handling
+            # v2.1.0-beta.4: title behind the subject (subject_cutout.py)
+            from .subject_cutout import Layering, title_of
+            from .templates.universal import place_like_poster
+            # The subject is found on the raw background art, before any look, grain,
+            # matte, fade or overlay, then placed like the art (v2.1.0-beta.7).
+            layering = Layering(render_options, title_of(render_options), raw=bg,
+                                place=lambda m: place_like_poster(m, render_options))
+            layering.take(canvas, layering.logo and bool(logo_url and logo_img), "logo")
             if logo_url and logo_img:
                 logo = logo_img
 
@@ -590,15 +637,8 @@ def render_with_overlay_cache(
                         y = cy - new_h // 2
 
                     if render_options.get("uniform_logo_shadow_enabled", False):
-                        from .drop_shadow import add_drop_shadow
-                        shadowed, pad = add_drop_shadow(
-                            logo_res,
-                            opacity_pct=float(render_options.get("uniform_logo_shadow_opacity", 60)),
-                            angle_deg=float(render_options.get("uniform_logo_shadow_angle", -45)),
-                            distance_px=float(render_options.get("uniform_logo_shadow_distance", 8)),
-                            size_px=float(render_options.get("uniform_logo_shadow_size", 15)),
-                            shadow_color=_hex_to_rgb(str(render_options.get("uniform_logo_shadow_color", "#000000"))),
-                        )
+                        from .poster_looks import logo_with_effects
+                        shadowed, pad = logo_with_effects(logo_res, render_options, canvas_w)
                         canvas.paste(shadowed, (x - pad, y - pad), shadowed)
                     else:
                         canvas.paste(logo_res, (x, y), logo_res)
@@ -612,7 +652,10 @@ def render_with_overlay_cache(
             # (and a title card's second text box, v1.9.169)
             from .templates.canvas import scale_options_for_canvas as _scale_for_canvas
             from .templates.universal import render_custom_texts
+            canvas = layering.put_back(canvas)
+            layering.take(canvas, layering.text, "text")
             canvas = render_custom_texts(canvas, _scale_for_canvas(render_options))
+            canvas = layering.put_back(canvas)
 
             # Border
             if render_options.get("border_enabled", False):

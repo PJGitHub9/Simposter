@@ -38,6 +38,7 @@ from .webhook_helpers import (  # noqa: F401  (moved out of webhooks.py; re-expo
     _check_webhook_cooldown,
     _cooldown_scope,
     _check_scoped_cooldown,
+    release_scoped_cooldown,
     _held_by_other_library,
     _other_library_groups,
     defer_older,
@@ -123,6 +124,9 @@ def process_radarr_webhook_with_retry(
     reason: Optional[str] = None,
     quiet_miss: bool = False,
     deferred_key: str = "",
+    cooldown: Optional[tuple] = None,
+    imdb_id: Optional[str] = None,
+    series_tmdb_id: Optional[int] = None,
 ):
     """
     Background task for Radarr webhooks that waits for Plex import, then generates poster.
@@ -156,8 +160,10 @@ def process_radarr_webhook_with_retry(
                 server_id=None, media_type="movie", tmdb_id=tmdb_id, tvdb_id=None, title=title, year=year,
                 template_id=template_id, preset_id=preset_id, auto_send=auto_send, library_id=None,
                 candidates=fallback_candidates, initial_delay=0, quiet_miss=quiet_miss, deferred_key=deferred_key,
+                imdb_id=imdb_id, cooldown=cooldown,
             )
             return
+        release_scoped_cooldown(cooldown)
         if quiet_miss:
             logger.info(f"[RADARR_WEBHOOK] {title} (TMDb ID: {tmdb_id}) isn't in this webhook's library; "
                         "if it's in another library, that library's webhook makes its poster")
@@ -231,6 +237,9 @@ def process_sonarr_webhook_with_retry(
     reason: Optional[str] = None,
     quiet_miss: bool = False,
     deferred_key: str = "",
+    cooldown: Optional[tuple] = None,
+    imdb_id: Optional[str] = None,
+    series_tmdb_id: Optional[int] = None,
 ):
     """
     Background task for Sonarr webhooks that waits for Plex import, then generates poster.
@@ -259,12 +268,14 @@ def process_sonarr_webhook_with_retry(
         if fallback_candidates:
             logger.info(f"[SONARR_WEBHOOK] {title} not on Plex -- trying the group's other libraries")
             process_media_server_webhook_with_retry(
-                server_id=None, media_type="tv", tmdb_id=None, tvdb_id=tvdb_id, title=title, year=year,
+                server_id=None, media_type="tv", tmdb_id=series_tmdb_id, tvdb_id=tvdb_id, title=title, year=year,
                 template_id=template_id, preset_id=preset_id, auto_send=auto_send, library_id=None,
                 include_seasons=include_seasons, affected_seasons=affected_seasons,
                 candidates=fallback_candidates, initial_delay=0, quiet_miss=quiet_miss, deferred_key=deferred_key,
+                imdb_id=imdb_id, cooldown=cooldown,
             )
             return
+        release_scoped_cooldown(cooldown)
         if quiet_miss:
             logger.info(f"[SONARR_WEBHOOK] {title} (TVDb ID: {tvdb_id}) isn't in this webhook's library; "
                         "if it's in another library, that library's webhook makes its poster")
@@ -326,6 +337,10 @@ def process_sonarr_webhook_with_retry(
     )
 
 
+# Seconds before each retry of a Jellyfin/Emby lookup (about 10 minutes in all).
+MEDIA_SERVER_RETRY_DELAYS = [15, 15, 30, 30, 60, 60, 120, 120, 150]
+
+
 def process_media_server_webhook_with_retry(
     server_id: Optional[str],
     media_type: str,  # "movie" | "tv"
@@ -344,6 +359,8 @@ def process_media_server_webhook_with_retry(
     reason: Optional[str] = None,
     quiet_miss: bool = False,
     deferred_key: str = "",
+    imdb_id: Optional[str] = None,
+    cooldown: Optional[tuple] = None,
 ):
     """Phase 8b -- non-Plex counterpart to process_radarr_webhook_with_retry()/
     process_sonarr_webhook_with_retry() above, for a webhook URL that
@@ -382,33 +399,41 @@ def process_media_server_webhook_with_retry(
         # find_plex_item_with_retry() calls find_func(external_id, library_id)
         # -- tmdb_id/tvdb_id are already bound via closure above, so the first
         # positional arg here is intentionally unused.
+        # v2.1.23: also by IMDb id, then name and year (Jellyfin/Emby).
+        hints = {"imdb_id": imdb_id, "title": title, "year": year}
         if candidates:
-            hit = _find_on_candidates(candidates, tmdb_id, tvdb_id, media_type)
+            hit = _find_on_candidates(candidates, tmdb_id, tvdb_id, media_type, **hints)
             if hit:
                 found_server["id"] = hit[2]
                 return (hit[0], hit[1])
             return None
-        return find_media_server_item_by_external_id(server_id, tmdb_id, tvdb_id, media_type, lib_id)
+        return find_media_server_item_by_external_id(server_id, tmdb_id, tvdb_id, media_type, lib_id, **hints)
 
+    # v2.1.23: a growing wait over about 10 minutes (it was 5 tries 15 s apart).
+    # A new show is often still being added and identified when Sonarr's
+    # first import event comes, and gave up after 75 s.
     result = find_plex_item_with_retry(
         find_func=_find_func,
         external_id=(tvdb_id if media_type == "tv" else tmdb_id),
         item_type=f"{media_type} (server={server_id or 'group libraries'})",
         library_id=library_id,
         initial_delay=initial_delay,
-        max_retries=5,
-        retry_delay=15,
+        delays=MEDIA_SERVER_RETRY_DELAYS,
     )
 
     if not result:
+        release_scoped_cooldown(cooldown)
         if quiet_miss:
             logger.info("[MEDIA_SERVER_WEBHOOK:%s] %s isn't in this webhook's library (tmdb=%s tvdb=%s); "
                         "if it's in another library, that library's webhook makes its poster",
                         server_id, title, tmdb_id, tvdb_id)
             note_quiet_miss(deferred_key)
             return
-        logger.error("[MEDIA_SERVER_WEBHOOK:%s] Could not find %s after retries: %s (tmdb=%s tvdb=%s)",
-                      server_id, media_type, title, tmdb_id, tvdb_id)
+        ids = ", ".join(f"{k} {v}" for k, v in (("TVDB", tvdb_id), ("TMDb", tmdb_id), ("IMDb", imdb_id)) if v)
+        logger.error("[MEDIA_SERVER_WEBHOOK:%s] Gave up on %s %s (%s) after about %d minutes: no library has it by %s "
+                     "or by its name and year. Its next Sonarr/Radarr event tries again; a library scan or Batch Edit "
+                     "also makes its poster.", server_id or "group libraries", media_type, title, year,
+                     round((initial_delay + sum(MEDIA_SERVER_RETRY_DELAYS)) / 60), ids or "any id")
         return
 
     item_id, library_id = result
@@ -431,6 +456,10 @@ def process_media_server_webhook_with_retry(
     try:
         seed = {"rating_key": item_id, "title": title, "year": year, "tmdb_id": tmdb_id, "tvdb_id": tvdb_id}
         if media_type == "tv":
+            # v2.1.13: a new show with only a TVDB id gets its TMDb id from TMDb.
+            from ..tvdb_match import fill_tmdb_from_tvdb
+            if fill_tmdb_from_tvdb([seed], f"[MEDIA_SERVER_WEBHOOK:{server_id}]"):
+                tmdb_id = seed["tmdb_id"]
             db.upsert_media_server_tv_show_single(server_id, library_id, seed)
         else:
             db.upsert_media_server_movie_single(server_id, library_id, seed)
@@ -988,6 +1017,15 @@ def _process_webhook_poster_generation(
                         send_apprise_notification(**_tv_notif_kwargs, poster_data=tv_poster_data)
                     except Exception as notif_err:
                         logger.debug(f"[WEBHOOK] Failed to send Apprise notification: {notif_err}")
+            elif result_status == "no_poster_available":
+                # No poster art on TMDb/Fanart yet: queue it so the retry job tries
+                # again (v2.1.4; before this the title was never queued).
+                _ui = db.get_ui_settings() or {}
+                retry_queue.queue_no_poster(
+                    result, enabled=bool(_ui.get("automation", {}).get("retryUntilTemplateMet", False)),
+                    media_type="tv", rating_key=rating_key, library_id=library_id,
+                    template_id=template_id, preset_id=preset_id,
+                    title=result.get("show_title") or title_hint, log_tag="[WEBHOOK]")
             else:
                 # Log full result for debugging
                 logger.debug("[WEBHOOK] Result dict for %s [%s]: %s", rating_key, title_hint, result)
@@ -1103,6 +1141,14 @@ def _process_webhook_poster_generation(
                     send_apprise_notification(**_movie_notif_kwargs, poster_data=result.get("poster_data"))
                 except Exception as notif_err:
                     logger.debug(f"[WEBHOOK] Failed to send Apprise notification: {notif_err}")
+            elif result_status == "no_poster_available":
+                # See the TV branch above.
+                _ui = db.get_ui_settings() or {}
+                retry_queue.queue_no_poster(
+                    result, enabled=bool(_ui.get("automation", {}).get("retryUntilTemplateMet", False)),
+                    media_type="movie", rating_key=rating_key, library_id=library_id,
+                    template_id=template_id, preset_id=preset_id,
+                    title=result.get("title") or title_hint, log_tag="[WEBHOOK]")
             else:
                 # Log full result for debugging
                 logger.debug("[WEBHOOK] Result dict for %s [%s]: %s", rating_key, title_hint, result)
@@ -1215,6 +1261,7 @@ def radarr_webhook(
         remote = payload.get("remoteMovie") or {}
         # Radarr puts the id on "movie"; some events only carry it on "remoteMovie" (v1.9.64).
         tmdb_id = movie.get("tmdbId") or remote.get("tmdbId")
+        movie_imdb = str(movie.get("imdbId") or remote.get("imdbId") or "").strip() or None
         title = movie.get("title") or remote.get("title") or "Unknown"
         year = movie.get("year") or remote.get("year")
 
@@ -1341,6 +1388,8 @@ def radarr_webhook(
                 reason=_why,
                 quiet_miss=_quiet,
                 deferred_key=_dkey,
+                imdb_id=movie_imdb,
+                cooldown=("radarr", _scope, str(tmdb_id), "movie"),
             )
         else:
             _queue(
@@ -1359,6 +1408,8 @@ def radarr_webhook(
                 reason=_why,
                 quiet_miss=_quiet,
                 deferred_key=_dkey,
+                imdb_id=movie_imdb,
+                cooldown=("radarr", _scope, str(tmdb_id), "movie"),
             )
 
         if _skip == "library" and _held != "run":
@@ -1484,6 +1535,10 @@ def sonarr_webhook(
             return {"status": "ignored", "reason": "Radarr event sent to the Sonarr webhook address"}
         series = payload.get("series", {})
         tvdb_id = series.get("tvdbId")
+        # v2.1.23: Sonarr v4 also sends the show's TMDb and IMDb ids. A Jellyfin
+        # with no TheTVDB plugin knows a new show only by those.
+        series_tmdb = series.get("tmdbId") or None
+        series_imdb = str(series.get("imdbId") or "").strip() or None
         title = series.get("title", "Unknown")
         year = series.get("year")
 
@@ -1649,6 +1704,9 @@ def sonarr_webhook(
                 reason=_why,
                 quiet_miss=_quiet,
                 deferred_key=_dkey,
+                imdb_id=series_imdb,
+                series_tmdb_id=series_tmdb,
+                cooldown=("sonarr", _scope, f"{tvdb_id}:{seasons_key}", "tv"),
             )
         else:
             _queue(
@@ -1656,7 +1714,7 @@ def sonarr_webhook(
                 server_id=server_id,
                 candidates=webhook_candidates,
                 media_type="tv",
-                tmdb_id=None,
+                tmdb_id=series_tmdb,
                 tvdb_id=tvdb_id,
                 title=title,
                 year=year,
@@ -1669,6 +1727,8 @@ def sonarr_webhook(
                 reason=_why,
                 quiet_miss=_quiet,
                 deferred_key=_dkey,
+                imdb_id=series_imdb,
+                cooldown=("sonarr", _scope, f"{tvdb_id}:{seasons_key}", "tv"),
             )
 
         if _skip == "library" and _held != "run":
@@ -1761,10 +1821,24 @@ def tautulli_webhook(
             "library.new": "added",
             "created": "added",  # Tautulli sometimes sends "created" for new items
             "library.update": "updated",
-            "playback.stop": "watched"
+            "playback.stop": "watched",
+            "watched": "watched",  # Tautulli's Watched trigger ({action} is "watched")
         }
 
         event_category = event_map.get(event, "unknown")
+        # Spoiler blur (v2.1.0): when the person a "Watched by" rule names
+        # watched an episode, redraw that show's title cards. Only that person
+        # counts, whoever else watches; it doesn't need "watched" in event_types.
+        spoiler_queued = False
+        if media_type == "episode" and event_category == "watched" and not test:
+            try:
+                from .. import watched_state
+                who = [str(payload.get(k) or "").strip() for k in ("username", "user", "friendly_name")]
+                spoiler_queued = watched_state.on_watched(
+                    [w for w in who if w], tmdb_id=payload.get("grandparent_tmdb_id") or None,
+                    show_key=str(payload.get("grandparent_rating_key") or "") or None, server_id="plex-1")
+            except Exception as e:
+                logger.debug("[TAUTULLI_WEBHOOK] Spoiler check failed: %s", e)
         from .. import notify_reason
         _tautulli_why = notify_reason.tautulli(event_category, event)
         processing_events = [e.strip().lower() for e in event_types.split(",")]
@@ -1774,7 +1848,10 @@ def tautulli_webhook(
         # Check if we should process this event
         if event_category not in processing_events:
             logger.info(f"[TAUTULLI_WEBHOOK] Event '{event_category}' not in processing list: {processing_events} - IGNORING")
-            return {"status": "ignored", "reason": f"Event type {event_category} not in processing list"}
+            out = {"status": "ignored", "reason": f"Event type {event_category} not in processing list"}
+            if spoiler_queued:
+                out["title_cards"] = "checking this show's title cards again (spoiler blur)"
+            return out
 
         if media_type not in ["movie", "episode", "show", "season"]:
             logger.warning(f"[TAUTULLI_WEBHOOK] Unknown media type: {media_type}")
@@ -2079,3 +2156,19 @@ def test_webhook():
             "/webhook/tautulli?template_id=...&preset_id=...&event_types=watched,added,updated&include_seasons=true|false"
         ]
     }
+
+
+@router.post("/webhook/jellyfin", dependencies=[Depends(verify_webhook_secret)])
+def jellyfin_webhook(
+    test: bool = Query(default=False, description="Check the payload and the show without redrawing anything"),
+    payload: Dict[str, Any] = Body(...),
+):
+    """Jellyfin's Webhook plugin (v2.1.0-beta.9): spoiler blur only. When the
+    person a "Watched by" rule names finishes an episode (Playback Stop) or
+    marks it watched or unwatched (User Data Saved), that show's title cards are
+    checked again about 20 seconds later. It makes no posters."""
+    from .. import watched_state
+    out = watched_state.on_jellyfin_event(payload, test=test)
+    logger.info("[JELLYFIN_WEBHOOK%s] %s %s: %s", "_TEST" if test else "", payload.get("NotificationType") or "?",
+                payload.get("NotificationUsername") or "?", out.get("title_cards") or out.get("reason") or out.get("status"))
+    return out

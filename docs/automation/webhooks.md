@@ -27,7 +27,7 @@ All three URLs are also generated for you in **Settings → Automation** — you
 | Plan | What all three webhooks do |
 |---|---|
 | **Keep server poster** | Skip the title |
-| **Server poster + overlays** | Draw only the preset's overlays on its current poster, instead of a full render |
+| **Keep the server's poster, add overlays** | Draw only the preset's overlays on its current poster, instead of a full render |
 
 Set the plan per title (Batch Edit or the editor) or with poster plan rules on each library group in **Settings → Libraries** (a Plex label such as `Custom` can mean Keep server poster). The old "Webhook Ignore Labels" setting became Keep server poster rules on upgrade, and those titles are now also skipped by Overlay Refresh, retries, Batch Edit and Media Mirror. See [Posters from another app](../overlays/other-artwork.md#posters-from-another-app).
 
@@ -181,9 +181,15 @@ Unlike Radarr/Sonarr, Tautulli's template/preset are query params, not path segm
 |----------------|-----------------|------------|
 | `library.new` / `created` | `added` | New media added |
 | `library.update` | `updated` | Metadata updated |
-| `playback.stop` | `watched` | Playback finished |
+| `playback.stop` / `watched` | `watched` | Playback finished / Tautulli's Watched trigger |
+
+**Spoiler blur:** a watched episode by the person a "Watched by" rule names redraws that show's title cards, whatever `event_types` says. Add `"username": "{username}"` and `"grandparent_rating_key": "{grandparent_rating_key}"` to the JSON (see [Spoiler blur](../overlays/spoiler-blur.md#when-the-card-turns-sharp)).
 
 **Test/dry-run:** append `&test=true` — logs the event without generating a poster.
+
+## Jellyfin
+
+The Jellyfin webhook (`/api/webhook/jellyfin`, v2.1.0) is for the [spoiler blur](../overlays/spoiler-blur.md#jellyfin) only: it tells Simposter when someone finished an episode or marked it watched, so that show's title cards are checked again. It doesn't make posters; Radarr and Sonarr do that for Jellyfin. Setup is on the spoiler blur page.
 
 ## Debugging a webhook that isn't firing
 

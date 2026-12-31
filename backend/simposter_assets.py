@@ -93,11 +93,16 @@ def _name_to_slug(name: str) -> str:
 
     "Capital Arts Entertainment.png" → "capital-arts-entertainment"
     "@ max.png"                      → "max"
-    "Paramount+.png"                 → "paramount"
+    "Paramount+.png"                 → "paramount-plus"
     "1-2-3 Production.png"           → "1-2-3-production"
+
+    v2.1.1-beta.8: a "+" reads as "plus", so "Paramount+.png", "AMC+.png" and
+    "apple tv+.png" no longer share a slug with "paramount.png", "amc.png" and
+    "Apple TV.png" (whichever came later in logos.json used to win).
     """
     # Strip file extension first
     s = re.sub(r"\.[a-zA-Z]{2,4}$", "", name).lower().strip()
+    s = s.replace("+", " plus ")
     s = re.sub(r"[^a-z0-9\s\-]", "", s)  # keep letters, digits, spaces, hyphens
     s = re.sub(r"\s+", "-", s)            # spaces → hyphens
     s = re.sub(r"-+", "-", s).strip("-")  # collapse multiple hyphens

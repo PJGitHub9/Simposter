@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { launchOnboarding, launchV2Tour } from '@/composables/useOnboardingLauncher'
 import OtherPagesSettings from '@/components/settings/OtherPagesSettings.vue'
 import FullDbBackup from '@/components/settings/FullDbBackup.vue'
+import SubjectCutoutSettings from '@/components/settings/SubjectCutoutSettings.vue'
 import { useSettingsStore } from '@/stores/settings'
 
 interface APISource {
@@ -235,6 +236,8 @@ const moveApiDown = (api: string) => {
         </div>
       </div>
     </div>
+
+    <SubjectCutoutSettings />
 
     <div class="section">
       <h3>Settings backup</h3>

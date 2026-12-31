@@ -2,6 +2,15 @@
 
 Start with the app's **Logs** page: **Problems** at the top groups the day's repeated warnings and errors and explains what to do about common ones. Then look for your symptom below.
 
+## Poster doctor
+
+Answer a question or two and the doctor points you at the likely cause and the fix. The same answers are in the sections below.
+
+<div class="sp-chooser" data-tree="doctor"><noscript>The poster doctor needs JavaScript; the sections below have the same answers.</noscript></div>
+
+??? note "All the answers at once"
+    <!-- chooser-table: doctor -->
+
 ## Setup and connections
 
 ??? question "Simposter can't reach my media server"

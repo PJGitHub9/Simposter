@@ -6,7 +6,7 @@ import time
 from ..tmdb_client import get_images_for_movie, get_movie_details
 from ..rendering import render_with_overlay_cache, fetch_logo_for_upload
 from ..tmdb_render import (
-    NoPosterAvailableError, PresetContext, select_movie_assets,
+    AssetChoice, NoPosterAvailableError, PresetContext, select_movie_assets,
 )
 from .movies import fetch_and_cache_poster
 from .tv_shows import plex_session
@@ -94,6 +94,32 @@ def _resend_cached_bytes_for_movie(rating_key: str, title_hint: str, cached_byte
         }
 
 
+def _server_art_choice(rating_key: str, why: str, title_hint: str, template_id: str,
+                       preset_id: Optional[str], base_options: dict) -> AssetChoice:
+    """v2.1.15: the poster to draw on when there's no TMDb art (no TMDb id, or
+    no TMDb key): the media server's own poster, as the preview uses. Never a
+    poster Simposter sent with overlays (they would be drawn twice): then the
+    clean copy, or the art Simposter last drew on (overlay_only.resolve_base()).
+    No logo is added: the server's poster already shows the title. Designs
+    that build the poster from TMDb art (a textless poster with a logo, a
+    backdrop, TMDb details in text) get the server's poster as it is, with the
+    preset's overlays and effects on it."""
+    from .. import overlay_only
+    from ..rendering import store_render_source
+    server_id = db.get_server_id_for_rating_key(rating_key) or "plex-1"
+    base, base_from = overlay_only.resolve_base(server_id, rating_key, None, is_tv=False)
+    if base is None:
+        raise Exception(f"{why}, and the media server's poster can't be used ({base_from})")
+    url = store_render_source(base)
+    logger.info("[BATCH] %s: %s, so using %s instead of TMDb art", title_hint, why, base_from)
+    return AssetChoice(
+        poster={"url": url, "source": "media_server"}, poster_url=url, logo_url=None,
+        template_id=template_id, preset_id=preset_id, options=dict(base_options), logo_mode="none",
+        poster_fallback_action=None, poster_fallback_template=None, poster_fallback_preset=None,
+        logo_fallback_used=False, logo_fallback_template=None, logo_fallback_preset=None, skip_status=None,
+    )
+
+
 def _process_single_movie(
     idx: int,
     rating_key: str,
@@ -162,34 +188,23 @@ def _process_single_movie(
             "current_step": "Fetching TMDb data",
         })
 
-        # Server-aware: get_movie_tmdb_id() is Plex-only (a direct
-        # /library/metadata/{rating_key} fetch), which always 404s for a
-        # Jellyfin/Emby item id. Same fix as Quirk #90/#97 -- reuse the
-        # tmdb_id already cached from the last scan for a non-Plex item
-        # instead of a doomed live Plex fetch. This is the batch RENDER
-        # pipeline itself (not just the /tmdb lookup endpoint or /api/preview),
-        # so missing this meant every batch render of a Jellyfin-sourced item
-        # failed outright with "No TMDb ID found." rather than degrading to a
-        # wrong-but-working fallback the way preview.py's did before its own fix.
-        #
-        # For a genuine Plex item, ALSO prefer the cached tmdb_id over a live
-        # fetch when one's already known -- the scan itself resolves and
-        # caches tmdb_id for Plex movies now too (Quirk #120's own fix), so
-        # get_movie_tmdb_id()'s live re-fetch here is usually redundant. Real
-        # bug this closes: a batch run only sending to Jellyfin (not Plex at
-        # all) would still fail every Plex-sourced item outright whenever
-        # Plex itself happened to be unreachable (different network, VPN off,
-        # server down) -- there was never any reason to require Plex to be
-        # UP just to learn an ID this app already has cached. Only falls
-        # through to the live fetch when nothing's cached yet (e.g. a title
-        # added since the last scan).
-        if db.get_server_id_for_rating_key(rating_key) != "plex-1":
-            tmdb_id, _ = db.get_ids_for_rating_key(rating_key)
-        else:
-            cached_tmdb_id, _ = db.get_ids_for_rating_key(rating_key)
-            tmdb_id = cached_tmdb_id or get_movie_tmdb_id(rating_key)
+        # The TMDb id: the one cached by the last scan (Quirk #90/#97/#120: no
+        # live Plex fetch for a non-Plex item, and none for a Plex item that
+        # already has one), else a live lookup.
+        # v2.1.15: with nothing cached (a movie scanned before its server had
+        # identified it), the item's own server is asked again, and an IMDb-only
+        # match is looked up on TMDb (backend/item_ids.py).
+        from ..item_ids import resolve_movie_tmdb_id
+        from .. import tmdb_client as _tmdb_client
+        tmdb_id = resolve_movie_tmdb_id(rating_key, "[BATCH]")
+        # v2.1.15: with no TMDb id, or no TMDb key, draw on the media server's
+        # own poster (as the preview does) instead of failing the title.
+        server_art_why = None
         if not tmdb_id:
-            raise Exception("No TMDb ID found.")
+            from ..item_ids import why_no_tmdb_id
+            server_art_why = why_no_tmdb_id(rating_key)
+        elif not _tmdb_client.has_key():
+            server_art_why = "no TMDb key set"
         logger.debug("[BATCH] rating_key=%s [%s] tmdb_id=%s", rating_key, title_hint, tmdb_id)
 
         # Reuse a recently-sent poster for this TMDb ID instead of regenerating, if
@@ -206,7 +221,7 @@ def _process_single_movie(
         # check whether a better poster can be made now, and the cached poster is
         # usually the fallback one they were queued for. (The retry job runs with
         # source="auto_generate", so the source check alone let it through.)
-        if source in ("webhook", "auto_generate") and req.send_to_plex and not getattr(req, "send_only_if_ideal", False):
+        if tmdb_id and source in ("webhook", "auto_generate") and req.send_to_plex and not getattr(req, "send_only_if_ideal", False):
             reuse_days = get_reuse_cached_poster_days()
             if reuse_days > 0:
                 from ..resend_policy import reuse_check
@@ -233,42 +248,47 @@ def _process_single_movie(
                                                 template_id, preset_id, "movie", tmdb_id)
                     return _resend_cached_bytes_for_movie(rating_key, title_hint, cached_bytes, req, source, reuse)
 
-        # Fetch movie details for template variables
-        movie_details = get_movie_details(tmdb_id)
-        title_hint = movie_details.get("title") or title_hint
-        # Fetch images honoring preferred languages (fallback to movie original language)
-        imgs = get_images_for_movie(tmdb_id, movie_details.get("original_language"))
-        logger.debug("[BATCH] Movie details: title='%s' year=%s", movie_details.get("title"), movie_details.get("year"))
+        if server_art_why:
+            choice = _server_art_choice(rating_key, server_art_why, title_hint, template_id, preset_id, base_options)
+            _cached_title, _cached_year = db.get_title_for_rating_key(rating_key)
+            movie_details = {"title": _cached_title or title_hint, "year": _cached_year}
+        else:
+            # Fetch movie details for template variables
+            movie_details = get_movie_details(tmdb_id)
+            title_hint = movie_details.get("title") or title_hint
+            # Fetch images honoring preferred languages (fallback to movie original language)
+            imgs = get_images_for_movie(tmdb_id, movie_details.get("original_language"))
+            logger.debug("[BATCH] Movie details: title='%s' year=%s", movie_details.get("title"), movie_details.get("year"))
 
-        _update_batch_status({
-            "current_movie": movie_details.get("title", rating_key),
-            "current_step": "Selecting assets",
-        })
+            _update_batch_status({
+                "current_movie": movie_details.get("title", rating_key),
+                "current_step": "Selecting assets",
+            })
 
-        # ---------------------------
-        # Auto-select assets (backend/tmdb_render.py)
-        # ---------------------------
-        choice = select_movie_assets(
-            tmdb_id,
-            movie_details,
-            imgs,
-            PresetContext(
-                template_id=template_id,
-                preset_id=preset_id,
-                options=base_options,
-                poster_filter=base_poster_filter,
-                logo_mode=base_logo_mode,
-                logo_preference=base_logo_preference,
-                season_options={},
-                season_poster_filter=base_poster_filter,
-                white_logo_fallback=white_logo_fallback,
-                language_pref=language_pref,
-                presets_data=presets_data,
-            ),
-            "[BATCH]",
-            rating_key=rating_key,
-            title_hint=title_hint,
-        )
+            # ---------------------------
+            # Auto-select assets (backend/tmdb_render.py)
+            # ---------------------------
+            choice = select_movie_assets(
+                tmdb_id,
+                movie_details,
+                imgs,
+                PresetContext(
+                    template_id=template_id,
+                    preset_id=preset_id,
+                    options=base_options,
+                    poster_filter=base_poster_filter,
+                    logo_mode=base_logo_mode,
+                    logo_preference=base_logo_preference,
+                    season_options={},
+                    season_poster_filter=base_poster_filter,
+                    white_logo_fallback=white_logo_fallback,
+                    language_pref=language_pref,
+                    presets_data=presets_data,
+                ),
+                "[BATCH]",
+                rating_key=rating_key,
+                title_hint=title_hint,
+            )
         if choice.skip_status:
             return {
                 "rating_key": rating_key,
@@ -810,13 +830,17 @@ def _process_single_movie(
         if display_title == rating_key:
             cached_title, _ = db.get_title_for_rating_key(rating_key)
             display_title = cached_title or rating_key
-        logger.info("[BATCH] No poster found for %s (%s) — will retry at next interval", display_title, rating_key)
+        logger.info("[BATCH] No poster art yet for %s (%s)", display_title, rating_key)
         return {
             "rating_key": rating_key,
             "title": display_title if display_title != rating_key else "",
             "status": "no_poster_available",
             "poster_fallback": False,
             "logo_fallback": False,
+            # Read by retry_queue.apply_result(): without these the title was never
+            # queued, so the "will retry" above never happened (v2.1.4).
+            "needs_retry": True,
+            "retry_reason": db.RETRY_REASON_NO_POSTER,
         }
 
     except Exception as e:

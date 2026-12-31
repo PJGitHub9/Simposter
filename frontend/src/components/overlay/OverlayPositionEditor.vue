@@ -1,11 +1,13 @@
 <script setup lang="ts">
 // One position control for every overlay layer: pin it to a corner, edge or
-// the center, then set the distance from that edge in pixels of a 2000x3000 poster. Elements keep whichever
+// the center, then set the distance from that edge in pixels of the finished image (a 2000x3000 poster,
+// or since v2.1.2 a 1920x1080 title card or thumb art). Elements keep whichever
 // stored format they already use, so nothing moves:
 //   - imported (Kometa) elements: horizontal/vertical_align + offsets in 1000x1500 pixels
 //   - everything else: a point (position_x/position_y, 0-1) plus the anchor of the
 //     element that sits on that point (text uses text_align instead).
 import { computed } from 'vue'
+import { kometaToPx, pxToKometa, refSize, type Shape } from '@/services/overlayStacks'
 
 type H = 'left' | 'center' | 'right'
 type V = 'top' | 'center' | 'bottom'
@@ -24,17 +26,17 @@ interface PosElement {
   badge_anchors?: Record<string, string>
 }
 
-const props = defineProps<{ element: PosElement }>()
+const props = defineProps<{ element: PosElement; shape?: Shape }>()
 
 const isCover = computed(() => props.element.type === 'full_cover_image')
 const isKometa = computed(() => props.element.placement === 'kometa')
 const isPlainText = computed(() => !isKometa.value && props.element.type === 'text_label')
 
-// Distances are shown in pixels of Simposter's 2000x3000 poster.
-const POSTER_W = 2000
-const POSTER_H = 3000
-// Kometa offsets are in a 1000x1500 space, i.e. half of the poster's pixels.
-const KOMETA_TO_POSTER = 2
+// Distances are shown in pixels of the finished image: Simposter's 2000x3000
+// poster, or a 1920x1080 title card / thumb art.
+const REF = computed(() => refSize(props.shape))
+const POSTER_W_ = () => REF.value.w
+const POSTER_H_ = () => REF.value.h
 
 // ---- read the current pin + distances ----
 
@@ -59,14 +61,6 @@ const pinV = computed<V>(() => {
   return parseAnchor(props.element.anchor)[0]
 })
 
-/** Kometa offset (pixels in 1000x1500 space, or "N%" of the poster) in poster pixels. */
-const kometaPx = (value: number | string | undefined, posterSpan: number): number => {
-  if (value === undefined || value === null || value === '') return 0
-  const t = String(value).trim()
-  if (t.endsWith('%')) return (Number(t.slice(0, -1)) || 0) / 100 * posterSpan
-  return (Number(t) || 0) * KOMETA_TO_POSTER
-}
-
 type Edge = 'left' | 'top' | 'right' | 'bottom' | 'center'
 /** A 0-1 point as a distance (in poster pixels) from the given edge, or from the center. */
 const pointToDistance = (p: number, edge: Edge, span: number) =>
@@ -76,12 +70,12 @@ const distanceToPoint = (d: number, edge: Edge, span: number) =>
   edge === 'left' || edge === 'top' ? d / span : edge === 'right' || edge === 'bottom' ? 1 - d / span : 0.5 + d / span
 
 const distX = computed(() => Math.round(isKometa.value
-  ? kometaPx(props.element.horizontal_offset, POSTER_W)
-  : pointToDistance(props.element.position_x ?? 0.5, pinH.value, POSTER_W)))
+  ? kometaToPx(props.element.horizontal_offset, 'x', props.shape)
+  : pointToDistance(props.element.position_x ?? 0.5, pinH.value, POSTER_W_())))
 
 const distY = computed(() => Math.round(isKometa.value
-  ? kometaPx(props.element.vertical_offset, POSTER_H)
-  : pointToDistance(props.element.position_y ?? 0.5, pinV.value, POSTER_H)))
+  ? kometaToPx(props.element.vertical_offset, 'y', props.shape)
+  : pointToDistance(props.element.position_y ?? 0.5, pinV.value, POSTER_H_())))
 
 // ---- write ----
 
@@ -90,12 +84,12 @@ const write = (h: H, v: V, dx: number, dy: number) => {
   if (isKometa.value) {
     el.horizontal_align = h
     el.vertical_align = v
-    el.horizontal_offset = Math.round(dx / KOMETA_TO_POSTER)
-    el.vertical_offset = Math.round(dy / KOMETA_TO_POSTER)
+    el.horizontal_offset = pxToKometa(dx, 'x', props.shape)
+    el.vertical_offset = pxToKometa(dy, 'y', props.shape)
     return
   }
-  el.position_x = Math.round(distanceToPoint(dx, h, POSTER_W) * 10000) / 10000
-  el.position_y = Math.round(distanceToPoint(dy, v, POSTER_H) * 10000) / 10000
+  el.position_x = Math.round(distanceToPoint(dx, h, POSTER_W_()) * 10000) / 10000
+  el.position_y = Math.round(distanceToPoint(dy, v, POSTER_H_()) * 10000) / 10000
   el.anchor = v === 'center' && h === 'center' ? 'center' : `${v}-${h}`
   if (isPlainText.value) el.text_align = h
 }
@@ -127,7 +121,7 @@ const hasPerValueAnchors = computed(() =>
 
 <template>
   <div class="pos">
-    <p v-if="isCover" class="hint">This layer always fills the whole poster, so it has no position.</p>
+    <p v-if="isCover" class="hint">This layer always fills the whole {{ REF.name }}, so it has no position.</p>
     <template v-else>
       <div class="pos-main">
         <div class="pin-wrap">
@@ -158,7 +152,7 @@ const hasPerValueAnchors = computed(() =>
         </div>
       </div>
       <p class="hint">
-        Distances are in pixels of the finished 2000×3000 poster. You can also drag the layer on the preview.
+        Distances are in pixels of the finished {{ REF.w }}×{{ REF.h }} {{ REF.name }}. You can also drag the layer on the preview.
         <template v-if="isPlainText"> Text is measured to its middle line.</template>
       </p>
       <p v-if="hasPerValueAnchors" class="hint">Some badge values have their own anchor under Look, which overrides the pin for those values.</p>

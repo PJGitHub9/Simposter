@@ -135,7 +135,8 @@ def find_plex_item_with_retry(
     library_id: Optional[str] = None,
     initial_delay: int = 30,
     max_retries: int = 5,
-    retry_delay: int = 15
+    retry_delay: int = 15,
+    delays: Optional[List[int]] = None,
 ) -> Optional[tuple]:
     """
     Find a Plex item with retry logic to handle cases where Plex hasn't
@@ -149,6 +150,8 @@ def find_plex_item_with_retry(
         initial_delay: Seconds to wait before first lookup attempt (default 30)
         max_retries: Maximum number of retry attempts (default 5)
         retry_delay: Seconds between retries (default 15)
+        delays: Seconds before each retry, in order (v2.1.23); replaces
+            max_retries/retry_delay when given, for a longer, growing wait
 
     Returns:
         Tuple of (rating_key, library_id) if found, None if not found after all retries
@@ -159,6 +162,8 @@ def find_plex_item_with_retry(
     logger.info(f"[WEBHOOK] Waiting {initial_delay}s for the media server to import {item_type} (ID: {external_id})")
     time.sleep(initial_delay)
 
+    waits = list(delays) if delays else [retry_delay] * max_retries
+    max_retries = len(waits)
     for attempt in range(max_retries + 1):
         result = find_func(external_id, library_id)
         if result:
@@ -167,8 +172,8 @@ def find_plex_item_with_retry(
             return result
 
         if attempt < max_retries:
-            logger.info(f"[WEBHOOK] {item_type} not found (ID: {external_id}), retry {attempt + 1}/{max_retries} in {retry_delay}s")
-            time.sleep(retry_delay)
+            logger.info(f"[WEBHOOK] {item_type} not found (ID: {external_id}), retry {attempt + 1}/{max_retries} in {waits[attempt]}s")
+            time.sleep(waits[attempt])
 
     logger.warning(f"[WEBHOOK] {item_type} not found after {max_retries} retries (ID: {external_id})")
     return None
@@ -180,6 +185,9 @@ def find_media_server_item_by_external_id(
     tvdb_id: Optional[int],
     media_type: str,  # "movie" | "tv"
     library_id: str,
+    imdb_id: Optional[str] = None,
+    title: Optional[str] = None,
+    year: Optional[int] = None,
 ) -> Optional[tuple]:
     """Non-Plex counterpart to find_plex_movie_by_tmdb_id()/
     find_plex_show_by_tvdb_id() above, for Phase 8b (webhook automation
@@ -210,11 +218,24 @@ def find_media_server_item_by_external_id(
         if not client:
             logger.warning("[WEBHOOK] No enabled MediaServerClient for server_id=%s -- is it still configured in Settings -> Media Servers?", server_id)
             return None
-        item_id = client.find_item_by_external_id(tmdb_id, tvdb_id, media_type, library_id)
+        # v2.1.23: Jellyfin/Emby also match by IMDb id, then by name and year
+        # (a new show its server knows by no TVDB id: Jellyfin 10.9+ has no
+        # TheTVDB without its plugin).
+        import inspect
+        try:
+            takes_hints = "title" in inspect.signature(client.find_item_by_external_id).parameters
+        except (TypeError, ValueError):
+            takes_hints = False
+        if takes_hints:
+            item_id = client.find_item_by_external_id(tmdb_id, tvdb_id, media_type, library_id,
+                                                      imdb_id=imdb_id, title=title, year=year)
+        else:
+            item_id = client.find_item_by_external_id(tmdb_id, tvdb_id, media_type, library_id)
         if item_id:
             logger.info("[WEBHOOK] Found %s item_id=%s on server=%s library=%s (tmdb=%s tvdb=%s)", media_type, item_id, server_id, library_id, tmdb_id, tvdb_id)
             return (item_id, library_id)
-        logger.warning("[WEBHOOK] Could not find %s on server=%s library=%s (tmdb=%s tvdb=%s)", media_type, server_id, library_id, tmdb_id, tvdb_id)
+        logger.info("[WEBHOOK] Not on server=%s library=%s yet (tmdb=%s tvdb=%s imdb=%s)",
+                    server_id, library_id, tmdb_id, tvdb_id, imdb_id)
         return None
     except Exception as e:
         logger.error("[WEBHOOK] Error searching for %s on server=%s: %s", media_type, server_id, e)
@@ -350,11 +371,12 @@ def _resolve_webhook_target(server_id: Optional[str], library_id: Optional[str],
     return ("none", None, None, None)
 
 
-def _find_on_candidates(candidates: List[tuple], tmdb_id, tvdb_id, media_type: str) -> Optional[tuple]:
+def _find_on_candidates(candidates: List[tuple], tmdb_id, tvdb_id, media_type: str, **hints) -> Optional[tuple]:
     """Search several (server_id, library_id) pairs in order; returns
-    (item_id, library_id, server_id) for the first match."""
+    (item_id, library_id, server_id) for the first match. `hints`: imdb_id,
+    title, year (v2.1.23)."""
     for sid, lid in candidates:
-        found = find_media_server_item_by_external_id(sid, tmdb_id, tvdb_id, media_type, lid)
+        found = find_media_server_item_by_external_id(sid, tmdb_id, tvdb_id, media_type, lid, **hints)
         if found:
             return (found[0], found[1], sid)
     return None

@@ -155,6 +155,11 @@ class FanartSettings(BaseModel):
     apiKey: str = ""
 
 
+class OMDbSettings(BaseModel):
+    # OMDb API key (free at omdbapi.com): awards for the overlay starter pack (v2.0.3).
+    apiKey: str = ""
+
+
 class MDBListSettings(BaseModel):
     apiKey: str = ""
     # What fills the overlay fields audience_rating / critic_rating (0-10, like
@@ -611,6 +616,7 @@ class UISettings(BaseModel):
     tvdb: TVDBSettings = Field(default_factory=TVDBSettings)
     fanart: FanartSettings = Field(default_factory=FanartSettings)
     mdblist: MDBListSettings = Field(default_factory=MDBListSettings)
+    omdb: OMDbSettings = Field(default_factory=OMDbSettings)
     posterApi: PosterApiSettings = Field(default_factory=PosterApiSettings)
     wetrakr: WeTrakrSettings = Field(default_factory=WeTrakrSettings)
     simkl: SimklSettings = Field(default_factory=SimklSettings)
@@ -718,6 +724,7 @@ class MovieBatchRequest(BaseModel):
     # RETRY_REASON_MANUAL_TEXTLESS retry item (database.py), since the ordinary needs_retry check
     # doesn't catch a missing textless poster when fallbackPosterAction is "continue" (the default).
     include_leave_alone: bool = False  # Poster modes: also process titles set to Leave alone (an explicit override)
+    request_id: Optional[str] = Field(None, max_length=100)  # v2.1.14: one-time id per press (backend/request_once.py)
     send_backdrops: bool = False  # v1.9.71: also send a backdrop (backend/batch_art.py)
     send_thumb_art: bool = False  # v1.9.71: also send Thumb Art (Jellyfin/Emby)
     thumb_preset_id: Optional[str] = None  # v1.9.77: a thumb art preset; None = the poster preset fitted to 16:9
@@ -767,6 +774,7 @@ class TVShowBatchRequest(BaseModel):
     mediux_sent_creator: Optional[str] = None
     require_textless_poster: bool = False  # See MovieBatchRequest's field of the same name.
     include_leave_alone: bool = False  # Poster modes: also process titles set to Leave alone (an explicit override)
+    request_id: Optional[str] = Field(None, max_length=100)  # v2.1.14: one-time id per press (backend/request_once.py)
     send_backdrops: bool = False  # v1.9.71: see MovieBatchRequest
     send_thumb_art: bool = False
     thumb_preset_id: Optional[str] = None  # v1.9.77: a thumb art preset; None = the poster preset fitted to 16:9
@@ -781,6 +789,7 @@ class TVShowBatchRequest(BaseModel):
 # Legacy batch request - kept for backward compatibility
 class BatchRequest(BaseModel):
     rating_keys: List[str]
+    request_id: Optional[str] = Field(None, max_length=100)  # v2.1.14: one-time id per press (backend/request_once.py)
     template_id: str
     preset_id: Optional[str] = None
     background_url: Optional[str] = None
@@ -864,6 +873,10 @@ class OverlayElement(BaseModel):
     # Kometa queue: selected layers take these positions, highest weight first
     queue: Optional[str] = None
     queue_positions: Optional[List[Dict[str, Any]]] = None
+    # v2.1.2: a stack instead of fixed positions: the first layer at a corner
+    # (horizontal/vertical_align + offsets), the rest one after another
+    # (direction down/up/right/left, gap and offsets in Kometa px, max layers).
+    queue_stack: Optional[Dict[str, Any]] = None
 
 
 class OverlayConfigSaveRequest(BaseModel):

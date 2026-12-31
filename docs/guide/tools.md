@@ -29,7 +29,7 @@ Applies posters you've picked elsewhere, from a Kometa-style file with `url_post
 ![Poster Import](../images/poster-import.png)
 
 - **Render with a preset**: the poster becomes the background of a normal Simposter render (logo, text, effects, overlays).
-- **Overlays only**: the title is set to Server poster + overlays and the preset's overlays are drawn on the poster.
+- **Overlays only**: the title is set to Keep the server's poster, add overlays and the preset's overlays are drawn on the poster.
 - **Use as-is and leave alone**: the poster is uploaded unchanged and the title is set to Keep server poster.
 
 - **Collections** are always uploaded as-is.

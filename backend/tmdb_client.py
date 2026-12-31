@@ -118,9 +118,27 @@ def find_tmdb_tv_id_by_tvdb(tvdb_id: Any) -> Optional[int]:
     return None
 
 
+def has_key() -> bool:
+    """Is a TMDb API key set? Without one every TMDb lookup is skipped."""
+    return bool(settings.TMDB_API_KEY)
+
+
+_no_key_logged = False
+
+
 def _tmdb_get(path: str, params: Dict[str, Any]) -> Dict[str, Any]:
     if not settings.TMDB_API_KEY:
-        logger.error("[TMDB] TMDB_API_KEY not set")
+        # v2.1.15: no key is a setup choice (a Jellyfin-only server can work
+        # without one), not a failed request, so it's said once at info level
+        # instead of an ERROR on every lookup (the Logs page's Problems list
+        # showed it as "TMDb request failed").
+        global _no_key_logged
+        if not _no_key_logged:
+            _no_key_logged = True
+            logger.info("[TMDB] No TMDb key set: TMDb lookups are skipped and the media server's own "
+                        "poster is used. Add a key in Settings for TMDb art and logos.")
+        else:
+            logger.debug("[TMDB] No TMDb key set: skipped %s", path)
         raise TMDBError("TMDB_API_KEY not set")
 
     # Apply rate limiting
@@ -410,6 +428,8 @@ def get_tv_show_details(tmdb_id: int) -> Dict[str, Any]:
         "first_air_date": first_air_date,
         "number_of_seasons": number_of_seasons,
         "status": data.get("status", ""),
+        # v2.1.1-beta.17: the next episode's air date ("" when none is announced).
+        "next_episode_air_date": ((data.get("next_episode_to_air") or {}).get("air_date") or ""),
         # TMDb's own user score (0-10) -- the "tmdb" overlay rating source.
         "vote_average": data.get("vote_average"),
         "vote_count": data.get("vote_count"),
@@ -573,6 +593,11 @@ _STUDIO_SLUG_MAP = {
     "FX Productions": "fx",
     "AMC": "amc",
     "AMC Networks": "amc",
+    # v2.1.1-beta.8: networks with a "+" have their own logo
+    "AMC+": "amc-plus",
+    "Paramount+": "paramount-plus",
+    "Paramount+ with Showtime": "paramount-plus",
+    "A&E": "ae",
     "Showtime": "showtime",
     "Starz": "starz",
     "CBS": "cbs",

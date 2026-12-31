@@ -47,6 +47,12 @@ Open `http://localhost:8003` and the setup wizard takes it from there. Unraid, b
 - [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 - The docs' source is in [`docs/`](docs/index.md).
 
+## Credits
+
+This product uses the TMDB API but is not endorsed or certified by TMDB. Artwork and title details come from [TMDB](https://www.themoviedb.org/), [Fanart.tv](https://fanart.tv/), [TVDB](https://thetvdb.com/) and [MediUX](https://mediux.pro/).
+
+Studio, network and streaming logos are from the "Studio Icons - Coloured - Modded" pack by [lynxstrike](https://github.com/lynxstrike/lynxstrike.repo), based on Kodi's studio icons and licensed [CC BY-SA 3.0 US](https://creativecommons.org/licenses/by-sa/3.0/us/); they're kept in [simposter-assets](https://github.com/PJGitHub9/simposter-assets/tree/main/logos). The logos are their owners' trademarks.
+
 ## License
 
 MIT License. See [LICENSE](LICENSE).

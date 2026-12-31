@@ -10,6 +10,7 @@ G, KEY = "g-up", "tmdb:31"
 COPY = {"server_id": "plex-1", "rating_key": "rk", "library_id": "2", "title": "Good Cop", "year": 2024}
 SETTINGS = {}
 ORIG_IMPORT = mf.import_set
+INCOMPLETE = {"sets": set(), "entities": set(), "names": set(), "incomplete": True}
 
 
 def _fake(**settings):
@@ -25,6 +26,10 @@ def _fake(**settings):
     notify_lines.library_name = lambda **k: "TV"
     mf.ensure_tables()
     mediux_upgrade._GAP = 0
+    # Reads go through get_*_sets, which each test fakes; the feed is "can't tell".
+    mediux_client.fetch_sets_now = lambda mt, t: (mediux_client.get_show_sets(t) if mt == "tv"
+                                                  else mediux_client.get_movie_sets(t))
+    mediux_client.changes_after = lambda stamp: dict(INCOMPLETE)
     got = []
     mf.import_set = lambda *a, **k: got.append((a, k)) or {"sent": ["poster"], "waiting": [], "errors": []}
     return got
@@ -107,6 +112,48 @@ def test_mediux_first_titles_are_left_alone():
     assert not got
 
 
+def _cached(*sets):
+    """Sets as the cache keeps them (every piece key, image ids)."""
+    out = []
+    for x in sets:
+        e = {"url": "u", "image_id": "i" + x["set_id"]}
+        out.append({"set_id": x["set_id"], "creator": x["creator"], "poster": e, "backdrop": None, "logo": None,
+                    "square_art": None, "thumb": None, "season_posters": {}, "title_cards": {}})
+    return out
+
+
+def test_reads_only_titles_the_feed_points_to():
+    """v2.1.1-beta.3: MediUX's "sync from feeds" rule. A title whose MediUX id
+    isn't in the changed-sets feed is worked out from its cached sets; one in
+    the feed is read fresh. The daily limit counts reads only."""
+    got = _fake()
+    _follow_pejamas()
+    mediux_client._remember_id("shows", 31, 500, None)
+    reads = []
+    mediux_client.fetch_sets_now = lambda mt, t: reads.append(t) or _sets(
+        {"set_id": "777", "creator": "willtong93", "poster": {"u": 1}})
+    mediux_client.changes_after = lambda stamp: {"sets": set(), "entities": {("show", 999)}, "names": set(),
+                                                 "incomplete": False}
+    mediux_client._write_cache("tv", 31, _cached(*_sets()))
+    res = mediux_upgrade.check()
+    assert res["checked"] == 1 and res["asked"] == 0 and not reads and not got, res  # unchanged: cache only
+    # A ranking change works from the cache, with no read.
+    mediux_client._write_cache("tv", 31, _cached(*_sets({"set_id": "8", "creator": "koltom"})))
+    mediux_upgrade.check()
+    assert not reads and got and got[-1][0][5] == "8", got
+    # The show's set changed on MediUX: read fresh.
+    got.clear()
+    mediux_client.changes_after = lambda stamp: {"sets": set(), "entities": {("show", 500)}, "names": set(),
+                                                 "incomplete": False}
+    mediux_upgrade.check()
+    assert reads == [31] and got[-1][0][5] == "777", (reads, got)
+    # The feed is down: nothing read, nothing switched.
+    got.clear(); reads.clear()
+    mediux_client.changes_after = lambda stamp: None
+    res = mediux_upgrade.check()
+    assert res["skipped_outage"] and not reads and not got, res
+
+
 def test_import_set_leaves_skipped_seasons():
     _fake()
     mf.import_set = ORIG_IMPORT
@@ -140,4 +187,4 @@ def test_hand_import_api_marks_it():
 if __name__ == "__main__":
     _harness.run([test_switches_to_a_ranked_creator, test_off_or_no_better_creator_leaves_it,
                   test_hand_imports_stay_unless_allowed_and_kept_fill_is_used, test_mediux_first_titles_are_left_alone,
-                  test_import_set_leaves_skipped_seasons, test_hand_import_api_marks_it])
+                  test_reads_only_titles_the_feed_points_to, test_import_set_leaves_skipped_seasons, test_hand_import_api_marks_it])
