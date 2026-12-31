@@ -251,7 +251,7 @@ flowchart TD
 - **Nobody ranked yet**: each title takes its most popular set.
 - **Your changes win**: a poster or season you send by hand is kept (the title shows as paused).
 - **MediUX unreachable**: nothing falls back to your preset; it tries again later.
-- **Set in the editor**: nothing goes until you press **Apply MediUX now**.
+- **Set in the editor**: it's sent at once. **Apply MediUX now** sends the title's MediUX posters again without waiting for the next check.
 
 ### Followed sets
 

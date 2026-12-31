@@ -103,9 +103,9 @@ Either:
 - **Profile PIN.** Simposter reads your libraries as Silo's main profile, and Test Connection names it. If that profile has a PIN, enter it in the PIN field. Silo locks a profile for 5 minutes after 5 wrong PINs, so Simposter tries a rejected PIN only once.
 - Silo can't take square art, thumb art, season logos or TMDb box-set artwork from other apps, and has no labels.
 - **Send thumb art as the backdrop** (on the Silo server in Settings → Media Servers, off by default). Silo shows a title's backdrop wherever a thumb is asked for, so with this on:
-    - thumb art you send (from the Thumb Art page, Batch Edit or automatic sends) goes to Silo as its backdrop;
+    - thumb art you send (from the **Thumb Art** tab, Batch Edit or automatic sends) goes to Silo as its backdrop;
     - that backdrop also shows behind the title in Silo, with the thumb art's logo and text on it;
-    - on the Thumb Art page, Silo is listed as **Silo (as backdrop)**.
+    - on the **Thumb Art** tab, Silo is listed as **Silo (as backdrop)**.
 
     Collections you made in Silo take a poster and a backdrop.
 - Titles Silo hasn't matched yet still show, but only merge with Plex/Jellyfin copies once Silo matches them.

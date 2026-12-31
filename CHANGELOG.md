@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.2.2 (2026-12-31)
+
+### Changed
+- **Documentation review**: the Architecture page still described v1.5 (Plex only, Pinia, tables that don't exist) with the v1.6 "How It Works" page below it, and is rewritten from the current code. Also fixed: the upgrade notes' old plan names, the MediUX "Apply MediUX now" step, the Tautulli webhook address (no preset needed), the longer Jellyfin/Emby/Silo webhook lookup, Boxsets and TV collections, the Security tab in the settings list, the files and environment variable references, and the contributing checks. No app behaviour changed.
+
 ## v2.2.1 (2026-12-31)
 
 Dependency updates from Dependabot. Nothing changes in how Simposter works.

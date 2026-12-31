@@ -159,9 +159,9 @@ Matches the show by TVDb ID (exact match). A newly-added show generates both the
 
 **URL:**
 ```
-http://your-server:8003/api/webhook/tautulli?template_id=uniformlogo&preset_id=default&event_types=added
+http://your-server:8003/api/webhook/tautulli?event_types=added
 ```
-Unlike Radarr/Sonarr, Tautulli's template/preset are query params, not path segments — because Tautulli's payload is fully custom (you define the JSON body yourself), so Simposter can't infer anything from Tautulli's side.
+Each title is drawn with its library's design preset, so the address needs no preset. `template_id` and `preset_id` can still be added as query parameters; as with older Radarr and Sonarr addresses, that preset is then used instead of the library's (a matching rule's preset still wins). Without `event_types`, Simposter acts on `watched` and `added`. You define the JSON body yourself in Tautulli (below).
 
 **Method:** POST
 **Trigger:** Recently Added (or whichever notification agent event you want to map — see Event Types below)

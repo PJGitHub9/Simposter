@@ -24,9 +24,11 @@ See [Install → Local development](https://github.com/PJGitHub9/Simposter/blob/
 
 ## Before opening a PR
 
-- **Type-check the frontend**: `cd frontend && npx vue-tsc --noEmit`
+- **Type-check the frontend**: `cd frontend && npx vue-tsc --build --force` (`--noEmit` alone checks nothing here)
 - **Build the frontend**: `cd frontend && npx vite build`
 - **Import-check the backend**: `python -c "import backend.main"`
+- **Run the tests**: `pip install -r requirements-dev.txt`, then run the files that cover your change, for example `python tests/test_design_preset.py`
+- **Check the version numbers agree**: `python scripts/check_version.py`
 - **Actually test the feature** — preview, save, and (if relevant) send-to-Plex — not just that the code compiles or type-checks
 
 ## Docs
@@ -58,7 +60,7 @@ Keep each version bump to one logical change. It's easier to review, and easier 
 - Any new endpoint that fetches a user-supplied URL server-side must go through the existing SSRF guards in `backend/middleware/validation.py` — don't write a new ad-hoc `requests.get(user_url)`.
 - Any new credential/API-key field needs to be added to `SECRET_FIELD_PATHS` in `backend/config.py`, or it'll be returned in plaintext by settings endpoints and included in database exports.
 - Final-output JPEG encodes (posters/logos actually sent to Plex or saved to disk) must set `subsampling=0` — Pillow's default 4:2:0 chroma subsampling produces visible color bleeding around saturated edges like clearlogos and badges.
-- Simposter has no login/API-key gate in front of its API by design (self-hosted, trusted-network model) — don't add auth-adjacent code without discussing it in an issue first.
+- Simposter's login is optional and off by default (self-hosted, trusted-network model; see [Security and login](https://github.com/PJGitHub9/Simposter/blob/webui-overhaul-dev/docs/reference/security.md)). Discuss auth changes in an issue first.
 
 ## Reporting bugs / requesting features
 
