@@ -55,7 +55,7 @@ def test_add_list_remove():
     c = _c()
     assert c.get("/api/arr/r1/webhooks").json() == {"webhooks": [], "error": ""}
     r = c.post("/api/arr/r1/webhooks", json={"simposter_url": "http://simposter:8003", "preset_id": "pj", "group_id": "gm"})
-    assert r.json()["status"] == "created" and r.json()["name"] == "Simposter (4k-Movies)", r.json()
+    assert r.json()["status"] == "created" and r.json()["name"] == "Simposter", r.json()
     body = CALLS[-1][2]
     url = next(f["value"] for f in body["fields"] if f["name"] == "url")
     assert url == "http://simposter:8003/api/webhook/radarr/uniformlogo/pj?group_id=gm&secret=s3cret"

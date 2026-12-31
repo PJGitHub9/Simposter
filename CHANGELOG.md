@@ -7,7 +7,12 @@ The rough edges a first-time user ran into. Saved settings don't change, and not
 ### Added
 - **Settings → Artwork sources → MediUX → Smaller images** (off by default): MediUX art goes out as MediUX's optimized JPG, untouched, instead of the full file. Title cards become 1280x720 and posters up to 1000x1500. On one real show, posters went from 3.7 MB to 0.2 MB, title cards from about 450 KB to 125 KB, and the import took half the time. Logos, and anything overlays are drawn on, keep the original. Art already on your servers stays as it is.
 
+### Security
+- **Webhooks**: every id a webhook sends (Plex item, TMDb, TVDB, IMDb, Jellyfin show, and `library_id` in the address) must look like one. The Plex item id went into a Plex address as it came, so a crafted one could make Simposter open another Plex page with your token (`clean_ids` in `backend/api/webhook_helpers.py`, `tests/test_webhook_safety.py`).
+- **Webhook errors** no longer send the reason back to the caller; it's in the log. A missing id answers 400 and says so, instead of 500.
+
 ### Changed
+- **Radarr and Sonarr webhooks** are called plain **Simposter** when that Radarr or Sonarr serves one library, and "Simposter (Movies)" when it serves more. Existing webhooks keep their name.
 - **Setup, Overlays**: every overlay shows its picture, and only the ones that go on a poster are offered (`tests/test_beta12.py`).
 - **Setup and a design's Overlays tab** say when two overlays cover each other, and where. Setup also says when an overlay has nothing to show on the title in the preview.
 - **Setup, preview**: **Another title** shows the plan on a different one, and a title that can't be drawn is skipped.

@@ -50,7 +50,7 @@ Set the plan per title (Batch Edit or the editor) or with poster plan rules on e
 
 ### One webhook for each library
 
-Simposter adds one webhook for each library a Radarr or Sonarr serves, named after the library (e.g. **Simposter (Movies)**), with no design in the address:
+Simposter adds one webhook for each library a Radarr or Sonarr serves, with no design in the address. It's called **Simposter**, or **Simposter (Movies)** and so on when that Radarr or Sonarr serves more than one library. Webhooks you already have keep their name.
 
 ```
 http://your-server:8003/api/webhook/radarr?group_id=<library id>

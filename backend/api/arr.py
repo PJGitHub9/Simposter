@@ -88,6 +88,12 @@ def _target_groups(instance: dict, ui: dict, group_ids: Optional[List[str]]) -> 
     return [g for g in groups if arr_client.library_arr_id(g, insts) == me]
 
 
+def _only_library(instance: dict, ui: dict, group_id) -> bool:
+    """This Radarr/Sonarr serves no other library group, so its webhook needs
+    no library in its name."""
+    return {str(g.get("id")) for g in _target_groups(instance, ui, None)} <= {str(group_id)}
+
+
 def _hook_name(group: dict) -> str:
     return f"Simposter ({group.get('name') or group.get('id')})"[:100]
 
@@ -214,7 +220,8 @@ def api_arr_webhook(instance_id: str, req: ArrWebhookRequest):
             continue
         url = arr_client.build_webhook_url(instance.get("type"), req.simposter_url, None, None,
                                            secret, group_id=str(g.get("id")))
-        r = arr_client.add_library_webhook(instance, url, _hook_name(g), str(g.get("id")))
+        r = arr_client.add_library_webhook(instance, url, _hook_name(g), str(g.get("id")),
+                                           only_library=len(targets) == 1 and _only_library(instance, ui, g.get("id")))
         if r.get("status") == "created":
             created.append(r.get("name") or _hook_name(g))
         elif r.get("status") == "exists":
@@ -367,7 +374,8 @@ def api_arr_add_library_webhook(instance_id: str, req: ArrLibraryWebhookRequest)
         raise HTTPException(status_code=400, detail=f"{group.get('name') or 'This library'} uses no {app}: tick it under Libraries on this {app}'s card in Settings -> Connections")
     url = arr_client.build_webhook_url(instance.get("type"), req.simposter_url, req.template_id, req.preset_id,
                                        secret, group_id=str(req.group_id))
-    return arr_client.add_library_webhook(instance, url, _hook_name(group), str(req.group_id))
+    return arr_client.add_library_webhook(instance, url, _hook_name(group), str(req.group_id),
+                                          only_library=_only_library(instance, ui, req.group_id))
 
 
 @router.delete("/arr/{instance_id}/webhooks/{notification_id}")

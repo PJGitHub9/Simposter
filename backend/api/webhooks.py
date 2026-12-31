@@ -23,7 +23,7 @@ import xml.etree.ElementTree as ET
 import time
 import threading
 
-from ..config import logger, settings, plex_headers, plex_session, load_presets, load_render_cache, plex_remove_label, plex_add_label, get_label_to_add
+from ..config import logger, redact_secrets, settings, plex_headers, plex_session, load_presets, load_render_cache, plex_remove_label, plex_add_label, get_label_to_add
 from ..schemas import MovieBatchRequest, TVShowBatchRequest, Movie
 from .. import database as db
 from .. import retry_queue, send_outcome
@@ -32,6 +32,8 @@ from ..media_server import get_client
 from .notifications import send_discord_notification, send_apprise_notification
 from .webhook_helpers import (  # noqa: F401  (moved out of webhooks.py; re-exported so old imports keep working)
     _normalize_template_id,
+    clean_ids,
+    is_library_id,
     webhook_auto_send,
     _webhook_cooldowns,
     _webhook_cooldown_lock,
@@ -79,6 +81,15 @@ from .webhook_sync import (  # noqa: F401  (moved out of webhooks.py; re-exporte
 )
 
 router = APIRouter()
+
+_WEBHOOK_FAILED = "Simposter couldn't handle this webhook. Its log has the details."
+
+
+def check_library_id(request: Request) -> None:
+    """The address's library_id becomes part of a Plex address (v2.3.0-beta.12)."""
+    lib = request.query_params.get("library_id")
+    if lib and not is_library_id(lib):
+        raise HTTPException(status_code=400, detail="library_id isn't a library id")
 
 
 def verify_webhook_secret(request: Request) -> None:
@@ -1181,8 +1192,8 @@ def _process_webhook_poster_generation(
 # Since v1.9.140 Simposter makes one webhook per library (?group_id=). The
 # poster is drawn with a matching rule's preset, else an older URL's preset
 # (when it still exists), else the library's design preset (v1.9.139).
-@router.post("/webhook/radarr", dependencies=[Depends(verify_webhook_secret)])
-@router.post("/webhook/radarr/{template_id}/{preset_id}", dependencies=[Depends(verify_webhook_secret)])
+@router.post("/webhook/radarr", dependencies=[Depends(verify_webhook_secret), Depends(check_library_id)])
+@router.post("/webhook/radarr/{template_id}/{preset_id}", dependencies=[Depends(verify_webhook_secret), Depends(check_library_id)])
 def radarr_webhook(
     background_tasks: BackgroundTasks,
     template_id: str = "",
@@ -1258,6 +1269,7 @@ def radarr_webhook(
     template_id = _normalize_template_id(template_id)
 
     try:
+        payload = clean_ids(payload, "RADARR_WEBHOOK")
         event_type = payload.get("eventType", "").lower()
         logger.info(f"[RADARR_WEBHOOK{'_TEST' if test else ''}] Received {event_type} event (template={template_id}, preset={preset_id})")
 
@@ -1444,9 +1456,12 @@ def radarr_webhook(
             "message": "Poster generation queued (will wait for import)"
         }
 
+    except HTTPException:
+        raise
     except Exception as e:
-        logger.error(f"[RADARR_WEBHOOK] Error processing webhook: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        # The caller may be anyone on the network: the reason stays in the log.
+        logger.error("[RADARR_WEBHOOK] Error processing webhook: %s", redact_secrets(f"{type(e).__name__}: {e}"))
+        raise HTTPException(status_code=500, detail=_WEBHOOK_FAILED)
 
 
 # ============================================================================
@@ -1456,8 +1471,8 @@ def radarr_webhook(
 # Since v1.9.140 Simposter makes one webhook per library (?group_id=). The
 # poster is drawn with a matching rule's preset, else an older URL's preset
 # (when it still exists), else the library's design preset (v1.9.139).
-@router.post("/webhook/sonarr", dependencies=[Depends(verify_webhook_secret)])
-@router.post("/webhook/sonarr/{template_id}/{preset_id}", dependencies=[Depends(verify_webhook_secret)])
+@router.post("/webhook/sonarr", dependencies=[Depends(verify_webhook_secret), Depends(check_library_id)])
+@router.post("/webhook/sonarr/{template_id}/{preset_id}", dependencies=[Depends(verify_webhook_secret), Depends(check_library_id)])
 def sonarr_webhook(
     background_tasks: BackgroundTasks,
     template_id: str = "",
@@ -1534,6 +1549,7 @@ def sonarr_webhook(
     template_id = _normalize_template_id(template_id)
 
     try:
+        payload = clean_ids(payload, "SONARR_WEBHOOK")
         event_type = payload.get("eventType", "").lower()
         logger.info(f"[SONARR_WEBHOOK{'_TEST' if test else ''}] Received {event_type} event (template={template_id}, preset={preset_id}, include_seasons={include_seasons})")
 
@@ -1766,16 +1782,19 @@ def sonarr_webhook(
             "message": "Poster generation queued (will wait for import)"
         }
 
+    except HTTPException:
+        raise
     except Exception as e:
-        logger.error(f"[SONARR_WEBHOOK] Error processing webhook: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        # The caller may be anyone on the network: the reason stays in the log.
+        logger.error("[SONARR_WEBHOOK] Error processing webhook: %s", redact_secrets(f"{type(e).__name__}: {e}"))
+        raise HTTPException(status_code=500, detail=_WEBHOOK_FAILED)
 
 
 # ============================================================================
 # TAUTULLI WEBHOOKS - Plex library event poster generation
 # ============================================================================
 
-@router.post("/webhook/tautulli", dependencies=[Depends(verify_webhook_secret)])
+@router.post("/webhook/tautulli", dependencies=[Depends(verify_webhook_secret), Depends(check_library_id)])
 def tautulli_webhook(
     background_tasks: BackgroundTasks,
     template_id: str = Query("", description="Optional (v1.9.89): the design for a library with no design"),
@@ -1826,6 +1845,7 @@ def tautulli_webhook(
     template_id = _normalize_template_id(template_id)
 
     try:
+        payload = clean_ids(payload, "TAUTULLI_WEBHOOK")
         event = payload.get("event", "").lower()
         media_type = payload.get("media_type", "").lower()
 
@@ -2154,9 +2174,12 @@ def tautulli_webhook(
                 "labels": auto_labels
             }
 
+    except HTTPException:
+        raise
     except Exception as e:
-        logger.error(f"[TAUTULLI_WEBHOOK] Error processing webhook: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        # The caller may be anyone on the network: the reason stays in the log.
+        logger.error("[TAUTULLI_WEBHOOK] Error processing webhook: %s", redact_secrets(f"{type(e).__name__}: {e}"))
+        raise HTTPException(status_code=500, detail=_WEBHOOK_FAILED)
 
 
 @router.get("/webhook/test")
@@ -2173,7 +2196,7 @@ def test_webhook():
     }
 
 
-@router.post("/webhook/jellyfin", dependencies=[Depends(verify_webhook_secret)])
+@router.post("/webhook/jellyfin", dependencies=[Depends(verify_webhook_secret), Depends(check_library_id)])
 def jellyfin_webhook(
     test: bool = Query(default=False, description="Check the payload and the show without redrawing anything"),
     payload: Dict[str, Any] = Body(...),
@@ -2183,6 +2206,7 @@ def jellyfin_webhook(
     marks it watched or unwatched (User Data Saved), that show's title cards are
     checked again about 20 seconds later. It makes no posters."""
     from .. import watched_state
+    payload = clean_ids(payload, "JELLYFIN_WEBHOOK")
     out = watched_state.on_jellyfin_event(payload, test=test)
     logger.info("[JELLYFIN_WEBHOOK%s] %s %s: %s", "_TEST" if test else "", payload.get("NotificationType") or "?",
                 payload.get("NotificationUsername") or "?", out.get("title_cards") or out.get("reason") or out.get("status"))

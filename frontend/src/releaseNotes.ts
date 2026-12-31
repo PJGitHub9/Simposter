@@ -18,6 +18,10 @@ export const releaseNotes: ReleaseNote[] = [
         items: ['Smaller images, under MediUX in Settings, Artwork sources: sends its much smaller JPGs. Off by default.'],
       },
       {
+        title: 'Security',
+        items: ['Ids sent to a webhook are checked before they are used, and webhook errors keep their details in the log.'],
+      },
+      {
         title: 'Changed',
         items: [
           'Setup shows a picture of every overlay, and says when two cover each other or have nothing to show.',

@@ -363,14 +363,17 @@ def _parse_hook(type_: str, value: str) -> Dict[str, Any]:
     }
 
 
-def list_webhooks(instance: Dict[str, Any]) -> Dict[str, Any]:
+def list_webhooks(instance: Dict[str, Any], names: Optional[set] = None) -> Dict[str, Any]:
     """Every Simposter webhook in this Radarr/Sonarr (v1.9.82), read only:
-    {webhooks: [{id, name, on_import, template_id, preset_id, group_id, group, library_id, address}], error}."""
+    {webhooks: [{id, name, on_import, template_id, preset_id, group_id, group, library_id, address}], error}.
+    names, when given, is filled with the name (lower case) of every connection there, of any kind."""
     type_ = str(instance.get("type") or "")
     try:
         existing = _get(instance.get("url"), instance.get("apiKey"), "/api/v3/notification", 15)
     except ArrError as e:
         return {"webhooks": [], "error": str(e)}
+    if names is not None and isinstance(existing, list):
+        names.update(str(n.get("name") or "").strip().lower() for n in existing if isinstance(n, dict))
     out = []
     for n in existing if isinstance(existing, list) else []:
         if not isinstance(n, dict) or n.get("implementation") != "Webhook":
@@ -496,12 +499,16 @@ def update_webhook_address(instance: Dict[str, Any], ids: List[Any], base: str) 
     return {"updated": updated, "error": last}
 
 
-def add_library_webhook(instance: Dict[str, Any], webhook_url: str, name: str, group_id: str) -> Dict[str, Any]:
+def add_library_webhook(instance: Dict[str, Any], webhook_url: str, name: str, group_id: str,
+                        only_library: bool = False) -> Dict[str, Any]:
     """A Simposter webhook for one library group (v1.9.82). Several can sit in one
     Radarr/Sonarr (one per library); one already pointing at this group is left
-    as it is."""
+    as it is. only_library: nothing to tell apart, so it's called plain
+    "Simposter" (v2.3.0-beta.12), unless a connection there has that name:
+    Radarr and Sonarr want each name once."""
     type_ = str(instance.get("type") or "")
-    listed = list_webhooks(instance)
+    names: set = set()
+    listed = list_webhooks(instance, names)
     if listed["error"]:
         logger.warning("[ARR] Couldn't read the webhooks of %s before adding one: %s",
                        instance.get("name") or type_, listed["error"])
@@ -513,6 +520,8 @@ def add_library_webhook(instance: Dict[str, Any], webhook_url: str, name: str, g
                      and not w["preset_id"]), None)
     if same:
         return {"status": "exists", "name": same["name"], "error": ""}
+    if only_library and "simposter" not in names:
+        name = "Simposter"
     return create_webhook(instance, webhook_url, name=name, allow_more=True)
 
 

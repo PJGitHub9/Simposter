@@ -1,7 +1,8 @@
 """Small helpers for the webhook handlers: template id cleanup, the duplicate
 cooldown, cache updates, item labels and poster mode checks. Split out of
 webhooks.py; webhooks.py re-exports these names."""
-from typing import Dict, Optional, List
+import re
+from typing import Any, Dict, Optional, List
 import xml.etree.ElementTree as ET
 import time
 import threading
@@ -564,3 +565,45 @@ def _get_default_remove_labels(library_id: str) -> List[str]:
     except Exception as e:
         logger.warning(f"[WEBHOOK] Failed to get default remove labels for library {library_id}: {e}")
         return []
+
+
+# Ids a webhook sends (v2.3.0-beta.12). They end up in addresses on Plex, TMDb
+# and TVDB, so anything that isn't an id is dropped, as if it wasn't sent.
+_NUMBER = re.compile(r"[0-9]{1,19}")
+_IMDB = re.compile(r"tt[0-9]{1,12}")
+_SERVER_ID = re.compile(r"[A-Za-z0-9_-]{1,128}")
+_ID_FIELDS = {
+    **{k: _NUMBER for k in ("rating_key", "parent_rating_key", "grandparent_rating_key", "tmdb_id", "tvdb_id",
+                            "grandparent_tmdb_id", "grandparent_tvdb_id", "tmdbId", "tvdbId")},
+    "imdb_id": _IMDB, "imdbId": _IMDB, "SeriesId": _SERVER_ID,
+}
+
+
+def is_library_id(value) -> bool:
+    return bool(_SERVER_ID.fullmatch(str(value)))
+
+
+def clean_ids(payload: Dict[str, Any], source: str) -> Dict[str, Any]:
+    """The payload with every id that isn't one left out."""
+    dropped = []
+
+    def clean(part, where=""):
+        out = dict(part)
+        for k, want in _ID_FIELDS.items():
+            v = out.get(k)
+            if v is None or v == "":
+                continue
+            if not isinstance(v, bool) and want.fullmatch(str(v).strip()):
+                out[k] = v.strip() if isinstance(v, str) else v
+            else:
+                del out[k]
+                dropped.append(where + k)
+        return out
+
+    out = clean(payload)
+    for k in ("movie", "remoteMovie", "series"):
+        if isinstance(out.get(k), dict):
+            out[k] = clean(out[k], k + ".")
+    if dropped:
+        logger.warning("[%s] Ignored %s: not a valid id", source, ", ".join(dropped))
+    return out
