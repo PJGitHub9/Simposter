@@ -529,7 +529,7 @@ Collections route through the same manual-editor pipeline, just with a different
 1. Frontend POSTs to `/api/batch-movies` or `/api/batch-tv-shows` (the legacy combined `/api/batch` endpoint still exists for backward compatibility) with a list of items + template/preset + options
 
 2. **Backend** (`batch.py`):
-   - Creates a `ThreadPoolExecutor` with `concurrentRenders` workers (default 2, configurable up to 10 in Settings → General and security → Performance)
+   - Creates a `ThreadPoolExecutor` with `concurrentRenders` workers (default 2, configurable up to 10 in Settings → General → Performance)
    - For each item, `_process_single_movie()` (`batch_movie.py`) / `_process_single_tv_show()` (`batch_tv.py`) runs the full render pipeline:
      - Fetches poster/logo from TMDb/Fanart
      - **Fallback IS active here** — if no logo, switches to the configured fallback design (e.g. text-only)

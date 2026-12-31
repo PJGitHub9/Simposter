@@ -78,7 +78,7 @@ const lines = computed<Line[]>(() => {
     { id: 'labels', title: 'Labels and logos on send', text: settings.plexActive.value ? 'Label sent titles in Plex, and choose whether logos are sent too.' : 'Choose whether logos are sent with posters.',
       done: !!(auto.labelToAdd || settings.plex.value.sendLogosToPlex), action: 'Library groups', to: '/settings?tab=libraries' },
     { id: 'timezone', title: 'Timezone', text: `Schedules and dates use ${settings.timezone.value || 'UTC'}.`,
-      done: !!settings.timezone.value, action: 'General and security', to: '/settings?tab=general' },
+      done: !!settings.timezone.value, action: 'General', to: '/settings?tab=general' },
     { id: 'backup', title: 'Back up your artwork', text: 'A full copy of what your servers show, so any of it can be put back.',
       done: hasBackup.value, action: 'Backups', to: '/system/backups' },
   ]

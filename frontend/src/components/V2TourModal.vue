@@ -264,7 +264,7 @@ onMounted(() => { if (!settings.loaded.value) void settings.load() })
           <div class="ob-icon">✨</div>
           <h2 class="ob-title">Welcome to Simposter v2</h2>
           <p class="ob-sub">A lot is new since your last update. This short tour shows the big parts and lets you turn on what you want. Your settings, libraries and posters carried over, and the tour only changes what you change here.</p>
-          <p class="ob-hint-text tour-changed">Two things work differently: when Settings → General and security → Timezone is set (to anything but UTC), scheduled jobs run on that time instead of the container's clock, and in a cron schedule's weekday field 0 now means Sunday, as in standard cron.</p>
+          <p class="ob-hint-text tour-changed">Two things work differently: when Settings → General → Timezone is set (to anything but UTC), scheduled jobs run on that time instead of the container's clock, and in a cron schedule's weekday field 0 now means Sunday, as in standard cron.</p>
           <div class="tour-cards">
             <div v-for="h in HIGHLIGHTS" :key="h.title" class="tour-card">
               <span class="tour-card-icon">{{ h.icon }}</span>
@@ -393,7 +393,7 @@ onMounted(() => { if (!settings.loaded.value) void settings.load() })
             <li v-if="done.silo">Saved the Silo thumb art choice.</li>
             <li v-if="!done.presets && !done.tags && !done.libraries && !done.silo && !hookText && !arrErrors.length && arrInstances.length <= arrAtStart">Nothing was changed.</li>
           </ul>
-          <p class="ob-sub">You can open this tour again from Settings → General and security, and the full list of changes from What's new on the Help page.</p>
+          <p class="ob-sub">You can open this tour again from Settings → General, and the full list of changes from What's new on the Help page.</p>
           <div class="ob-actions">
             <button class="ob-btn-ghost" @click="goBack">Back</button>
             <button class="ob-btn-primary" :disabled="busy" @click="finish(true)">Done</button>

@@ -93,7 +93,10 @@ const art = (g: LibraryGroup): Line[] => [
   { label: 'Backdrop', ...backdropCell(g, designs.value) },
   ...(extraArtFor(g.members.map(m => m.serverId), settings.mediaServers.value).thumbArt ? [{ label: 'Thumb art', ...thumbCell(g, designs.value) }] : []),
 ]
-const rulesText = (n: number) => (n ? `${n} rule${n === 1 ? '' : 's'}` : 'None')
+// What is on gets a line; what isn't is one short row of buttons.
+const shown = (g: LibraryGroup) => art(g).filter(a => a.label === 'Poster' || !a.off)
+const unset = (g: LibraryGroup) => art(g).filter(a => a.label !== 'Poster' && a.off)
+const rulesText = (n: number) => `${n} rule${n === 1 ? '' : 's'}`
 
 const splits = computed(() => splitGroups(props.groups))
 // A free library that fits a group with nothing from its server yet, else a new group.
@@ -110,6 +113,23 @@ const onServers = (g: LibraryGroup) => g.members.map(m => serverName(m.serverId)
 </script>
 
 <template>
+  <div v-if="splits.length || fits.length" class="lgt-tips">
+    <h4>Same library?</h4>
+    <p v-for="x in splits" :key="x.from.id">
+      <span><b>{{ x.from.name }}</b> ({{ onServers(x.from) }}) looks like <b>{{ x.into.name }}</b> ({{ onServers(x.into) }})</span>
+      <UiButton size="sm" @click="emit('join', x.from, x.into)">Put together</UiButton>
+    </p>
+    <p v-for="f in fits" :key="memberKey(f.lib)">
+      <span><b>{{ f.lib.libraryName }}</b> on {{ serverName(f.lib.serverId) }} looks like <b>{{ f.into.name }}</b></span>
+      <UiButton size="sm" @click="emit('add', f.into, [asMember(f.lib)])">Add to group</UiButton>
+    </p>
+  </div>
+  <div v-if="fresh.length" class="lgt-tips">
+    <h4>On your servers, not in a group</h4>
+    <div class="lgt-fresh">
+      <UiButton v-for="g in fresh" :key="g.id" size="sm" :title="`Make the group ${g.name}`" @click="emit('create', g)">+ {{ g.name }} ({{ onServers(g) }})</UiButton>
+    </div>
+  </div>
   <section v-for="kind in kinds" :key="kind.type" class="lgt-kind">
     <div class="lgt-head"><h4>{{ kind.label }}</h4><UiButton size="sm" @click="emit('new-group', kind.type)">{{ kind.add }}</UiButton></div>
     <p v-if="!kind.groups.length" class="lgt-none">None yet.</p>
@@ -134,43 +154,31 @@ const onServers = (g: LibraryGroup) => g.members.map(m => serverName(m.serverId)
           <span class="lgt-label">{{ g.mediaType === 'tv' ? 'Sonarr' : 'Radarr' }}</span>
           <span :class="arrName(g) ? 'lgt-val' : 'lgt-none'">{{ arrName(g) || 'None' }}</span>
         </button>
-        <button v-for="a in art(g)" :key="a.label" type="button" class="lgt-line" @click="emit('select', g.id, 3)">
+        <button v-for="a in shown(g)" :key="a.label" type="button" class="lgt-line" @click="emit('select', g.id, 3)">
           <span class="lgt-label">{{ a.label }}</span>
           <span :class="a.missing && groupMissing(g, presets) !== 'library' ? 'lgt-missing' : a.off || a.missing ? 'lgt-none' : 'lgt-val'">{{ a.text }}
             <small v-if="a.note">{{ a.note }}</small></span>
         </button>
-        <button type="button" class="lgt-line" @click="emit('select', g.id, 4)">
+        <button v-if="ruleTotal(g)" type="button" class="lgt-line" @click="emit('select', g.id, 4)">
           <span class="lgt-label">Tag rules</span>
-          <span :class="ruleTotal(g) ? 'lgt-val' : 'lgt-none'">{{ rulesText(ruleTotal(g)) }}</span>
+          <span class="lgt-val">{{ rulesText(ruleTotal(g)) }}</span>
         </button>
+        <div v-if="unset(g).length || !ruleTotal(g)" class="lgt-more">
+          <span v-if="unset(g).length" class="lgt-none">Not sent:</span>
+          <button v-for="a in unset(g)" :key="a.label" type="button" :aria-label="`Set up ${a.label} for ${g.name || 'this group'}`" @click="emit('select', g.id, 3)">+ {{ a.label }}</button>
+          <button v-if="!ruleTotal(g)" type="button" class="lgt-rule" :aria-label="`Add a tag rule to ${g.name || 'this group'}`" @click="emit('select', g.id, 4)">+ Tag rule</button>
+        </div>
       </article>
     </div>
   </section>
 
-  <div v-if="splits.length || fits.length" class="lgt-tips">
-    <h4>Same library?</h4>
-    <p v-for="x in splits" :key="x.from.id">
-      <span><b>{{ x.from.name }}</b> ({{ onServers(x.from) }}) looks like <b>{{ x.into.name }}</b> ({{ onServers(x.into) }})</span>
-      <UiButton size="sm" @click="emit('join', x.from, x.into)">Put together</UiButton>
-    </p>
-    <p v-for="f in fits" :key="memberKey(f.lib)">
-      <span><b>{{ f.lib.libraryName }}</b> on {{ serverName(f.lib.serverId) }} looks like <b>{{ f.into.name }}</b></span>
-      <UiButton size="sm" @click="emit('add', f.into, [asMember(f.lib)])">Add to group</UiButton>
-    </p>
-  </div>
-  <div v-if="fresh.length" class="lgt-tips">
-    <h4>On your servers, not in a group</h4>
-    <div class="lgt-fresh">
-      <UiButton v-for="g in fresh" :key="g.id" size="sm" :title="`Make the group ${g.name}`" @click="emit('create', g)">+ {{ g.name }} ({{ onServers(g) }})</UiButton>
-    </div>
-  </div>
 </template>
 
 <style scoped>
 .lgt-kind + .lgt-kind { margin-top: var(--space-5); }
 .lgt-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-3); }
 .lgt-head h4 { margin: 0; font-size: var(--fs-body); font-weight: 600; }
-.lgt { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: var(--space-4); align-items: start; }
+.lgt { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: var(--space-4); align-items: start; }
 .lgt-card { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--radius-lg, 12px); background: color-mix(in srgb, var(--text-primary) 3%, transparent); padding: var(--space-2); min-width: 0; }
 .lgt-card.warn { border-color: color-mix(in srgb, var(--warning) 45%, transparent); }
 .lgt-name { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3); }
@@ -190,10 +198,13 @@ const onServers = (g: LibraryGroup) => g.members.map(m => serverName(m.serverId)
 .lgt-val { color: var(--text-primary); min-width: 0; overflow-wrap: anywhere; }
 .lgt-none { color: var(--text-tertiary); }
 .lgt-missing { color: var(--warning); }
-.lgt-tips { margin-top: var(--space-4); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md, 8px); }
+.lgt-more { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px var(--space-3) 8px; border-top: 1px solid var(--border); font-size: var(--fs-small); }
+.lgt-more button { padding: 4px 10px; border: 1px dashed var(--border-strong, color-mix(in srgb, var(--text-primary) 22%, transparent)); border-radius: 999px; background: none; color: var(--text-secondary); font: inherit; cursor: pointer; }
+.lgt-more button:hover, .lgt-more button:focus-visible { color: var(--accent); border-color: var(--accent); }
+.lgt-tips { margin-bottom: var(--space-4); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md, 8px); }
 .lgt-tips h4 { margin: 0 0 var(--space-2); font-size: var(--fs-body); }
 .lgt-tips p { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin: 0; padding: 6px 0; font-size: var(--fs-small); color: var(--text-secondary); }
 .lgt-tips b { color: var(--text-primary); font-weight: 600; }
 .lgt-fresh { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-@media (max-width: 640px) { .lgt-line { min-height: 44px; } .lgt-add { min-height: 40px; } }
+@media (max-width: 640px) { .lgt-line { min-height: 44px; } .lgt-add, .lgt-more button { min-height: 40px; } }
 </style>

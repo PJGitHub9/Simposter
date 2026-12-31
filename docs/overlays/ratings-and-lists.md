@@ -65,7 +65,7 @@ Example: a red box layer with "Show when: Days until removal is set", and a text
 
 ### Seerr requesters
 
-[Seerr](https://github.com/seerr-team/seerr) (also Overseerr and Jellyseerr) knows who requested each movie or show. Simposter can put that name on the poster. Add Seerr's address (e.g. `http://192.168.1.10:5055`) and its API key (Seerr: **Settings → General and security → API Key**) in **Settings → Overlay data → Seerr** and click **Test**.
+[Seerr](https://github.com/seerr-team/seerr) (also Overseerr and Jellyseerr) knows who requested each movie or show. Simposter can put that name on the poster. Add Seerr's address (e.g. `http://192.168.1.10:5055`) and its API key (Seerr: **Settings → General → API Key**) in **Settings → Overlay data → Seerr** and click **Test**.
 
 Text values (Insert value → Seerr):
 

@@ -70,20 +70,20 @@ const router = useRouter()
 
 // The sections, in the order you set things up. The ids are the old addresses, so
 // old links and bookmarks still open the right place.
-type Section = 'media-servers' | 'libraries' | 'sources' | 'automation' | 'overlay-data' | 'output' | 'notifications' | 'general'
-const SECTIONS: { id: Section; label: string }[] = [
-  { id: 'media-servers', label: 'Connections' },
-  { id: 'libraries', label: 'Library groups' },
-  { id: 'sources', label: 'Artwork sources' },
-  { id: 'automation', label: 'New titles' },
-  { id: 'overlay-data', label: 'Overlay data' },
-  { id: 'output', label: 'Files and Kometa' },
-  { id: 'notifications', label: 'Notifications' },
-  { id: 'general', label: 'General and security' },
+type Section = 'media-servers' | 'libraries' | 'sources' | 'automation' | 'overlay-data' | 'output' | 'notifications' | 'general' | 'security'
+const SECTIONS: { id: Section; label: string; part: string; icon: string; what: string }[] = [
+  { id: 'media-servers', label: 'Connections', part: 'Set up', icon: 'M9 3v5M15 3v5M6 8h12v4a6 6 0 0 1-12 0zM12 18v3', what: 'Your media servers, and the Radarr and Sonarr that tell Simposter about new titles.' },
+  { id: 'libraries', label: 'Library groups', part: 'Set up', icon: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', what: 'A group is one library across your servers, like Movies on Plex and Movies on Jellyfin. Its artwork and rules go to all of them.' },
+  { id: 'sources', label: 'Artwork sources', part: 'Set up', icon: 'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 5M15.500 9h.01', what: 'Where posters, logos and backdrops are looked for.' },
+  { id: 'automation', label: 'New titles', part: 'Posters', icon: 'M5 3h14v18H5zM12 9v6M9 12h6', what: 'What happens by itself when a movie or show is added.' },
+  { id: 'overlay-data', label: 'Overlay data', part: 'Posters', icon: 'M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900-5.200-2.800-5.200 2.800 1-5.900L3.500 9.700l5.900-.8z', what: 'All optional. Connect a service only if an overlay should show what it knows.' },
+  { id: 'output', label: 'Files and Kometa', part: 'Posters', icon: 'M3 6h6l2 2h10v11H3z', what: 'Image quality, saving posters to disk, and working beside Kometa.' },
+  { id: 'notifications', label: 'Notifications', part: 'Simposter', icon: 'M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15zM10 21h4', what: 'Get a message when posters are sent or something fails.' },
+  { id: 'general', label: 'General', part: 'Simposter', icon: 'M4 7h10M18 7h2M4 17h4M12 17h8M14 5v4M8 15v4', what: 'Theme, animations, timezone, speed and the setup guides.' },
+  { id: 'security', label: 'Login and security', part: 'Simposter', icon: 'M5 11h14v10H5zM8 11V8a4 4 0 0 1 8 0v3', what: 'Ask for a login, and which addresses Simposter answers to.' },
 ]
 const OLD_TABS: Record<string, { section: Section; card?: string }> = {
   ratings: { section: 'overlay-data' },
-  security: { section: 'general', card: 'Login' },
   performance: { section: 'general', card: 'Performance' },
   advanced: { section: 'general', card: 'Guides' },
 }
@@ -1662,6 +1662,27 @@ provide(SECTIONS_KEY, { active: activeTab, built: id => built(id as Section) })
 const sectionError = ref('')
 onErrorCaptured(e => { sectionError.value = e instanceof Error ? e.message : String(e) })
 watch(activeTab, () => { sectionError.value = '' })
+const navParts = computed(() => [...new Set(shownSections.value.map(x => x.part))].map(name => ({ name, items: shownSections.value.filter(x => x.part === name) })))
+const here = computed(() => SECTIONS.find(x => x.id === activeTab.value)!)
+// A word on each section in the menu, so you see what is set up without opening it.
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
+const status = computed<Partial<Record<Section, { text: string; todo?: boolean }>>>(() => {
+  const servers = settings.mediaServers.value.filter(x => x.enabled !== false && (x.id !== 'plex-1' || settings.plexActive.value)).length
+    + (settings.plexActive.value && !settings.mediaServers.value.some(x => x.id === 'plex-1') ? 1 : 0)
+  const arrs = settings.arrInstances.value.filter(x => x.enabled !== false).length
+  const groups = settings.libraryGroups.value.filter(g => g.members.length).length
+  const keys = [settings.tmdb.value.apiKey && 'TMDb', settings.tvdb.value.apiKey && 'TVDB', settings.fanart.value.apiKey && 'Fanart.tv', settings.mediux.value.enabled && 'MediUX'].filter(Boolean)
+  const data = [settings.mdblist.value.apiKey, settings.omdb.value.apiKey, settings.wetrakr.value.clientId, settings.simkl.value.clientId, settings.floppy.value.url, settings.maintainerr.value.url, settings.seerr.value.url].filter(Boolean).length
+  const told = [settings.notifications.value.discordEnabled && 'Discord', settings.notifications.value.appriseEnabled && 'Apprise'].filter(Boolean)
+  return {
+    'media-servers': servers ? { text: plural(servers, 'server') + (arrs ? `, ${arrs} Radarr/Sonarr` : '') } : { text: 'Add a server', todo: !serverless.value },
+    libraries: groups ? { text: plural(groups, 'group') } : { text: 'None yet', todo: servers > 0 },
+    sources: settings.tmdb.value.apiKey ? { text: keys.join(', ') } : { text: 'Add a TMDb key', todo: true },
+    automation: { text: settings.automation.value.webhookAutoSend ? 'Sent by itself' : 'Made, not sent' },
+    'overlay-data': { text: data ? `${data} connected` : 'Optional' },
+    notifications: { text: told.length ? told.join(', ') : 'Off' },
+  }
+})
 function buildAll() { for (const x of shownSections.value) visited.value.add(x.id) }
 
 // The next thing a new install needs, on the pages before it. Nothing once it's set up.
@@ -1841,7 +1862,7 @@ onMounted(() => {
 <template>
   <div class="settings-page">
     <PageHeader title="Settings">
-      <template #subtitle>In the order you set things up. Schedules are in <router-link to="/system/tasks">System &gt; Tasks</router-link>.</template>
+      <template #subtitle>Schedules are in <router-link to="/system/tasks">System &gt; Tasks</router-link>.</template>
       <template #actions>
         <label class="adv-switch">
           <input v-model="showAdvanced" type="checkbox" role="switch" />
@@ -1854,8 +1875,14 @@ onMounted(() => {
       <div class="settings-side">
         <SettingsSearch :root="contentRef" :sections="shownSections" @prepare="buildAll" @open="activeTab = $event as Section" />
         <nav class="settings-nav" aria-label="Settings sections">
-          <button v-for="x in shownSections" :key="x.id" type="button" class="nav-item" :class="{ on: activeTab === x.id }"
-            :aria-current="activeTab === x.id ? 'page' : undefined" @click="activeTab = x.id">{{ x.label }}</button>
+          <div v-for="part in navParts" :key="part.name" class="nav-group">
+            <p class="nav-part">{{ part.name }}</p>
+            <button v-for="x in part.items" :key="x.id" type="button" class="nav-item" :class="{ on: activeTab === x.id }"
+              :aria-current="activeTab === x.id ? 'page' : undefined" @click="activeTab = x.id">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="x.icon" /></svg>
+              <span>{{ x.label }}<small v-if="status[x.id]" :class="{ todo: status[x.id]!.todo }">{{ status[x.id]!.text }}</small></span>
+            </button>
+          </div>
         </nav>
         <select v-model="activeTab" class="settings-pick" aria-label="Settings section">
           <option v-for="x in shownSections" :key="x.id" :value="x.id">{{ x.label }}</option>
@@ -1863,6 +1890,7 @@ onMounted(() => {
       </div>
 
       <div ref="contentRef" class="settings-content">
+        <header class="section-head"><h2>{{ here.label }}</h2><p>{{ here.what }}</p></header>
         <p v-if="sectionError" class="set-error" role="alert">Something on this page stopped working. Save your changes, then reload the page. ({{ sectionError }})</p>
         <button v-if="backGroup" type="button" class="link-btn set-back" @click="activeTab = 'libraries'">‹ Back to {{ backGroup.name || 'the new group' }}</button>
         <p v-if="next" class="set-next">{{ next.text }} <UiButton size="sm" variant="primary" @click="activeTab = next.tab">{{ next.label }}</UiButton></p>
@@ -2048,9 +2076,11 @@ onMounted(() => {
         </SettingsSection>
         <SettingsSection id="general" :key="`general-${formKey}`">
       <GeneralTab part="general" v-bind="generalTab" />
-      <SecurityTab />
       <PerformanceTab part="general" v-bind="performanceTab" @clear-frontend-cache="clearCache" @clear-backend-cache="clearBackendCache" />
       <AdvancedTab v-bind="advancedTab" />
+        </SettingsSection>
+        <SettingsSection id="security" :key="`security-${formKey}`">
+      <SecurityTab />
         </SettingsSection>
         <SaveBar :count="hasUnsavedChanges ? Math.max(1, changeCount) : 0" :note="saveNote" :status="saved" :busy="saving" @save="onSave" @discard="discardChanges" />
       </div>
@@ -2059,12 +2089,22 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.settings-body { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+.settings-body { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: var(--space-6); align-items: start; }
 .settings-side { position: sticky; top: var(--space-4); z-index: 25; }
 .settings-nav { display: flex; flex-direction: column; gap: 2px; }
-.nav-item { text-align: left; padding: 8px 12px; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--text-secondary); font-size: var(--fs-body); cursor: pointer; }
+.nav-group + .nav-group { margin-top: var(--space-4); }
+.nav-part { margin: 0 0 4px; padding: 0 12px; font-size: var(--fs-caption); font-weight: 600; color: var(--text-tertiary); }
+.nav-group { display: flex; flex-direction: column; gap: 2px; }
+.nav-item { display: flex; align-items: center; gap: 10px; text-align: left; padding: 6px 12px; min-height: 40px; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--text-secondary); font-size: var(--fs-body); line-height: 1.25; cursor: pointer; }
+.nav-item svg { flex: none; opacity: 0.75; }
+.nav-item small { display: block; margin-top: 1px; font-size: var(--fs-caption); font-weight: 400; color: var(--text-tertiary); }
+.nav-item small.todo { color: var(--warning); }
 .nav-item:hover { color: var(--text-primary); }
-.nav-item.on { background: color-mix(in srgb, var(--text-primary) 8%, transparent); color: var(--text-primary); font-weight: 600; }
+.nav-item.on { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--text-primary); font-weight: 600; }
+.nav-item.on svg { color: var(--accent); opacity: 1; }
+.section-head { margin-bottom: var(--space-4); }
+.section-head h2 { margin: 0; font-size: var(--fs-heading); font-weight: 600; color: var(--text-primary); }
+.section-head p { margin: 4px 0 0; max-width: 75ch; font-size: var(--fs-small); color: var(--text-secondary); }
 .settings-pick { display: none; width: 100%; }
 .settings-content { min-width: 0; }
 .set-next { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin: 0 0 var(--space-4); font-size: var(--fs-body); color: var(--text-primary); }
@@ -2078,6 +2118,7 @@ onMounted(() => {
   .settings-side { position: static; }
   .settings-nav { display: none; }
   .settings-pick { display: block; }
+  .section-head h2 { display: none; }
 }
 </style>
 
@@ -2131,7 +2172,11 @@ onMounted(() => {
 /* Media servers keeps its own blocks. */
 .settings-page .media-servers-tab > h2, .settings-page .media-servers-tab > h2 + .hint { display: none; }
 .settings-page .media-servers-tab { padding: 0; }
-.settings-page .media-servers-tab .section { padding: var(--space-4); margin-bottom: var(--space-4); border-radius: var(--radius-lg); }
+/* One box per server: its badge already names the type. */
+.settings-page .media-servers-tab .section { padding: 0; margin: 0; border: 0; background: none; box-shadow: none; }
+.settings-page .media-servers-tab .section > h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.settings-page .media-servers-tab .server-card { padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.settings-page .media-servers-tab .section-unsaved .server-card { border-color: var(--warning); }
 @media (max-width: 600px) {
   .settings-page .fold-what { display: none; }
 }

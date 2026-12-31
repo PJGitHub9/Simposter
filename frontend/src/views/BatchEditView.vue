@@ -957,7 +957,7 @@ onMounted(async () => {
 
       <template v-if="batchMode === 'create'">
       <div class="bt">
-      <p class="bt-note">Makes posters with a design for the selected movies and sends them to your servers.</p>
+      <p class="bt-note">One time: makes posters with a design for the selected movies and sends them. Their poster plan stays the same. To change what they get from now on, use <b>Set plan</b> on the Titles tab.</p>
 
       <fieldset class="bt-group" :disabled="processing">
         <legend>Design</legend>

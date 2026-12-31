@@ -546,7 +546,6 @@ onUnmounted(() => {
           <span class="plex-status-label">{{ s.label }}</span>
         </div>
       </div>
-      <router-link :to="{ name: 'help' }" class="help-btn" aria-label="Help" title="Help">?</router-link>
     </div>
   </header>
 </template>
@@ -974,9 +973,7 @@ onUnmounted(() => {
 .nav-chip.bad { color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent); }
 .spin { width: 9px; height: 9px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: nav-spin 0.9s linear infinite; }
 @keyframes nav-spin { to { transform: rotate(360deg); } }
-.help-btn { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 1px solid var(--border); border-radius: 50%; color: var(--text-secondary); font-weight: 600; text-decoration: none; }
-.help-btn:hover, .help-btn.router-link-active { color: var(--text-primary); border-color: var(--accent); }
-.nav-chip:focus-visible, .help-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.nav-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 1200px) { .chip-word { display: none; } }
 @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
 </style>

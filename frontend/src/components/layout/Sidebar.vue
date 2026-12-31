@@ -3,7 +3,7 @@
 import { computed, onBeforeUnmount, ref } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 
-export type MenuItem = { key: string; label: string; icon: string; to: RouteLocationRaw; active: boolean }
+export type MenuItem = { key: string; label: string; icon: string; to: RouteLocationRaw; active: boolean; bottom?: boolean }
 
 const props = withDefaults(defineProps<{ items: MenuItem[]; mobileOpen?: boolean; collapsed?: boolean }>(), { mobileOpen: false, collapsed: false })
 const emit = defineEmits<{ (e: 'navigate'): void; (e: 'toggleCollapse'): void }>()
@@ -18,6 +18,7 @@ const ICONS: Record<string, string> = {
   system: 'M3 4h18v12H3zM8 20h8M12 16v4',
   logs: 'M5 3h10l4 4v14H5zM9 11h6M9 15h6M9 7h3',
   settings: 'M4 7h10M18 7h2M4 17h4M12 17h8M14 5v4M8 15v4',
+  help: 'M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9zM9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.6.3-1 .9-1 1.600V14M12 17.500v.5',
   api: 'M9 3v5M15 3v5M6 8h12v4a6 6 0 0 1-12 0zM12 18v3',
 }
 
@@ -28,6 +29,8 @@ const narrow = ref(!!narrowQuery?.matches)
 const onNarrow = (e: MediaQueryListEvent) => { narrow.value = e.matches }
 narrowQuery?.addEventListener?.('change', onNarrow)
 onBeforeUnmount(() => narrowQuery?.removeEventListener?.('change', onNarrow))
+// What you use every day on top; the app's own pages at the bottom.
+const parts = computed(() => [props.items.filter(i => !i.bottom), props.items.filter(i => i.bottom)].filter(p => p.length))
 const iconOnly = computed(() => props.collapsed && !narrow.value)
 </script>
 
@@ -75,8 +78,9 @@ const iconOnly = computed(() => props.collapsed && !narrow.value)
     </div>
 
     <nav aria-label="Main">
+      <div v-for="(part, n) in parts" :key="n" class="nav-part">
       <router-link
-        v-for="item in items"
+        v-for="item in part"
         :key="item.key"
         :to="item.to"
         :class="['nav-btn', { 'icon-btn': iconOnly, active: item.active }]"
@@ -88,6 +92,7 @@ const iconOnly = computed(() => props.collapsed && !narrow.value)
         <svg class="nav-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="ICONS[item.icon]" /></svg>
         <span v-if="!iconOnly">{{ item.label }}</span>
       </router-link>
+      </div>
     </nav>
     <div class="nav-bottom">
       <button class="collapse-btn" :aria-label="iconOnly ? 'Expand menu' : 'Collapse menu'" :title="iconOnly ? 'Expand menu' : 'Collapse menu'" @click="emit('toggleCollapse')">
@@ -336,6 +341,8 @@ nav {
 }
 
 nav { overflow-y: auto; }
+.nav-part { display: flex; flex-direction: column; gap: 4px; }
+.nav-part + .nav-part { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--border); }
 
 .nav-bottom {
   flex: 0 0 auto;

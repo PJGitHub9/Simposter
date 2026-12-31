@@ -89,5 +89,26 @@ def test_storage_ends_with_the_sizes():
     assert s.index("<CleanupTab class") < s.index("What takes up space")
 
 
+
+def test_the_apps_own_pages_are_at_the_bottom_of_the_menu():
+    app = read("App.vue")
+    for key in ("settings", "system", "logs", "help"):
+        line = next(x for x in app.splitlines() if f"key: '{key}', label:" in x)
+        assert "bottom: true" in line, key
+    assert "margin-top: auto" in read("components/layout/Sidebar.vue")
+
+
+def test_settings_say_what_is_set_up_and_groups_hide_nothing():
+    page, table = read("views/SettingsView.vue"), read("components/settings/LibraryGroupsTable.vue")
+    assert "Add a TMDb key" in page and '<SettingsSection id="security"' in page
+    # What isn't sent still has a button on the card.
+    assert 'v-for="a in unset(g)"' in table and "+ Tag rule" in table
+
+
+def test_batch_edit_says_it_is_one_time():
+    for f in ("views/BatchEditView.vue", "views/TvBatchEditView.vue"):
+        assert "One time:" in read(f) and "<b>Set plan</b>" in read(f), f
+
+
 if __name__ == "__main__":
     _harness.run([v for k, v in list(globals().items()) if k.startswith("test_")])

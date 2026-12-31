@@ -2,7 +2,13 @@
 
 ![Batch Edit](../images/batch-edit.png)
 
-Batch Edit works on many titles at once. Pick what to do at the top (your choice is remembered):
+Batch Edit works on many titles at once.
+
+!!! info "Batch Edit or a poster plan?"
+    - **Create posters** here is **one time**: it makes a poster with the design you pick and sends it. The title's [poster plan](poster-plans.md) stays the same, and titles on MediUX or Don't touch are skipped unless you include them.
+    - A **poster plan** is the lasting choice: where a title's poster comes from now and every time after (new art, overlay changes, upgrades). Set it for many titles with **Select** and **Set plan** on the Titles tab.
+
+Pick what to do at the top (your choice is remembered):
 
 | Mode | What it does |
 |---|---|
@@ -59,7 +65,7 @@ TV Batch Edit also has **Show poster** and **Season posters** under **What to ma
 
 If Settings → Library groups's **Plex label to add** is set, every successfully-sent item in the batch gets tagged with it too — that's a global setting, not something you configure per batch run.
 
-Batch rendering uses the **overlay cache** (pre-rendered effect layers) for a 3-5x speedup over a from-scratch render, and runs multiple items concurrently — see the tip in [Settings → General and security](../reference/settings.md#general) if a batch feels slow.
+Batch rendering uses the **overlay cache** (pre-rendered effect layers) for a 3-5x speedup over a from-scratch render, and runs multiple items concurrently — see the tip in [Settings → General](../reference/settings.md#general) if a batch feels slow.
 
 ## Import from MediUX
 

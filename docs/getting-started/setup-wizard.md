@@ -6,7 +6,7 @@ The first time you open Simposter, a setup wizard walks you through everything. 
 - a **TMDb API key** (free, [themoviedb.org](https://www.themoviedb.org/settings/api)); and optionally a **TVDB key** (extra show artwork) and a **Fanart.tv key**
 - optionally, your Radarr/Sonarr address and API key
 
-Every step can be changed later in **Settings**, and Settings → General and security → **Run setup wizard** opens it again. **Skip setup** on the first page imports the starter designs and closes it without changing anything else.
+Every step can be changed later in **Settings**, and Settings → General → **Run setup wizard** opens it again. **Skip setup** on the first page imports the starter designs and closes it without changing anything else.
 
 ??? abstract "The 14 steps at a glance"
     | # | Step | You decide |

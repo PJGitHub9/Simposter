@@ -22,6 +22,8 @@ export const releaseNotes: ReleaseNote[] = [
           'Each library group in Settings shows Overlay check and Media Mirror, with a button to set them up.',
           'Media Mirror says what is missing before it can copy, and copies what is on the screen.',
           'System, Storage starts with cleaning up; folder sizes are folded at the bottom.',
+          'Settings, System, Logs and Help are at the bottom of the menu.',
+          'Settings shows what is set up in each section. Login and security is its own section, and library groups are shorter.',
         ],
       },
       {

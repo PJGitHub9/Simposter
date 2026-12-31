@@ -175,11 +175,11 @@ An install set up before v2 skips the wizard and gets a short **Welcome to Simpo
 2. **Radarr and Sonarr**: connect or check them on the same step as the wizard. Tick the libraries each one serves, pick tags, and decide on **Add a webhook for each library** (it starts unticked when Radarr or Sonarr were already connected). See [Webhooks](../automation/webhooks.md#one-webhook-for-each-library).
 3. **Artwork plans**: check each library's [artwork plan](../guide/poster-plans.md#the-boxes).
 
-Nothing changes unless you change it there. **Don't show again** or **Remind me later** close it, and **Settings → General and security → Run the v2 tour** opens it again.
+Nothing changes unless you change it there. **Don't show again** or **Remind me later** close it, and **Settings → General → Run the v2 tour** opens it again.
 
 ### Things that work differently
 
-- **Schedules**: with a timezone set in **Settings → General and security**, scheduled jobs run on that time. In a cron weekday field, 0 now means Sunday.
+- **Schedules**: with a timezone set in **Settings → General**, scheduled jobs run on that time. In a cron weekday field, 0 now means Sunday.
 - **Webhooks are per library**: Simposter adds one Radarr or Sonarr webhook for each library, drawing titles with that library's design. An older webhook with a design in its address keeps working. When you remove it in favour of per-library webhooks, a library with no design takes over the older webhook's design. The v2 tour, the wizard and **Settings → Library groups** warn about a library with no design. See [Older webhooks](../automation/webhooks.md#one-webhook-for-each-library).
 - **Items that already have a poster**: new installs default to **Resend** (send the saved copy). An install that never changed this setting keeps **Regenerate**. See [Webhooks](../automation/webhooks.md#shared-setup).
 - **Poster plan names**: Full is now **Simposter design**, Overlay only is **Server's poster + overlays**, Ignore is **Don't touch**, and MediUX first is **MediUX**. See [Poster plans](../guide/poster-plans.md).
@@ -197,4 +197,4 @@ Posters v2 already sent to your servers stay there. Restore them from the Full b
 
 ### Want to start fresh instead?
 
-**Settings → General and security → Run setup wizard** opens the full [setup wizard](setup-wizard.md) on an existing install. It doesn't scan your libraries again on a re-run.
+**Settings → General → Run setup wizard** opens the full [setup wizard](setup-wizard.md) on an existing install. It doesn't scan your libraries again on a re-run.

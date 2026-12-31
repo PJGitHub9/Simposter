@@ -70,7 +70,7 @@ def test_since_your_last_visit_has_totals_and_no_repeated_names():
 
 def test_a_broken_section_cannot_stop_the_others():
     page = src("views/SettingsView.vue")
-    assert page.count("<SettingsSection ") == 8 and "onErrorCaptured" in page and "sectionError" in page
+    assert page.count("<SettingsSection ") == 9 and "onErrorCaptured" in page and "sectionError" in page
     assert "flush: 'sync'" in src("components/settings/SettingsSection.vue")
 
 

@@ -21,16 +21,16 @@ def test_the_menu_is_in_order():
     block = page[page.index("const SECTIONS"):page.index("const OLD_TABS")]
     assert re.findall(r"label: '([^']+)'", block) == [
         "Connections", "Library groups", "Artwork sources", "New titles", "Overlay data",
-        "Files and Kometa", "Notifications", "General and security"]
+        "Files and Kometa", "Notifications", "General", "Login and security"]
 
 
 def test_old_addresses_open_the_right_place():
     page = src("views/SettingsView.vue")
     ids = re.findall(r"\{ id: '([^']+)'", page[page.index("const SECTIONS"):page.index("const OLD_TABS")])
     old = dict(re.findall(r"^  (\w+): \{ section: '([^']+)'", page[page.index("const OLD_TABS"):], re.M))
-    for tab in ("general", "media-servers", "libraries", "sources", "automation", "output", "notifications"):
+    for tab in ("general", "media-servers", "libraries", "sources", "automation", "output", "notifications", "security"):
         assert tab in ids, tab
-    assert old == {"ratings": "overlay-data", "security": "general", "performance": "general", "advanced": "general"}, old
+    assert old == {"ratings": "overlay-data", "performance": "general", "advanced": "general"}, old
     # The card an old address scrolls to exists.
     titles = set(re.findall(r'<SettingsCard[^>]*\btitle="([^"]+)"', everything()))
     for card in re.findall(r"section: '[^']+', card: '([^']+)'", page):

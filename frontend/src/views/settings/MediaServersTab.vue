@@ -35,8 +35,8 @@
         {{ group.label }}
         <span v-if="group.type === 'emby'" class="coming-soon-badge testing-badge">Testing required</span>
       </h3>
-      <p v-if="group.type === 'silo' && siloSharedNote" class="scan-hint silo-shared-hint">{{ siloSharedNote }}</p>
-      <p v-if="group.type === 'silo'" class="scan-hint" title="Silo keeps one poster per title, so libraries sharing a title share its poster. If you use Simposter's overlays, turn off Silo's own card overlays so badges don't show twice.">
+      <p v-if="group.type === 'silo' && siloSharedNote && siloOpen(group.servers)" class="scan-hint silo-shared-hint">{{ siloSharedNote }}</p>
+      <p v-if="group.type === 'silo' && siloOpen(group.servers)" class="scan-hint" title="Silo keeps one poster per title, so libraries sharing a title share its poster. If you use Simposter's overlays, turn off Silo's own card overlays so badges don't show twice.">
         Use an admin API key with no permissions ticked (ticked ones can't upload images) and no profile.
       </p>
       <p v-if="group.type === 'emby'" class="scan-hint">Not yet tested on a real Emby server: please report problems.</p>
@@ -441,6 +441,7 @@ function cardIsOpen(id: string, saved: boolean): boolean {
 function toggleCard(id: string, saved: boolean) {
   cardOpen[id] = !cardIsOpen(id, saved)
 }
+const siloOpen = (list: MediaServerEntry[]) => addFormOpen.silo || list.some(x => cardIsOpen(x.id, serverSaved(x)))
 const primaryPlexSaved = computed(() => !!settingsStore.savedServerUrls.value.plex)
 function serverSaved(server: MediaServerEntry): boolean {
   return `ms:${server.id}` in settingsStore.savedServerUrls.value

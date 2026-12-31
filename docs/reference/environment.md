@@ -17,7 +17,7 @@
 | `JELLYFIN_API_KEY` | API key for that Jellyfin server | `0123abcd` |
 | `WEBHOOK_SECRET` | Webhook secret, used until one is saved in Settings → New titles (see [Webhooks](../automation/webhooks.md#shared-setup)) | `a-long-random-string` |
 | `ALLOWED_ORIGINS` | Other web addresses allowed to call Simposter's API from a browser, comma-separated. Simposter refuses changes a browser sends from any other site (localhost is always allowed) | `https://dash.example.com` |
-| `ALLOWED_HOSTS` | Your own domain names for Simposter, comma-separated (`*.example.com` allows every name under it). With the login off, Simposter only answers to IP addresses, names with no dot and home-network names such as `.local`, `.lan` and `.ts.net`; with the login on you can enter it in Settings → General and security as the [Public address](security.md#public-address) instead | `simposter.example.com` |
+| `ALLOWED_HOSTS` | Your own domain names for Simposter, comma-separated (`*.example.com` allows every name under it). With the login off, Simposter only answers to IP addresses, names with no dot and home-network names such as `.local`, `.lan` and `.ts.net`; with the login on you can enter it in Settings → Login and security as the [Public address](security.md#public-address) instead | `simposter.example.com` |
 | `SIMPOSTER_HOST_CHECK` | `off` stops Simposter checking the address it was called by (not recommended without the login) | `off` |
 | `SIMPOSTER_AUTH` | `off` ignores the login for as long as it is set: the way back in if you're locked out | `off` |
 | `FRAME_ANCESTORS` | Which pages may show Simposter in a frame. Unset: any page (dashboards like Homarr rely on this) | `'self' https://homarr.lan` |

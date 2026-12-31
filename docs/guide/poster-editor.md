@@ -122,7 +122,7 @@ The main subject of the art (a person, a car, a creature) is drawn in front of t
 
 ### Turn it on
 
-**Settings → General and security → Title behind the subject**, pick a model, then **Install**.
+**Settings → General → Title behind the subject**, pick a model, then **Install**.
 
 | Step | What happens | Needs |
 | --- | --- | --- |

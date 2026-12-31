@@ -358,7 +358,7 @@ _bad_timezone_logged: Optional[str] = None
 
 
 def schedule_timezone():
-    """The zone schedules run in: Settings > General and security > Timezone. "UTC" is also the
+    """The zone schedules run in: Settings > General > Timezone. "UTC" is also the
     untouched default every install starts with, so with UTC (or nothing) saved
     the container's own zone is used, and installs that set TZ on the container
     but never picked a timezone keep the times they had."""

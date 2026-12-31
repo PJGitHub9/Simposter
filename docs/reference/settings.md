@@ -11,7 +11,8 @@ The menu follows the order you set things up. Settings only take effect when you
 | [Overlay data](#overlay-data) | Ratings, lists and the services overlays read |
 | [Files and Kometa](#output) | Image quality, saving to disk, Kometa |
 | [Notifications](#notifications) | Discord and Apprise |
-| [General and security](#general) | Theme, timezone, login, addresses, performance, guides |
+| [General](#general) | Theme, animations, timezone, performance, guides |
+| [Login and security](security.md) | Asking for a login, and the addresses Simposter answers to |
 
 Links to the older tabs (such as `/settings?tab=ratings` or `?tab=security`) still open the right place.
 
@@ -128,13 +129,12 @@ Each card says whether it is set up and has its own **Test** button.
 | **MediUX Following** | What changed for each title (Season 2 poster added, poster updated, title cards added, a new season on your server) |
 | **Several titles** | Grouped under each title's library. A MediUX creator shows their place in your ranking, for example **Koltom (#3)** |
 
-## General and security {#general}
+## General {#general}
 
-![Settings → General and security](../images/settings-general.png)
+![Settings → General](../images/settings-general.png)
 
 - **Appearance**: theme, posters per page, **UI animations** (off by default; they stay off when your computer is set to reduce motion), and the timezone for schedules and History times.
 - **Library display**: hiding duplicate movies, default sort.
-- **Login** and **Addresses**: see [Security and login](security.md).
 - **Performance** (advanced): overlay cache, posters rendered at once (up to 10), memory limit, trusted proxy IPs, clearing caches, and the [Title behind the subject](../guide/poster-editor.md#title-behind-the-subject) add-on.
 - **Guides**: the setup wizard and the v2 tour again, and a list of settings that live on other pages.
 

@@ -166,8 +166,8 @@ onMounted(load)
       </div>
 
       <SettingsCard title="Login" :unsaved="dirty"
-        description="Off by default: anyone who can reach Simposter can use it, which is fine on a home network. Turn it on before you open Simposter to the internet, or use your reverse proxy's own login with the proxy option. Saved with its own button.">
-        <SettingsRow label="Ask for a login" help="Webhooks and the Poster API don't log in: webhooks need the webhook secret (Settings → New titles), and the Poster API needs its own key from the Poster API page.">
+        description="Off is fine on a home network. Turn it on before you open Simposter to the internet.">
+        <SettingsRow label="Ask for a login" help="Or let your reverse proxy log people in: that choice shows once this is on." more="Webhooks and the Poster API don't log in: webhooks need the webhook secret (Settings → New titles), and the Poster API needs its own key from the Poster API page.">
           <template #default="{ id }"><input :id="id" v-model="enabled" type="checkbox" role="switch" /></template>
         </SettingsRow>
         <div v-if="enabled && saved && !saved.webhook_secret_set" class="warn-box">
@@ -257,7 +257,6 @@ onMounted(load)
         <p class="help-text" data-setting="Addresses Simposter answers to" data-help="ALLOWED_HOSTS">
           With the login off, Simposter only answers to home-network addresses: an IP address, a name with no dot
           (like <code>unraid</code>), or names ending in .local, .lan, .home, .home.arpa, .internal or .ts.net.
-          This stops a web page from reaching it through your browser by pointing its own name at Simposter.
           If you use your own domain (like <code>simposter.example.com</code>) without the login, add it to the
           <code>ALLOWED_HOSTS</code> environment variable and restart.
         </p>

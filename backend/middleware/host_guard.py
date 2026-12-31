@@ -18,12 +18,12 @@ So requests are only answered when ``Host`` is a name a home network uses:
   ``.private``, ``.test`` or Tailscale's ``.ts.net``,
 - a host listed in ``ALLOWED_HOSTS`` (comma separated; ``*.example.com``
   allows every name under it) or in ``ALLOWED_ORIGINS``,
-- while the login is on, a Public address saved in Settings -> General and security
+- while the login is on, a Public address saved in Settings -> Login and security
   (v2.2.0-beta.8), so nobody has to edit the container for it.
 
 Not checked:
 
-- when the login is on (Settings -> General and security): the page on ``evil.example``
+- when the login is on (Settings -> Login and security): the page on ``evil.example``
   has no session cookie, so it gets nothing,
 - webhook and Poster API addresses, which other servers call by any name and
   which have their own secret or key,
@@ -152,10 +152,10 @@ class HostGuardMiddleware:
             logger.warning(
                 "[SECURITY] Refused a request for host %r. If that is your own address for Simposter, "
                 "add it to the ALLOWED_HOSTS environment variable, or turn on the login in "
-                "Settings -> General and security and enter it as the Public address.", hostname)
+                "Settings -> Login and security and enter it as the Public address.", hostname)
         msg = ("Simposter doesn't answer to the address %s. If this is your own address for it, "
                "add it to the ALLOWED_HOSTS environment variable (for example ALLOWED_HOSTS=%s) "
-               "and restart, or turn on the login in Settings -> General and security and enter it as the "
+               "and restart, or turn on the login in Settings -> Login and security and enter it as the "
                "Public address there." % (hostname, hostname))
         if path.startswith("/api/"):
             response = JSONResponse({"detail": msg}, status_code=403)

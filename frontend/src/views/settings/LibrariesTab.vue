@@ -724,7 +724,8 @@ function isGroupDirty(group: LibraryGroup): boolean {
 <template>
   <div class="tab-content" @settings-reveal="onReveal">
     <button v-if="selected" type="button" class="lib-back" @click="selected = ''">‹ All library groups</button>
-    <SettingsCard :off="!!selected" wide title="Library groups" description="A group is one library across your servers, like Movies on Plex and Movies on Jellyfin. Its design and rules apply on all of them." :unsaved="movieLibrariesChanged || tvLibrariesChanged">
+    <div class="lib-list">
+    <SettingsCard :off="!!selected" wide :unsaved="movieLibrariesChanged || tvLibrariesChanged">
       <div data-setting="Libraries" data-help="Library groups: which library on each server belong together. Pick, add or join groups">
         <LibraryGroupsTable
           :groups="cardsInOrder"
@@ -740,6 +741,7 @@ function isGroupDirty(group: LibraryGroup): boolean {
         />
       </div>
     </SettingsCard>
+    </div>
 
     <div class="lib-detail">
       <div v-for="card in movieUnifiedCards" v-show="selected === card.group.id" :key="card.key" @settings-reveal="selected = card.group.id">
@@ -828,6 +830,8 @@ function isGroupDirty(group: LibraryGroup): boolean {
 </template>
 
 <style scoped>
+/* The groups are the cards; no box around them. */
+.lib-list > :deep(.ui-card) { padding: 0; border: 0; background: none; margin-bottom: var(--space-5); }
 .lib-back { justify-self: start; margin: 0 0 var(--space-2); padding: 0; border: 0; background: none; color: var(--accent); cursor: pointer; font-size: var(--fs-small); }
 .lib-detail { margin-bottom: var(--space-4); }
 </style>

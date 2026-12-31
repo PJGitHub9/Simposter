@@ -13,6 +13,11 @@ A livelier Home, nothing hidden behind a Library tools menu, and Overlays and De
 - **Media Mirror** uses plain words, says what is still missing before it can copy, and **Save and copy now** always copies what is on the screen. Before, it used the last saved choices. Ticking a server lists its titles at once.
 - **System, Storage** starts with cleaning up. The size of each folder is folded at the bottom, and Home no longer shows storage.
 - **Preview and send** shows each title's poster.
+- **The menu** keeps Settings, System, Logs and Help at the bottom again, apart from the pages you use every day. The ? at the top moved there.
+- **Settings**: the sections are in three groups with icons, and show what is set up (3 servers, 12 groups) or still missing. Each section starts with its name and what it is for. **Login and security** is its own section, no longer inside General.
+- **Settings, Library groups**: shorter cards. What isn't sent is a small + button instead of a line, and libraries that look the same are offered at the top.
+- **Settings, Connections**: one box per server instead of a box in a box.
+- **Batch Edit** says it is one time, and that a poster plan is the lasting choice.
 
 ### Fixed
 - A Radarr or Sonarr that is off or has a wrong address says so in plain words instead of a long technical error. The same for Floppy.

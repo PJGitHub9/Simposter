@@ -6,14 +6,14 @@ If you open Simposter to the internet, turn on the login first, or put it behind
 
 ## The login (optional)
 
-**Settings → General and security → Ask for a login.** The user name, password, proxy and local-network settings appear once it's ticked. Pick how people log in:
+**Settings → Login and security → Ask for a login.** The user name, password, proxy and local-network settings appear once it's ticked. Pick how people log in:
 
 | Method | Use it when | How it works |
 |---|---|---|
 | **Simposter's login page** | You expose Simposter directly, or your proxy has no login of its own | A user name and password. The password is stored as a salted scrypt hash, never as text. Logging in gives the browser an `HttpOnly`, `SameSite=Lax` session cookie (marked `Secure` over HTTPS, also behind a proxy). If you use a reverse proxy, list its address so failed logins count per visitor. |
 | **My reverse proxy logs people in** | Authelia, Authentik, oauth2-proxy, Tailscale Serve, Cloudflare Access and similar | The proxy signs people in and passes the user name in a header (`Remote-User` by default). Simposter only believes that header from the IPs you list under **Reverse proxy IP**. From any other address it's ignored and the login page is shown. |
 
-While no password is saved, whoever opens Settings → General and security first can set one, so turn the login on before you open Simposter to the internet.
+While no password is saved, whoever opens Settings → Login and security first can set one, so turn the login on before you open Simposter to the internet.
 
 When you turn it on, the browser you're using stays logged in, so you can't lock yourself out by saving.
 
@@ -42,7 +42,7 @@ flowchart TD
 ### What still works without logging in
 
 - **Webhooks** (`/api/webhook/radarr`, `sonarr`, `tautulli`, `jellyfin`): they check the webhook secret from Settings → New titles. **While the login is on, a webhook secret is required**: with none set, webhooks are refused, so set one and add it to Radarr, Sonarr and your other webhooks before (or right after) turning the login on.
-- **The Poster API** (`/poster`, `/api/poster/...`): it checks its own key. **While the login is on, a key is required**: with none set, every Poster API request is refused (also if you turn the Poster API on later), and Settings → General and security, Settings → General and security and the Poster API page say so. Set a key on the Poster API page and add `&key=...` to the address in the apps that use it. With the login off and no key, anyone who can reach Simposter can load its posters.
+- **The Poster API** (`/poster`, `/api/poster/...`): it checks its own key. **While the login is on, a key is required**: with none set, every Poster API request is refused (also if you turn the Poster API on later), and Settings → Login and security and the Poster API page say so. Set a key on the Poster API page and add `&key=...` to the address in the apps that use it. With the login off and no key, anyone who can reach Simposter can load its posters.
 - The login page itself and the app's static files.
 
 ### Other protections while the login is on
@@ -84,7 +84,7 @@ With the login off, a web page could try a trick called DNS rebinding: it points
 - an IP address, `localhost`, or a name with no dot (`unraid`, `simposter`, a Docker service name),
 - names ending in `.local`, `.lan`, `.home`, `.home.arpa`, `.internal`, `.intranet`, `.localdomain`, `.corp`, `.private`, `.test` or `.ts.net`,
 - names you list in `ALLOWED_HOSTS` (or `ALLOWED_ORIGINS`),
-- while the login is on, the **Public address** you enter in Settings → General and security.
+- while the login is on, the **Public address** you enter in Settings → Login and security.
 
 Using your own domain (like `simposter.example.com`) without the login? Add it:
 
@@ -97,11 +97,11 @@ Webhook and Poster API addresses are always answered, whatever name they're call
 
 ### Reverse proxy IP
 
-**Settings → General and security → Reverse proxy IP (NPM, Traefik…)** is the IP address of your proxy as Simposter sees it, not your domain. On Unraid and other Docker setups that's usually the proxy container's IP on its Docker network (like `172.18.0.5`), or the server's LAN IP if the proxy uses host networking. Simposter only trusts forwarded addresses (`X-Forwarded-For`, `X-Real-IP`) and the proxy login header from these IPs, so nobody else can fake them. Your domain goes in **Public address** below.
+**Settings → Login and security → Reverse proxy IP (NPM, Traefik…)** is the IP address of your proxy as Simposter sees it, not your domain. On Unraid and other Docker setups that's usually the proxy container's IP on its Docker network (like `172.18.0.5`), or the server's LAN IP if the proxy uses host networking. Simposter only trusts forwarded addresses (`X-Forwarded-For`, `X-Real-IP`) and the proxy login header from these IPs, so nobody else can fake them. Your domain goes in **Public address** below.
 
 ### Public address
 
-With the login on, enter the name people use to reach Simposter through your proxy (like `simposter.example.com`) under **Settings → General and security → Public address**, and you don't need `ALLOWED_HOSTS` for it. You can paste a full address: `https://`, a port and a trailing `/` are dropped. A path, a user name, a wildcard, an IP address or anything that isn't a plain host name is refused. Up to 5 names, separated by commas.
+With the login on, enter the name people use to reach Simposter through your proxy (like `simposter.example.com`) under **Settings → Login and security → Public address**, and you don't need `ALLOWED_HOSTS` for it. You can paste a full address: `https://`, a port and a trailing `/` are dropped. A path, a user name, a wildcard, an IP address or anything that isn't a plain host name is refused. Up to 5 names, separated by commas.
 
 - It only counts while the login is on. With the login off, use `ALLOWED_HOSTS` as above.
 - Simposter answers to exactly that name, not to other names under the same domain.

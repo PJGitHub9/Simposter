@@ -110,9 +110,10 @@ const SYSTEM_ROUTES = ['system', 'system-tasks', 'system-storage', 'system-backu
 const menu = computed<MenuItem[]>(() => {
   const name = String(route.name || '')
   const kind = libraryKind(name)
-  const settingsItem: MenuItem = { key: 'settings', label: 'Settings', icon: 'settings', to: { name: 'settings' }, active: name === 'settings' }
+  const settingsItem: MenuItem = { key: 'settings', label: 'Settings', icon: 'settings', to: { name: 'settings' }, active: name === 'settings', bottom: true }
+  const helpItem: MenuItem = { key: 'help', label: 'Help', icon: 'help', to: { name: 'help' }, active: name === 'help', bottom: true }
   // Not onboarded yet and nothing configured: only show Settings.
-  if (!serverless.value && !anyServerConfigured.value) return [settingsItem]
+  if (!serverless.value && !anyServerConfigured.value) return [settingsItem, helpItem]
   const lib = (k: 'movie' | 'tv', label: string): MenuItem[] => {
     const t = defaultLibrary(k)
     return t ? [{ key: k, label, icon: k, to: { name: k === 'movie' ? 'movies' : 'tv-shows', query: libraryQuery(k, t) }, active: kind === k }] : []
@@ -129,9 +130,10 @@ const menu = computed<MenuItem[]>(() => {
     { key: 'designs', label: 'Designs', icon: 'designs', to: { name: 'template-manager' }, active: designArea(name) === 'designs' },
     { key: 'overlays', label: 'Overlays', icon: 'overlays', to: { name: 'overlay-config-manager' }, active: designArea(name) === 'overlays' },
     ...(apiOnly ? [] : [{ key: 'history', label: 'History', icon: 'history', to: { name: 'history' }, active: name === 'history' } as MenuItem]),
-    { key: 'system', label: 'System', icon: 'system', to: { name: 'system' }, active: SYSTEM_ROUTES.includes(name) && !(apiOnly && name === 'poster-api') },
-    { key: 'logs', label: 'Logs', icon: 'logs', to: { name: 'logs' }, active: name === 'logs' },
     settingsItem,
+    { key: 'system', label: 'System', icon: 'system', to: { name: 'system' }, active: SYSTEM_ROUTES.includes(name) && !(apiOnly && name === 'poster-api'), bottom: true },
+    { key: 'logs', label: 'Logs', icon: 'logs', to: { name: 'logs' }, active: name === 'logs', bottom: true },
+    helpItem,
   ]
 })
 const closeEditorFromMenu = () => { if (ui.selectedMovie.value) ui.setSelectedMovie(null); closeSidebar() }
