@@ -504,6 +504,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -564,6 +568,62 @@
     
   
     Why Simposter?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/big-picture.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The big picture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/choose.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    What should I use?
   
 
     
@@ -733,6 +793,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -849,6 +913,62 @@
     
   
     Poster editor
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/poster-looks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Poster looks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/title-behind-subject.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Title behind the subject
   
 
     
@@ -1200,6 +1320,14 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -1261,6 +1389,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../overlays/gallery.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Starter overlay gallery
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../overlays/building.html" class="md-nav__link">
         
   
@@ -1297,6 +1453,90 @@
     
   
     Ratings and lists
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../overlays/info-pills.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ratings & info pills
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../overlays/spoiler-blur.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Spoiler blur
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../overlays/awards-season.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Awards season
   
 
     
@@ -2384,11 +2624,20 @@
 <pre class="mermaid"><code>flowchart LR
   T["1. A trigger&lt;br/&gt;webhook, scan, Batch Edit,&lt;br/&gt;retry, refresh, you"] --&gt; G{"2. Poster plan&lt;br/&gt;for this title"}
   G -- Keep server poster --&gt; L[Nothing sent]
-  G -- Server poster + overlays --&gt; O[Overlays drawn on&lt;br/&gt;the clean copy]
+  G -- Keep the server's poster, add overlays --&gt; O[Overlays drawn on&lt;br/&gt;the clean copy]
   G -- MediUX --&gt; M[MediUX sends its pieces&lt;br/&gt;on its own schedule]
   G -- Simposter design --&gt; P["3. Make the poster&lt;br/&gt;preset, art, fallbacks"]
   P --&gt; S["4. Send to every server&lt;br/&gt;in the library group"]
-  S --&gt; A["5. Afterwards&lt;br/&gt;labels, extras, History,&lt;br/&gt;retry queue"]</code></pre>
+  S --&gt; A["5. Afterwards&lt;br/&gt;labels, extras, History,&lt;br/&gt;retry queue"]
+  click T "triggers.html" "Triggers"
+  click G "poster-plan.html" "The poster plan gate"
+  click O "../overlays/other-artwork.html#how-server-poster--overlays-works" "How Keep the server's poster, add overlays works"
+  click M "mediux.html" "MediUX paths"
+  click P "simposter-design.html" "Making a Simposter design"
+  click S "simposter-design.html#sending-and-afterwards" "Sending and afterwards"
+  click A "retries-and-upgrades.html" "Retries, upgrades and changes"
+  click L "skipped.html" "What's never touched"</code></pre>
+<p>Each box is a link to its page. <strong>⤢ Enlarge</strong> opens the diagram full screen.</p>
 <table>
 <thead>
 <tr>
@@ -2530,6 +2779,8 @@
     
     
       <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../assets/javascripts/visual-guides.js"></script>
       
     
   </body>

@@ -504,6 +504,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -564,6 +568,62 @@
     
   
     Why Simposter?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/big-picture.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The big picture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/choose.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    What should I use?
   
 
     
@@ -735,6 +795,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -854,6 +918,62 @@
     
   
     Poster editor
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="poster-looks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Poster looks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="title-behind-subject.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Title behind the subject
   
 
     
@@ -1407,6 +1527,14 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -1468,6 +1596,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../overlays/gallery.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Starter overlay gallery
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../overlays/building.html" class="md-nav__link">
         
   
@@ -1504,6 +1660,90 @@
     
   
     Ratings and lists
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../overlays/info-pills.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ratings & info pills
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../overlays/spoiler-blur.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Spoiler blur
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../overlays/awards-season.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Awards season
   
 
     
@@ -2864,7 +3104,7 @@
 <p><img alt="Title cards in the title window" src="../images/title-cards.png" /></p>
 <p>Under the MediUX part of the section, <strong>Or make your own with a title card preset</strong> lists your title card presets. Pick one, then the current season or <strong>All seasons</strong>, and press <strong>Make N title cards</strong>.</p>
 <ul>
-<li>Each episode gets its own card, drawn from its TMDb still (or the show's first textless backdrop when TMDb has no still) with the show's logo and the preset's text. It goes to every server that has the show.</li>
+<li>Each episode gets its own card, drawn from its TMDb still. With no TMDb key, or no still there, it's drawn on the episode's own picture on your media server (Jellyfin and Emby also look it up online when a card already replaced it), and only then on the show's first textless backdrop. Each card has the show's logo and the preset's text. It goes to every server that has the show.</li>
 <li>The job waits its turn behind other title card jobs, like an import. The Activity pill shows its progress.</li>
 <li>History has one line per server, for example <strong>Title cards on Jellyfin: 8 title cards made with Clean card</strong>.</li>
 <li>MediUX title cards you followed for those episodes stop being followed, so they aren't replaced later.</li>
@@ -2920,7 +3160,7 @@
 <ul>
 <li><strong>Simposter design</strong> with a title card preset: a new show gets cards for every episode, and later episodes of a show Simposter carded get one too. Older episodes without a card aren't touched.</li>
 <li><strong>Keep the server's</strong>, with or without the overlays of a title card preset (<strong>Overlays from</strong>) drawn on each episode's own image.</li>
-<li><strong>MediUX</strong> (your ranked creators): each episode gets the best-ranked creator's card, with <strong>Overlays</strong> (a title card preset's overlays, or none) and <strong>While no ranked creator has one</strong> (keep the server's image, or make it with a preset). It works with any poster choice; with a Simposter design poster, turn on <strong>Auto-send</strong> and new shows and episodes get them, checked daily for a better-ranked creator's card.</li>
+<li><strong>MediUX</strong> (your ranked creators): each episode gets the best-ranked creator's card, with <strong>Overlays</strong> (a title card preset's overlays, or none) and <strong>If missing</strong> (keep the server's image, or make it with a preset). It works with any poster choice; with a Simposter design poster, turn on <strong>Auto-send</strong> and new shows and episodes get them, checked daily for a better-ranked creator's card.</li>
 </ul>
 <p><strong>Auto-send</strong> in the box's corner makes Simposter send cards on its own when Sonarr adds an episode. A <a href="poster-plans.html#poster-plans">poster plan rule</a> can give some shows a different title card choice, for example MediUX cards for shows with a certain Plex label. The setup wizard's <strong>Also for new titles → Title cards</strong> turns this on for new installs.</p>
 
@@ -3026,6 +3266,8 @@
     
     
       <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../assets/javascripts/visual-guides.js"></script>
       
     
   </body>

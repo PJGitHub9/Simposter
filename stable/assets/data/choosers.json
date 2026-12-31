@@ -1,0 +1,304 @@
+{
+  "_about": "Question-and-answer guides drawn by docs/assets/javascripts/visual-guides.js into <div class=\"sp-chooser\" data-tree=\"...\">. Links are paths of docs pages (from docs/), with an optional #anchor; hooks/visual_links.py checks every one when the site builds.",
+  "poster-plan": {
+    "title": "Where should a library's posters come from?",
+    "start": "q1",
+    "nodes": {
+      "q1": {
+        "q": "Who should make the posters?",
+        "a": [
+          {"t": "Simposter: art, logo, text and effects in my own look", "go": "r-design"},
+          {"t": "Another app (Aura, Kometa, Posterizarr) or I upload them myself", "go": "q2"},
+          {"t": "MediUX creators' sets", "go": "r-mediux"},
+          {"t": "It depends on the title", "go": "r-rules"}
+        ]
+      },
+      "q2": {
+        "q": "Should Simposter still add its overlays (4K, ratings, \"leaving soon\"...) to those posters?",
+        "a": [
+          {"t": "Yes, keep their poster and add my badges", "go": "r-overlays"},
+          {"t": "No, leave the posters alone", "go": "r-keep"}
+        ]
+      },
+      "r-design": {
+        "r": "Simposter design",
+        "d": "In Settings → Libraries → Edit → Artwork, set the Poster box to Simposter design and pick a preset. Turn on Auto-send so new titles get one as soon as Radarr or Sonarr imports them.",
+        "links": [["The Poster box", "guide/poster-plans.md#the-boxes"], ["Presets", "guide/presets.md"], ["Your first poster", "getting-started/first-poster.md"]]
+      },
+      "r-overlays": {
+        "r": "Keep the server's poster, add overlays",
+        "d": "Simposter never replaces the poster. It draws only a preset's overlays on the poster the other app chose, and sends that: no logo, text or effects of its own.",
+        "links": [["Posters from another app", "overlays/other-artwork.md#posters-from-another-app"], ["How Keep the server's poster, add overlays works", "overlays/other-artwork.md#how-server-poster--overlays-works"]]
+      },
+      "r-keep": {
+        "r": "Keep server poster",
+        "d": "Webhooks, scans, retries, Overlay Refresh and Batch Edit all leave the poster as it is. A poster you send from the editor still replaces it.",
+        "links": [["Poster plans", "guide/poster-plans.md#poster-plans"], ["What's never touched", "how-it-works/skipped.md"]]
+      },
+      "r-mediux": {
+        "r": "MediUX",
+        "d": "Rank up to 5 creators in Settings → Sources. Each piece comes from the highest-ranked creator that has it, and moves up when a better-ranked one posts it. If missing says what a title gets while none of them has it: keep the server's poster, or make it with a preset.",
+        "links": [["MediUX", "guide/mediux.md"], ["Rank your creators", "guide/mediux.md#turn-it-on-and-rank-your-creators"], ["MediUX paths", "how-it-works/mediux.md"]]
+      },
+      "r-rules": {
+        "r": "A library default plus poster plan rules",
+        "d": "Pick the plan most titles get as the library default, then add rules for the rest: a Plex label or a Radarr/Sonarr tag gets its own plan, preset or other pieces. A plan you set by hand on a title beats every rule.",
+        "links": [["Rules", "guide/poster-plans.md#rules"], ["When several rules match", "guide/poster-plans.md#when-several-rules-match-a-title"], ["Which plan a title has", "how-it-works/poster-plan.md#which-plan-a-title-has"]]
+      }
+    }
+  },
+  "trigger": {
+    "title": "How should titles get their posters?",
+    "start": "q1",
+    "nodes": {
+      "q1": {
+        "q": "Which titles?",
+        "a": [
+          {"t": "New ones, as they arrive", "go": "q2"},
+          {"t": "The ones already in my library", "go": "r-batch"},
+          {"t": "One title, the way I want it", "go": "r-editor"},
+          {"t": "Ones already sent, when their overlay would change", "go": "r-refresh"}
+        ]
+      },
+      "q2": {
+        "q": "Does Radarr or Sonarr manage this library?",
+        "a": [
+          {"t": "Yes", "go": "r-arr"},
+          {"t": "No", "go": "q3"}
+        ]
+      },
+      "q3": {
+        "q": "Do you use Tautulli with Plex?",
+        "a": [
+          {"t": "Yes, and I'd like it to tell Simposter", "go": "r-tautulli"},
+          {"t": "No", "go": "r-scan"}
+        ]
+      },
+      "r-arr": {
+        "r": "A Radarr or Sonarr webhook for the library",
+        "d": "One webhook per library, added by the setup wizard or in Settings → Media Servers. Radarr or Sonarr calls it on import and upgrade, and the title gets its library's design preset a moment later. Turn on Auto-send in the library's artwork plan.",
+        "links": [["Webhooks", "automation/webhooks.md"], ["One webhook for each library", "automation/webhooks.md#one-webhook-for-each-library-v19140"], ["What a webhook checks", "how-it-works/triggers.md#radarr-and-sonarr-webhooks"]]
+      },
+      "r-tautulli": {
+        "r": "A Tautulli webhook",
+        "d": "Tautulli calls Simposter on the events you pick (added, updated, watched), and the title goes through its poster plan like any other trigger.",
+        "links": [["Tautulli", "automation/webhooks.md#tautulli"], ["Triggers", "how-it-works/triggers.md"]]
+      },
+      "r-scan": {
+        "r": "Library scans",
+        "d": "Turn on Auto-send and Also check for new titles when a library scan runs in the library's artwork plan. The very first scan of a library only records what is already there.",
+        "links": [["Set the library's artwork plan", "guide/poster-plans.md#1-set-the-librarys-artwork-plan"], ["Library scans", "how-it-works/triggers.md#library-scans"]]
+      },
+      "r-batch": {
+        "r": "Batch Edit",
+        "d": "Tick the titles (or the whole library), pick a preset and send. Titles kept as the server's poster or from MediUX are skipped unless you tick Include titles kept as the server's poster or from MediUX.",
+        "links": [["Batch Edit", "guide/batch-edit.md"], ["Quick start", "guide/batch-edit.md#quick-start-the-whole-library-in-one-look"], ["Batch Edit and poster plans", "how-it-works/triggers.md#batch-edit"]]
+      },
+      "r-editor": {
+        "r": "The poster editor",
+        "d": "Open the title, change anything, watch the preview and press Send to Media Server. What you send is what goes, and a MediUX title is paused until you press Resume plan.",
+        "links": [["Poster editor", "guide/poster-editor.md"], ["The editor as a trigger", "how-it-works/triggers.md#the-editor"]]
+      },
+      "r-refresh": {
+        "r": "Overlay Refresh",
+        "d": "Finds posters whose overlay would now look different (a new rating, a list, an upgrade, an edited overlay) and sends them again, on a schedule or right after you edit an overlay.",
+        "links": [["Overlay Refresh", "overlays/refresh.md"]]
+      }
+    }
+  },
+  "artwork": {
+    "title": "Which kind of artwork is that?",
+    "start": "q1",
+    "nodes": {
+      "q1": {
+        "q": "Where does the image show?",
+        "a": [
+          {"t": "The main picture of a movie or show", "go": "r-poster"},
+          {"t": "On each season", "go": "r-season"},
+          {"t": "On each episode", "go": "r-card"},
+          {"t": "Behind everything on the title's page", "go": "r-backdrop"},
+          {"t": "Wide 16:9 tiles in Jellyfin or Emby rows", "go": "r-thumb"},
+          {"t": "Square tiles in Plex", "go": "r-square"},
+          {"t": "The title as a see-through graphic", "go": "r-logo"},
+          {"t": "A collection", "go": "r-collection"}
+        ]
+      },
+      "r-poster": {
+        "r": "Poster",
+        "d": "Drawn from a poster preset, with overlays if the preset has them. Every server gets it.",
+        "links": [["Poster editor", "guide/poster-editor.md"], ["Presets", "guide/presets.md"]]
+      },
+      "r-season": {
+        "r": "Season posters",
+        "d": "Each season has its own poster and preview in the editor. By default they follow the show poster's choice; the library's Season posters box can give them their own preset or keep the server's.",
+        "links": [["TV shows and seasons", "guide/poster-editor.md#tv-shows-and-seasons"], ["The boxes", "guide/poster-plans.md#the-boxes"]]
+      },
+      "r-card": {
+        "r": "Title cards",
+        "d": "The episode image: Plex's episode thumbnail, Jellyfin and Emby's main image, Silo's still. Make them with a title card preset, follow a MediUX set, or put overlays on the server's own cards.",
+        "links": [["Title cards", "guide/title-cards.md"], ["Overlays on title cards", "overlays/other-artwork.md#overlays-on-title-cards"]]
+      },
+      "r-backdrop": {
+        "r": "Backdrop",
+        "d": "Sent as it is, from TMDb, MediUX or the server, so it has no preset. Auto-send can give each new title one.",
+        "links": [["Logos, backdrops and thumb art", "guide/artwork.md"]]
+      },
+      "r-thumb": {
+        "r": "Thumb art",
+        "d": "Jellyfin and Emby only, made with a thumb art preset (or a poster preset fitted to 16:9). Silo has no thumb art, but can take it as its backdrop.",
+        "links": [["Thumb art presets", "guide/presets.md#thumb-art-presets"], ["Silo", "servers/silo.md"]]
+      },
+      "r-square": {
+        "r": "Square art",
+        "d": "Plex only: a 1:1 version of the poster, made with a poster preset.",
+        "links": [["The artwork types", "guide/artwork.md#the-artwork-types"]]
+      },
+      "r-logo": {
+        "r": "Logo",
+        "d": "The clear logo. Pick one from TMDb, Fanart.tv or TVDB, or upload one, and send it on its own or along with the poster.",
+        "links": [["The artwork types", "guide/artwork.md#the-artwork-types"]]
+      },
+      "r-collection": {
+        "r": "Collection poster",
+        "d": "Plex collections come in two types: Kometa (its own presets) and Simposter (your poster presets). Collections never get overlays, and no automatic path changes them.",
+        "links": [["Collections", "guide/collections.md"], ["Pick a collection type", "guide/collections.md#pick-a-collection-type"]]
+      }
+    }
+  },
+  "overlays": {
+    "title": "Where do my overlays go?",
+    "start": "q1",
+    "nodes": {
+      "q1": {
+        "q": "Which image should get the badges?",
+        "a": [
+          {"t": "Posters Simposter designs", "go": "r-preset"},
+          {"t": "Posters another app made", "go": "r-server"},
+          {"t": "Episode title cards", "go": "r-cards"},
+          {"t": "Thumb art", "go": "r-thumb"},
+          {"t": "Posters I already sent", "go": "r-refresh"},
+          {"t": "Collection posters", "go": "r-collections"}
+        ]
+      },
+      "r-preset": {
+        "r": "Tick the overlay in the preset",
+        "d": "An overlay does nothing until a preset uses it: tick it in the poster editor (Extras → Overlays) or on the Presets page, then save the preset. Starter overlays are the quickest start.",
+        "links": [["How overlays fit in", "overlays/index.md#how-overlays-fit-in"], ["Starter overlay gallery", "overlays/gallery.md"]]
+      },
+      "r-server": {
+        "r": "Keep the server's poster, add overlays",
+        "d": "Set the titles' poster plan to Keep the server's poster, add overlays (by hand, in Batch Edit, or with a label or tag rule). Simposter draws only the preset's overlays on the other app's poster.",
+        "links": [["Posters from another app", "overlays/other-artwork.md#posters-from-another-app"]]
+      },
+      "r-cards": {
+        "r": "Title card overlays",
+        "d": "Title card overlays are their own kind, placed for the 16:9 card. A title card preset draws them on its own cards, or on the server's cards.",
+        "links": [["Overlays on title cards", "overlays/other-artwork.md#overlays-on-title-cards"]]
+      },
+      "r-thumb": {
+        "r": "Overlays on thumb art",
+        "d": "Thumb art presets can carry overlays too, and a library can draw them on the server's own thumb art.",
+        "links": [["Overlays on thumb art", "overlays/other-artwork.md#overlays-on-thumb-art"]]
+      },
+      "r-refresh": {
+        "r": "Overlay Refresh",
+        "d": "Sends posters again when their overlay would now look different: a new rating, a list, an upgrade, an edited overlay.",
+        "links": [["Overlay Refresh", "overlays/refresh.md"]]
+      },
+      "r-collections": {
+        "r": "Collections don't get overlays",
+        "d": "Collection posters are made by hand and never get overlays.",
+        "links": [["Collections", "guide/collections.md"]]
+      }
+    }
+  },
+  "doctor": {
+    "title": "Poster doctor",
+    "start": "q1",
+    "nodes": {
+      "q1": {
+        "q": "What's wrong?",
+        "a": [
+          {"t": "Radarr or Sonarr imported a title, but no poster arrived", "go": "q-hook"},
+          {"t": "A poster went out with the fallback look", "go": "r-fallback"},
+          {"t": "A title got two posters, or the wrong preset", "go": "r-double"},
+          {"t": "A scan found new titles but made no posters", "go": "r-scan"},
+          {"t": "My poster was replaced by another app", "go": "r-kometa"},
+          {"t": "Simposter can't reach my media server", "go": "r-connect"},
+          {"t": "Collection posters have no logo", "go": "r-fanart"},
+          {"t": "Badges show twice on Silo", "go": "r-silo"}
+        ]
+      },
+      "q-hook": {
+        "q": "On the Logs page, search for the title. Is there a [RADARR_WEBHOOK] or [SONARR_WEBHOOK] line for it?",
+        "a": [
+          {"t": "No, nothing", "go": "r-unreached"},
+          {"t": "Yes", "go": "q-hook2"}
+        ]
+      },
+      "q-hook2": {
+        "q": "What comes after it?",
+        "a": [
+          {"t": "A [MODE] line: Keep server poster, or Keep the server's poster, add overlays", "go": "r-plan"},
+          {"t": "It couldn't find the title, or had nowhere to look", "go": "r-notfound"},
+          {"t": "Something about a preset, or nothing at all", "go": "r-preset"}
+        ]
+      },
+      "r-unreached": {
+        "r": "The webhook isn't reaching Simposter",
+        "d": "Radarr or Sonarr has to reach the address in the webhook: in Docker that's usually the container name, like http://simposter:8003. Open /api/webhook/test on that address in a browser. With a webhook secret set, a missing or wrong one is refused with a 401 in the log.",
+        "links": [["Debugging a webhook that isn't firing", "automation/webhooks.md#debugging-a-webhook-that-isnt-firing"]]
+      },
+      "r-plan": {
+        "r": "The title's poster plan says to keep the poster",
+        "d": "A plan set by hand, a label or tag rule, or the library default told Simposter to leave it. The editor's Poster plan card says where the plan came from; Use library rules removes a plan set by hand.",
+        "links": [["Which plan a title has", "how-it-works/poster-plan.md#which-plan-a-title-has"], ["Rules", "guide/poster-plans.md#rules"]]
+      },
+      "r-notfound": {
+        "r": "Simposter couldn't find the title on the server",
+        "d": "It waits 30 seconds, then looks up to 5 more times, 15 seconds apart. Check that the library group is saved in Settings → Libraries and the server is turned on in Settings → Media Servers, and that the server has finished adding the file.",
+        "links": [["Radarr and Sonarr webhooks", "how-it-works/triggers.md#radarr-and-sonarr-webhooks"], ["Library groups", "servers/library-groups.md"]]
+      },
+      "r-preset": {
+        "r": "Check the library's design preset",
+        "d": "A library with no design preset has nothing to draw with, and Settings → Libraries marks it. Give the library's Poster box a preset and turn on Auto-send.",
+        "links": [["The boxes", "guide/poster-plans.md#the-boxes"], ["Troubleshooting", "reference/troubleshooting.md#automatic-posters"]]
+      },
+      "r-fallback": {
+        "r": "The preset couldn't be met yet",
+        "d": "No textless poster, or no logo anywhere. The title stays in the retry queue and gets the intended look once the artwork appears.",
+        "links": [["Retry queue", "guide/history.md#retry-queue"], ["How a poster and logo are picked", "guide/presets.md#how-a-poster-and-logo-are-picked"]]
+      },
+      "r-double": {
+        "r": "Two webhooks for the same library",
+        "d": "An older webhook (from before v1.9.140, or with a preset in its address) and a per-library webhook may both be in Radarr or Sonarr. Remove the older one in Settings → Media Servers. A matching Simposter design rule's preset always wins over the library's.",
+        "links": [["Older webhooks", "automation/webhooks.md#older-webhooks"], ["Which preset draws a title", "automation/webhooks.md#which-preset-draws-a-title"]]
+      },
+      "r-scan": {
+        "r": "Turn on scans for new titles",
+        "d": "Turn on Auto-send for the poster and Also check for new titles when a library scan runs. A library's very first scan only records what is already there.",
+        "links": [["Set the library's artwork plan", "guide/poster-plans.md#1-set-the-librarys-artwork-plan"], ["Library scans", "how-it-works/triggers.md#library-scans"]]
+      },
+      "r-kometa": {
+        "r": "Another app wrote over it",
+        "d": "With Kometa, turn on Kometa compatibility in Settings → Libraries so Simposter removes Kometa's Overlay label when it sends. History lists posters changed outside Simposter.",
+        "links": [["Changed outside Simposter", "guide/history.md#changed-outside-simposter"], ["Retries, upgrades and changes", "how-it-works/retries-and-upgrades.md"]]
+      },
+      "r-connect": {
+        "r": "Use an address the container can reach",
+        "d": "In Docker that's often the server's LAN IP, not localhost, or the container name on the same Docker network (like http://plex:32400). Test connection in Settings → Media Servers says whether it got through.",
+        "links": [["Connecting servers", "servers/index.md#connecting-servers"]]
+      },
+      "r-fanart": {
+        "r": "Add a Fanart.tv key",
+        "d": "Collection logos only come from Fanart.tv. For a collection Fanart.tv has nothing for, use Import Logo From Movie in the collection editor.",
+        "links": [["Fanart.tv and collections", "guide/collections.md#fanarttv-and-collections"]]
+      },
+      "r-silo": {
+        "r": "Turn off Silo's own badges",
+        "d": "Silo can draw its own badges. Turn Silo's card overlays off when you use Simposter's.",
+        "links": [["Silo", "servers/silo.md"]]
+      }
+    }
+  }
+}

@@ -504,6 +504,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -564,6 +568,62 @@
     
   
     Why Simposter?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/big-picture.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The big picture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/choose.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    What should I use?
   
 
     
@@ -733,6 +793,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -849,6 +913,62 @@
     
   
     Poster editor
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/poster-looks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Poster looks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/title-behind-subject.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Title behind the subject
   
 
     
@@ -1200,6 +1320,14 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -1261,6 +1389,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../overlays/gallery.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Starter overlay gallery
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../overlays/building.html" class="md-nav__link">
         
   
@@ -1297,6 +1453,90 @@
     
   
     Ratings and lists
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../overlays/info-pills.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ratings & info pills
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../overlays/spoiler-blur.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Spoiler blur
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../overlays/awards-season.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Awards season
   
 
     
@@ -2549,6 +2789,10 @@
 <td>A poster you queued by hand is waiting for a textless poster</td>
 <td><strong>Add to Retry Queue</strong> in the editor</td>
 </tr>
+<tr>
+<td>TMDb and Fanart have no poster art for the title yet, so nothing was sent</td>
+<td>A movie announced before its key art is out</td>
+</tr>
 </tbody>
 </table>
 <pre class="mermaid"><code>flowchart TD
@@ -2601,7 +2845,7 @@
   S[Scan: the server has a new image] --&gt; F{Differs from what&lt;br/&gt;Simposter sent?}
   F -- "no, just re-encoded" --&gt; X[Nothing]
   F -- yes --&gt; P{Title's plan}
-  P -- Server poster + overlays --&gt; C[New image becomes the clean copy,&lt;br/&gt;overlays drawn again]
+  P -- Keep the server's poster, add overlays --&gt; C[New image becomes the clean copy,&lt;br/&gt;overlays drawn again]
   P -- other --&gt; A{Changed Outside Simposter setting&lt;br/&gt;or the title's own choice}
   A -- List --&gt; L[Listed in History]
   A -- Notify --&gt; N[Listed + one summary message per scan]
@@ -2712,6 +2956,8 @@
     
     
       <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../assets/javascripts/visual-guides.js"></script>
       
     
   </body>
