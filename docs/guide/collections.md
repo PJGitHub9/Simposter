@@ -2,7 +2,7 @@
 
 ![Collections](../images/collections.png)
 
-Plex, Jellyfin and Emby collections, in movie library groups. Collection posters are made by hand: Simposter never makes, replaces or redraws one on its own, and they get no overlays.
+Your media servers' movie and TV show collections, on each library's **Collections** page. Collection posters are made by hand: Simposter never makes, replaces or redraws one on its own, and they get no overlays.
 
 Plex Collections don't have their own TMDb/TVDB entry — there's no built-in metadata match, and critically, **no built-in logo source at all**. That's why a [Fanart.tv key matters](#fanarttv-and-collections) here.
 

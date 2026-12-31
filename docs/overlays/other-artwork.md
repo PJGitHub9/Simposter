@@ -13,9 +13,9 @@ Some people let another app (Aura, or any tool that uploads posters) choose the 
 |---|---|
 | **Simposter design** | The default. Simposter renders the whole poster (art, logo, text, effects, overlays) and sends it. |
 | **Keep the server's poster, add overlays** | Simposter never replaces the poster. It draws only a preset's overlays on the poster the other app chose and sends that. No logo, text, matte, fade, vignette, grain or border. Which preset: see below. |
-| **Keep server poster** | Simposter doesn't touch the poster on its own: webhooks, auto-generate, retries, Overlay Refresh, Batch Edit (unless you tick **Include titles kept as the server's poster or from MediUX**) and Media Mirror (posters) all skip it. A poster you send from the editor still replaces it. |
+| **Don't touch** | Simposter doesn't touch the poster on its own: webhooks, auto-generate, retries, Overlay Refresh, Batch Edit (unless you tick **Include titles kept as the server's poster or from MediUX**) and Media Mirror (posters) all skip it. A poster you send from the editor still replaces it. |
 
-Older versions called these Full, Overlay only and Leave alone.
+Older versions called these Full, Overlay only and Leave alone. In the plan box, the second is **From: Server's poster** with **Overlays**.
 
 **Set a plan** in **Batch Edit** (select titles, then **Set poster plan...**) or per title in the editor's **Poster plan** card.
 
@@ -25,11 +25,11 @@ Older versions called these Full, Overlay only and Leave alone.
 
 ### Rules
 
-In each library group's **Rules** (Settings → Libraries → **Edit**), add **poster plan rules** that set the plan from a Plex label or a Radarr/Sonarr tag (e.g. label `Aura` means Keep the server's poster, add overlays, label `Custom` means Keep server poster).
+In each library group's **Rules** (Settings → Libraries → **Edit**), add **poster plan rules** that set the plan from a Plex label or a Radarr/Sonarr tag (e.g. label `Aura` means Keep the server's poster, add overlays, label `Custom` means Don't touch).
 
-- **Several rules matching** stack piece by piece. For the poster: Keep server poster beats Keep the server's poster, add overlays and MediUX, and those beat Simposter design; a tie goes to the higher rule.
-- **A plan set by hand** always beats a rule; **Use library rules** in the Poster plan card removes it.
-- Jellyfin/Emby tags are planned. The old per-library "webhook ignore labels" became Keep server poster rules on upgrade.
+- **Several rules matching** stack piece by piece. For the poster: Don't touch beats Keep the server's poster, add overlays and MediUX, and those beat Simposter design; a tie goes to the higher rule.
+- **A plan set by hand** always beats a rule; **Back to rules** in the Poster plan card removes it.
+- Plan rules read Plex labels and Radarr/Sonarr tags, not Jellyfin or Emby tags. The old per-library "webhook ignore labels" became Don't touch rules on upgrade.
 
 **Radarr/Sonarr tags.** Jellyfin and Emby have no labels, so for those libraries use a tag in Radarr or Sonarr (Aura can add one):
 
@@ -138,11 +138,11 @@ Pick the preset in one of three places; **the first one set wins**:
 2. **A rule**: a label or tag rule with **MediUX** or **MediUX + overlays** has **Title card overlays** (the library's, or from a title card preset). A **MediUX + overlays** rule also has **Poster overlays**, its own poster overlay preset instead of the library's.
 3. **The library**: **Artwork**, **Title cards: From MediUX**, **Overlays**. Used while the library's posters come from MediUX, or for Simposter design shows when the library's title cards are **From MediUX** (with any poster choice).
 
-Overlay Refresh redraws their overlays when what they show changes, draws them on cards sent before you picked a preset, and puts the creator's card back when you turn them off. New cards from the set get them as they arrive. Leave alone shows keep these cards current too.
+Overlay Refresh redraws their overlays when what they show changes, draws them on cards sent before you picked a preset, and puts the creator's card back when you turn them off. New cards from the set get them as they arrive. Shows set to Don't touch keep these cards current too.
 
 ### Other details
 
-- **Left alone**: title cards from a MediUX set without card overlays, the server's own cards in a Leave alone or MediUX show, and a MediUX card changed outside Simposter. A show whose artwork plan can't be read is left as it is and listed as failed.
+- **Left alone**: title cards from a MediUX set without card overlays, the server's own cards in a Don't touch or MediUX show, and a MediUX card changed outside Simposter. A show whose artwork plan can't be read is left as it is and listed as failed.
 - **A card made with a title card preset, replaced on the server since** (for example by a metadata refresh in Jellyfin): when the show keeps the server's title cards with overlays, **Refresh changed title cards** and scheduled runs take the server's new image and draw the overlays on that. **Re-send all** doesn't look at the server: it sends Simposter's card again.
 - **Refresh button**: in a show's **Title cards** (title window), each card has a refresh button in its corner.
 

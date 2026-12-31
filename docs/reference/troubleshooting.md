@@ -32,7 +32,7 @@ Answer a question or two and the doctor points you at the likely cause and the f
 
     - Radarr or Sonarr can't reach the address in the webhook. In Docker it's usually the container name, for example `http://simposter:8003`.
     - The library has no **design preset**, so its webhook has nothing to draw with. **Settings → Libraries** marks such a library.
-    - The title's poster plan is **Keep server poster** (set by hand, or by a label or tag rule).
+    - The title's poster plan is **Don't touch** (set by hand, or by a label or tag rule).
     - A webhook secret is set but not sent, or doesn't match. That's rejected with a 401 in the log.
 
 ??? question "A title got two posters, or was drawn with the wrong preset"

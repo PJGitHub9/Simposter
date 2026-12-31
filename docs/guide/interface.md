@@ -31,7 +31,7 @@ A quick tour of what you see when Simposter opens: the top bar, the sidebar and 
 
 
 - **Top bar**: the version, a status pill for each media server (green = reachable), and a search box that finds any movie, show or collection. Picking a search result asks what you want to edit: poster, logo, backdrop or square art.
-- **Sidebar**: under **Libraries**, one entry per library group (for example "Movies" and "Movies (4k)"), each with its sub-pages always listed under it: **Batch Edit**, **Collections** (movies only) and **Tools**. Under **Workspace** are Presets, Overlays and History. **Settings** and **Logs** sit at the bottom, with the button that narrows the sidebar. The sidebar stays in view while you scroll; if the list is longer than the window, it scrolls by itself.
+- **Sidebar**: under **Libraries**, one entry per library group (for example "Movies" and "Movies (4k)"), each with its sub-pages always listed under it: **Batch Edit**, **Boxsets**, **Collections** and **Tools**. Under **Workspace** are Presets, Overlays, Poster API (when it's on) and History. **Settings** and **Logs** sit at the bottom, with the button that narrows the sidebar. The sidebar stays in view while you scroll; if the list is longer than the window, it scrolls by itself.
 - **Activity** pill, bottom right: shows whenever something runs in the background, with a ring that fills as the job progresses. It stays on whatever page you go to.
     - Jobs it tracks: a MediUX set or batch import, title cards, a Kometa YML import, Batch Edit, Poster Import, Overlay Refresh, Media Mirror, the boxset scan, the follow check.
     - Click it for the list of jobs, each with its progress and how it ended. Finished jobs drop off after about 30 seconds, or close them with the x.
@@ -62,7 +62,7 @@ Every library group opens on a grid of its posters (the screenshot above).
 |---|---|
 | **Poster from** | MediUX set or MediUX with the creator, Simposter design with its preset, sent by hand, or the server's own |
 | **Overlays** | The overlays on the poster |
-| **Poster plan** | The plan, with the rule that set it, "set by hand" or "library default". A poster that follows a MediUX set shows **Follows the MediUX set**, because the follow keeps it current, with the stored plan under it: that one only applies if you stop following. (Importing a set stores Keep server poster so the poster stays put then.) |
+| **Poster plan** | The plan, with the rule that set it, "set by hand" or "library default". A poster that follows a MediUX set shows **Follows the MediUX set**, because the follow keeps it current, with the stored plan under it: that one only applies if you stop following. (Importing a set stores Don't touch so the poster stays put then.) |
 | **MediUX** | Whether it follows a set (whole set, posters only or title cards only, with the creator) |
 | **Rules** | Every rule the title matches, by its number and what it looks for (for example **1 Sonarr tag "testtag1"**) |
 | **Title cards** (TV) | Where they came from, how many episodes have one Simposter sent or overlays on, and the card overlays' preset |

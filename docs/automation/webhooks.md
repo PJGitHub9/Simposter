@@ -24,12 +24,13 @@ All three URLs are also generated for you in **Settings → Automation** — you
 
 **Poster plans and webhooks**
 
-| Plan | What all three webhooks do |
+| Plan | What the Radarr, Sonarr and Tautulli webhooks do |
 |---|---|
-| **Keep server poster** | Skip the title |
+| **Don't touch** | Skip the title |
+| **MediUX** | Make nothing; MediUX is asked to look for new pieces |
 | **Keep the server's poster, add overlays** | Draw only the preset's overlays on its current poster, instead of a full render |
 
-Set the plan per title (Batch Edit or the editor) or with poster plan rules on each library group in **Settings → Libraries** (a Plex label such as `Custom` can mean Keep server poster). The old "Webhook Ignore Labels" setting became Keep server poster rules on upgrade, and those titles are now also skipped by Overlay Refresh, retries, Batch Edit and Media Mirror. See [Posters from another app](../overlays/other-artwork.md#posters-from-another-app).
+Set the plan per title (Batch Edit or the editor) or with poster plan rules on each library group in **Settings → Libraries** (a Plex label such as `Custom` can mean Don't touch). The old "Webhook Ignore Labels" setting became Don't touch rules on upgrade, and those titles are now also skipped by Overlay Refresh, retries, Batch Edit and Media Mirror. See [Posters from another app](../overlays/other-artwork.md#posters-from-another-app).
 
 ## One webhook for each library (v1.9.140)
 
@@ -142,9 +143,9 @@ Matches the show by TVDb ID (exact match). A newly-added show generates both the
 
 **URL:**
 ```
-http://your-server:8003/api/webhook/tautulli?template_id=uniformlogo&preset_id=default&event_types=added
+http://your-server:8003/api/webhook/tautulli?event_types=added
 ```
-Unlike Radarr/Sonarr, Tautulli's template/preset are query params, not path segments — because Tautulli's payload is fully custom (you define the JSON body yourself), so Simposter can't infer anything from Tautulli's side.
+Each title is drawn with its library's design preset, so the address needs no preset. `template_id` and `preset_id` can still be added as query parameters; as with older Radarr and Sonarr addresses, that preset is then used instead of the library's (a matching rule's preset still wins). Without `event_types`, Simposter acts on `watched` and `added`. You define the JSON body yourself in Tautulli (below).
 
 **Method:** POST
 **Trigger:** Recently Added (or whichever notification agent event you want to map — see Event Types below)
@@ -205,6 +206,6 @@ This is a general troubleshooting checklist — two of the steps below use test 
 
     - Copy the library's address from Settings and add `&test=true` to the end (use `?test=true` only if the address has no `?` yet).
 3. Check the **Logs** page — every real (non-test) webhook call is also logged with the media title and how long it took (`[RADARR_WEBHOOK]`/`[SONARR_WEBHOOK]`/`[TAUTULLI_WEBHOOK]` prefixes), so you can confirm it arrived even without appending `test=true`.
-4. Confirm the item isn't set to Keep server poster (a rule on its library group, or set by hand).
+4. Confirm the item isn't set to Don't touch (a rule on its library group, or set by hand).
 5. Check the log line about where Simposter searched — if it says there was nowhere to look, check that your library group is saved in Settings → Libraries and the server is enabled in Settings → Media Servers.
 6. If you've set a webhook secret, double check it's actually being sent — a mismatched or missing secret is rejected with 401, not an error dialog.

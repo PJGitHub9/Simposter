@@ -5,9 +5,9 @@ Every Settings tab at a glance. Settings only take effect when you click **Save 
 | Tab | In short |
 |-----|----------|
 | [General](#general) | Theme, posters per page, timezone, library display. |
-| [Sources](#sources) | TMDb/TVDB/Fanart.tv API keys, MediUX on/off, the Poster API switch, where overlay audience/critic ratings come from (your media server, TMDb or MDBList), the MDBList key, the OMDb key (awards), WeTrakr, SIMKL and Floppy lists, Maintainerr and Seerr (see [Ratings and lists](../overlays/ratings-and-lists.md#ratings)) |
-| [Libraries](#libraries) | Library groups: which libraries belong together, library default (poster plan, design preset, make posters for new titles), automatic sends (poster, backdrop, thumb art), merge items, poster plan rules, labels to remove |
 | [Media Servers](#media-servers) | Add and test Plex, Jellyfin, Emby, Silo, Radarr and Sonarr. Only the servers you have are shown, each on one line: **Edit** opens it. Add more with the **Add a server** buttons (and **+ Radarr** / **+ Sonarr**). Radarr and Sonarr can add and remove Simposter webhooks (one for each library) |
+| [Libraries](#libraries) | Library groups: which libraries belong together, library default (poster plan, design preset, make posters for new titles), automatic sends (poster, backdrop, thumb art), merge items, poster plan rules, labels to remove |
+| [Sources](#sources) | TMDb/TVDB/Fanart.tv API keys, MediUX on/off, the Poster API switch, where overlay audience/critic ratings come from (your media server, TMDb or MDBList), the MDBList key, the OMDb key (awards), WeTrakr, SIMKL and Floppy lists, Maintainerr and Seerr (see [Ratings and lists](../overlays/ratings-and-lists.md#ratings)) |
 | [Output](#output) | Where saved posters go and how they're named, image format and quality |
 | [Automation](#automation) | Webhooks and the webhook URL generator, existing-poster handling, retry queue, Plex labels |
 | [Performance](#performance) | Concurrent renders (up to 10 — see the tip below), overlay cache, **UI animations**, API rate limits, cache management |
@@ -58,6 +58,7 @@ Theme, posters per page, timezone (for schedules and History times), hiding dupl
 - **Library groups** link the same library across Plex, Jellyfin and Emby (see [Media servers](../servers/index.md)). Each shows as a one-line summary.
 - **Kometa compatibility** always removes the "Overlay" label for every Plex library.
 - **Add or remove libraries**. Removing one purges that library's cache and database rows, keeping History.
+- **Scheduled scans**: scan the libraries on a schedule, to pick up new titles.
 
 Click **Edit** on a library group to see all its settings:
 

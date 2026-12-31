@@ -64,7 +64,7 @@ For posters the moment a file is imported, connect Radarr and Sonarr (more in [W
 ### 3. What each title gets, and when
 
 - Each title gets its backdrop and thumb art **once**, so later webhooks for it (new episodes, plays) don't send them again.
-- Titles set to **Keep server poster** get none of these.
+- Titles set to **Don't touch** get none of these.
 - Turn **Poster** off to send only the other pieces and leave the poster as it comes.
 
 ## Poster plans
@@ -131,7 +131,7 @@ flowchart TD
   Hn -- no --> M{Matching rules that set this piece?}
   M -- none --> L[Library default]
   M -- one --> O[That rule]
-  M -- several, they differ --> HO{Is one hands-off?<br/>Keep server poster, Keep the server's, Don't send}
+  M -- several, they differ --> HO{Is one hands-off?<br/>Don't touch, Keep the server's, Don't send}
   HO -- yes --> K[Hands-off wins]
   HO -- no --> T[Higher rule wins<br/>rule 1 is at the top]
 ```
@@ -165,7 +165,7 @@ The card uses the [plan box](#the-plan-box):
 
 **If it changes on the server**: what happens when something else replaces the poster.
 
-- **By default** it follows the library: for a Simposter design, the library's **If a poster changes on the server** (Settings → Libraries, on each library), or the **Changed outside Simposter** setting in History when the library uses that (the default): list it, tell me, or put ours back. With **Keep server poster + overlays** the overlays are drawn on the new poster; otherwise nothing.
+- **By default** it follows the library: for a Simposter design, the library's **If a poster changes on the server** (Settings → Libraries, on each library), or the **Changed outside Simposter** setting in History when the library uses that (the default): list it, tell me, or put ours back. With **Keep the server's poster, add overlays** the overlays are drawn on the new poster; otherwise nothing.
 - **Each title can have its own choice**:
 
 | Choice | When offered | What it does |
@@ -174,7 +174,7 @@ The card uses the [plan box](#the-plan-box):
 | **Default: ...** | Always | The Changed outside Simposter setting (or, for Keep the server's poster, add overlays, redraws the overlays) |
 | **Put our poster back** | Simposter design, or MediUX from your best creator | Sends ours again; you're told when it happens |
 | **Draw the overlays again** | The plan has overlays | Redraws them on the new poster |
-| **Leave it** | Always (the only choice for Keep server poster) | Listed in History. **Tell me when it happens** under it adds a notification; it shows whenever the title ends up on Leave it, also through the library setting, and ticking it saves the choice for this title. |
+| **Leave it** | Always (the only choice for Don't touch) | Listed in History. **Tell me when it happens** under it adds a notification; it shows whenever the title ends up on Leave it, also through the library setting, and ticking it saves the choice for this title. |
 
 **Paused**: when you send a poster by hand to a MediUX title, or to a title following a MediUX set, that poster is kept and the card says **Paused: you sent this by hand**.
 
@@ -215,8 +215,8 @@ The Movies and TV Shows grids show a followed set's poster with the MediUX badge
     | Old | Now |
     |---|---|
     | Full | **Simposter design** |
-    | Overlay only | **Keep the server's poster, add overlays** |
-    | Leave alone | **Keep server poster** |
+    | Leave alone (later Keep server poster) | **Don't touch** |
+    | Overlay only | **Server's poster** in the plan box |
     | MediUX first (later just MediUX) | **MediUX (auto pick)** |
     | MediUX first with overlays | **MediUX, with overlays** |
 
@@ -237,10 +237,10 @@ It shows a summary before saving. Everything it sets can be changed later in the
 
 ## Let another app own the poster
 
-If Aura or another tool picks your posters, set those titles' **Poster from** to **Keep server poster**:
+If Aura or another tool picks your posters, set **From** on those titles to:
 
-- **Overlays on**: Simposter just adds your overlays.
-- **Overlays off**: Simposter doesn't touch them.
+- **Server's poster**: Simposter just adds your overlays.
+- **Don't touch**: Simposter leaves them alone.
 
 Set it per title in the editor or Batch Edit, or with rules on the library group (a Plex label or a Radarr/Sonarr tag). See [Posters from another app](../overlays/other-artwork.md#posters-from-another-app).
 

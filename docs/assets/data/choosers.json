@@ -31,7 +31,7 @@
         "links": [["Posters from another app", "overlays/other-artwork.md#posters-from-another-app"], ["How Keep the server's poster, add overlays works", "overlays/other-artwork.md#how-server-poster--overlays-works"]]
       },
       "r-keep": {
-        "r": "Keep server poster",
+        "r": "Don't touch",
         "d": "Webhooks, scans, retries, Overlay Refresh and Batch Edit all leave the poster as it is. A poster you send from the editor still replaces it.",
         "links": [["Poster plans", "guide/poster-plans.md#poster-plans"], ["What's never touched", "how-it-works/skipped.md"]]
       },
@@ -239,7 +239,7 @@
       "q-hook2": {
         "q": "What comes after it?",
         "a": [
-          {"t": "A [MODE] line: Keep server poster, or Keep the server's poster, add overlays", "go": "r-plan"},
+          {"t": "A [MODE] line saying leave_alone or overlay_only", "go": "r-plan"},
           {"t": "It couldn't find the title, or had nowhere to look", "go": "r-notfound"},
           {"t": "Something about a preset, or nothing at all", "go": "r-preset"}
         ]
@@ -251,7 +251,7 @@
       },
       "r-plan": {
         "r": "The title's poster plan says to keep the poster",
-        "d": "A plan set by hand, a label or tag rule, or the library default told Simposter to leave it. The editor's Poster plan card says where the plan came from; Use library rules removes a plan set by hand.",
+        "d": "A plan set by hand, a label or tag rule, or the library default told Simposter to leave it. The editor's Poster plan card says where the plan came from; Back to rules removes a plan set by hand.",
         "links": [["Which plan a title has", "how-it-works/poster-plan.md#which-plan-a-title-has"], ["Rules", "guide/poster-plans.md#rules"]]
       },
       "r-notfound": {

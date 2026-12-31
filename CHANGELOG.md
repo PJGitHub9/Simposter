@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.1.25 (2026-12-31)
+
+### Changed
+- **Documentation review**: the developer pages Architecture and How a poster is made still described v1.5 and v1.6 (Plex only, Pinia, tables that don't exist) and are rewritten from the current code. Across the other pages, the old plan names "Keep server poster" and "Use library rules" now read Don't touch and Back to rules; the MediUX page no longer says an editor plan waits for Apply; the Tautulli webhook address no longer shows a preset as if it were needed; Boxsets and TV collections are listed; the files, environment variable and settings references and the contributing checks are filled in. No app behaviour changed.
+
 ## v2.1.24 (2026-12-29)
 
 Merges PR 130 by Xornop (thank you!).

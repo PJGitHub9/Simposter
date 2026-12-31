@@ -41,7 +41,7 @@ flowchart LR
 | **Stop following** | The editor shows *Following &lt;creator&gt;'s set · Stop*. Stop ends following for the poster (and its seasons); the logo and backdrop keep following. **Follow again** in the [title window](title-window.md) follows a stopped piece again. |
 | **Creator removes a piece** | You keep the last one. |
 | **MediUX is down** | The check waits until the next night; nothing stops following because of it. |
-| **Poster plan** | A followed poster counts as Keep server poster for automatic renders (webhooks, auto-generate, retries), so they never replace it. |
+| **Poster plan** | A followed poster counts as Don't touch for automatic renders (webhooks, auto-generate, retries), so they never replace it. |
 | **Which servers get what** | Square art: Plex only. Thumb art: Jellyfin and Emby only. Silo: poster, logo and backdrop. |
 | **Notifications** | One message per check that sent something (*MediUX following* in Settings → Notifications). |
 

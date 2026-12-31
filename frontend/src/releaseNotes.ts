@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.1.25',
+    date: '2026-12-31',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'The documentation has been checked and brought up to date, including the developer pages on how Simposter is built and how a poster is made. Nothing in the app changed.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.1.24',
     date: '2026-12-29',
     sections: [

@@ -92,7 +92,7 @@ Each library group is one line that sums up its plan.
 - **Edit** shows its **artwork plan**, the same boxes as Settings → Libraries: Poster, Backdrop, Thumb art and Title cards (TV), each with **Auto-send** and where it comes from (Simposter design with a preset, MediUX, TMDb for backdrops, or keep the server's). It starts on Simposter design with the preset from the look step, plus whatever you ticked under Also for new titles.
 - **MediUX creators** (shown if any group uses MediUX) ranks up to 5 creators. With none ranked, each title gets its most popular MediUX set.
 - **Radarr or Sonarr**: each library uses the one ticked on the step before (the first one unless you tick another), shown here with its address; it sends that library's webhook.
-- **Poster plan rules** (optional): titles with a certain Plex label or Radarr/Sonarr tag get another plan, for example **Keep the server's poster, add overlays** (keep another app's poster, add your overlays) or **Keep server poster**. Skip this if no other app manages your posters. The rules are explained in [Poster plans](../guide/poster-plans.md#poster-plans); see also [Posters from another app](../overlays/other-artwork.md#posters-from-another-app).
+- **Poster plan rules** (optional): titles with a certain Plex label or Radarr/Sonarr tag get another plan, for example **Keep the server's poster, add overlays** (keep another app's poster, add your overlays) or **Don't touch**. Skip this if no other app manages your posters. The rules are explained in [Poster plans](../guide/poster-plans.md#poster-plans); see also [Posters from another app](../overlays/other-artwork.md#posters-from-another-app).
 
 ## 9. Extras (optional)
 

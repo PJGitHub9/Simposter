@@ -5,7 +5,7 @@ Every poster Simposter sends goes down the same road: **something starts it**, *
 ```mermaid
 flowchart LR
   T["1. A trigger<br/>webhook, scan, Batch Edit,<br/>retry, refresh, you"] --> G{"2. Poster plan<br/>for this title"}
-  G -- Keep server poster --> L[Nothing sent]
+  G -- Don't touch --> L[Nothing sent]
   G -- Keep the server's poster, add overlays --> O[Overlays drawn on<br/>the clean copy]
   G -- MediUX --> M[MediUX sends its pieces<br/>on its own schedule]
   G -- Simposter design --> P["3. Make the poster<br/>preset, art, fallbacks"]

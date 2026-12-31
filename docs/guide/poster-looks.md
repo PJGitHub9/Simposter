@@ -20,7 +20,7 @@ A **Look** restyles the poster's background. It's saved in the preset, so every 
 
 ## Preset options
 
-For editing presets by hand or in Template Manager.
+For editing presets by hand or on the Presets page.
 
 | Option | Values |
 | --- | --- |

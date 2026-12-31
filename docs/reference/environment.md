@@ -1,6 +1,6 @@
 # Environment variables
 
-**None of these are required.** Everything below — Plex connection, API keys, library names — can be set (and changed later) through the setup wizard or the Settings UI instead, with no env vars or config file editing at all. Setting them as env vars is purely a convenience for pre-filling values (e.g. scripted/repeatable Docker deployments) so you don't have to re-enter them through the UI.
+**None of these are required.** The settings below — Plex connection, API keys, library names — can be set (and changed later) through the setup wizard or the Settings UI instead, with no env vars or config file editing at all. Setting them as env vars is purely a convenience for pre-filling values (e.g. scripted/repeatable Docker deployments) so you don't have to re-enter them through the UI.
 
 | Variable | What it pre-fills | Example |
 |----------|--------------------|---------|
@@ -32,3 +32,15 @@
 | `JELLYFIN_URL` / `JELLYFIN_API_KEY` | Add the server once; after that it's managed in Settings → Media Servers. A server you remove there isn't added back, and a different `JELLYFIN_URL` adds that server. |
 | `TVDB_API_KEY` / `FANART_API_KEY` | Used until a key is saved in Settings → Sources |
 | Emby | Set up in the UI only |
+
+## Container and troubleshooting
+
+These aren't Settings values. They're read every time Simposter starts.
+
+| Variable | What it does | Default |
+|----------|--------------|---------|
+| `PUID`, `PGID` | Docker: the user and group Simposter runs as, and that own `/config` (see [Install](../getting-started/install.md)) | `1000` |
+| `UMASK` | Docker: permissions of new files | `0000` |
+| `LOG_LEVEL` | How much is logged, for example `DEBUG` | `INFO` |
+| `PLEX_VERIFY_TLS` | Set to `false` to accept a Plex certificate that can't be verified | `true` |
+| `TVDB_PIN` | Subscriber PIN, only for TVDB keys that need one | none |

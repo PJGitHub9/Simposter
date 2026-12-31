@@ -22,7 +22,7 @@ The setup wizard asks which servers you use up front (any combination) and conne
 
 ## Server-specific artwork
 
-- **Thumb Art** (🌄, Jellyfin/Emby only): their 16:9 "Thumb" image. The page only appears for library groups that include a Jellyfin or Emby library.
+- **Thumb Art** (🌄, Jellyfin/Emby only): their 16:9 "Thumb" image. The tab only appears for library groups that include a Jellyfin or Emby library.
 
 ## Plex-only features
 

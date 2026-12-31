@@ -64,7 +64,7 @@ Batch Edit asks the same gate for each ticked title, with one difference:
 |---|---|
 | Simposter design | Renders it with the preset you picked |
 | Keep the server's poster, add overlays | Draws that preset's overlays on the clean copy, to the servers you ticked |
-| Keep server poster, MediUX, a followed MediUX set | Skipped, unless you tick **Include titles kept as the server's poster or from MediUX** |
+| Don't touch, MediUX, a followed MediUX set | Skipped, unless you tick **Include titles kept as the server's poster or from MediUX** |
 | Collections | Never touched |
 
 **Import from MediUX** and **Title cards** are their own modes; see [MediUX → In Batch Edit](../guide/mediux.md#in-batch-edit).

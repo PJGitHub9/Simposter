@@ -41,7 +41,7 @@ The tab reads top to bottom, in boxes like the other two tabs:
 
 Both go after each title's poster.
 
-Titles set to **Keep server poster** or **MediUX** are skipped unless you tick **Include titles kept as the server's poster or from MediUX** (in the **Titles with another poster plan** box, shown only when such titles are selected). **Set poster plan...** changes the poster plan of every selected title.
+Titles set to **Don't touch** or **MediUX** are skipped unless you tick **Include titles kept as the server's poster or from MediUX** (in the **Titles with another poster plan** box, shown only when such titles are selected). **Set poster plan...** changes the poster plan of every selected title.
 
 TV Batch Edit also has **Show poster** and **Season posters** under **What to make**.
 

@@ -26,14 +26,14 @@ flowchart TD
   P[Title's plan] --> M{MediUX auto pick?}
   M -- yes --> N["Nudge MediUX to look for new pieces"] --> MF{Poster follows a set<br/>with overlays?}
   MF -- yes --> OO[Keep the server's poster, add overlays]
-  MF -- no --> LA1[Keep server poster]
+  MF -- no --> LA1[Don't touch]
   M -- no --> F{Simposter design?}
-  F -- no --> SAME[Keep server poster or<br/>Keep the server's poster, add overlays, as set]
+  F -- no --> SAME[Don't touch or<br/>Keep the server's poster, add overlays, as set]
   F -- yes --> FS{Poster follows a MediUX set<br/>you imported?}
   FS -- "yes, with overlays" --> OO
-  FS -- "yes, no overlays" --> LA2[Keep server poster]
+  FS -- "yes, no overlays" --> LA2[Don't touch]
   FS -- no --> BX{A followed boxset<br/>claims this title?}
-  BX -- yes --> LA3[Keep server poster:<br/>the boxset sends it]
+  BX -- yes --> LA3[Don't touch:<br/>the boxset sends it]
   BX -- no --> FULL[Simposter design:<br/>render it]
 ```
 
@@ -41,7 +41,7 @@ flowchart TD
 |---|---|
 | **Simposter design** | [Makes the poster](simposter-design.md) |
 | **Keep the server's poster, add overlays** | Draws the preset's overlays on the clean copy of the server's poster, for this title and its copies in the library group. Nothing if sending is off or no preset is known. |
-| **Keep server poster** | Sends nothing. A boxset title gets its poster from the boxset instead. |
+| **Don't touch** | Sends nothing. A boxset title gets its poster from the boxset instead. |
 
 !!! info "MediUX titles are never rendered by a trigger"
     A webhook, scan or retry only *prompts* MediUX (auto pick) to look for new pieces. MediUX sends them itself; see [MediUX paths](mediux.md).
@@ -53,5 +53,5 @@ The plan above is for the **poster**. Season posters, backdrop, thumb art and ti
 | Piece | Sent automatically when |
 |---|---|
 | **Season posters** | With the show poster, unless the library keeps the server's season posters. "Simposter design" seasons with their own preset are drawn separately with that preset. |
-| **Backdrop, thumb art** | Once per new title, after its poster, when **Auto-send** is on for them. Not for Keep server poster or MediUX titles (thumb art: Jellyfin and Emby only). |
+| **Backdrop, thumb art** | Once per new title, after its poster, when **Auto-send** is on for them. Not for Don't touch or MediUX titles (thumb art: Jellyfin and Emby only). |
 | **Title cards** | For a new Simposter design show when the library's title cards are on; MediUX cards come through MediUX. |

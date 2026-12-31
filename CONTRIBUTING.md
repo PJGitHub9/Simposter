@@ -24,9 +24,11 @@ See [Install → Local development](https://github.com/PJGitHub9/Simposter/blob/
 
 ## Before opening a PR
 
-- **Type-check the frontend**: `cd frontend && npx vue-tsc --noEmit`
+- **Type-check the frontend**: `cd frontend && npx vue-tsc --build --force` (`--noEmit` alone checks nothing here)
 - **Build the frontend**: `cd frontend && npx vite build`
 - **Import-check the backend**: `python -c "import backend.main"`
+- **Run the tests**: `pip install -r requirements-dev.txt`, then run the files you touched or that cover your change, for example `python tests/test_design_preset.py`
+- **Check the version numbers agree**: `python scripts/check_version.py`
 - **Actually test the feature** — preview, save, and (if relevant) send-to-Plex — not just that the code compiles or type-checks
 
 ## Docs

@@ -22,7 +22,7 @@ flowchart TD
   TP -- Keep the server's poster, add overlays --> OVS["Overlays drawn on<br/>the server's own poster"]
   OVL -.-> OVS
   TP -- MediUX --> MX["From your ranked<br/>MediUX creators"]
-  TP -- Keep server poster --> KEEP["Nothing sent"]
+  TP -- "Don't touch" --> KEEP["Nothing sent"]
   PRE --> OUT["Sent to every server<br/>in the library group"]
   OVS --> OUT
   MX --> OUT
@@ -72,7 +72,7 @@ flowchart TD
 
     Each piece from the highest-ranked of your MediUX creators that has it, moving up when a better-ranked one posts it.
 
--   :material-lock: **[Keep server poster](../how-it-works/skipped.md)**
+-   :material-lock: **[Don't touch](../how-it-works/skipped.md)**
 
     ---
 
