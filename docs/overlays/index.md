@@ -61,6 +61,14 @@ The overlay editor has the list of layers on the left and a live preview on the 
 
 An overlay does nothing until it's added to a design: tick it in the poster editor (Extras → Overlays) or in Designs, then save the design. Overlays has two lists: **Poster overlays** go in poster designs, and **Title card overlays** go in title card designs, which can draw them on the server's own title cards ([Overlays on title cards](other-artwork.md#overlays-on-title-cards)).
 
+## Check a title's overlays {#check-a-title}
+
+Open a title and look at **What your overlays see** on the **Poster** tab. It lists each overlay with the layers it draws on this title. Open an overlay to see why its other layers aren't drawn, for example "Audience rating is 6.4; needs: is at least 8".
+
+Below that are the values your rules get: resolution, HDR, codecs, edition, ratings, runtime, labels, lists and so on. A dot marks the ones your overlays use. With several servers, pick one at the top, as their files can differ. If the next overlay check would redraw the poster, that is said first.
+
+It uses the design last sent to that server, or the title's poster plan when no poster with overlays was sent. Opening it sends nothing.
+
 ## Starter overlays
 
 **📐 Overlays → Ready-made overlays** lists ready-made overlays you can add with one click. The list comes from the [simposter-assets](https://github.com/PJGitHub9/simposter-assets/tree/main/starter_overlays) repository, so new ones appear without updating Simposter (**Check for new** looks again right away). Tabs at the top split them into **Posters**, **Title cards** and **Thumb art & backdrops** (a starter file says which with `"shape": "card"` or `"thumb"`). Inside each tab they're sorted into groups, with a button per group to show only that group: **Ratings**, **Informative**, **Awards**, **Networks & streaming**, **Spoilers** and **Needs another app** (like Maintainerr). A starter file in simposter-assets names its group with `"group": "awards"` (`ratings`, `informative`, `awards`, `network`, `spoilers`, `third_party`).

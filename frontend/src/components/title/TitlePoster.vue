@@ -5,6 +5,7 @@
 import SiloCorners from '@/components/ui/SiloCorners.vue'
 import LoadingBlock from '@/components/ui/LoadingBlock.vue'
 import { computed, ref, watch } from 'vue'
+import OverlayData from './OverlayData.vue'
 import PlanBox from '@/components/common/PlanBox.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import SectionCard from '@/components/ui/SectionCard.vue'
@@ -141,6 +142,12 @@ const designText = computed(() => {
   return d ? `${d} (the designer can send another one once)` : 'None. Pick one in Settings, Library groups.'
 })
 
+// The design whose overlays the plan would draw, for a copy without any yet.
+const planDesign = computed(() => {
+  const d = props.p.posterChoice === 'design' ? props.p.plan?.design_preset : props.p.overlaysOn ? props.p.overlayPreset : null
+  return d?.template_id && d.preset_id ? { template_id: d.template_id, preset_id: d.preset_id } : null
+})
+
 // ── On your servers ─────────────────────────────────────────────────────
 function sentText(f: CopyFacts): string {
   const s = f.sent
@@ -215,8 +222,8 @@ function state(f: CopyFacts): { text: string; tone: 'success' | 'warning' | 'dan
       </div>
 
       <div class="tpo-main">
-        <div v-if="p.applicable" class="tpo-col">
-        <SectionCard title="Poster plan">
+        <div class="tpo-col">
+        <SectionCard v-if="p.applicable" title="Poster plan">
           <template #actions>
             <StatusBadge>{{ p.sourceText }}</StatusBadge>
             <UiButton v-if="p.isManual" size="sm" variant="ghost" :disabled="p.saving || !p.loaded || !!p.draft" @click="p.backToDefault()">Back to library default</UiButton>
@@ -265,6 +272,7 @@ function state(f: CopyFacts): { text: string; tone: 'success' | 'warning' | 'dan
           </template>
         </SectionCard>
 
+        <OverlayData :movie="movie" :facts="facts" :design="planDesign" />
         </div>
         <div class="tpo-col">
         <SectionCard title="On your servers">

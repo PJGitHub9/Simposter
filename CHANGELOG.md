@@ -1,5 +1,13 @@
 # Changelog
 
+## v2.3.0-beta.19 (2026-12-31)
+
+### Added
+- **What your overlays see**, on a title's Poster tab: resolution, HDR, codecs, channels, language, subtitles, edition, file name, ratings, runtime, content rating, dates, labels and lists, exactly as your overlay rules get them, for each server. The ones your overlays use have a dot. Above them, every overlay with the layers it draws on this title, and for the rest, why not. If the next overlay check would redraw the poster, it says so. Nothing is sent (`backend/overlay_data.py`, `GET /api/title-overlay-data`).
+
+### Fixed
+- **The top bar shows the whole version and the tag you run** (`v2.3.0-beta.19 | v2.3-uiupgrade-test`), not only `beta.19`.
+
 ## v2.3.0-beta.18 (2026-12-31)
 
 ### Fixed

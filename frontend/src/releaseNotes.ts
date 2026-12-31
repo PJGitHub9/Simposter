@@ -10,6 +10,22 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.3.0-beta.19',
+    date: '2026-12-31',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          "A title's Poster tab shows what your overlays see: resolution, audio, ratings, runtime, edition and more, which overlays draw on it, and why the others don't.",
+        ],
+      },
+      {
+        title: 'Fixed',
+        items: ['The top bar shows the whole version and the tag you run.'],
+      },
+    ],
+  },
+  {
     version: 'v2.3.0-beta.18',
     date: '2026-12-31',
     sections: [

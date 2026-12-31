@@ -1778,6 +1778,8 @@ def _prepare_overlays(
             for e in config_elements:
                 gated_reasons[id(e)] = why
     selected = overlay_engine.select_elements(all_elements, ctx)
+    # For the title page's "What your overlays see" (overlay_data.py).
+    ctx["_layers"] = {"every": every_element, "eligible": all_elements, "gated": gated_reasons}
     if log:
         _log_overlay_summary(meta, ctx, config_names, every_element, all_elements, gated_reasons, selected)
 

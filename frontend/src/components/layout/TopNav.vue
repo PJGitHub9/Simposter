@@ -323,8 +323,12 @@ const displayVersion = computed(() => {
   return APP_VERSION
 })
 
-// Only what tells two versions apart: "beta.14" on a test branch, else "v2.3.0". Hover has it all.
-const shortVersion = computed(() => /-(beta\.\d+)/.exec(displayVersion.value)?.[1] || displayVersion.value.replace(/^(v?\d+\.\d+\.\d+).*$/, '$1'))
+// The whole version, then the image it runs: the Docker tag, which is the branch's name ("main" is "latest").
+const shortVersion = computed(() => versionInfo.value?.version || APP_VERSION)
+const runningTag = computed(() => {
+  const v = versionInfo.value
+  return v?.docker_tag || (v?.branch && v.branch !== 'main' ? v.branch : '')
+})
 
 const versionTitle = computed(() => {
   const v = versionInfo.value
@@ -470,6 +474,7 @@ onUnmounted(() => {
           :title="versionTitle"
         >
           {{ shortVersion }}
+          <span v-if="runningTag" class="version-tag">{{ runningTag }}</span>
           <span v-if="versionInfo?.update_available" class="update-dot"></span>
         </button>
         <a
@@ -663,6 +668,9 @@ onUnmounted(() => {
   align-items: center;
   gap: 6px;
 }
+
+.version-badge { white-space: nowrap; }
+.version-tag { padding-left: 6px; border-left: 1px solid currentColor; opacity: 0.8; max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
 
 .version-badge:hover {
   background: rgba(61, 214, 183, 0.25);
@@ -977,7 +985,7 @@ onUnmounted(() => {
 .spin { width: 9px; height: 9px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: nav-spin 0.9s linear infinite; }
 @keyframes nav-spin { to { transform: rotate(360deg); } }
 .nav-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-@media (max-width: 1200px) { .chip-word { display: none; } }
+@media (max-width: 1200px) { .chip-word, .version-tag { display: none; } }
 @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
 </style>
 

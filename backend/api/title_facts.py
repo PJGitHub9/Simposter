@@ -121,3 +121,13 @@ def api_title_ids(rating_key: str, is_tv: bool = False) -> Dict[str, Optional[in
     from ..middleware.validation import validate_rating_key
     from ..item_ids import find_ids
     return find_ids(validate_rating_key(rating_key), is_tv)
+
+
+@router.get("/title-overlay-data")
+def api_title_overlay_data(server_id: str, rating_key: str, is_tv: bool = False, template_id: str = "",
+                           preset_id: str = "") -> Dict[str, Any]:
+    """v2.3.0-beta.19: what the overlay rules see for one copy of a title, and
+    what each overlay draws on it or why not (overlay_data.py). Sends nothing."""
+    from ..middleware.validation import validate_rating_key
+    from ..overlay_data import for_copy
+    return for_copy(server_id, validate_rating_key(rating_key), is_tv, template_id, preset_id)
