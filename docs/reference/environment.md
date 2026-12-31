@@ -1,6 +1,6 @@
 # Environment, files and fonts
 
-**None of these are required.** Everything below — Plex connection, API keys, library names — can be set (and changed later) through the setup wizard or the Settings UI instead, with no env vars or config file editing at all. Setting them as env vars is purely a convenience for pre-filling values (e.g. scripted/repeatable Docker deployments) so you don't have to re-enter them through the UI.
+**None of these are required.** The settings below — Plex connection, API keys, library names — can be set (and changed later) through the setup wizard or the Settings UI instead, with no env vars or config file editing at all. Setting them as env vars is purely a convenience for pre-filling values (e.g. scripted/repeatable Docker deployments) so you don't have to re-enter them through the UI.
 
 | Variable | What it pre-fills | Example |
 |----------|--------------------|---------|
@@ -37,6 +37,18 @@
 | `TVDB_API_KEY` / `FANART_API_KEY` | Used until a key is saved in Settings → Artwork sources |
 | Emby | Set up in the UI only |
 
+## Container and troubleshooting
+
+These aren't Settings values. They're read every time Simposter starts.
+
+| Variable | What it does | Default |
+|----------|--------------|---------|
+| `PUID`, `PGID` | Docker: the user and group Simposter runs as, and that own `/config` (see [Install](../getting-started/install.md)) | `1000` |
+| `UMASK` | Docker: permissions of new files | `0000` |
+| `LOG_LEVEL` | How much is logged, for example `DEBUG` | `INFO` |
+| `PLEX_VERIFY_TLS` | Set to `false` to accept a Plex certificate that can't be verified | `true` |
+| `TVDB_PIN` | Subscriber PIN, only for TVDB keys that need one | none |
+
 ## Files and folders
 
 Everything Simposter keeps lives in the `/config` folder (the `./config` bind mount in Docker). Back it up and you've backed up Simposter.
@@ -44,24 +56,40 @@ Everything Simposter keeps lives in the `/config` folder (the `./config` bind mo
 ```
 config/
 ├── settings/
-│   └── simposter.db       # SQLite — settings, presets, history, cache
+│   ├── simposter.db     # SQLite: settings, designs, history, library cache
+│   ├── auth.json        # Login settings, once you've used the login
+│   └── auth.db          # Login sessions
 ├── logs/
 │   └── simposter.log      # Application logs
-├── cache/
-│   ├── posters/, backdrops/, logos/ …  # Small copies to show, downloaded again when missing
-│   └── poster_renders/    # Finished posters, kept to send again (see below)
+├── output/                # Saved posters, unless your save template points elsewhere
+│   └── {Library}/
+│       └── {Title} ({Year}).jpg
 ├── originals/             # Not cache: clean posters and title cards that overlays are drawn on,
 │                          # sent logos and backdrops (Put back), imported posters
-├── overlays/              # Pre-rendered effect layers (matte/fade/vignette), rebuilt automatically
+├── posters/               # Finished posters, when you map a share here (see below)
 ├── assets/                # Overlay images (uploaded or imported from Kometa files)
 ├── fonts/                 # Your own fonts, and fonts added with Kometa imports
-├── fonts_cache/           # Fonts Simposter downloaded (starter fonts, Kometa's fonts)
-└── output/                # Saved poster files
-    └── {Library}/
-        └── {Title} ({Year}).jpg
+├── fonts_cache/           # Fonts Simposter downloaded
+├── backups/               # Artwork backups (full copies are in backups/full-copies/)
+├── addons/                # The title-behind-the-subject add-on, when installed
+├── overlays/              # Effect layers (matte, fade, vignette), rebuilt when needed
+└── cache/
+    ├── posters/, backdrops/, logos/ …  # Small copies to show, downloaded again when missing
+    └── poster_renders/    # Finished posters, kept to send again (without a share)
 ```
 
-Legacy `presets.json` and `ui_settings.json` migrate automatically to SQLite on first run. A database backup is created automatically on version upgrades.
+There are also small caches for badge and profile pictures (`url_badge_cache/`, `seerr_avatar_cache/`).
+
+| Folder | If you delete it |
+|---|---|
+| `settings/` | Your settings, designs, history and login are gone |
+| `output/`, `assets/`, `fonts/`, `backups/` | Your files are gone |
+| `overlays/`, `fonts_cache/`, the badge and picture caches | Rebuilt or downloaded again |
+| `originals/` | Can't be made again: overlays can no longer be taken off or redrawn on a clean image, and imported posters are gone |
+| `posters/` (your share) | Simposter can't send those posters again; the ones on your servers stay |
+| `cache/` | Rebuilt, except History pictures, pinned Poster API posters and, without a share, the finished posters. **System → Storage** shows which parts are safe, and [cleans up](settings.md#cleanup) for you |
+
+Old `presets.json` and `ui_settings.json` files move into the database on first run. The database is copied to `simposter_<version>.db.bak`, next to it, before an upgrade changes it; the newest 5 are kept. See [Backups and restore](../guide/history.md).
 
 ### Finished posters on another share {#posters-folder}
 
@@ -82,7 +110,7 @@ On Unraid, add a **Path** with container path `/config/posters`. Restart the con
 - To use another path inside the container, set `POSTERS_DIR`.
 - This is not the same as **Also save a copy when sending**, which writes posters with readable names, for Kometa.
 
-Only `config/cache` is safe to delete, and with it go the finished posters if you haven't mapped a folder. Never delete `config/originals`.
+Never delete `config/originals`. What is safe to delete is in the table [above](#files-and-folders).
 
 ### How much space the cache really takes {#cache-size}
 

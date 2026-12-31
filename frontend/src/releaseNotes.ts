@@ -10,6 +10,16 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.3.0-beta.17',
+    date: '2026-12-31',
+    sections: [
+      {
+        title: 'Changed',
+        items: ['Everything from v2.2.2 is in this version too: library updates and reviewed documentation.'],
+      },
+    ],
+  },
+  {
     version: 'v2.3.0-beta.16',
     date: '2026-12-31',
     sections: [
@@ -413,6 +423,65 @@ export const releaseNotes: ReleaseNote[] = [
         title: 'Good to know',
         items: [
           'Only the look changed in this version: posters, overlays, schedules and saved settings work as in v2.2.0-beta.33, and updating sends nothing.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v2.2.2',
+    date: '2026-12-31',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'The documentation has been checked and brought up to date, including the developer page on how Simposter is built and how a poster is made. Nothing in the app changed.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v2.2.1',
+    date: '2026-12-31',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Updated backend libraries (FastAPI, python-multipart, APScheduler) and frontend build tools (Tailwind CSS, PostCSS, Prettier, eslint-plugin-vue, @vue/tsconfig, minimatch). Nothing changes in how Simposter works.',
+        ],
+      },
+    ],
+  },
+  {
+    version: 'v2.2.0',
+    date: '2026-12-31',
+    sections: [
+      {
+        title: 'Before you update',
+        items: [
+          'Once your database is upgraded to v2.2, v2.1.x can\'t read it. To go back, restore the upgrade backup Simposter makes (settings/simposter_<old version>.db.bak).',
+        ],
+      },
+      {
+        title: 'Added',
+        items: [
+          'Optional login in Settings > Security, with Simposter\'s own login page or your reverse proxy\'s (Authelia, Authentik). With the login on, webhooks need a webhook secret and the Poster API needs its key.',
+          'The List view flags titles that should have overlays but don\'t, with Fix and This is fine, and a Needs a look filter. You can change poster plans from the List view too.',
+          'Title cards upload as JPEG (quality 85) by default, and posters can be sent as JPEG if you turn it on.',
+          'Download logs and a Debug package button on the Logs page.',
+        ],
+      },
+      {
+        title: 'Changed',
+        items: [
+          'Much faster Overlay Refresh and title cards, and TMDb answers are cached.',
+          'A smaller database and cache: MediUX data is compressed, old History and logs are tidied daily, and only the newest 5 upgrade backups are kept.',
+          'One set of poster plan names everywhere, a shorter first-run wizard, clearer logs and shorter docs.',
+        ],
+      },
+      {
+        title: 'Fixed',
+        items: [
+          'Many editor, webhook and security fixes from the v2.2.0 betas. See CHANGELOG.md for all of them.',
         ],
       },
     ],

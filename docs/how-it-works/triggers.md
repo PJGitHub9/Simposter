@@ -36,6 +36,7 @@ flowchart TD
   PR --> G[Poster plan gate]
 ```
 
+- **Jellyfin, Emby and Silo** are given longer than Plex: growing waits over about 10 minutes, matching by TVDB, TMDb or IMDb id, then by name and year. A lookup that gives up lets the next event for the title try again.
 - **Sonarr** works out which seasons the episodes are in. A show that's new (or added in the last 24 hours with no series poster yet) gets the series poster and every season; an existing show gets only the affected seasons.
 - **Per-library webhooks** (`?group_id=`) look the title up in that group's libraries, Plex first. An [older webhook](../automation/webhooks.md#older-webhooks) with no library waits for the library webhooks and runs only if none of them holds the title.
 - **The webhook secret**, when set, is checked before anything else.

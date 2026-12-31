@@ -105,7 +105,7 @@ A **Look** restyles the poster's background. It's saved in the design, so every 
 
 ### Design options
 
-For editing designs by hand or in Template Manager.
+For editing designs by hand or on the Designs page.
 
 | Option | Values |
 | --- | --- |
@@ -132,7 +132,7 @@ The main subject of the art (a person, a car, a creature) is drawn in front of t
 
 - **Where it goes:** `config/addons/cutout/`, so it stays through container updates. Nothing is added to the image.
 - **Progress** shows while it installs. If a step fails, the card says which one and why, and nothing half-installed is kept.
-- **Running from source** (no Docker): the add-on goes into the Python that runs Simposter. ONNX Runtime 1.24 and newer need Python 3.11 or newer, so Python 3.10 gets 1.23.2. Older Python has no build at all, and the card says so.
+- **Running from source** (no Docker): the add-on goes into the Python that runs Simposter. If there's no ONNX Runtime build for that Python, the card says so.
 - **New image with another Python or CPU:** the card says to install again (the runtime is built for one Python).
 - **Remove** deletes the runtime, the model and the cached masks. Designs with the toggle on then render as usual.
 

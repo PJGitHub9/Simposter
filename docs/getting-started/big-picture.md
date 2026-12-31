@@ -122,7 +122,7 @@ sequenceDiagram
   S-->>R: Accepted, the rest runs in the background
   Note over S: Waits 30 seconds so the<br/>server can add the file
   S->>M: Is the movie in the library yet?
-  M-->>S: Found (or up to 5 more tries, 15 s apart)
+  M-->>S: Found (or tried again: 5 times on Plex,<br/>for about 10 minutes elsewhere)
   Note over S: Poster plan gate: the title's<br/>labels and tags are read fresh
   S->>A: Art that fits the design, and the logo
   A-->>S: Poster art and logo
