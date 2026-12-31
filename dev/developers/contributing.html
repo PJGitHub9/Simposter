@@ -2107,9 +2107,11 @@
 <p>See <a href="https://github.com/PJGitHub9/Simposter/blob/webui-overhaul-dev/docs/getting-started/install.md#local-development-no-docker">Install → Local development</a> for the full local dev setup, and <a href="https://github.com/PJGitHub9/Simposter/blob/webui-overhaul-dev/docs/developers/architecture.md">Architecture</a> for how the backend, frontend, and rendering pipeline fit together.</p>
 <h2 id="before-opening-a-pr">Before opening a PR<a class="headerlink" href="#before-opening-a-pr" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>Type-check the frontend</strong>: <code>cd frontend &amp;&amp; npx vue-tsc --noEmit</code></li>
+<li><strong>Type-check the frontend</strong>: <code>cd frontend &amp;&amp; npx vue-tsc --build --force</code> (<code>--noEmit</code> alone checks nothing here)</li>
 <li><strong>Build the frontend</strong>: <code>cd frontend &amp;&amp; npx vite build</code></li>
 <li><strong>Import-check the backend</strong>: <code>python -c "import backend.main"</code></li>
+<li><strong>Run the tests</strong>: <code>pip install -r requirements-dev.txt</code>, then run the files that cover your change, for example <code>python tests/test_design_preset.py</code></li>
+<li><strong>Check the version numbers agree</strong>: <code>python scripts/check_version.py</code></li>
 <li><strong>Actually test the feature</strong> — preview, save, and (if relevant) send-to-Plex — not just that the code compiles or type-checks</li>
 </ul>
 <h2 id="docs">Docs<a class="headerlink" href="#docs" title="Permanent link">&para;</a></h2>
@@ -2133,7 +2135,7 @@
 <li>Any new endpoint that fetches a user-supplied URL server-side must go through the existing SSRF guards in <code>backend/middleware/validation.py</code> — don't write a new ad-hoc <code>requests.get(user_url)</code>.</li>
 <li>Any new credential/API-key field needs to be added to <code>SECRET_FIELD_PATHS</code> in <code>backend/config.py</code>, or it'll be returned in plaintext by settings endpoints and included in database exports.</li>
 <li>Final-output JPEG encodes (posters/logos actually sent to Plex or saved to disk) must set <code>subsampling=0</code> — Pillow's default 4:2:0 chroma subsampling produces visible color bleeding around saturated edges like clearlogos and badges.</li>
-<li>Simposter has no login/API-key gate in front of its API by design (self-hosted, trusted-network model) — don't add auth-adjacent code without discussing it in an issue first.</li>
+<li>Simposter's login is optional and off by default (self-hosted, trusted-network model; see <a href="https://github.com/PJGitHub9/Simposter/blob/webui-overhaul-dev/docs/reference/security.md">Security and login</a>). Discuss auth changes in an issue first.</li>
 </ul>
 <h2 id="reporting-bugs--requesting-features">Reporting bugs / requesting features<a class="headerlink" href="#reporting-bugs--requesting-features" title="Permanent link">&para;</a></h2>
 <p>Use the issue templates — they ask for the details (version, deployment method, logs) that make bugs much faster to track down.</p>

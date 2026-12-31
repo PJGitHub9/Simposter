@@ -80,7 +80,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#simposter-architecture--execution-flow" class="md-skip">
+        <a href="#architecture" class="md-skip">
           Skip to content
         </a>
       
@@ -1812,10 +1812,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#runtime-overview" class="md-nav__link">
+  <a href="#the-pieces" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Runtime Overview
+        The pieces
       
     </span>
   </a>
@@ -1823,22 +1823,33 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#startup-flow" class="md-nav__link">
+  <a href="#startup" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Startup Flow
+        Startup
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Startup Flow">
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#backend-modules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Backend modules
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Backend modules">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#1-backend-initialization-backendmainpy" class="md-nav__link">
+  <a href="#login-logs-and-upkeep" class="md-nav__link">
     <span class="md-ellipsis">
       
-        1. Backend Initialization (backend/main.py)
+        Login, logs and upkeep
       
     </span>
   </a>
@@ -1846,10 +1857,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#2-database-initialization-backenddatabasepy" class="md-nav__link">
+  <a href="#media-servers" class="md-nav__link">
     <span class="md-ellipsis">
       
-        2. Database Initialization (backend/database.py)
+        Media servers
       
     </span>
   </a>
@@ -1857,10 +1868,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#3-scheduler-initialization-backendschedulerpy" class="md-nav__link">
+  <a href="#deciding-what-to-do-with-a-title" class="md-nav__link">
     <span class="md-ellipsis">
       
-        3. Scheduler Initialization (backend/scheduler.py)
+        Deciding what to do with a title
       
     </span>
   </a>
@@ -1868,10 +1879,21 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#4-frontend-initialization-dev-vs-prod" class="md-nav__link">
+  <a href="#making-images" class="md-nav__link">
     <span class="md-ellipsis">
       
-        4. Frontend Initialization (Dev vs Prod)
+        Making images
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#features-around-them" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Features around them
       
     </span>
   </a>
@@ -1884,486 +1906,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#backend-deep-dive" class="md-nav__link">
+  <a href="#rendering" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Backend Deep Dive
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Backend Deep Dive">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#configuration-backendconfigpy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Configuration (backend/config.py)
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#database-backenddatabasepy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Database (backend/database.py)
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#simposter-assets-backendsimposter_assetspy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Simposter Assets (backend/simposter_assets.py)
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#key-api-routers-backendapi" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Key API Routers (backend/api/)
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Key API Routers (backend/api/)">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#version_infopy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        version_info.py
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#moviespy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        movies.py
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#tv_showspy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        tv_shows.py
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#previewpy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        preview.py
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#savepy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        save.py
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#batchpy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        batch.py
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#overlay_configpy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        overlay_config.py
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#kometa_importpy--live_kometapy--mdblistpy--overlay_refreshpy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        kometa_import.py / live_kometa.py / mdblist.py / overlay_refresh.py
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#schedulerpy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        scheduler.py
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#webhookspy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        webhooks.py
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#presetspy--template_managerpy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        presets.py / template_manager.py
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#ui_settingspy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        ui_settings.py
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#historypy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        history.py
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#overlay-modules" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Overlay modules
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#media-servers-backendmedia_server" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Media servers (backend/media_server/)
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#rendering-flow" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Rendering Flow
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Rendering Flow">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#1-preview-rendering" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        1. Preview Rendering
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#2-save-to-disk--upload-to-plex" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        2. Save to Disk / Upload to Plex
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#3-batch-rendering" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        3. Batch Rendering
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#4-overlay-rendering" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        4. Overlay Rendering
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#frontend-deep-dive" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Frontend Deep Dive
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Frontend Deep Dive">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#state-management-pinia" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        State Management (Pinia)
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#key-views" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Key Views
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Key Views">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#moviesviewvue--tvshowsviewvue" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        MoviesView.vue / TvShowsView.vue
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#batcheditviewvue--tvbatcheditviewvue" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        BatchEditView.vue / TvBatchEditView.vue
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#templatemanagerviewvue" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        TemplateManagerView.vue
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#collectionsviewvue--kometacreatorpanevue" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        CollectionsView.vue / KometaCreatorPane.vue
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#overlayconfigmanagerviewvue" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        OverlayConfigManagerView.vue
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#overlayrefreshviewvue" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        OverlayRefreshView.vue
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#settingsviewvue" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        SettingsView.vue
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#historyviewvue" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        HistoryView.vue
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#caching-strategy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Caching Strategy
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Caching Strategy">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#frontend-caching" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Frontend Caching
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#backend-caching" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Backend Caching
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#cache-invalidation" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Cache Invalidation
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#request-tracing-practical-steps" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Request Tracing (Practical Steps)
+        Rendering
       
     </span>
   </a>
@@ -2371,22 +1917,44 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#configuration--deployment" class="md-nav__link">
+  <a href="#scheduled-jobs" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Configuration &amp; Deployment
+        Scheduled jobs
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Configuration &amp; Deployment">
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#database" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Database
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-a-poster-is-made-in-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How a poster is made, in code
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="How a poster is made, in code">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#environment-variables" class="md-nav__link">
+  <a href="#what-starts-it" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Environment Variables
+        What starts it
       
     </span>
   </a>
@@ -2394,10 +1962,22 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#docker-deployment" class="md-nav__link">
+  <a href="#the-automatic-path" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Docker Deployment
+        The automatic path
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The automatic path">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1-what-is-the-plan" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. What is the plan?
       
     </span>
   </a>
@@ -2405,10 +1985,54 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#file-paths" class="md-nav__link">
+  <a href="#2-which-preset" class="md-nav__link">
     <span class="md-ellipsis">
       
-        File Paths
+        2. Which preset?
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-send-the-saved-poster-again" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Send the saved poster again?
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#4-pick-art-and-render" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Pick art and render
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#5-send-and-save" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Send and save
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#6-record-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Record it
       
     </span>
   </a>
@@ -2419,24 +2043,24 @@
     </nav>
   
 </li>
-      
-        <li class="md-nav__item">
-  <a href="#tips-for-exploring-the-codebase" class="md-nav__link">
+        
+          <li class="md-nav__item">
+  <a href="#per-starting-point" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Tips for Exploring the Codebase
+        Per starting point
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Tips for Exploring the Codebase">
+    <nav class="md-nav" aria-label="Per starting point">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#start-here" class="md-nav__link">
+  <a href="#the-editor" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Start Here
+        The editor
       
     </span>
   </a>
@@ -2444,10 +2068,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#finding-specific-functionality" class="md-nav__link">
+  <a href="#batch-edit" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Finding Specific Functionality
+        Batch Edit
       
     </span>
   </a>
@@ -2455,38 +2079,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#understanding-data-flow" class="md-nav__link">
+  <a href="#webhooks" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Understanding Data Flow
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#performance-considerations" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Performance Considerations
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Performance Considerations">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#rendering-optimization" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Rendering Optimization
+        Webhooks
       
     </span>
   </a>
@@ -2494,165 +2090,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#database-optimization" class="md-nav__link">
+  <a href="#scans" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Database Optimization
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#frontend-optimization" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Frontend Optimization
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#testing--debugging" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Testing &amp; Debugging
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Testing &amp; Debugging">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#backend-debugging" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Backend Debugging
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#frontend-debugging" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Frontend Debugging
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#simposter--how-it-works" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Simposter — How It Works
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Simposter — How It Works">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#1-manual-editor-movies--tv--collections" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        1. Manual Editor (Movies / TV / Collections)
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#2-batch-render" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        2. Batch Render
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#3-webhook-radarr--sonarr--tautulli" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        3. Webhook (Radarr / Sonarr / Tautulli)
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#4-scheduled-scan-auto-generate" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        4. Scheduled Scan (Auto-Generate)
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#5-retry-queue" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        5. Retry Queue
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#multiple-media-servers-plex--jellyfin--emby" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Multiple Media Servers (Plex / Jellyfin / Emby)
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#collections--the-kometa-template" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Collections &amp; the Kometa Template
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#how-overlays-get-applied" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        How Overlays Get Applied
+        Scans
       
     </span>
   </a>
@@ -2671,21 +2112,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#the-fallback-system" class="md-nav__link">
+  <a href="#poster-api" class="md-nav__link">
     <span class="md-ellipsis">
       
-        The Fallback System
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#summary" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Summary
+        Poster API
       
     </span>
   </a>
@@ -2694,6 +2124,44 @@
         
       </ul>
     </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#frontend" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Frontend
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-files-go" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where files go
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#working-on-the-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Working on the code
+      
+    </span>
+  </a>
   
 </li>
       
@@ -2796,10 +2264,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#runtime-overview" class="md-nav__link">
+  <a href="#the-pieces" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Runtime Overview
+        The pieces
       
     </span>
   </a>
@@ -2807,22 +2275,33 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#startup-flow" class="md-nav__link">
+  <a href="#startup" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Startup Flow
+        Startup
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Startup Flow">
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#backend-modules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Backend modules
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Backend modules">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#1-backend-initialization-backendmainpy" class="md-nav__link">
+  <a href="#login-logs-and-upkeep" class="md-nav__link">
     <span class="md-ellipsis">
       
-        1. Backend Initialization (backend/main.py)
+        Login, logs and upkeep
       
     </span>
   </a>
@@ -2830,10 +2309,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#2-database-initialization-backenddatabasepy" class="md-nav__link">
+  <a href="#media-servers" class="md-nav__link">
     <span class="md-ellipsis">
       
-        2. Database Initialization (backend/database.py)
+        Media servers
       
     </span>
   </a>
@@ -2841,10 +2320,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#3-scheduler-initialization-backendschedulerpy" class="md-nav__link">
+  <a href="#deciding-what-to-do-with-a-title" class="md-nav__link">
     <span class="md-ellipsis">
       
-        3. Scheduler Initialization (backend/scheduler.py)
+        Deciding what to do with a title
       
     </span>
   </a>
@@ -2852,10 +2331,21 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#4-frontend-initialization-dev-vs-prod" class="md-nav__link">
+  <a href="#making-images" class="md-nav__link">
     <span class="md-ellipsis">
       
-        4. Frontend Initialization (Dev vs Prod)
+        Making images
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#features-around-them" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Features around them
       
     </span>
   </a>
@@ -2868,486 +2358,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#backend-deep-dive" class="md-nav__link">
+  <a href="#rendering" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Backend Deep Dive
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Backend Deep Dive">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#configuration-backendconfigpy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Configuration (backend/config.py)
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#database-backenddatabasepy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Database (backend/database.py)
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#simposter-assets-backendsimposter_assetspy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Simposter Assets (backend/simposter_assets.py)
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#key-api-routers-backendapi" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Key API Routers (backend/api/)
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Key API Routers (backend/api/)">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#version_infopy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        version_info.py
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#moviespy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        movies.py
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#tv_showspy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        tv_shows.py
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#previewpy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        preview.py
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#savepy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        save.py
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#batchpy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        batch.py
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#overlay_configpy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        overlay_config.py
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#kometa_importpy--live_kometapy--mdblistpy--overlay_refreshpy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        kometa_import.py / live_kometa.py / mdblist.py / overlay_refresh.py
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#schedulerpy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        scheduler.py
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#webhookspy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        webhooks.py
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#presetspy--template_managerpy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        presets.py / template_manager.py
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#ui_settingspy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        ui_settings.py
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#historypy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        history.py
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#overlay-modules" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Overlay modules
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#media-servers-backendmedia_server" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Media servers (backend/media_server/)
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#rendering-flow" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Rendering Flow
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Rendering Flow">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#1-preview-rendering" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        1. Preview Rendering
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#2-save-to-disk--upload-to-plex" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        2. Save to Disk / Upload to Plex
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#3-batch-rendering" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        3. Batch Rendering
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#4-overlay-rendering" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        4. Overlay Rendering
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#frontend-deep-dive" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Frontend Deep Dive
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Frontend Deep Dive">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#state-management-pinia" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        State Management (Pinia)
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#key-views" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Key Views
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Key Views">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#moviesviewvue--tvshowsviewvue" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        MoviesView.vue / TvShowsView.vue
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#batcheditviewvue--tvbatcheditviewvue" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        BatchEditView.vue / TvBatchEditView.vue
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#templatemanagerviewvue" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        TemplateManagerView.vue
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#collectionsviewvue--kometacreatorpanevue" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        CollectionsView.vue / KometaCreatorPane.vue
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#overlayconfigmanagerviewvue" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        OverlayConfigManagerView.vue
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#overlayrefreshviewvue" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        OverlayRefreshView.vue
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#settingsviewvue" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        SettingsView.vue
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#historyviewvue" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        HistoryView.vue
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#caching-strategy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Caching Strategy
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Caching Strategy">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#frontend-caching" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Frontend Caching
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#backend-caching" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Backend Caching
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#cache-invalidation" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Cache Invalidation
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#request-tracing-practical-steps" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Request Tracing (Practical Steps)
+        Rendering
       
     </span>
   </a>
@@ -3355,22 +2369,44 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#configuration--deployment" class="md-nav__link">
+  <a href="#scheduled-jobs" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Configuration &amp; Deployment
+        Scheduled jobs
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Configuration &amp; Deployment">
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#database" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Database
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-a-poster-is-made-in-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How a poster is made, in code
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="How a poster is made, in code">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#environment-variables" class="md-nav__link">
+  <a href="#what-starts-it" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Environment Variables
+        What starts it
       
     </span>
   </a>
@@ -3378,10 +2414,22 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#docker-deployment" class="md-nav__link">
+  <a href="#the-automatic-path" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Docker Deployment
+        The automatic path
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The automatic path">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1-what-is-the-plan" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. What is the plan?
       
     </span>
   </a>
@@ -3389,10 +2437,54 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#file-paths" class="md-nav__link">
+  <a href="#2-which-preset" class="md-nav__link">
     <span class="md-ellipsis">
       
-        File Paths
+        2. Which preset?
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-send-the-saved-poster-again" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Send the saved poster again?
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#4-pick-art-and-render" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Pick art and render
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#5-send-and-save" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Send and save
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#6-record-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Record it
       
     </span>
   </a>
@@ -3403,24 +2495,24 @@
     </nav>
   
 </li>
-      
-        <li class="md-nav__item">
-  <a href="#tips-for-exploring-the-codebase" class="md-nav__link">
+        
+          <li class="md-nav__item">
+  <a href="#per-starting-point" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Tips for Exploring the Codebase
+        Per starting point
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Tips for Exploring the Codebase">
+    <nav class="md-nav" aria-label="Per starting point">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#start-here" class="md-nav__link">
+  <a href="#the-editor" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Start Here
+        The editor
       
     </span>
   </a>
@@ -3428,10 +2520,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#finding-specific-functionality" class="md-nav__link">
+  <a href="#batch-edit" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Finding Specific Functionality
+        Batch Edit
       
     </span>
   </a>
@@ -3439,38 +2531,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#understanding-data-flow" class="md-nav__link">
+  <a href="#webhooks" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Understanding Data Flow
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#performance-considerations" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Performance Considerations
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Performance Considerations">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#rendering-optimization" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Rendering Optimization
+        Webhooks
       
     </span>
   </a>
@@ -3478,165 +2542,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#database-optimization" class="md-nav__link">
+  <a href="#scans" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Database Optimization
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#frontend-optimization" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Frontend Optimization
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#testing--debugging" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Testing &amp; Debugging
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Testing &amp; Debugging">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#backend-debugging" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Backend Debugging
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#frontend-debugging" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Frontend Debugging
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#simposter--how-it-works" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Simposter — How It Works
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Simposter — How It Works">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#1-manual-editor-movies--tv--collections" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        1. Manual Editor (Movies / TV / Collections)
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#2-batch-render" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        2. Batch Render
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#3-webhook-radarr--sonarr--tautulli" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        3. Webhook (Radarr / Sonarr / Tautulli)
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#4-scheduled-scan-auto-generate" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        4. Scheduled Scan (Auto-Generate)
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#5-retry-queue" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        5. Retry Queue
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#multiple-media-servers-plex--jellyfin--emby" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Multiple Media Servers (Plex / Jellyfin / Emby)
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#collections--the-kometa-template" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Collections &amp; the Kometa Template
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#how-overlays-get-applied" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        How Overlays Get Applied
+        Scans
       
     </span>
   </a>
@@ -3655,21 +2564,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#the-fallback-system" class="md-nav__link">
+  <a href="#poster-api" class="md-nav__link">
     <span class="md-ellipsis">
       
-        The Fallback System
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#summary" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Summary
+        Poster API
       
     </span>
   </a>
@@ -3678,6 +2576,44 @@
         
       </ul>
     </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#frontend" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Frontend
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-files-go" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where files go
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#working-on-the-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Working on the code
+      
+    </span>
+  </a>
   
 </li>
       
@@ -3706,717 +2642,636 @@
   
 
 
-<h1 id="simposter-architecture--execution-flow">Simposter Architecture &amp; Execution Flow<a class="headerlink" href="#simposter-architecture--execution-flow" title="Permanent link">&para;</a></h1>
-<p>This document explains how Simposter starts, how the backend and frontend interact, and what the key modules/functions do. It is written for developers who want a deeper, code-level understanding rather than a deployment guide.</p>
-<hr />
-<h2 id="runtime-overview">Runtime Overview<a class="headerlink" href="#runtime-overview" title="Permanent link">&para;</a></h2>
-<ul>
-<li><strong>Frontend</strong>: Vue 3 + Vite (<code>frontend/</code>). Builds to static assets; during development Vite serves the SPA, in production FastAPI serves the built assets.</li>
-<li><strong>Backend</strong>: FastAPI (<code>backend/</code>) with routers under <code>backend/api/</code>. Entrypoint is <code>backend/main.py</code>.</li>
-<li><strong>Database</strong>: SQLite at <code>config/settings/simposter.db</code> (or <code>SETTINGS_DIR/simposter.db</code>). Accessed via helpers in <code>backend/database.py</code>.</li>
-<li><strong>External services</strong>: Plex (library metadata/posters), TMDb (movies metadata/posters/logos), TVDB (TV shows metadata/posters/logos), Fanart.tv (HD clearlogos)</li>
-<li><strong>Images</strong>: Posters/logos fetched from multiple sources and cached; rendered via templates with fallback support; returned to the frontend or saved to disk and/or Plex.</li>
-</ul>
-<hr />
-<h2 id="startup-flow">Startup Flow<a class="headerlink" href="#startup-flow" title="Permanent link">&para;</a></h2>
-<h3 id="1-backend-initialization-backendmainpy">1. Backend Initialization (<code>backend/main.py</code>)<a class="headerlink" href="#1-backend-initialization-backendmainpy" title="Permanent link">&para;</a></h3>
-<ul>
-<li>Loads configuration from <code>backend/config.py</code> (environment variables + database fallbacks)</li>
-<li>Mounts all API routers from <code>backend/api/</code></li>
-<li>Calls <code>init_database()</code> to ensure tables exist and run version checks</li>
-<li>Initializes APScheduler (<code>init_scheduler()</code>) and restores any saved schedules from database</li>
-</ul>
-<h3 id="2-database-initialization-backenddatabasepy">2. Database Initialization (<code>backend/database.py</code>)<a class="headerlink" href="#2-database-initialization-backenddatabasepy" title="Permanent link">&para;</a></h3>
-<ul>
-<li><code>_get_db_path()</code> determines where <code>simposter.db</code> lives (uses <code>SETTINGS_DIR</code>/<code>CONFIG_DIR</code>)</li>
-<li><code>init_database()</code> creates/migrates tables, migrates legacy <code>ui_settings</code> to <code>settings</code>, then calls <code>check_and_update_version()</code></li>
-<li><code>check_and_update_version()</code> compares stored <code>app.version</code> (from <code>settings</code> table) with <code>frontend/src/version.ts</code></li>
-<li>On version change: calls <code>_backup_database()</code> to create <code>simposter_vX.Y.Z.db.bak</code>, then updates the stored version</li>
-</ul>
-<p><strong>Tables created:</strong>
-- <code>settings</code> — Key/value pairs + category for UI settings and app version
-- <code>presets</code> — Template/preset storage with options JSON (<code>options_json</code>/<code>season_options_json</code>)
-- <code>poster_history</code> — Poster generation history tracking
-- <code>movie_cache</code> — Cached Plex/TMDb movie data; also holds poster/logo URLs and Plex media metadata (resolution, codec, audio, edition) as columns, not separate tables
-- <code>tv_cache</code> — Cached Plex/TVDB TV show data (same shape as <code>movie_cache</code>, plus seasons)
-- <code>collection_cache</code> — Cached Plex Collections
-- <code>label_cache</code> / <code>tv_label_cache</code> — Plex labels per item
-- <code>overlay_configs</code>, <code>overlay_assets</code> — Overlay configuration and badge assets
-- <code>streaming_provider_cache</code> — TMDb watch provider results per <code>(tmdb_id, media_type, region)</code>, 7-day TTL
-- <code>poster_retry_queue</code> — Items whose render didn't meet ideal template conditions, pending re-attempt</p>
-<h3 id="3-scheduler-initialization-backendschedulerpy">3. Scheduler Initialization (<code>backend/scheduler.py</code>)<a class="headerlink" href="#3-scheduler-initialization-backendschedulerpy" title="Permanent link">&para;</a></h3>
-<ul>
-<li><code>init_scheduler()</code> creates background scheduler daemon</li>
-<li>Reads scheduler settings from database</li>
-<li>If enabled, restores cron schedule for automatic library scans</li>
-</ul>
-<h3 id="4-frontend-initialization-dev-vs-prod">4. Frontend Initialization (Dev vs Prod)<a class="headerlink" href="#4-frontend-initialization-dev-vs-prod" title="Permanent link">&para;</a></h3>
-<ul>
-<li><strong>Dev</strong>: Vite serves the SPA and proxies API calls to FastAPI</li>
-<li><strong>Prod</strong>: FastAPI serves the built <code>dist/</code> assets; frontend calls <code>/api/*</code></li>
-</ul>
-<hr />
-<h2 id="backend-deep-dive">Backend Deep Dive<a class="headerlink" href="#backend-deep-dive" title="Permanent link">&para;</a></h2>
-<h3 id="configuration-backendconfigpy">Configuration (<code>backend/config.py</code>)<a class="headerlink" href="#configuration-backendconfigpy" title="Permanent link">&para;</a></h3>
-<ul>
-<li><strong><code>settings = Settings()</code></strong>: Pydantic <code>BaseSettings</code> that reads <code>.env</code> and environment variables</li>
-<li><strong><code>_load_ui_settings_fallback()</code></strong>: Loads UI settings from database or JSON if env vars are absent</li>
-<li><strong><code>resolve_library_ids()</code> / <code>resolve_library_id()</code></strong>: Map Plex library names/IDs to numeric section IDs</li>
-<li><strong><code>plex_headers()</code></strong>: Returns Plex authentication headers</li>
-<li><strong><code>get_plex_movies()</code></strong>: Hits Plex sections, builds <code>Movie</code> objects, caches them</li>
-</ul>
-<h3 id="database-backenddatabasepy">Database (<code>backend/database.py</code>)<a class="headerlink" href="#database-backenddatabasepy" title="Permanent link">&para;</a></h3>
-<ul>
-<li><strong><code>_get_db_path()</code></strong>: Computes the SQLite path based on env/config</li>
-<li><strong><code>_configure_conn()</code></strong>: Applies WAL mode, sync settings, busy_timeout defaults</li>
-<li><strong><code>get_db()</code> (context manager)</strong>: Yields a configured SQLite connection; used across API modules</li>
-<li><strong><code>get_db_version()</code> / <code>set_db_version()</code></strong>: Store/read <code>app.version</code> in the <code>settings</code> table</li>
-<li><strong><code>get_app_version()</code></strong>: Reads <code>frontend/src/version.ts</code></li>
-<li><strong><code>_backup_database(db_version)</code></strong>: Copies <code>simposter.db</code> to <code>simposter_v&lt;db_version&gt;.db.bak</code> before version bumps</li>
-<li><strong><code>check_and_update_version()</code></strong>: Compares database/app versions, triggers backup, then writes new version</li>
-<li><strong><code>init_database()</code></strong>: Creates tables, migrates legacy <code>ui_settings</code>, seeds indexes, then calls <code>check_and_update_version()</code></li>
-</ul>
-<h3 id="simposter-assets-backendsimposter_assetspy">Simposter Assets (<code>backend/simposter_assets.py</code>)<a class="headerlink" href="#simposter-assets-backendsimposter_assetspy" title="Permanent link">&para;</a></h3>
-<ul>
-<li>Fetches <code>logos.json</code> from the <a href="https://github.com/PJGitHub9/simposter-assets">simposter-assets</a> GitHub repo (refreshed hourly)</li>
-<li>Builds two in-memory lookup caches:</li>
-<li><code>_logos_slug_cache: dict[str, str]</code> — studio slug → raw asset URL</li>
-<li><code>_logos_id_cache: dict[int, str]</code> — TMDb company ID → raw asset URL (keyed on <code>tmdb_production_company_id</code> column)</li>
-<li><strong><code>get_asset_url(slug, company_id=None)</code></strong>: Checks ID cache first (more reliable), then slug cache; returns <code>None</code> if not found</li>
-<li>Thread-safe cache prewarm with double-checked locking (<code>_fetch_lock</code>)</li>
-</ul>
-<h3 id="key-api-routers-backendapi">Key API Routers (<code>backend/api/</code>)<a class="headerlink" href="#key-api-routers-backendapi" title="Permanent link">&para;</a></h3>
-<h4 id="version_infopy"><code>version_info.py</code><a class="headerlink" href="#version_infopy" title="Permanent link">&para;</a></h4>
-<ul>
-<li><code>get_version_info</code> (GET <code>/version-info</code>) — Returns <code>version</code>, <code>branch</code>, <code>docker_tag</code>, <code>display_version</code>, <code>update_available</code>, <code>latest_version</code>, <code>update_url</code></li>
-<li><code>get_current_version()</code>: Reads from <code>frontend/src/version.ts</code>, falls back to <code>build-info.json</code> (Docker builds)</li>
-<li><code>get_git_branch()</code>: Checks <code>GIT_BRANCH</code> env var → <code>git rev-parse</code> → <code>.git/HEAD</code> → <code>build-info.json</code></li>
-<li><code>get_docker_tag()</code>: Checks <code>DOCKER_TAG</code> env var → <code>build-info.json</code></li>
-<li><code>check_for_updates()</code>: reads <code>frontend/src/version.ts</code> for the running branch from <code>raw.githubusercontent.com</code> and compares versions. Also reads <code>branches.json</code> from <code>main</code>, so users of a merged, retired or deleted branch are told where to move (<code>branch_status</code>, <code>branch_move_to</code>, <code>branch_message</code>). Cached for an hour; <code>DISABLE_UPDATE_CHECK=1</code> turns it off, <code>SIMPOSTER_GITHUB_REPO</code> overrides the repo</li>
-<li><strong><code>build-info.json</code></strong>: Written at Docker build time (<code>RUN ... echo {...} &gt; /app/build-info.json</code>) with <code>git_branch</code>, <code>app_version</code>, <code>docker_tag</code>; read at runtime when git/version.ts are unavailable</li>
-</ul>
-<h4 id="moviespy"><code>movies.py</code><a class="headerlink" href="#moviespy" title="Permanent link">&para;</a></h4>
-<ul>
-<li><code>api_movies</code> — List movies (cached DB if fresh, otherwise Plex)</li>
-<li><code>api_movie_poster</code> — Fetch/cached poster bytes or JSON metadata</li>
-<li><code>api_movie_labels</code> / <code>api_movie_labels_bulk</code> — Fetch Plex labels</li>
-<li><code>api_tmdb_images</code> — Merge TMDb + Fanart images respecting priority</li>
-<li><code>api_scan_library</code> — Walk Plex library, cache movies/posters/labels (in <code>library_scan.py</code>, included into this router)</li>
-<li>Local asset routes are in <code>local_assets.py</code> (also included into this router); poster/logo/art cache helpers are in <code>asset_cache.py</code></li>
-</ul>
-<h4 id="tv_showspy"><code>tv_shows.py</code><a class="headerlink" href="#tv_showspy" title="Permanent link">&para;</a></h4>
-<ul>
-<li><code>api_tv_shows</code> — List TV shows (cached DB if fresh, otherwise Plex)</li>
-<li><code>api_tv_show_poster</code> — Fetch/cached TV show poster with metadata</li>
-<li>TVDB metadata integration with season/episode support</li>
-</ul>
-<h4 id="previewpy"><code>preview.py</code><a class="headerlink" href="#previewpy" title="Permanent link">&para;</a></h4>
-<ul>
-<li><code>api_preview</code> — Compose poster with template/options; returns base64 JPEG</li>
-<li>Supports logo/poster fallback to different template/preset when assets missing</li>
-<li><strong><code>skip_fallback</code></strong>: When <code>True</code> (sent by the manual editor), no fallback is applied — selected preset always renders as-is</li>
-<li>Respects JPEG quality settings from database</li>
-</ul>
-<h4 id="savepy"><code>save.py</code><a class="headerlink" href="#savepy" title="Permanent link">&para;</a></h4>
-<ul>
-<li><code>save_rendered</code> — Save rendered poster locally and/or send to Plex</li>
-<li>Optional label handling (add/remove Plex labels)</li>
-<li>Uses JPEG quality from settings</li>
-</ul>
-<h4 id="batchpy"><code>batch.py</code><a class="headerlink" href="#batchpy" title="Permanent link">&para;</a></h4>
-<ul>
-<li><code>/api/batch-movies</code> / <code>/api/batch-tv-shows</code> — Process multiple movies/TV shows with template/preset (a legacy combined <code>/api/batch</code> endpoint still exists for backward compatibility)</li>
-<li><code>_process_single_movie()</code> (<code>batch_movie.py</code>), <code>_process_single_tv_show()</code> (<code>batch_tv.py</code>) and <code>_render_and_save_poster()</code> (<code>batch_render.py</code>) — the shared per-item render functions batch, webhook, auto-generate, and the retry queue all funnel through. Shared batch status and per-server send helpers are in <code>batch_shared.py</code>; <code>batch.py</code> re-exports all of them</li>
-<li>Supports concurrent rendering via <code>ThreadPoolExecutor</code> (<code>concurrentRenders</code>, up to 10)</li>
-<li>Logo/poster fallback logic matching preview behavior, plus overlay-cache reuse for a 3-5x speedup over the manual editor's uncached render</li>
-</ul>
-<h4 id="overlay_configpy"><code>overlay_config.py</code><a class="headerlink" href="#overlay_configpy" title="Permanent link">&para;</a></h4>
-<ul>
-<li><code>/overlay-configs</code> — list, get, save, usage (which presets use it), delete. A config holds its layers, <code>streaming_region</code> and whole-overlay <code>conditions</code></li>
-<li><code>/overlay-assets</code> — list, upload, serve the file, delete, rescan the folder (overlay images)</li>
-<li><code>GET /fonts</code> — fonts text layers can use (system fonts plus <code>config/fonts</code>)</li>
-<li><code>GET /asset-image</code> — simposter-assets badge image, optional <code>company_id</code> for TMDb lookup; <code>GET /proxy-image</code> — relays an external image for the preview (strict SSRF guard)</li>
-<li><code>GET /overlay-preview-metadata</code> — an item's data for the editor preview: media info, labels, file paths, ids, studio/streaming, and on request MDBList ratings/lists, days since added and show status</li>
-</ul>
-<h4 id="kometa_importpy--live_kometapy--mdblistpy--overlay_refreshpy"><code>kometa_import.py</code> / <code>live_kometa.py</code> / <code>mdblist.py</code> / <code>overlay_refresh.py</code><a class="headerlink" href="#kometa_importpy--live_kometapy--mdblistpy--overlay_refreshpy" title="Permanent link">&para;</a></h4>
-<ul>
-<li><code>POST /overlay-configs/kometa-import</code> — import Kometa overlay YAML (plus images, fonts, zips); <code>dry_run</code> returns the report only. The logic is in <code>backend/kometa_import.py</code> (Kometa template expansion, filter and placement mapping)</li>
-<li><code>/live-kometa-files</code> — list, add/edit, <code>POST /{id}/sync</code>, delete. Server-side overlay files re-imported on a schedule (<code>backend/live_kometa.py</code>)</li>
-<li><code>POST /test-mdblist</code> — MDBList key test; ratings and lists are fetched by <code>backend/mdblist_client.py</code> when an overlay needs them</li>
-<li><code>/overlay-refresh/group</code>, <code>/config</code>, <code>/run</code>, <code>/status</code>, <code>/items</code>, <code>/log</code> — re-render tracked posters whose overlay would now come out differently (<code>backend/overlay_refresh.py</code>)</li>
-</ul>
-<h4 id="schedulerpy"><code>scheduler.py</code><a class="headerlink" href="#schedulerpy" title="Permanent link">&para;</a></h4>
-<ul>
-<li><code>api_schedule_library_scan</code> (POST) — Schedule library scans with cron expression</li>
-<li><code>api_cancel_library_scan</code> (DELETE) — Cancel scheduled scans</li>
-<li><code>api_get_library_scan_schedule</code> (GET) — Get current schedule status and next run time</li>
-<li><code>api_scheduler_status</code> (GET) — Check if scheduler is running</li>
-<li>Settings persist to database</li>
-</ul>
-<h4 id="webhookspy"><code>webhooks.py</code><a class="headerlink" href="#webhookspy" title="Permanent link">&para;</a></h4>
-<ul>
-<li><code>/webhook/radarr/{template_id}/{preset_id}</code> — Radarr movie webhook (matches Plex by exact TMDb GUID)</li>
-<li><code>/webhook/sonarr/{template_id}/{preset_id}</code> — Sonarr TV webhook (matches by exact TVDb GUID; <code>include_seasons</code> query param)</li>
-<li><code>/webhook/tautulli</code> — Tautulli event handler (<code>added</code>/<code>updated</code>/<code>watched</code> events, fully custom JSON payload)</li>
-<li><code>/webhook/jellyfin</code> — Jellyfin Webhook plugin (Playback Stop / User Data Saved): spoiler blur redraws only (v2.1.0)</li>
-<li>All three: shared webhook secret support, <code>?test=true</code> dry-run mode, ignore-label filtering — see <a href="../automation/webhooks.html">docs/WEBHOOKS.md</a> for setup and payload details</li>
-<li>Helpers live beside it: <code>webhook_helpers.py</code> (cooldowns, cache updates, labels, poster modes), <code>webhook_lookup.py</code> (finding the item on each server), <code>webhook_sync.py</code> (pending and cross-server poster sync); <code>webhooks.py</code> re-exports them</li>
-</ul>
-<h4 id="presetspy--template_managerpy"><code>presets.py</code> / <code>template_manager.py</code><a class="headerlink" href="#presetspy--template_managerpy" title="Permanent link">&para;</a></h4>
-<ul>
-<li>CRUD for presets; import/export (merge mode)</li>
-<li>Fallback rule configuration per preset/template</li>
-<li>Global template preferences (logo source, poster filter, logo mode)</li>
-</ul>
-<h4 id="ui_settingspy"><code>ui_settings.py</code><a class="headerlink" href="#ui_settingspy" title="Permanent link">&para;</a></h4>
-<ul>
-<li><code>api_ui_settings</code> (GET/POST) — Read/write UI settings</li>
-<li><code>_apply_runtime_settings</code> — Immediately updates runtime keys/paths so new settings take effect without restart</li>
-</ul>
-<h4 id="historypy"><code>history.py</code><a class="headerlink" href="#historypy" title="Permanent link">&para;</a></h4>
-<ul>
-<li><code>api_poster_history</code> — List poster generation history with filtering</li>
-<li>Tracks manual, batch, webhook, and auto-generate operations</li>
-<li>Filterable by library, template, preset, action, source</li>
-</ul>
-<hr />
-<h3 id="overlay-modules">Overlay modules<a class="headerlink" href="#overlay-modules" title="Permanent link">&para;</a></h3>
-<ul>
-<li><strong><code>overlay_engine.py</code></strong>: rule checking (<code>check_condition()</code>; <code>select_elements()</code> with badge sets and hide rules), per-render data loading (<code>needed_data()</code> decides what's needed, <code>build_context()</code> loads it: file paths, ids, MDBList ratings/lists, days since added, show status), Kometa-style placement (<code>render_kometa_element()</code>), <code>{value}</code> text filling (<code>fill_text()</code>), and the log explanations (<code>explain_selection()</code>, <code>data_summary()</code>). <code>frontend/src/services/overlayEngine.ts</code> is the preview's copy of the selection logic; keep the two in step.</li>
-<li><strong><code>overlay_cache.py</code></strong>: pre-rendered effect layers, one file per preset and settings signature, built at startup and when a preset is saved.</li>
-<li><strong><code>overlay_bundle.py</code></strong>: packs overlay configs and their images into preset exports and database backups, and restores them.</li>
-</ul>
-<h3 id="media-servers-backendmedia_server">Media servers (<code>backend/media_server/</code>)<a class="headerlink" href="#media-servers-backendmedia_server" title="Permanent link">&para;</a></h3>
-<p>Every Plex/Jellyfin/Emby call that isn't legacy Plex-only code goes through a <code>MediaServerClient</code> (<code>base.py</code>): <code>PlexClient</code> and <code>JellyfinClient</code> (which also serves Emby) implement library listing, item lookup by TMDb/TVDB id, season resolution, and image download/upload. <code>registry.py</code>'s <code>get_client(server_id)</code> builds one from the <code>mediaServers</code> setting. Cached rows (<code>movie_cache</code>, <code>tv_cache</code>, <code>collection_cache</code>, history, retry queue) carry a <code>server_id</code>; library groups (<code>libraryGroups</code> setting) link libraries across servers.</p>
-<p>Related routers:
-- <code>media_server.py</code> — server tests, library discovery, per-library scans, library-group preferences, collection matching, cache purge for a removed server
-- <code>media_server_send.py</code> — sending posters/logos/backdrops to Jellyfin/Emby, and syncing a render to a group's other servers
-- <code>media_mirror.py</code> — Media Mirror config, mappings, runs and schedules
-- <code>cleanup.py</code> — Simposter cache cleanup, plus Plex maintenance and Jellyfin/Emby scheduled tasks</p>
-<hr />
-<h2 id="rendering-flow">Rendering Flow<a class="headerlink" href="#rendering-flow" title="Permanent link">&para;</a></h2>
-<h3 id="1-preview-rendering">1. Preview Rendering<a class="headerlink" href="#1-preview-rendering" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>User selects movie → Frontend calls /api/preview
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>→ Backend resolves poster/logo URLs from TMDb/Fanart/TVDB
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>→ Apply template options (matte/fade/vignette/logo positioning)
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>→ Inject overlay badges if preset has overlayConfigId
-<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>  → Fetch Plex media metadata (resolution, codec, audio)
-<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>  → Render badges with text/image modes
-<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>→ Generate final poster with PIL
-<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>→ Return base64 JPEG to frontend
-</code></pre></div>
-<h3 id="2-save-to-disk--upload-to-plex">2. Save to Disk / Upload to Plex<a class="headerlink" href="#2-save-to-disk--upload-to-plex" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>User clicks "Save" → Frontend calls /api/save
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>User clicks "Send to Plex" → Frontend calls /api/plex/send
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>→ Backend renders poster (same pipeline as preview, no fallback — skip_fallback=true)
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>→ Save to disk at configured output path (supports {library}, {title}, {year}, {season},
-<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>  {folder} — real Plex on-disk folder name — and {filename} — Kometa-compatible naming)
-<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>→ (Optional) Upload to Plex via `/library/metadata/{rating_key}/posters`
-<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>  (or `/library/collections/{id}/posters` for a collection)
-<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>→ (Optional) Remove configured Plex labels, and add "Label to Add After Sending" if set
-<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>→ Record history entry with action='sent_to_plex' or 'saved'
-</code></pre></div>
-<h3 id="3-batch-rendering">3. Batch Rendering<a class="headerlink" href="#3-batch-rendering" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>User selects movies/TV shows + template/preset → Frontend calls /api/batch-movies or /api/batch-tv-shows
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>(legacy combined /api/batch endpoint still exists for backward compatibility)
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>→ Backend creates ThreadPoolExecutor (concurrentRenders workers, up to 10)
-<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>→ For each item:
-<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>  → Render poster (with overlay badges if configured; fallback IS active here, unlike preview)
-<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>  → Save locally and/or upload to Plex
-<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>  → Record history entry with source='batch'
-<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>→ Return progress updates to frontend (polled via /api/batch-progress)
-</code></pre></div>
-<h3 id="4-overlay-rendering">4. Overlay Rendering<a class="headerlink" href="#4-overlay-rendering" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>Backend receives render request with preset_id
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>→ Load preset options: overlay_config_ids (drawn above logo/text) and overlay_config_ids_below
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>→ inject_plex_media_metadata(): media info from the scan cache (Plex, Jellyfin or Emby), tmdb_id, rating_key
-<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>→ _prepare_overlays() (templates/universal.py):
-<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>  - needed_data(): which extra data the rules and {text} values use (file paths, ids,
-<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>    MDBList ratings/lists, date added, show status); build_context() loads only that and
-<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>    records why anything is missing
-<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>  - pre-pass for studio / streaming platform badges (TMDb)
-<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a>  - drop overlays whose whole-overlay conditions fail
-<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a>  - select_elements(): each layer's conditions, legacy show_if_label/hide_if_label,
-<a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a>    badge sets (group + weight, first match wins), hide rules (suppress)
-<a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a>  - log one block: data used, layers drawn, why the rest were skipped
-<a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a>→ Draw the below bucket before the logo/text and the above bucket after:
-<a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a>  - badges: badge_modes[value] → none / text / image (overlay_assets) / url / asset (simposter-assets)
-<a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a>  - placement "kometa": align + offsets in a 1000x1500 space, optional back box and outline
-<a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a>  - text: {value} placeholders filled; a layer with a missing value is skipped
-</code></pre></div>
-<p><strong>Element types:</strong>
-- <code>video_badge</code> — Video metadata (resolution, codec)
-- <code>audio_badge</code> — Audio metadata (codec, channels, language)
-- <code>edition_badge</code> — Edition metadata (theatrical, extended, director's cut)
-- <code>studio_badge</code> — Production studio / network (auto-detected from TMDb)
-- <code>streaming_platform_badge</code> — Streaming platform (auto-detected from TMDb watch providers)
-- <code>custom_image</code> — User-uploaded badge asset
-- <code>full_cover_image</code> — Image stretched to fill the whole canvas, placed below or above the logo/text
-- <code>text_label</code> — Custom text overlay</p>
-<ul>
-<li><code>box_only</code> — a background box with nothing in it (from Kometa <code>backdrop</code> overlays)</li>
-</ul>
-<p>Every element can have <code>conditions</code>, <code>group</code>/<code>weight</code>, <code>suppress</code>, a <code>name</code>, and Kometa placement keys. A whole overlay can be placed <strong>below</strong> the logo/text instead of the default above, via <code>overlay_config_ids_below</code> on the preset.</p>
-<p><strong>Legacy aliases (still render for old configs, hidden from the UI):</strong> <code>resolution_badge</code> → <code>video_badge</code>, <code>codec_badge</code> → <code>audio_badge</code>, <code>label_badge</code> → removed from the UI entirely</p>
-<hr />
-<h2 id="frontend-deep-dive">Frontend Deep Dive<a class="headerlink" href="#frontend-deep-dive" title="Permanent link">&para;</a></h2>
-<h3 id="state-management-pinia">State Management (Pinia)<a class="headerlink" href="#state-management-pinia" title="Permanent link">&para;</a></h3>
-<ul>
-<li><strong><code>stores/ui.ts</code></strong>: SessionStorage cache with LRU eviction (4MB limit)</li>
-<li>Stores posters, labels, movies per library</li>
-<li>Auto-evicts least-recently-used items when quota exceeded</li>
-</ul>
-<h3 id="key-views">Key Views<a class="headerlink" href="#key-views" title="Permanent link">&para;</a></h3>
-<h4 id="moviesviewvue--tvshowsviewvue"><code>MoviesView.vue</code> / <code>TvShowsView.vue</code><a class="headerlink" href="#moviesviewvue--tvshowsviewvue" title="Permanent link">&para;</a></h4>
-<ul>
-<li>Movie/TV show library grid with filtering and sorting</li>
-<li>SessionStorage caching for instant load</li>
-<li>Library-specific cache keys to prevent contamination</li>
-</ul>
-<h4 id="batcheditviewvue--tvbatcheditviewvue"><code>BatchEditView.vue</code> / <code>TvBatchEditView.vue</code><a class="headerlink" href="#batcheditviewvue--tvbatcheditviewvue" title="Permanent link">&para;</a></h4>
-<ul>
-<li>Bulk poster generation interface</li>
-<li>Preview sidebar with real-time rendering</li>
-<li>Progress tracking during batch operations</li>
-</ul>
-<h4 id="templatemanagerviewvue"><code>TemplateManagerView.vue</code><a class="headerlink" href="#templatemanagerviewvue" title="Permanent link">&para;</a></h4>
-<ul>
-<li>Preset CRUD (create, update, delete, import, export, "Copy compact" for sharing)</li>
-<li>"Import Simposter defaults" — pulls in the same starter preset bundle onboarding offers</li>
-<li>Fallback configuration (poster/logo missing → switch template/preset)</li>
-<li>Preview rendering with movie search</li>
-</ul>
-<h4 id="collectionsviewvue--kometacreatorpanevue"><code>CollectionsView.vue</code> / <code>KometaCreatorPane.vue</code><a class="headerlink" href="#collectionsviewvue--kometacreatorpanevue" title="Permanent link">&para;</a></h4>
-<ul>
-<li>Plex Collections have no TMDb/TVDB entry — selecting one opens a picker between the Simposter Creator (<code>EditorPane.vue</code>, made collection-aware) and the Kometa Creator (<code>KometaCreatorPane.vue</code>), a dedicated smaller editor for the separate <code>kometa</code> template</li>
-<li>Kometa Creator pulls background textures and a categorized logo library live from the <code>Kometa-Team/Defaults-Image-Creation</code> GitHub repo — no vendoring, updates there show up automatically</li>
-</ul>
-<h4 id="overlayconfigmanagerviewvue"><code>OverlayConfigManagerView.vue</code><a class="headerlink" href="#overlayconfigmanagerviewvue" title="Permanent link">&para;</a></h4>
-<ul>
-<li>Overlay editor: layers (top of the list is drawn on top), badge sets, whole-overlay conditions; each layer has Look / Position / Show when tabs</li>
-<li>Live canvas preview with example values or a real item, compare on several posters, drag to move</li>
-<li>Image library, Kometa import (<code>KometaImportModal.vue</code>), live Kometa files (<code>LiveKometaFiles.vue</code>)</li>
-<li>Rule fields and text values come from <code>frontend/src/services/overlayFields.ts</code></li>
-</ul>
-<h4 id="overlayrefreshviewvue"><code>OverlayRefreshView.vue</code><a class="headerlink" href="#overlayrefreshviewvue" title="Permanent link">&para;</a></h4>
-<ul>
-<li>Per library group: schedule, Plex label, check and refresh runs, tracked posters with their overlays, run log</li>
-</ul>
-<h4 id="settingsviewvue"><code>SettingsView.vue</code><a class="headerlink" href="#settingsviewvue" title="Permanent link">&para;</a></h4>
-<ul>
-<li>Plex/TMDb/TVDB/Fanart API key configuration</li>
-<li>Performance settings (concurrent rendering, JPEG quality, overlay cache)</li>
-<li>Library management — output paths, per-library ignore/remove labels, auto-generate, add/remove libraries, "Kometa Compatibility" (auto-checks "Overlay" removal for newly-added libraries)</li>
-<li>Automation — webhook auto-send, retry queue, "Label to Add After Sending"</li>
-<li>Scheduled scans configuration</li>
-<li>Advanced tab — API source priority, database backup/restore, "Run setup wizard" (re-opens the onboarding wizard)</li>
-</ul>
-<h4 id="historyviewvue"><code>HistoryView.vue</code><a class="headerlink" href="#historyviewvue" title="Permanent link">&para;</a></h4>
-<ul>
-<li>Poster generation history table</li>
-<li>Filtering by library, template, preset, action, source</li>
-<li>Preview on hover (loads poster from disk or Plex)</li>
-</ul>
-<hr />
-<h2 id="caching-strategy">Caching Strategy<a class="headerlink" href="#caching-strategy" title="Permanent link">&para;</a></h2>
-<h3 id="frontend-caching">Frontend Caching<a class="headerlink" href="#frontend-caching" title="Permanent link">&para;</a></h3>
-<ul>
-<li><strong>SessionStorage</strong> with LRU eviction (4MB limit)</li>
-<li><strong>Cache keys</strong>: <code>movies_${library_id}</code>, <code>posters_${library_id}</code>, <code>labels_${library_id}</code></li>
-<li><strong>Validation</strong>: On load, filter cached items by current <code>library_id</code> to prevent contamination</li>
-</ul>
-<h3 id="backend-caching">Backend Caching<a class="headerlink" href="#backend-caching" title="Permanent link">&para;</a></h3>
-<ul>
-<li><strong>SQLite tables</strong>:</li>
-<li><code>movie_cache</code> / <code>tv_cache</code> — Item metadata (title, year, TMDb ID, etc.)</li>
-<li><code>poster_cache</code> / <code>tv_poster_cache</code> — Poster metadata (URL, width, height)</li>
-<li><code>label_cache</code> / <code>tv_label_cache</code> — Plex labels per item</li>
-<li><code>media_metadata_cache</code> — Plex media metadata (resolution, codec, audio)</li>
-<li><code>item_ratings</code> / <code>list_cache</code> — MDBList ratings and list members, kept for the configured number of days</li>
-<li><code>overlay_state</code> / <code>overlay_refresh_log</code> — what each sent poster was rendered with, for Overlay Refresh</li>
-<li><code>live_kometa_files</code> — watched Kometa overlay files</li>
-<li><code>mirror_sync_state</code> — Media Mirror change detection</li>
-<li><strong>Disk cache</strong>: Downloaded poster/logo files in <code>POSTER_CACHE_DIR</code></li>
-<li><strong>Overlay cache</strong>: Pre-rendered template effect layers (matte/fade/vignette) in <code>config/overlays/{template}/{preset}--{signature}.png</code>, built at startup and when a preset is saved (<code>overlay_cache.py</code>)</li>
-</ul>
-<h3 id="cache-invalidation">Cache Invalidation<a class="headerlink" href="#cache-invalidation" title="Permanent link">&para;</a></h3>
-<ul>
-<li><strong>Manual</strong>: "Refresh Cache" button in Settings</li>
-<li><strong>Automatic</strong>: Cache refreshes when <code>forceRefresh=true</code> in API calls</li>
-<li><strong>Scheduled</strong>: Library scans update cache with new/changed items</li>
-</ul>
-<hr />
-<h2 id="request-tracing-practical-steps">Request Tracing (Practical Steps)<a class="headerlink" href="#request-tracing-practical-steps" title="Permanent link">&para;</a></h2>
-<ol>
-<li><strong>Frontend action</strong> triggers <code>fetch('/api/xyz')</code></li>
-<li><strong>FastAPI router</strong> handles request → may read/write database via <code>get_db()</code> or hit Plex/TMDb/TVDB/Fanart</li>
-<li><strong>Response</strong> (JSON or image/base64) updates Pinia state and the view</li>
-</ol>
-<p><strong>Key API flows:</strong>
-- <strong>Movies</strong>: <code>api/movies.py::api_movies</code>, <code>tmdb_client.py</code>, <code>fanart_client.py</code>, <code>logo_sources.py::get_logos_merged</code>
-- <strong>TV shows</strong>: <code>api/tv_shows.py::api_tv_shows</code>, <code>tvdb_client.py</code> for TVDB metadata
-- <strong>Previews</strong>: <code>api/preview.py::api_preview</code> (supports logo fallback to different template/preset)
-- <strong>Save/upload</strong>: <code>api/save.py::save_rendered</code>
-- <strong>Batch rendering</strong>: <code>api/batch.py::api_batch_render</code> (concurrent processing with fallback logic)
-- <strong>Overlay configs</strong>: <code>api/overlay_config.py</code> for badge/asset management
-- <strong>Presets/fallbacks</strong>: <code>api/presets.py</code> CRUD with merge import; <code>api/template_manager.py</code> fallback preferences
-- <strong>Cache control</strong>: <code>api/cache.py</code>, <code>cache.py</code> module, helpers in <code>config.py</code>/<code>movies.py</code>
-- <strong>Webhooks</strong>: <code>api/webhooks.py</code> — Radarr, Sonarr, and Tautulli endpoints
-- <strong>History tracking</strong>: <code>api/history.py</code> provides poster history with source filtering</p>
-<hr />
-<h2 id="configuration--deployment">Configuration &amp; Deployment<a class="headerlink" href="#configuration--deployment" title="Permanent link">&para;</a></h2>
-<h3 id="environment-variables">Environment Variables<a class="headerlink" href="#environment-variables" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="c1"># Required</span>
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="nv">PLEX_URL</span><span class="o">=</span>http://plex:32400<span class="w">       </span><span class="c1"># Plex server URL</span>
-<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="nv">PLEX_TOKEN</span><span class="o">=</span>xxxxxxxxxxxx<span class="w">          </span><span class="c1"># Plex authentication token</span>
-<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="nv">TMDB_API_KEY</span><span class="o">=</span>xxxxxxxxxxxx<span class="w">        </span><span class="c1"># TMDb API key</span>
-<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>
-<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="c1"># Optional</span>
-<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="nv">PLEX_MOVIE_LIBRARY_NAME</span><span class="o">=</span>Movies<span class="w">   </span><span class="c1"># Movie library name (or use library_id)</span>
-<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="nv">PLEX_TV_LIBRARY_NAME</span><span class="o">=</span>TV<span class="w"> </span>Shows<span class="w">    </span><span class="c1"># TV library name (or use library_id)</span>
-<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="nv">TVDB_API_KEY</span><span class="o">=</span>xxxxxxxxxxxx<span class="w">        </span><span class="c1"># TVDB API key (for TV shows)</span>
-<a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="nv">FANART_API_KEY</span><span class="o">=</span>xxxxxxxxxxxx<span class="w">      </span><span class="c1"># Fanart.tv API key (for logos)</span>
-<a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="nv">CONFIG_DIR</span><span class="o">=</span>/config<span class="w">               </span><span class="c1"># Config directory path (Docker)</span>
-<a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="nv">DISABLE_UPDATE_CHECK</span><span class="o">=</span><span class="m">1</span><span class="w">           </span><span class="c1"># Turn off the GitHub update check</span>
-<a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a><span class="nv">SIMPOSTER_GITHUB_REPO</span><span class="o">=</span>owner/repo<span class="w"> </span><span class="c1"># Repo the update check reads from</span>
-</code></pre></div>
-<h3 id="docker-deployment">Docker Deployment<a class="headerlink" href="#docker-deployment" title="Permanent link">&para;</a></h3>
-<p>Images are published to <code>ghcr.io/pjgithub9/simposter</code> (branch-tagged, plus <code>latest</code> tracking <code>main</code>) by <code>.github/workflows/publish-ghcr.yml</code> on every push — pull one directly instead of building, or build from source with <code>docker compose up -d --build</code> / <code>build-docker.bat</code>/<code>.sh</code>. See <a href="../getting-started/install.html#docker-compose-recommended">Install</a> for both paths in full.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nt">services</span><span class="p">:</span>
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">  </span><span class="nt">simposter</span><span class="p">:</span>
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">    </span><span class="nt">image</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ghcr.io/pjgithub9/simposter:latest</span><span class="w">   </span><span class="c1"># or build: . to build from source</span>
-<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">    </span><span class="nt">ports</span><span class="p">:</span>
-<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">"8003:8003"</span>
-<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="w">    </span><span class="nt">volumes</span><span class="p">:</span>
-<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">./config:/config</span><span class="w">           </span><span class="c1"># Persistent settings/database/logs</span>
-<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="w">    </span><span class="nt">environment</span><span class="p">:</span>
-<a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">PLEX_URL=http://plex:32400</span>
-<a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">PLEX_TOKEN=xxxxxxxxxxxx</span>
-<a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">TMDB_API_KEY=xxxxxxxxxxxx</span>
-</code></pre></div>
-<p><strong>If building locally</strong>, two build-args get baked into <code>/app/build-info.json</code> (read at runtime for the version-info endpoint and update-available check):
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>docker<span class="w"> </span>build<span class="w"> </span>--build-arg<span class="w"> </span><span class="nv">GIT_BRANCH</span><span class="o">=</span>main<span class="w"> </span>--build-arg<span class="w"> </span><span class="nv">DOCKER_TAG</span><span class="o">=</span>latest<span class="w"> </span>-t<span class="w"> </span>simposter:latest<span class="w"> </span>.
-</code></pre></div>
-- <code>GIT_BRANCH</code> — which branch this image was built from (<code>build-docker.bat</code>/<code>.sh</code> and the GHCR workflow both detect/pass this automatically; a build path that doesn't pass it explicitly falls back to <code>unknown</code>, which silently disables the update-available check)
-- <code>DOCKER_TAG</code> — overrides the tag shown in the UI, and lets it warn about an unsupported/unmaintained tag</p>
-<p>No <code>.git</code> directory needs to be present in the build context — branch detection moved off <code>git rev-parse</code> and onto this explicit build-arg specifically so the image can be built from a plain source archive, not just a full git checkout.</p>
-<h3 id="file-paths">File Paths<a class="headerlink" href="#file-paths" title="Permanent link">&para;</a></h3>
-<ul>
-<li><strong>Config/settings</strong>: <code>config/</code> (or <code>/config</code>) holds <code>settings/</code> and <code>ui_settings.json</code> fallback</li>
-<li><strong>Output</strong>: <code>/output</code> (configurable) for rendered assets</li>
-<li><strong>Uploads</strong>: <code>uploads/</code> for user-uploaded templates/assets</li>
-<li><strong>Logs</strong>: <code>config/logs/simposter.log</code></li>
-</ul>
-<hr />
-<h2 id="tips-for-exploring-the-codebase">Tips for Exploring the Codebase<a class="headerlink" href="#tips-for-exploring-the-codebase" title="Permanent link">&para;</a></h2>
-<h3 id="start-here">Start Here<a class="headerlink" href="#start-here" title="Permanent link">&para;</a></h3>
-<ul>
-<li><strong>Backend</strong>: <code>backend/main.py</code> to see router wiring</li>
-<li><strong>Frontend</strong>: <code>frontend/src/views</code> for page logic; <code>stores/</code> for state shape</li>
-<li><strong>Database</strong>: <code>backend/database.py</code> for schema and migrations</li>
-</ul>
-<h3 id="finding-specific-functionality">Finding Specific Functionality<a class="headerlink" href="#finding-specific-functionality" title="Permanent link">&para;</a></h3>
-<ul>
-<li><strong>API routes</strong>: Grep for <code>/api/&lt;route&gt;</code> inside <code>backend/api/</code></li>
-<li><strong>Rendering logic</strong>: Check <code>backend/templates/uniformlogo.py</code> and <code>backend/rendering.py</code></li>
-<li><strong>Overlay badges</strong>: <code>backend/templates/universal.py</code> for badge rendering</li>
-</ul>
-<h3 id="understanding-data-flow">Understanding Data Flow<a class="headerlink" href="#understanding-data-flow" title="Permanent link">&para;</a></h3>
-<ol>
-<li>User interacts with Vue component</li>
-<li>Component calls API endpoint via <code>fetch()</code></li>
-<li>FastAPI router handles request (may read DB, hit external APIs)</li>
-<li>Response updates Pinia store</li>
-<li>Vue reactivity updates UI</li>
-</ol>
-<hr />
-<h2 id="performance-considerations">Performance Considerations<a class="headerlink" href="#performance-considerations" title="Permanent link">&para;</a></h2>
-<h3 id="rendering-optimization">Rendering Optimization<a class="headerlink" href="#rendering-optimization" title="Permanent link">&para;</a></h3>
-<ul>
-<li><strong>Overlay cache</strong>: Pre-render template effects for 3-5x speedup (uniformlogo only)</li>
-<li><strong>Logo selection</strong>: Analyzes top 6 candidates using TMDb w300 thumbnails</li>
-<li><strong>Concurrent batch</strong>: ThreadPoolExecutor with configurable workers (default: 2)</li>
-</ul>
-<h3 id="database-optimization">Database Optimization<a class="headerlink" href="#database-optimization" title="Permanent link">&para;</a></h3>
-<ul>
-<li><strong>Indexed queries</strong>: Composite indexes on <code>library_id + rating_key</code> for 5-10x faster lookups</li>
-<li><strong>WAL mode</strong>: Better concurrency for simultaneous reads/writes</li>
-<li><strong>Batch inserts</strong>: Use <code>executemany()</code> for bulk cache updates</li>
-</ul>
-<h3 id="frontend-optimization">Frontend Optimization<a class="headerlink" href="#frontend-optimization" title="Permanent link">&para;</a></h3>
-<ul>
-<li><strong>SessionStorage LRU cache</strong>: 4MB limit with auto-eviction</li>
-<li><strong>Lazy loading</strong>: Images load on-demand with <code>loading="lazy"</code></li>
-<li><strong>Debounced saves</strong>: 300ms delay on slider changes reduces I/O</li>
-</ul>
-<hr />
-<h2 id="testing--debugging">Testing &amp; Debugging<a class="headerlink" href="#testing--debugging" title="Permanent link">&para;</a></h2>
-<h3 id="backend-debugging">Backend Debugging<a class="headerlink" href="#backend-debugging" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="c1"># View logs in real-time</span>
-<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>tail<span class="w"> </span>-f<span class="w"> </span>config/logs/simposter.log
-<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>
-<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="c1"># Inspect database</span>
-<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>sqlite3<span class="w"> </span>config/settings/simposter.db
-<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>&gt;<span class="w"> </span>SELECT<span class="w"> </span>*<span class="w"> </span>FROM<span class="w"> </span>settings<span class="w"> </span>WHERE<span class="w"> </span><span class="nv">category</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">'performance'</span><span class="p">;</span>
-<a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a>&gt;<span class="w"> </span>SELECT<span class="w"> </span>*<span class="w"> </span>FROM<span class="w"> </span>presets<span class="w"> </span>WHERE<span class="w"> </span><span class="nv">template_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">'uniformlogo'</span><span class="p">;</span>
-<a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a>
-<a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a><span class="c1"># Test API endpoints</span>
-<a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a>curl<span class="w"> </span>http://localhost:8003/api/movies?library_id<span class="o">=</span><span class="m">1</span>
-</code></pre></div>
-<h3 id="frontend-debugging">Frontend Debugging<a class="headerlink" href="#frontend-debugging" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="c1">// Check sessionStorage cache in browser console</span>
-<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="nb">JSON</span><span class="p">.</span><span class="nx">parse</span><span class="p">(</span><span class="nx">sessionStorage</span><span class="p">.</span><span class="nx">getItem</span><span class="p">(</span><span class="s1">'movies_1'</span><span class="p">))</span>
-<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>
-<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="c1">// Clear all cache</span>
-<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="nx">sessionStorage</span><span class="p">.</span><span class="nx">clear</span><span class="p">()</span>
-<a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a>
-<a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a><span class="c1">// Use Vue Devtools</span>
-<a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a><span class="c1">// Install: https://devtools.vuejs.org/</span>
-</code></pre></div>
-<hr />
-<p><strong>Last Updated</strong>: 2026-03-16
-<strong>Current Version</strong>: v1.5.71</p>
-<h2 id="simposter--how-it-works">Simposter — How It Works<a class="headerlink" href="#simposter--how-it-works" title="Permanent link">&para;</a></h2>
-<p>Every poster goes through the same rendering pipeline regardless of how it's triggered. The differences are only in <strong>how the request arrives</strong>, <strong>whether fallback is applied</strong>, and <strong>what happens with the result</strong>.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>Input (movie/show/collection + options) → Fetch assets (poster, logo) → Render (PIL) → Output (preview / disk / Plex)
-</code></pre></div>
-<hr />
-<h3 id="1-manual-editor-movies--tv--collections">1. Manual Editor (Movies / TV / Collections)<a class="headerlink" href="#1-manual-editor-movies--tv--collections" title="Permanent link">&para;</a></h3>
-<p><strong>You pick an item, adjust sliders, click Preview.</strong></p>
-<ol>
-<li>
-<p><strong>Frontend</strong> (<code>EditorPane.vue</code> / <code>TvShowEditorPane.vue</code> / <code>KometaCreatorPane.vue</code>) reads the current slider values and builds an <code>options</code> payload — <code>poster_zoom</code>, <code>logo_scale</code>, <code>matte_height_ratio</code>, <code>text_overlay_enabled</code>, etc.</p>
-</li>
-<li>
-<p><code>render.preview()</code> in <code>services/render.ts</code> POSTs to <code>/api/preview</code> with:</p>
-</li>
-<li><code>template_id</code>, <code>preset_id</code> — which template and preset to use</li>
-<li><code>options</code> — the live slider values (override the saved preset)</li>
-<li><code>background_url</code> — the poster URL already shown in the editor</li>
-<li><code>rating_key</code> — Plex item ID (needed for media metadata)</li>
-<li>
-<p><code>skip_fallback: true</code> — never switch to a fallback preset mid-render, so what you're editing is always exactly what you asked for</p>
-</li>
-<li>
-<p><strong>Backend</strong> (<code>preview.py</code>):</p>
-</li>
-<li>Loads the saved preset from DB, merges with the incoming <code>options</code> (request options win, so sliders work live)</li>
-<li>Since <code>background_url</code> is a pre-selected TMDb URL, skips re-fetching poster</li>
-<li>Fetches logos from TMDb/Fanart based on <code>logo_preference</code> (recent lookups are cached briefly — see Performance below)</li>
-<li>If no logo found: <code>skip_fallback=True</code> so it renders without a logo rather than switching presets</li>
-<li>Fetches Plex media metadata via <code>rating_key</code> → <code>video_resolution</code>, <code>audio_codec</code>, <code>edition</code>, etc. (skipped for collections — they have none)</li>
-<li>Calls <code>render_poster_image()</code>, which runs the full PIL pipeline <strong>without</strong> the overlay cache — every preview is a from-scratch render, which is what keeps slider changes live-accurate instead of showing a stale cached effect layer</li>
-<li>
-<p>Returns base64 JPEG → displayed in editor</p>
-</li>
-<li>
-<p><strong>You click Save / Send to Plex</strong> → POSTs to <code>/api/save</code> or <code>/api/plex/send</code> with the same payload → same uncached render pipeline, no fallback applied, result is written to disk and/or uploaded to Plex (<code>POST /library/metadata/{rating_key}/posters</code>, or <code>/library/collections/{id}/posters</code> for a collection).</p>
-</li>
-</ol>
-<p>Collections route through the same manual-editor pipeline, just with a different template (<code>kometa</code> instead of <code>uniformlogo</code> if you use the Kometa Creator — see below) and no Plex media-metadata step.</p>
-<hr />
-<h3 id="2-batch-render">2. Batch Render<a class="headerlink" href="#2-batch-render" title="Permanent link">&para;</a></h3>
-<p><strong>You select a chunk of your library in Batch Edit, click Render All.</strong></p>
-<ol>
-<li>
-<p>Frontend POSTs to <code>/api/batch-movies</code> or <code>/api/batch-tv-shows</code> (the legacy combined <code>/api/batch</code> endpoint still exists for backward compatibility) with a list of items + template/preset + options</p>
-</li>
-<li>
-<p><strong>Backend</strong> (<code>batch.py</code>):</p>
-</li>
-<li>Creates a <code>ThreadPoolExecutor</code> with <code>concurrentRenders</code> workers (default 2, configurable up to 10 in Settings → Performance)</li>
-<li>For each item, <code>_process_single_movie()</code> (<code>batch_movie.py</code>) / <code>_process_single_tv_show()</code> (<code>batch_tv.py</code>) runs the full render pipeline:<ul>
-<li>Fetches poster/logo from TMDb/Fanart</li>
-<li><strong>Fallback IS active here</strong> — if no logo, switches to the configured fallback preset (e.g. text-only)</li>
-<li>Fetches Plex media metadata for overlay badges</li>
-<li>Renders via <code>render_with_overlay_cache()</code> — reuses the pre-rendered matte/fade/vignette/grain layer for that template+preset when the overlay cache is enabled, which is what makes batch rendering 3-5x faster than the manual editor's per-item uncached render</li>
-<li>Saves to disk and/or uploads to Plex (see <a href="../automation/webhooks.html">Webhooks</a> and <a href="../guide/presets.html">Presets and templates</a> for what "uploads" involves — connection-pooled, tiered PNG encode)</li>
-<li>Records a history entry with <code>source='batch'</code></li>
-</ul>
-</li>
-<li>Streams progress back to frontend as each item completes (polled via <code>/api/batch-progress</code>)</li>
-</ol>
-<p>The key difference from manual: <strong>fallback is intentional in batch</strong> — you want it to handle logoless movies gracefully without stopping the whole run, and you want the speed of the overlay cache since you're rendering many items, not tuning one.</p>
-<hr />
-<h3 id="3-webhook-radarr--sonarr--tautulli">3. Webhook (Radarr / Sonarr / Tautulli)<a class="headerlink" href="#3-webhook-radarr--sonarr--tautulli" title="Permanent link">&para;</a></h3>
-<p><strong>A movie is imported by Radarr → Radarr fires a webhook.</strong></p>
-<ol>
-<li>
-<p>Radarr/Sonarr POST to <code>/api/webhook/radarr/{template_id}/{preset_id}</code> or <code>/api/webhook/sonarr/{template_id}/{preset_id}</code>; Tautulli POSTs to <code>/api/webhook/tautulli?template_id=...&amp;preset_id=...&amp;event_types=...</code> (see <a href="../automation/webhooks.html">Webhooks</a> for the full setup and payload shapes for all three)</p>
-</li>
-<li>
-<p><strong>Backend</strong> (<code>webhooks.py</code>):</p>
-</li>
-<li>Validates the shared webhook secret if one is configured</li>
-<li>Filters by event type (only import/upgrade-type events actually trigger a render)</li>
-<li>Matches the payload's TMDb/TVDb ID against Plex by <strong>exact GUID match</strong> to find the <code>rating_key</code></li>
-<li>Checks the item isn't hitting a configured Webhook Ignore Label</li>
-<li>Runs the same render pipeline as batch for that single item (fallback active, overlay cache used) via <code>process_webhook_poster_generation()</code></li>
-<li>If <strong>Existing Content Mode</strong> is set to <code>Resend</code> and a cached render already exists, skips regeneration entirely and just re-pushes the cached bytes</li>
-<li>If "Automatically Send to Plex" is enabled → uploads to Plex, removes configured labels, and applies <strong>Label to Add After Sending</strong> (Settings → Automation) if one is set</li>
-<li>If the result doesn't meet ideal template conditions and retry-until-met is on → adds it to the retry queue (see below)</li>
-<li>Records history entry with <code>source='webhook'</code></li>
-</ol>
-<hr />
-<h3 id="4-scheduled-scan-auto-generate">4. Scheduled Scan (Auto-Generate)<a class="headerlink" href="#4-scheduled-scan-auto-generate" title="Permanent link">&para;</a></h3>
-<p><strong>Cron fires → scan library → generate posters for new/changed items.</strong></p>
-<ol>
-<li><strong>APScheduler</strong> triggers the scheduled scan job in <code>scheduler.py</code></li>
-<li>Walks the configured Plex library/libraries, detects new or changed items since the last scan</li>
-<li>For items marked for auto-generation, runs the same render pipeline as batch (fallback active, overlay cache used)</li>
-<li>Records history with <code>source='auto_generate'</code></li>
-</ol>
-<hr />
-<h3 id="5-retry-queue">5. Retry Queue<a class="headerlink" href="#5-retry-queue" title="Permanent link">&para;</a></h3>
-<p><strong>A render didn't meet the ideal template (no clearlogo found, no textless poster) → queued instead of left imperfect forever.</strong></p>
-<p>This isn't a trigger in the same sense as the four above — it's a follow-up pass over items that batch/webhook/scheduled runs already flagged as <code>needs_retry</code>.</p>
-<ol>
-<li><code>_run_poster_retry()</code> (<code>scheduler.py</code>) runs on the configured interval, pulling pending items from the retry queue</li>
-<li>For each item, re-runs the exact same render pipeline as batch/webhook, but with <code>send_only_if_ideal=True</code></li>
-<li><strong>Critically</strong>: the Plex upload only happens if the fresh render actually meets ideal conditions this time (real logo found, no fallback needed) — a retry that still doesn't meet spec updates the attempt count and leaves the item queued, it never re-uploads a still-imperfect result on top of nothing having changed</li>
-<li>On success, the item is marked resolved and removed from the queue; if <code>retryMaxAttempts</code> is exceeded, or if the source Plex item is confirmed deleted (a definitive 404, not a network blip), the item is abandoned instead of retrying forever</li>
-<li>The manual <strong>Retry Now</strong> button (History → Retry Queue) runs the identical single-item logic on demand</li>
-</ol>
-<hr />
-<h3 id="multiple-media-servers-plex--jellyfin--emby">Multiple Media Servers (Plex / Jellyfin / Emby)<a class="headerlink" href="#multiple-media-servers-plex--jellyfin--emby" title="Permanent link">&para;</a></h3>
-<p>Library groups link the same library across servers. Every flow above works per group:</p>
-<ul>
-<li><strong>Browsing</strong>: the grid unions the group's libraries and merges the same title (TMDb/TVDB id; collections by name or a manual match) into one card.</li>
-<li><strong>Sending</strong>: the poster is rendered once, then uploaded to each chosen server, finding the item's copy on each by its external id.</li>
-<li><strong>Webhooks</strong>: a <code>group</code> URL looks the item up across the group's libraries (Plex first when present), then delivers to every member.</li>
-<li><strong>Scans/auto-generate</strong>: Jellyfin/Emby scans also detect new items and auto-generate posters for them; titles that Plex also has are handled from the Plex side.</li>
-<li><strong>Media Mirror</strong>: copies artwork from a source server to the group's other servers, skipping images that haven't changed.</li>
-</ul>
-<p>See <a href="../servers/index.html">docs/MEDIA_SERVERS.md</a> for the user-facing guide.</p>
-<hr />
-<h3 id="collections--the-kometa-template">Collections &amp; the Kometa Template<a class="headerlink" href="#collections--the-kometa-template" title="Permanent link">&para;</a></h3>
-<p>Collections have no TMDb/TVDB entry of their own, so they skip the metadata-lookup and Plex-media-info steps every other item goes through. Two things distinguish their pipeline:</p>
-<ul>
-<li><strong>Logo source</strong>: TMDb has no artwork endpoint for collections at all. Fanart.tv does have franchise-wide logos, just filed under the TMDb collection ID inside its regular movie-artwork namespace — <code>get_logos_for_movie()</code> works unmodified when called with a collection ID.</li>
-<li><strong>Template</strong>: the <strong>Kometa</strong> template (<code>render_kometa()</code> in <code>backend/templates/kometa.py</code>) is a separate, smaller renderer from Uniform Logo — flat/gradient background, centered logo (width-only resize, vertical-offset-only positioning — no bounding-box concept), optional text/border. It shares only the generic low-level effect helpers (matte/fade/vignette/grain) with Uniform Logo, not its full option surface.</li>
-</ul>
-<p>See <a href="../guide/artwork.html#collections">Collections</a> for the two creators (Simposter Creator vs. Kometa Creator) and how they differ from a UX standpoint.</p>
-<hr />
-<h3 id="how-overlays-get-applied">How Overlays Get Applied<a class="headerlink" href="#how-overlays-get-applied" title="Permanent link">&para;</a></h3>
-<p>Overlays are badges, images and text drawn into the poster (resolution, studio, streaming platform, ratings, imported Kometa overlays, ...). They apply to the Uniform Logo template only — Kometa/collection posters have no badge metadata to apply. The user guide is <a href="../overlays/index.html">docs/OVERLAYS.md</a>.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>Base poster render (matte + fade + vignette + logo)
-<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>  ↓
-<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>Overlay pass (universal.py)
-</code></pre></div>
-<p><strong>Step by step in <code>backend/templates/universal.py</code>:</strong></p>
-<ol>
-<li>
-<p><strong>Load overlay config(s)</strong> — reads from DB using <code>overlay_config_ids</code> (and <code>overlay_config_ids_below</code>, for overlays placed under the logo/text instead of over it) from the preset</p>
-</li>
-<li>
-<p><strong>Data and selection</strong> (<code>_prepare_overlays()</code>, using <code>backend/overlay_engine.py</code>):</p>
-</li>
-<li><code>needed_data()</code> works out which extra data the rules and <code>{text}</code> values use; <code>build_context()</code> loads only that: file paths from the scan cache, TMDb/TVDB ids, MDBList ratings and lists, days since added, TMDb show status</li>
-<li>Overlays whose whole-overlay conditions fail are dropped</li>
-<li><code>select_elements()</code> applies each layer's conditions (plus the legacy <code>show_if_label</code>/<code>hide_if_label</code>), badge sets (<code>group</code> + <code>weight</code>, first match wins) and hide rules (<code>suppress</code>)</li>
-<li>
-<p>One log block per render lists the data, the layers drawn and why the others were skipped</p>
-</li>
-<li>
-<p><strong>Pre-pass</strong> (resolves dynamic fields before the element loop):</p>
-</li>
-<li>If any element is <code>studio_badge</code> + <code>tmdb_id</code> available → calls <code>get_studio_name()</code> + <code>get_studio_company_id()</code> → injects <code>metadata["studio"]</code> / <code>metadata["studio_company_id"]</code></li>
-<li>
-<p>If any element is <code>streaming_platform_badge</code> → calls <code>get_watch_providers(tmdb_id, media_type, region)</code> → picks highest-priority <code>flatrate</code> provider → injects <code>metadata["streaming_platform"]</code></p>
-</li>
-<li>
-<p><strong>Element loop</strong> — for each selected element:</p>
-</li>
-<li>Get the metadata value for this element type (e.g. <code>metadata["video_resolution"]</code> → <code>"4k"</code>)</li>
-<li>Look up <code>badge_modes[value]</code> — what should happen for this specific value?<ul>
-<li><code>"none"</code> → skip, render nothing</li>
-<li><code>"text"</code> → draw text directly onto poster with configured font/color/size</li>
-<li><code>"image"</code> → composite a user-uploaded PNG from the <code>overlay_assets</code> DB table</li>
-<li><code>"asset"</code> → call <code>get_asset_url(slug, company_id)</code> → fetch PNG from the simposter-assets GitHub repo → composite it</li>
-</ul>
-</li>
-<li>Position the badge at <code>(position_x * poster_width, position_y * poster_height)</code>, or with Kometa placement (align + offsets in a 1000x1500 space, optional back box and outline)</li>
-<li>
-<p>Text layers get their <code>{values}</code> filled; a layer with a missing value is skipped</p>
-</li>
-<li>
-<p><strong>Overlay cache</strong> — the base template effects (matte/fade/top-matte/top-fade/vignette layers) are cached as a PNG per preset and effect settings (<code>config/overlays/{template}/{preset}--{signature}.png</code>, built at startup and on preset save). On cache hit, the base render is skipped and only the dynamic parts (logo, badges) are recomposed. This is what gives batch mode its 3-5x speedup over the manual editor's uncached render.</p>
-</li>
-</ol>
-<hr />
-<h3 id="overlay-refresh">Overlay Refresh<a class="headerlink" href="#overlay-refresh" title="Permanent link">&para;</a></h3>
-<p>Every poster sent with overlays is recorded (<code>overlay_state</code>: template, preset, source art URLs, options and an overlay signature). Overlay Refresh (per library group, manual or on a schedule) rebuilds the item's data, recomputes the signature, and re-renders and re-uploads only the posters whose overlay would now come out differently, from the same source art. Live Kometa files (<code>backend/live_kometa.py</code>) can start a refresh when a watched overlay file changes.</p>
-<hr />
-<h3 id="the-fallback-system">The Fallback System<a class="headerlink" href="#the-fallback-system" title="Permanent link">&para;</a></h3>
-<p>When a movie/show has no logo available:</p>
-<ul>
-<li><strong>Manual editor</strong>: <code>skip_fallback=True</code> → renders without a logo (blank logo area), preserves your selected preset exactly</li>
-<li><strong>Batch / webhook / scheduled</strong>: fallback IS applied</li>
-<li>Checks <code>fallbackLogoAction</code> in the preset (<code>"continue"</code>, <code>"template"</code>, or <code>"skip"</code>)</li>
-<li>If <code>"template"</code> → switches to the configured fallback template/preset (e.g. a text-only preset that renders the title instead of a logo)</li>
-<li>The fallback preset's full options override the current ones — so the text overlay, font, etc. from the fallback preset all take effect</li>
-<li>The render is also flagged <code>needs_retry</code> so it lands in the retry queue instead of being treated as a final, ideal result</li>
-</ul>
-<hr />
-<h3 id="summary">Summary<a class="headerlink" href="#summary" title="Permanent link">&para;</a></h3>
+<h1 id="architecture">Architecture<a class="headerlink" href="#architecture" title="Permanent link">&para;</a></h1>
+<p>How the code is laid out: what runs, where things live and which module does what. For the code path one title takes, see <a href="#how-a-poster-is-made-in-code">How a poster is made, in code</a>. For the same from a user's side, see <a href="../getting-started/big-picture.html">The big picture</a> and <a href="../how-it-works/triggers.html">How a poster is made</a>.</p>
+<h2 id="the-pieces">The pieces<a class="headerlink" href="#the-pieces" title="Permanent link">&para;</a></h2>
+<pre class="mermaid"><code>flowchart LR
+    B["Browser&lt;br/&gt;Vue 3 app"] --&gt;|/api| F["FastAPI&lt;br/&gt;backend/"]
+    H["Radarr, Sonarr,&lt;br/&gt;Tautulli, Jellyfin"] --&gt;|/api/webhook| F
+    S["Scheduled jobs&lt;br/&gt;(APScheduler)"] --&gt; F
+    F --&gt; D[("SQLite&lt;br/&gt;simposter.db")]
+    F --&gt; C[("/config&lt;br/&gt;caches, fonts,&lt;br/&gt;overlays, output")]
+    F &lt;--&gt; M["Plex, Jellyfin,&lt;br/&gt;Emby, Silo"]
+    F --&gt; E["TMDb, TVDB, Fanart.tv,&lt;br/&gt;MediUX, rating and&lt;br/&gt;list services"]</code></pre>
 <table>
 <thead>
 <tr>
-<th>Trigger</th>
-<th>Fallback?</th>
-<th>Overlay cache?</th>
-<th>Output</th>
-<th>History source</th>
+<th>Part</th>
+<th>What it is</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Manual editor preview</td>
-<td>No</td>
-<td>No</td>
-<td>base64 preview</td>
-<td>—</td>
+<td><strong>Backend</strong></td>
+<td>Python (FastAPI). One process: the API, the scheduled jobs and the render workers</td>
 </tr>
 <tr>
-<td>Manual save/send</td>
-<td>No</td>
-<td>No</td>
-<td>disk + Plex</td>
-<td><code>manual</code></td>
+<td><strong>Frontend</strong></td>
+<td>Vue 3 and Vue Router, built with Vite. In production FastAPI serves the built files; in development Vite serves them and proxies <code>/api</code> to port 8003</td>
 </tr>
 <tr>
-<td>Batch render</td>
-<td>Yes</td>
-<td>Yes</td>
-<td>disk + Plex</td>
-<td><code>batch</code></td>
+<td><strong>Database</strong></td>
+<td>One SQLite file, <code>config/settings/simposter.db</code>, in WAL mode</td>
 </tr>
 <tr>
-<td>Webhook (Radarr/Sonarr/Tautulli)</td>
-<td>Yes</td>
-<td>Yes</td>
-<td>Plex</td>
-<td><code>webhook</code></td>
-</tr>
-<tr>
-<td>Scheduled scan</td>
-<td>Yes</td>
-<td>Yes</td>
-<td>Plex</td>
-<td><code>auto_generate</code></td>
-</tr>
-<tr>
-<td>Retry queue (auto or manual)</td>
-<td>Yes</td>
-<td>Yes</td>
-<td>Plex, only if ideal</td>
-<td><code>auto_generate</code></td>
+<td><strong>Rendering</strong></td>
+<td>Pillow and NumPy, plus <code>resvg</code> for SVG logos</td>
 </tr>
 </tbody>
 </table>
-<hr />
-<p><strong>Last Updated</strong>: 2026-08-31
-<strong>Current Version</strong>: v1.6.79</p>
+<p>The login is optional and off by default. See <a href="../reference/security.html">Security and login</a>.</p>
+<h2 id="startup">Startup<a class="headerlink" href="#startup" title="Permanent link">&para;</a></h2>
+<p><code>backend/main.py</code> does this:</p>
+<ol>
+<li>Loads configuration (<code>backend/config.py</code>): environment variables and <code>.env</code> through Pydantic settings, with values saved in the database taking priority once you've set them.</li>
+<li>Initialises the database (<code>backend/database.py</code>). When the app version has changed, the database is copied to <code>simposter_&lt;version&gt;.db.bak</code> <strong>before</strong> any migration runs, then tables are created and migrated.</li>
+<li>Finishes a half-done first-run setup (<code>first_run.recover()</code>).</li>
+<li>Starts the scheduler (<code>scheduler.init_scheduler()</code>) and restores saved schedules.</li>
+<li>Starts background threads: studio logo lookup, overlay cache warm-up, shrinking old cached images, and one-time upkeep jobs.</li>
+</ol>
+<p>It serves the API under <code>/api</code>, the public <code>/poster</code> endpoint, the login page and the built frontend. A request passes through these, outermost first:</p>
+<table>
+<thead>
+<tr>
+<th>Middleware (<code>backend/middleware/</code>)</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>security_headers.py</code></td>
+<td><code>nosniff</code>, <code>Referrer-Policy</code>, a sandbox for SVG, optional <code>FRAME_ANCESTORS</code></td>
+</tr>
+<tr>
+<td><code>gzip_json.py</code></td>
+<td>Compresses JSON, text, JavaScript and CSS</td>
+</tr>
+<tr>
+<td><code>host_guard.py</code></td>
+<td>Answers only home-network names and <code>ALLOWED_HOSTS</code> while the login is off (DNS rebinding)</td>
+</tr>
+<tr>
+<td>CORS</td>
+<td>Localhost, plus <code>ALLOWED_ORIGINS</code>, without cookies</td>
+</tr>
+<tr>
+<td><code>origin_guard.py</code></td>
+<td>Refuses changes a browser sends from another website</td>
+</tr>
+<tr>
+<td><code>auth_guard.py</code></td>
+<td>The optional login (<code>backend/auth.py</code>)</td>
+</tr>
+<tr>
+<td><code>rate_limit.py</code></td>
+<td>Per-endpoint request limits (300 a minute by default)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="backend-modules">Backend modules<a class="headerlink" href="#backend-modules" title="Permanent link">&para;</a></h2>
+<p>Routers live in <code>backend/api/</code> (registered in <code>backend/api/__init__.py</code>). The logic they call lives in <code>backend/</code>.</p>
+<h3 id="login-logs-and-upkeep">Login, logs and upkeep<a class="headerlink" href="#login-logs-and-upkeep" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Module</th>
+<th>Role</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>auth.py</code>, <code>api/auth.py</code>, <code>login_page.py</code></td>
+<td>The optional login and its sessions</td>
+</tr>
+<tr>
+<td><code>log_categories.py</code>, <code>log_labels.py</code>, <code>log_problems.py</code></td>
+<td>Log line categories, names and the Problems list</td>
+</tr>
+<tr>
+<td><code>debug_package.py</code></td>
+<td>The zip you send when asking for help</td>
+</tr>
+<tr>
+<td><code>db_compact.py</code></td>
+<td>The daily database tidy</td>
+</tr>
+<tr>
+<td><code>shared_files.py</code>, <code>run_cache.py</code></td>
+<td>One file for identical cached images; lookups remembered during an Overlay Refresh run</td>
+</tr>
+</tbody>
+</table>
+<h3 id="media-servers">Media servers<a class="headerlink" href="#media-servers" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Module</th>
+<th>Role</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>media_server/base.py</code></td>
+<td><code>MediaServerClient</code>, the interface every server type implements</td>
+</tr>
+<tr>
+<td><code>media_server/plex_client.py</code>, <code>jellyfin_client.py</code>, <code>silo_client.py</code></td>
+<td>Plex; Jellyfin and Emby; Silo</td>
+</tr>
+<tr>
+<td><code>media_server/registry.py</code></td>
+<td>The configured servers: <code>get_client()</code>, <code>get_enabled_clients()</code></td>
+</tr>
+<tr>
+<td><code>api/movies.py</code>, <code>api/tv_shows.py</code>, <code>api/library_scan.py</code></td>
+<td>Plex library data and scans</td>
+</tr>
+<tr>
+<td><code>api/media_server.py</code></td>
+<td>Scans and library groups for the other servers</td>
+</tr>
+</tbody>
+</table>
+<h3 id="deciding-what-to-do-with-a-title">Deciding what to do with a title<a class="headerlink" href="#deciding-what-to-do-with-a-title" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Module</th>
+<th>Role</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>poster_plan.py</code></td>
+<td>A title's <a href="../guide/poster-plans.html">poster plan</a>: where the poster comes from, whether overlays are drawn, what happens on changes</td>
+</tr>
+<tr>
+<td><code>poster_mode.py</code></td>
+<td>Rules, per-title settings and <code>gate()</code>, the check every automatic path makes first</td>
+</tr>
+<tr>
+<td><code>piece_plan.py</code>, <code>art_plan.py</code></td>
+<td>The same for season posters and for other artwork</td>
+</tr>
+<tr>
+<td><code>design_preset.py</code></td>
+<td>Which preset draws a title</td>
+</tr>
+<tr>
+<td><code>plan_names.py</code></td>
+<td>The plan names shown to people</td>
+</tr>
+<tr>
+<td><code>overlay_check.py</code></td>
+<td>Flags titles that should have overlays and don't</td>
+</tr>
+<tr>
+<td><code>resend_policy.py</code></td>
+<td>Whether a saved poster may be sent again instead of drawn again</td>
+</tr>
+<tr>
+<td><code>retry_queue.py</code></td>
+<td>What goes on the retry queue</td>
+</tr>
+</tbody>
+</table>
+<h3 id="making-images">Making images<a class="headerlink" href="#making-images" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Module</th>
+<th>Role</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tmdb_client.py</code>, <code>tvdb_client.py</code>, <code>fanart_client.py</code>, <code>mediux_client.py</code></td>
+<td>Artwork sources</td>
+</tr>
+<tr>
+<td><code>poster_sources.py</code>, <code>logo_sources.py</code>, <code>assets/selection.py</code></td>
+<td>Source order and picking a poster and logo</td>
+</tr>
+<tr>
+<td><code>simposter_assets.py</code></td>
+<td>Studio, network and streaming logos</td>
+</tr>
+<tr>
+<td><code>tmdb_render.py</code></td>
+<td>Applies a preset's asset and fallback rules to one title</td>
+</tr>
+<tr>
+<td><code>rendering.py</code></td>
+<td>The two render entry points (below)</td>
+</tr>
+<tr>
+<td><code>templates/</code></td>
+<td>The renderers. <code>universal.py</code> draws posters, backdrops, thumbs, title cards and Simposter collection posters; <code>kometa.py</code> draws Kometa-style collection posters</td>
+</tr>
+<tr>
+<td><code>overlay_engine.py</code>, <code>overlay_cache.py</code></td>
+<td>Overlay values and rules, and cached effect layers</td>
+</tr>
+<tr>
+<td><code>overlay_only.py</code>, <code>overlay_refresh.py</code></td>
+<td>Overlays on the server's own poster, and redrawing when values change</td>
+</tr>
+<tr>
+<td><code>title_cards.py</code>, <code>title_card_overlays.py</code>, <code>thumb_overlays.py</code></td>
+<td>Episode title cards and thumb art</td>
+</tr>
+<tr>
+<td><code>subject_cutout.py</code></td>
+<td>The optional <a href="../guide/title-behind-subject.html">title-behind-the-subject</a> add-on</td>
+</tr>
+</tbody>
+</table>
+<h3 id="features-around-them">Features around them<a class="headerlink" href="#features-around-them" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Area</th>
+<th>Modules</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MediUX</td>
+<td><code>mediux_first.py</code>, <code>mediux_follow.py</code>, <code>mediux_boxset.py</code>, <code>mediux_upgrade.py</code>, <code>mediux_ranking.py</code>, <code>mediux_gaps.py</code>, <code>mediux_noset.py</code></td>
+</tr>
+<tr>
+<td>Automation</td>
+<td><code>scheduler.py</code>, <code>auto_generate.py</code>, <code>auto_extras.py</code>, <code>batch_art.py</code>, <code>batch_runs.py</code>, <code>api/batch*.py</code>, <code>api/webhooks.py</code></td>
+</tr>
+<tr>
+<td>Ratings and info</td>
+<td><code>item_facts.py</code>, <code>server_ratings.py</code>, <code>mdblist_client.py</code>, <code>awards_season.py</code>, <code>watched_state.py</code>, <code>maintainerr_*.py</code>, <code>seerr_*.py</code></td>
+</tr>
+<tr>
+<td>Lists</td>
+<td><code>list_sources.py</code>, <code>wetrakr_client.py</code>, <code>simkl_client.py</code>, <code>floppy_client.py</code></td>
+</tr>
+<tr>
+<td>Radarr and Sonarr</td>
+<td><code>arr_client.py</code>, <code>arr_tags.py</code>, <code>api/arr.py</code></td>
+</tr>
+<tr>
+<td>Changes on the server</td>
+<td><code>poster_drift.py</code>, <code>api/media_mirror.py</code></td>
+</tr>
+<tr>
+<td>Imports and saving</td>
+<td><code>custom_posters.py</code>, <code>kometa_import.py</code>, <code>live_kometa.py</code>, <code>save_paths.py</code>, <code>full_copy.py</code></td>
+</tr>
+<tr>
+<td>Poster API</td>
+<td><code>poster_api.py</code>, <code>poster_api_store.py</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="rendering">Rendering<a class="headerlink" href="#rendering" title="Permanent link">&para;</a></h2>
+<p><code>backend/rendering.py</code> has two entry points:</p>
+<table>
+<thead>
+<tr>
+<th>Function</th>
+<th>What it does</th>
+<th>Used by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>render_poster_image(template_id, background_url, logo_url, options)</code></td>
+<td>Downloads the art, picks the renderer from <code>templates/__init__.py</code> and draws everything</td>
+<td>Save, Send, Overlay Refresh, title cards, batch art</td>
+</tr>
+<tr>
+<td><code>render_with_overlay_cache(template_id, preset_id, ...)</code></td>
+<td>Puts a cached effect layer (matte, fade, vignette, wash) over the art, then draws the logo, text, border and overlays. Falls back to a full render if there's no layer</td>
+<td>Batch Edit, webhooks, auto-generate, retries, the Poster API, preview when the cache is on for it</td>
+</tr>
+</tbody>
+</table>
+<p>Cached layers are stored as <code>config/overlays/{template}/{preset}--{signature}.png</code>. The signature covers the effect settings and canvas size, so changing either makes a new layer. A missing layer is rebuilt.</p>
+<p>Template IDs are <code>uniformlogo</code> (posters), <code>thumbart</code>, <code>titlecard</code>, <code>backdrop</code>, <code>collection</code> and <code>kometa</code>. All but <code>kometa</code> use the same renderer with a different canvas and options.</p>
+<h2 id="scheduled-jobs">Scheduled jobs<a class="headerlink" href="#scheduled-jobs" title="Permanent link">&para;</a></h2>
+<p>All run inside the app (<code>scheduler.py</code>).</p>
+<table>
+<thead>
+<tr>
+<th>Job</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Library scan, cleanup</td>
+<td>Your cron schedule</td>
+</tr>
+<tr>
+<td>Retry queue</td>
+<td>Every N hours</td>
+</tr>
+<tr>
+<td>Media Mirror, Overlay Refresh</td>
+<td>Your cron schedule, per library group</td>
+</tr>
+<tr>
+<td>Live Kometa files, Poster Import files</td>
+<td>Every N hours</td>
+</tr>
+<tr>
+<td>MediUX followed sets</td>
+<td>Daily soon after 04:00, plus a full check on Sundays soon after 05:00</td>
+</tr>
+<tr>
+<td>Boxset check</td>
+<td>Every 24 hours (weekly where turned on)</td>
+</tr>
+<tr>
+<td>App update check</td>
+<td>Shortly after start, then on an interval</td>
+</tr>
+<tr>
+<td>Database tidy</td>
+<td>An hour after start, then daily</td>
+</tr>
+</tbody>
+</table>
+<h2 id="database">Database<a class="headerlink" href="#database" title="Permanent link">&para;</a></h2>
+<p><code>database.py</code> creates the core tables; some features add their own when first used. Login sessions are kept apart, in <code>settings/auth.db</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Tables (examples)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Configuration</strong></td>
+<td><code>settings</code>, <code>presets</code>, <code>overlay_configs</code>, <code>overlay_assets</code>, <code>live_kometa_files</code>, <code>list_source_auth</code></td>
+</tr>
+<tr>
+<td><strong>Library cache</strong></td>
+<td><code>movie_cache</code>, <code>tv_cache</code>, <code>collection_cache</code>, <code>label_cache</code>, <code>tv_label_cache</code>, <code>season_media_info</code>, <code>item_facts</code></td>
+</tr>
+<tr>
+<td><strong>What was done</strong></td>
+<td><code>poster_history</code>, <code>poster_retry_queue</code>, <code>poster_fingerprints</code>, <code>batch_runs</code>, <code>poster_api_requests</code></td>
+</tr>
+<tr>
+<td><strong>Plans and state</strong></td>
+<td><code>poster_modes</code>, <code>poster_rule_hits</code>, <code>overlay_state</code>, <code>overlay_refresh_log</code>, <code>mirror_sync_state</code></td>
+</tr>
+<tr>
+<td><strong>Outside data</strong></td>
+<td><code>tmdb_cache</code>, <code>streaming_provider_cache</code>, <code>item_ratings</code>, <code>server_ratings</code>, <code>list_cache</code>, <code>arr_tags</code>, <code>maintainerr_items</code>, <code>seerr_requests</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="how-a-poster-is-made-in-code">How a poster is made, in code<a class="headerlink" href="#how-a-poster-is-made-in-code" title="Permanent link">&para;</a></h2>
+<h3 id="what-starts-it">What starts it<a class="headerlink" href="#what-starts-it" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Start</th>
+<th>Entry point</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>The editor</strong></td>
+<td><code>POST /api/preview</code>, then <code>POST /api/save</code>, <code>/api/plex/send</code> or <code>/api/send-poster</code></td>
+</tr>
+<tr>
+<td><strong>Batch Edit</strong></td>
+<td><code>POST /api/batch-movies</code> or <code>/api/batch-tv-shows</code> (<code>api/batch.py</code>)</td>
+</tr>
+<tr>
+<td><strong>Webhooks</strong></td>
+<td><code>/api/webhook/radarr</code>, <code>/sonarr</code>, <code>/tautulli</code>, <code>/jellyfin</code> (<code>api/webhooks.py</code>)</td>
+</tr>
+<tr>
+<td><strong>A library scan</strong></td>
+<td><code>auto_generate.process_new_content_for_library()</code> (Plex), <code>process_new_media_server_content()</code> (others)</td>
+</tr>
+<tr>
+<td><strong>The retry queue</strong></td>
+<td>The scheduled retry job (<code>scheduler.py</code>)</td>
+</tr>
+<tr>
+<td><strong>Overlay Refresh</strong></td>
+<td><code>overlay_refresh.py</code></td>
+</tr>
+<tr>
+<td><strong>Another program</strong></td>
+<td><code>GET /poster</code> (<a href="../poster-api.html">Poster API</a>)</td>
+</tr>
+</tbody>
+</table>
+<p>The editor does what you tell it. Webhooks, scans, retries and Batch Edit first ask what the title's plan is.</p>
+<h3 id="the-automatic-path">The automatic path<a class="headerlink" href="#the-automatic-path" title="Permanent link">&para;</a></h3>
+<pre class="mermaid"><code>flowchart TD
+    A["A webhook, scan,&lt;br/&gt;retry or batch"] --&gt; G{"1. What is this&lt;br/&gt;title's plan?"}
+    G --&gt;|"Don't touch"| X["Skip"]
+    G --&gt;|"Server's poster&lt;br/&gt;+ overlays"| O["Overlays on the&lt;br/&gt;server's poster"]
+    G --&gt;|"MediUX"| U["MediUX sends it;&lt;br/&gt;the fallback preset&lt;br/&gt;covers gaps"]
+    G --&gt;|"Simposter design"| P["2. Which preset?"]
+    P --&gt; R{"3. Send the saved&lt;br/&gt;poster again?"}
+    R --&gt;|yes| S["5. Send and save"]
+    R --&gt;|no| T["4. Pick art and render"]
+    T --&gt; S
+    O --&gt; S
+    S --&gt; H["6. History,&lt;br/&gt;retry queue,&lt;br/&gt;notification"]</code></pre>
+<h4 id="1-what-is-the-plan">1. What is the plan?<a class="headerlink" href="#1-what-is-the-plan" title="Permanent link">&para;</a></h4>
+<p><code>poster_mode.gate()</code> returns the title's mode from, in order, what you set by hand, a matching tag rule, then the library default. Modes are the code's names for <a href="../guide/poster-plans.html">poster plans</a> (<code>plan_names.py</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Mode</th>
+<th>Plan</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>full</code></td>
+<td>Simposter design</td>
+</tr>
+<tr>
+<td><code>overlay_only</code></td>
+<td>Server's poster + overlays</td>
+</tr>
+<tr>
+<td><code>leave_alone</code></td>
+<td>Don't touch</td>
+</tr>
+<tr>
+<td><code>mediux</code></td>
+<td>MediUX, no overlays</td>
+</tr>
+<tr>
+<td><code>mediux_overlay</code></td>
+<td>MediUX + overlays</td>
+</tr>
+</tbody>
+</table>
+<p>The gate also steps aside for a title that follows a <a href="../guide/mediux.html">MediUX set</a>, or whose followed boxset is about to send its poster.</p>
+<h4 id="2-which-preset">2. Which preset?<a class="headerlink" href="#2-which-preset" title="Permanent link">&para;</a></h4>
+<p><code>design_preset.resolve()</code> picks, in order:</p>
+<ol>
+<li>The preset named by the tag rule that matched.</li>
+<li>For a webhook, the preset in the webhook URL, if it still exists.</li>
+<li>The library's design preset.</li>
+</ol>
+<h4 id="3-send-the-saved-poster-again">3. Send the saved poster again?<a class="headerlink" href="#3-send-the-saved-poster-again" title="Permanent link">&para;</a></h4>
+<p>This applies to webhooks and scans, with <strong>Items that already have a poster</strong> set to resend (<strong>Settings → Automation</strong>). <code>resend_policy</code> decides whether the saved image is still what the preset would make now. It isn't if the preset draws overlays, if a different or fallback preset was used, or if the preset was edited since. Then Simposter renders fresh.</p>
+<h4 id="4-pick-art-and-render">4. Pick art and render<a class="headerlink" href="#4-pick-art-and-render" title="Permanent link">&para;</a></h4>
+<p><code>_process_single_movie()</code> (<code>api/batch_movie.py</code>) or <code>_process_single_tv_show()</code> (<code>api/batch_tv.py</code>) does the work. Batch Edit, webhooks, scans and retries all call these.</p>
+<pre class="mermaid"><code>flowchart TD
+    A["Details and artwork&lt;br/&gt;from the sources in&lt;br/&gt;your priority order"] --&gt; B["Pick poster and logo&lt;br/&gt;(preset filters and&lt;br/&gt;languages)"]
+    B --&gt; C{"Found what the&lt;br/&gt;preset asks for?"}
+    C --&gt;|no| D["Fallback: keep going,&lt;br/&gt;another preset, or skip"]
+    C --&gt;|yes| E["Effect layer&lt;br/&gt;(cached)"]
+    D --&gt;|not skipped| E
+    E --&gt; F["Logo, text, border,&lt;br/&gt;overlays"]</code></pre>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Where</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Source order</td>
+<td><code>poster_sources.py</code>, <code>logo_sources.py</code></td>
+</tr>
+<tr>
+<td>Pick a poster and logo</td>
+<td><code>assets/selection.py</code> (<code>pick_poster()</code>, <code>pick_logo()</code>)</td>
+</tr>
+<tr>
+<td>Preset rules and fallbacks</td>
+<td><code>tmdb_render.py</code></td>
+</tr>
+<tr>
+<td>Draw</td>
+<td><code>rendering.render_with_overlay_cache()</code>, which calls into <code>templates/</code></td>
+</tr>
+<tr>
+<td>Overlay elements</td>
+<td><code>apply_overlay_config()</code> in <code>templates/universal.py</code></td>
+</tr>
+</tbody>
+</table>
+<p>A render that had to settle for less than the preset asked for (no textless poster, no logo, a fallback preset) can be marked for a retry.</p>
+<h4 id="5-send-and-save">5. Send and save<a class="headerlink" href="#5-send-and-save" title="Permanent link">&para;</a></h4>
+<table>
+<thead>
+<tr>
+<th>What</th>
+<th>How</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>To Plex</strong></td>
+<td>The image is encoded (<code>encode_poster_for_plex()</code>), uploaded, then labels are added or removed as configured</td>
+</tr>
+<tr>
+<td><strong>To Jellyfin, Emby and Silo</strong></td>
+<td><code>sync_render_to_linked_servers()</code> (<code>api/media_server_send.py</code>) sends to the servers in the library group that have the title</td>
+</tr>
+<tr>
+<td><strong>To a folder</strong></td>
+<td><code>save_paths.py</code> works out the path from your template</td>
+</tr>
+<tr>
+<td><strong>Logos, seasons</strong></td>
+<td>Sent too when the request or preset asks for them</td>
+</tr>
+</tbody>
+</table>
+<p>A run from the retry queue only uploads when the render now meets the preset.</p>
+<h4 id="6-record-it">6. Record it<a class="headerlink" href="#6-record-it" title="Permanent link">&para;</a></h4>
+<table>
+<thead>
+<tr>
+<th>What</th>
+<th>Where</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>History row, with its source and action</td>
+<td><code>poster_history</code></td>
+</tr>
+<tr>
+<td>Needs a better render later</td>
+<td><code>retry_queue.apply_result()</code></td>
+</tr>
+<tr>
+<td>Discord and Apprise</td>
+<td>The notification settings decide which sources send</td>
+</tr>
+</tbody>
+</table>
+<h3 id="per-starting-point">Per starting point<a class="headerlink" href="#per-starting-point" title="Permanent link">&para;</a></h3>
+<h4 id="the-editor">The editor<a class="headerlink" href="#the-editor" title="Permanent link">&para;</a></h4>
+<p>The backend renders the preview on every change, with the effect cache off. <strong>Save</strong> and <strong>Send</strong> render again in full (<code>render_poster_image()</code>), so what's sent matches the preview. The plan check in step 1 doesn't apply: you asked for it. What a send means for later runs is covered in <a href="../how-it-works/triggers.html#the-editor">The editor</a>.</p>
+<h4 id="batch-edit">Batch Edit<a class="headerlink" href="#batch-edit" title="Permanent link">&para;</a></h4>
+<p>The request runs on a thread pool sized by <strong>Concurrent renders</strong>. The page follows it with <code>GET /api/batch-progress</code> and can stop it with <code>POST /api/batch-cancel</code>. Past runs are at <code>/api/batch-runs</code>.</p>
+<h4 id="webhooks">Webhooks<a class="headerlink" href="#webhooks" title="Permanent link">&para;</a></h4>
+<ol>
+<li>The request is checked against the webhook secret and answered straight away. A secret is required while the login is on.</li>
+<li>A repeat for the same item within 5 minutes is ignored.</li>
+<li>In the background, Simposter looks for the item on your server, waiting and trying again if it isn't imported yet.</li>
+<li>Then the automatic path above.</li>
+</ol>
+<p>URLs and options are on <a href="../automation/webhooks.html">Webhooks</a>.</p>
+<h4 id="scans">Scans<a class="headerlink" href="#scans" title="Permanent link">&para;</a></h4>
+<p>A scan refreshes the library cache, then hands titles it hasn't seen before to <code>auto_generate</code>, for libraries set to make posters for new titles. A library's first scan only records what's there.</p>
+<h4 id="overlay-refresh">Overlay Refresh<a class="headerlink" href="#overlay-refresh" title="Permanent link">&para;</a></h4>
+<p>Works out each title's overlay values again and redraws only the posters where they changed. See <a href="../how-it-works/triggers.html#overlay-refresh">Overlay Refresh</a>.</p>
+<h4 id="poster-api">Poster API<a class="headerlink" href="#poster-api" title="Permanent link">&para;</a></h4>
+<p><code>GET /poster</code> takes a TMDb or TVDB id. It serves a poster this install already has for the title, and renders one only if there is none. The title doesn't need to be in a library. See <a href="../poster-api.html">Poster API</a>.</p>
+<h2 id="frontend">Frontend<a class="headerlink" href="#frontend" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Path (under <code>frontend/src/</code>)</th>
+<th>What's there</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>main.ts</code>, <code>App.vue</code>, <code>router.ts</code></td>
+<td>Start-up, the page frame and navigation, routes</td>
+</tr>
+<tr>
+<td><code>views/</code></td>
+<td>One component per page; <code>views/settings/</code> has one per Settings tab</td>
+</tr>
+<tr>
+<td><code>components/</code></td>
+<td>Shared parts: the editors, layout, windows</td>
+</tr>
+<tr>
+<td><code>services/</code></td>
+<td>API helpers. <code>render.ts</code> builds preview and save requests; <code>overlayEngine.ts</code> and <code>overlayFields.ts</code> support the overlay designer</td>
+</tr>
+<tr>
+<td><code>stores/</code></td>
+<td>Small shared reactive objects (settings, UI, scans, activity). No state library</td>
+</tr>
+</tbody>
+</table>
+<p>The live preview in the editors is drawn by the backend (<code>POST /api/preview</code>), so it matches what gets sent.</p>
+<h2 id="where-files-go">Where files go<a class="headerlink" href="#where-files-go" title="Permanent link">&para;</a></h2>
+<p>Everything is under <code>/config</code>. See <a href="../reference/files.html">Files and folders</a>.</p>
+<h2 id="working-on-the-code">Working on the code<a class="headerlink" href="#working-on-the-code" title="Permanent link">&para;</a></h2>
+<p><a href="../getting-started/install.html#local-development-no-docker">Install → Local development</a> sets it up. <a href="contributing.html">Contributing</a> covers the checks and pull requests.</p>
 
 
 

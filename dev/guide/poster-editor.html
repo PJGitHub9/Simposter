@@ -2289,7 +2289,7 @@
 <li><strong><a href="#title-behind-the-subject">Title behind the subject</a></strong> finds the subject on the raw art, so a look doesn't affect it.</li>
 </ul>
 <h3 id="preset-options">Preset options<a class="headerlink" href="#preset-options" title="Permanent link">&para;</a></h3>
-<p>For editing presets by hand or in Template Manager.</p>
+<p>For editing presets by hand or on the Presets page.</p>
 <table>
 <thead>
 <tr>
@@ -2357,7 +2357,7 @@
 <ul>
 <li><strong>Where it goes:</strong> <code>config/addons/cutout/</code>, so it stays through container updates. Nothing is added to the image.</li>
 <li><strong>Progress</strong> shows while it installs. If a step fails, the card says which one and why, and nothing half-installed is kept.</li>
-<li><strong>Running from source</strong> (no Docker): the add-on goes into the Python that runs Simposter. ONNX Runtime 1.24 and newer need Python 3.11 or newer, so Python 3.10 gets 1.23.2. Older Python has no build at all, and the card says so.</li>
+<li><strong>Running from source</strong> (no Docker): the add-on goes into the Python that runs Simposter. If there's no ONNX Runtime build for that Python, the card says so.</li>
 <li><strong>New image with another Python or CPU:</strong> the card says to install again (the runtime is built for one Python).</li>
 <li><strong>Remove</strong> deletes the runtime, the model and the cached masks. Presets with the toggle on then render as usual.</li>
 </ul>

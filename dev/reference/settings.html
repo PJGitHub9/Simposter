@@ -2225,16 +2225,16 @@
 <td>Theme, posters per page, timezone, library display.</td>
 </tr>
 <tr>
-<td><a href="#sources">Sources</a></td>
-<td>TMDb/TVDB/Fanart.tv API keys, MediUX on/off, the Poster API switch, where overlay audience/critic ratings come from (your media server, TMDb or MDBList), the MDBList key, the OMDb key (awards), WeTrakr, SIMKL and Floppy lists, Maintainerr and Seerr (see <a href="../overlays/ratings-and-lists.html#ratings">Ratings and lists</a>)</td>
+<td><a href="#media-servers">Media Servers</a></td>
+<td>Add and test Plex, Jellyfin, Emby, Silo, Radarr and Sonarr. Only the servers you have are shown, each on one line: <strong>Edit</strong> opens it. Add more with the <strong>Add a server</strong> buttons (and <strong>+ Radarr</strong> / <strong>+ Sonarr</strong>). Radarr and Sonarr can add and remove Simposter webhooks (one for each library)</td>
 </tr>
 <tr>
 <td><a href="#libraries">Libraries</a></td>
 <td>Library groups: which libraries belong together, library default (poster plan, design preset, make posters for new titles), automatic sends (poster, backdrop, thumb art), merge items, poster plan rules, labels to remove</td>
 </tr>
 <tr>
-<td><a href="#media-servers">Media Servers</a></td>
-<td>Add and test Plex, Jellyfin, Emby, Silo, Radarr and Sonarr. Only the servers you have are shown, each on one line: <strong>Edit</strong> opens it. Add more with the <strong>Add a server</strong> buttons (and <strong>+ Radarr</strong> / <strong>+ Sonarr</strong>). Radarr and Sonarr can add and remove Simposter webhooks (one for each library)</td>
+<td><a href="#sources">Sources</a></td>
+<td>TMDb/TVDB/Fanart.tv API keys, MediUX on/off, the Poster API switch, where overlay audience/critic ratings come from (your media server, TMDb or MDBList), the MDBList key, the OMDb key (awards), WeTrakr, SIMKL and Floppy lists, Maintainerr and Seerr (see <a href="../overlays/ratings-and-lists.html#ratings">Ratings and lists</a>)</td>
 </tr>
 <tr>
 <td><a href="#output">Output</a></td>
@@ -2259,6 +2259,10 @@
 <tr>
 <td><a href="#cleanup">Cleanup</a></td>
 <td>Clear Simposter's old cache files, compact its database, and run each media server's own maintenance</td>
+</tr>
+<tr>
+<td><a href="#security">Security</a></td>
+<td>The optional login, your public address and reverse proxy address</td>
 </tr>
 </tbody>
 </table>
@@ -2348,6 +2352,7 @@
 <li><strong>Library groups</strong> link the same library across Plex, Jellyfin and Emby (see <a href="../servers/index.html">Media servers</a>). Each shows as a one-line summary.</li>
 <li><strong>Kometa compatibility</strong> always removes the "Overlay" label for every Plex library.</li>
 <li><strong>Add or remove libraries</strong>. Removing one purges that library's cache and database rows, keeping History.</li>
+<li><strong>Scheduled scans</strong>: scan the libraries on a schedule, to pick up new titles.</li>
 </ul>
 <p>Click <strong>Edit</strong> on a library group to see all its settings:</p>
 <p><img alt="A library group opened with Edit" src="../images/settings-library-edit.png" /></p>

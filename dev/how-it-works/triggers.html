@@ -2313,6 +2313,7 @@
   F2 -- found --&gt; PR
   PR --&gt; G[Poster plan gate]</code></pre>
 <ul>
+<li><strong>Jellyfin, Emby and Silo</strong> are given longer than Plex: growing waits over about 10 minutes, matching by TVDB, TMDb or IMDb id, then by name and year. A lookup that gives up lets the next event for the title try again.</li>
 <li><strong>Sonarr</strong> works out which seasons the episodes are in. A show that's new (or added in the last 24 hours with no series poster yet) gets the series poster and every season; an existing show gets only the affected seasons.</li>
 <li><strong>Per-library webhooks</strong> (<code>?group_id=</code>) look the title up in that group's libraries, Plex first. An <a href="../automation/webhooks.html#older-webhooks">older webhook</a> with no library waits for the library webhooks and runs only if none of them holds the title.</li>
 <li><strong>The webhook secret</strong>, when set, is checked before anything else.</li>

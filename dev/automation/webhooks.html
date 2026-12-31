@@ -2416,9 +2416,9 @@ One per library, as for Radarr.</p>
 <p><strong>Test/dry-run:</strong> add <code>&amp;test=true</code> to the URL.</p>
 <h3 id="tautulli">Tautulli<a class="headerlink" href="#tautulli" title="Permanent link">&para;</a></h3>
 <p><strong>URL:</strong>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>http://your-server:8003/api/webhook/tautulli?template_id=uniformlogo&amp;preset_id=default&amp;event_types=added
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>http://your-server:8003/api/webhook/tautulli?event_types=added
 </code></pre></div>
-Unlike Radarr/Sonarr, Tautulli's template/preset are query params, not path segments — because Tautulli's payload is fully custom (you define the JSON body yourself), so Simposter can't infer anything from Tautulli's side.</p>
+Each title is drawn with its library's design preset, so the address needs no preset. <code>template_id</code> and <code>preset_id</code> can still be added as query parameters; as with older Radarr and Sonarr addresses, that preset is then used instead of the library's (a matching rule's preset still wins). Without <code>event_types</code>, Simposter acts on <code>watched</code> and <code>added</code>. You define the JSON body yourself in Tautulli (below).</p>
 <p><strong>Method:</strong> POST
 <strong>Trigger:</strong> Recently Added (or whichever notification agent event you want to map — see Event Types below)</p>
 <p><strong>JSON Payload — Movies:</strong>

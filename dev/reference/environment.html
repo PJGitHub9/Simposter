@@ -1633,6 +1633,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#container-and-troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Container and troubleshooting
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#files-and-folders" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1949,6 +1960,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#container-and-troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Container and troubleshooting
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#files-and-folders" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2013,7 +2035,7 @@
 
 
 <h1 id="environment-files-and-fonts">Environment, files and fonts<a class="headerlink" href="#environment-files-and-fonts" title="Permanent link">&para;</a></h1>
-<p><strong>None of these are required.</strong> Everything below — Plex connection, API keys, library names — can be set (and changed later) through the setup wizard or the Settings UI instead, with no env vars or config file editing at all. Setting them as env vars is purely a convenience for pre-filling values (e.g. scripted/repeatable Docker deployments) so you don't have to re-enter them through the UI.</p>
+<p><strong>None of these are required.</strong> The settings below — Plex connection, API keys, library names — can be set (and changed later) through the setup wizard or the Settings UI instead, with no env vars or config file editing at all. Setting them as env vars is purely a convenience for pre-filling values (e.g. scripted/repeatable Docker deployments) so you don't have to re-enter them through the UI.</p>
 <table>
 <thead>
 <tr>
@@ -2154,25 +2176,92 @@
 </tr>
 </tbody>
 </table>
+<h2 id="container-and-troubleshooting">Container and troubleshooting<a class="headerlink" href="#container-and-troubleshooting" title="Permanent link">&para;</a></h2>
+<p>These aren't Settings values. They're read every time Simposter starts.</p>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>What it does</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>PUID</code>, <code>PGID</code></td>
+<td>Docker: the user and group Simposter runs as, and that own <code>/config</code> (see <a href="../getting-started/install.html">Install</a>)</td>
+<td><code>1000</code></td>
+</tr>
+<tr>
+<td><code>UMASK</code></td>
+<td>Docker: permissions of new files</td>
+<td><code>0000</code></td>
+</tr>
+<tr>
+<td><code>LOG_LEVEL</code></td>
+<td>How much is logged, for example <code>DEBUG</code></td>
+<td><code>INFO</code></td>
+</tr>
+<tr>
+<td><code>PLEX_VERIFY_TLS</code></td>
+<td>Set to <code>false</code> to accept a Plex certificate that can't be verified</td>
+<td><code>true</code></td>
+</tr>
+<tr>
+<td><code>TVDB_PIN</code></td>
+<td>Subscriber PIN, only for TVDB keys that need one</td>
+<td>none</td>
+</tr>
+</tbody>
+</table>
 <h2 id="files-and-folders">Files and folders<a class="headerlink" href="#files-and-folders" title="Permanent link">&para;</a></h2>
 <p>Everything Simposter keeps lives in the <code>/config</code> folder (the <code>./config</code> bind mount in Docker). Back it up and you've backed up Simposter.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>config/
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>├── settings/
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>│   └── simposter.db       # SQLite — settings, presets, history, cache
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>├── logs/
-<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>│   └── simposter.log      # Application logs
-<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>├── cache/
-<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>│   ├── poster_renders/    # Cached rendered posters for resend mode
-<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>│   └── title_card_base/   # Clean copies of the server's title cards (overlays are drawn on these)
-<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>├── overlays/              # Pre-rendered effect layers (matte/fade/vignette), rebuilt automatically
-<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>├── assets/                # Overlay images (uploaded or imported from Kometa files)
-<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>├── fonts/                 # Your own fonts, and fonts added with Kometa imports
-<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>├── fonts_cache/           # Fonts Simposter downloaded (starter fonts, Kometa's fonts)
-<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>└── output/                # Saved poster files
-<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>    └── {Library}/
-<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>        └── {Title} ({Year}).jpg
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>│   ├── simposter.db     # SQLite: settings, presets, history, library cache
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>│   ├── auth.json        # Login settings, once you've used the login
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>│   └── auth.db          # Login sessions
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>├── logs/
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>│   └── simposter.log    # Application logs
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>├── output/              # Saved posters, unless your save template points elsewhere
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>│   └── {Library}/
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>│       └── {Title} ({Year}).jpg
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>├── assets/              # Overlay images (uploaded or imported from Kometa files)
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>├── fonts/               # Your own fonts, and fonts added with Kometa imports
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>├── fonts_cache/         # Fonts Simposter downloaded
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>├── backups/             # Artwork backups (full copies are in backups/full-copies/)
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>├── addons/              # The title-behind-the-subject add-on, when installed
+<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>├── overlays/            # Effect layers (matte, fade, vignette), rebuilt when needed
+<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>└── cache/               # Downloaded artwork, thumbnails and rendered images
 </code></pre></div>
-<p>Legacy <code>presets.json</code> and <code>ui_settings.json</code> migrate automatically to SQLite on first run. A database backup is created automatically on version upgrades.</p>
+<p>There are also small caches for badge and profile pictures (<code>url_badge_cache/</code>, <code>seerr_avatar_cache/</code>).</p>
+<table>
+<thead>
+<tr>
+<th>Folder</th>
+<th>If you delete it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>settings/</code></td>
+<td>Your settings, presets, history and login are gone</td>
+</tr>
+<tr>
+<td><code>output/</code>, <code>assets/</code>, <code>fonts/</code>, <code>backups/</code></td>
+<td>Your files are gone</td>
+</tr>
+<tr>
+<td><code>overlays/</code>, <code>fonts_cache/</code>, the badge and picture caches</td>
+<td>Rebuilt or downloaded again</td>
+</tr>
+<tr>
+<td><code>cache/</code></td>
+<td>Mostly rebuilt, but it also holds images Simposter can't always get back (such as the clean copies it draws overlays on). Use <a href="settings.html#cleanup">Settings → Cleanup</a> instead of deleting it by hand</td>
+</tr>
+</tbody>
+</table>
+<p>Old <code>presets.json</code> and <code>ui_settings.json</code> files move into the database on first run. The database is copied to <code>simposter_&lt;version&gt;.db.bak</code>, next to it, before an upgrade changes it; the newest 5 are kept. See <a href="../guide/history.html">Backups and restore</a>.</p>
 <h3 id="cache-size">How much space the cache really takes<a class="headerlink" href="#cache-size" title="Permanent link">&para;</a></h3>
 <p>Since 2.2.0-beta.27, identical images in <code>config/cache</code> are kept once: the same title card on two servers (<code>title_card_base/</code>) and the two resend copies of a poster (<code>poster_renders/</code> and <code>poster_renders_by_tmdb/</code>) are <strong>hard links</strong> to one file. That needs a disk that can make hard links. Most can: ext4, XFS, btrfs and ZFS on Linux, Synology and other NAS volumes, and NFS. Some can't, for example a Windows folder or an SMB share mounted into Docker.</p>
 <ul>
