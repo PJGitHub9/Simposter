@@ -76,7 +76,7 @@ def test_now_line_for_a_design_fallback():
     p = poster_plan.plan_for("plex-1", "101", "1", False, with_presets=False)
     assert p["poster"] == "design" and p["now"]["kind"] == "design_fallback", p.get("now")
     t = p["now"]["text"]
-    assert "can't be made yet" in t and "bob" in t and "better-ranked" in t, t
+    assert "can't be made yet" in t and "bob" in t and "better MediUX creator" in t, t
     db.remove_from_retry_queue("101")
     assert poster_plan.plan_for("plex-1", "101", "1", False, with_presets=False)["now"] is None
 

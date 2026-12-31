@@ -245,8 +245,22 @@ const failures = (result: any): string[] => {
   return [...new Set(out)]
 }
 
-/** Send one title as previewed. Throws with a plain reason when it didn't go. */
-export async function sendTitle(s: SetupState, st: PlanState, t: SetupTitle, p: Preview): Promise<void> {
+/** After a send: the group's servers that don't have the title yet get the same
+ *  poster once their library is read (backend/setup_later.py). Never throws. */
+async function sendLater(t: SetupTitle, members: number, sentTo: string[], what: Record<string, unknown>): Promise<string[]> {
+  if (members <= new Set(sentTo).size) return []
+  try {
+    const d = await post('first-run/send-later', {
+      server_id: t.serverId, rating_key: t.key, library_id: t.libraryId, media_type: t.isTv ? 'tv' : 'movie',
+      title: t.title, tmdb_id: t.tmdbId || null, tvdb_id: t.tvdbId || null, sent_to: sentTo, ...what,
+    })
+    return d.waiting || []
+  } catch { return [] }
+}
+
+/** Send one title as previewed. Throws with a plain reason when it didn't go.
+ *  Returns the servers that get it when their library is read. */
+export async function sendTitle(s: SetupState, st: PlanState, t: SetupTitle, p: Preview): Promise<string[]> {
   const group = s.settings.libraryGroups.value.find(g => g.id === t.groupId)
   const members = group?.members || [{ serverId: t.serverId, libraryId: t.libraryId }]
   const copies = [{ server_id: t.serverId, rating_key: t.key }, ...t.others]
@@ -259,7 +273,7 @@ export async function sendTitle(s: SetupState, st: PlanState, t: SetupTitle, p: 
       ...(overlays && st.presetId ? { overlay_template_id: 'uniformlogo', overlay_preset_id: st.presetId } : {}),
     })
     if (d.errors?.length || !d.sent?.length) throw new Error(d.errors?.join('; ') || d.skipped?.[0]?.reason || 'Nothing was sent')
-    return
+    return sendLater(t, members.length, copies.map(c => c.server_id), { how: 'mediux', set_id: p.setId, with_overlays: overlays, preset_id: st.presetId || null })
   }
   if (p.how === 'overlay') {
     const d = await post('overlay-only/send', {
@@ -268,7 +282,7 @@ export async function sendTitle(s: SetupState, st: PlanState, t: SetupTitle, p: 
     })
     const bad = (d.results || []).filter((r: any) => r.status !== 'ok')
     if (bad.length) throw new Error(bad.map((r: any) => `${s.serverName(r.server_id)}: ${r.reason || r.status}`).join('; '))
-    return
+    return sendLater(t, members.length, copies.map(c => c.server_id), { how: 'overlay', preset_id: st.presetId })
   }
   const onPlex = copies.some(c => c.server_id === 'plex-1')
   const plexLib = members.find(m => m.serverId === 'plex-1')?.libraryId
@@ -284,4 +298,6 @@ export async function sendTitle(s: SetupState, st: PlanState, t: SetupTitle, p: 
   if (d.still_running) throw new Error('Another batch is running. Try again when it has finished.')
   const bad = failures(d.results?.[0] || { status: 'error', error: 'Nothing came back' })
   if (bad.length) throw new Error(bad.join('; '))
+  return sendLater(t, members.length, copies.map(c => c.server_id),
+    { how: 'design', preset_id: st.presetId || 'simposter-main', logos: !!s.settings.plex.value.sendLogosToPlex })
 }

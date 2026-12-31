@@ -224,7 +224,7 @@ const send = async () => {
     message: [
       list.map(t => t.title).join(', '),
       backup.value ? 'The artwork backup runs first.' : 'No artwork backup is made first.',
-      notScanned.length ? `${notScanned.join(' and ')} ${notScanned.length === 1 ? "isn't" : "aren't"} scanned yet, so ${notScanned.length === 1 ? 'it is' : 'they are'} left out of this test.` : '',
+      notScanned.length ? `${notScanned.join(' and ')}: sent as soon as that library has been read, if the title is there.` : '',
       seasonsToo ? "For shows, the set's season posters are sent too." : '',
       later,
     ].filter(Boolean).join('\n\n'),
@@ -243,8 +243,9 @@ const send = async () => {
       const preview = tryRef.value?.previews[rid(t)]
       if (!preview) continue
       try {
-        await sendTitle(s, st, t, preview)
-        results.value = { ...results.value, [rid(t)]: { ok: true, message: 'On your server now.' } }
+        const waiting = await sendTitle(s, st, t, preview)
+        const next = waiting.length ? ` ${waiting.map(s.serverName).join(' and ')} next, once that library has been read.` : ''
+        results.value = { ...results.value, [rid(t)]: { ok: true, message: `On your server now.${next}` } }
       } catch (e) {
         const why = (e instanceof Error ? e.message : 'The send failed').replace(/\bplex-1\b/g, 'Plex')
         results.value = { ...results.value, [rid(t)]: { ok: false, message: `${why.slice(0, 240)}. Its artwork stays as it was. You can send it later from the title's page.` } }
@@ -407,6 +408,8 @@ onMounted(() => {
   hidden = Array.from(root?.parentElement?.children || []).filter((el): el is HTMLElement => el !== root && el instanceof HTMLElement && !el.inert)
   hidden.forEach(el => { el.inert = true })
   headingRef.value?.focus()
+  // The list of ready-made overlays takes a few seconds the first time; have it ready for step 3.
+  void fetch(`${apiBase}/api/overlay-starters`).catch(() => null)
 })
 onBeforeUnmount(() => {
   window.clearTimeout(poll)

@@ -328,6 +328,11 @@ const browser = useLibraryBrowser({
 watch(browser.routeView, (v) => { if (v) viewMode.value = v })
 const LIST_SHOW = listShowOptions(false)
 
+// The search names nothing here: the list under the search box covers every library.
+const notHere = computed(() => {
+  const term = (props.search || '').trim().toLowerCase()
+  return !!term && !movies.value.some(m => m.title.toLowerCase().includes(term))
+})
 const filtered = computed(() => {
   const term = (props.search || '').trim().toLowerCase()
   let result = movies.value
@@ -780,6 +785,7 @@ onMounted(async () => {
     </div>
     <EmptyState v-else-if="!movies.length" title="No movies in this library yet" message="A library scan adds them. Run one from System, Tasks." />
     <p v-else-if="!sorted.length && browser.waitingForRows.value" class="load-note" role="status">Loading status…</p>
+    <EmptyState v-else-if="!sorted.length && notHere" :title="`No &quot;${search!.trim()}&quot; in this library`" message="Titles in your other libraries are in the list under the search box." />
     <EmptyState v-else-if="!sorted.length" title="No titles match" message="Try another chip, clear the filters or the search." />
     <MovieGrid v-else-if="viewMode === 'grid'" :style="{ '--tile': TILE_PX[tileSize] }" :items="paged" :cachedKeys="cachedKeys" hide-heading
                :selecting="picking" :picked="browser.picked.value" @toggle="toggleCard"

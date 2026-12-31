@@ -95,7 +95,7 @@ def test_api_and_describe():
     poster_mode.set_manual(G, "movie", ITEM, "mediux_overlay")
     r = api.api_poster_plan(server_id="plex-1", rating_key="100", library_id="1", media_type="movie")
     assert r["poster"] == "mediux" and r["overlays"] is True and "design_preset" in r
-    assert r["summary"].startswith("MediUX (best-ranked creator, else the design) + overlays")
+    assert r["summary"].startswith("MediUX (top creator, else the design) + overlays")
 
 
 def test_reconcile_routes():

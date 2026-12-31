@@ -318,7 +318,7 @@ const timezones = computed(() => {
         <template v-if="settingsStore.mediux.value.enabled">
           <SettingsRow label="Preferred MediUX creators" group wide
             help="Up to 5, best first. Their sets are tried first. With none listed, MediUX takes each title's most popular set."
-            more="Titles keep retrying until they get the highest-ranked creator available. Retrying needs &quot;Retry titles waiting for art&quot; on (System → Tasks).">
+            more="Titles keep retrying until they get the top creator available. Retrying needs &quot;Retry titles waiting for art&quot; on (System → Tasks).">
             <div class="mdx-ranking">
               <ol v-if="mdxRanking.length" class="mdx-ranking-list">
                 <li v-for="(c, i) in mdxRanking" :key="c" class="mdx-ranking-item">
@@ -344,7 +344,7 @@ const timezones = computed(() => {
             <template #default="{ id }"><input :id="id" v-model.number="retryUnrankedDays" type="number" min="1" max="365" :disabled="!retryUnranked" /></template>
           </SettingsRow>
           <SettingsRow label="Switch followed sets to a higher-ranked creator" advanced :changed="switchToRanked"
-            help="The nightly check imports a better-ranked creator's set and follows it instead, and you get a notification."
+            help="The nightly check imports a better creator's set and follows it instead, and you get a notification."
             more="Creators not in this list are never switched to. Pieces you stopped or changed by hand and title cards you picked by hand stay as they are. Anything the new set doesn't have stays on the old set, or gets the show's Batch Edit fill, until the new creator adds it. MediUX titles already work this way.">
             <template #default="{ id }"><input :id="id" v-model="switchToRanked" type="checkbox" role="switch" /></template>
           </SettingsRow>

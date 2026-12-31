@@ -352,7 +352,8 @@ def import_set(server_id: str, library_id: str, media_type: str, tmdb_id: Option
                fill_gaps: Optional[Dict[str, str]] = None, replace_unranked: bool = False,
                fill_new_only: bool = False, skip_seasons: Optional[Set[int]] = None,
                skip_cards: Optional[Set[Tuple[int, int]]] = None, reset: bool = False,
-               keep_stopped: bool = False, others: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
+               keep_stopped: bool = False, others: Optional[List[Dict[str, Any]]] = None,
+               only_servers: Optional[List[str]] = None) -> Dict[str, Any]:
     """Send the chosen pieces of a MediUX set to every copy of a title in the
     library group, then follow them. Pieces missing from the set, or that no
     copy can take, are skipped with a reason. `fill_gaps` (pr-116 edits,
@@ -370,6 +371,7 @@ def import_set(server_id: str, library_id: str, media_type: str, tmdb_id: Option
     by hand (mediux_gaps.stopped_by_hand) are left as they are. `others`
     (pr-116 edits): other ranked creators' sets, best first; pieces this set
     lacks come from the first of them that has each, before any fill.
+    `only_servers` (setup_later): only the copies on these servers.
     Never raises."""
     from . import custom_posters, poster_mode
     sent: List[str] = []
@@ -383,6 +385,8 @@ def import_set(server_id: str, library_id: str, media_type: str, tmdb_id: Option
     if not s:
         return {"status": "error", "sent": [], "skipped": [], "errors": ["Set not found on MediUX for this title"]}
     gid, copies = _copies(server_id, library_id, media_type, tmdb_id, tvdb_id)
+    if only_servers is not None:
+        copies = [c for c in copies if c["server_id"] in only_servers]
     if not copies:
         return {"status": "error", "sent": [], "skipped": [], "errors": ["Title not found in this library group"]}
     item_key = custom_posters._item_key(media_type, tmdb_id, tvdb_id)

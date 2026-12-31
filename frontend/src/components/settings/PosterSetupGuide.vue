@@ -178,15 +178,15 @@ function sentence(g: LibraryGroup): string {
   const design = nameOf(a.preset)
   if (mediuxOn.value && a.first === 'mediux') {
     const ov = a.ovOn ? `, with ${a.ovPreset ? nameOf(a.ovPreset) : design}'s overlays` : ''
-    const fb = a.auto ? `If none of your ranked creators has one, ${design} is used until one posts.`
-      : "If none of your ranked creators has one, it keeps the server's poster (tick automatic posters in the first step to use your design instead)."
-    return `All ${k} get a poster from your best-ranked MediUX creator${ov}. ${fb} Existing ${k} get theirs when you save.`
+    const fb = a.auto ? `If none of your creators has one, ${design} is used until one posts.`
+      : "If none of your creators has one, it keeps the server's poster (tick automatic posters in the first step to use your design instead)."
+    return `All ${k} get a poster from your top MediUX creator${ov}. ${fb} Existing ${k} get theirs when you save.`
   }
   const f = fallback[a.preset]
   const fbText = !f || f.action === 'continue' ? 'a poster with text is used'
     : f.action === 'template' ? `${f.preset ? nameOf(f.preset) : 'another design'} is used until it can`
     : 'the current poster stays until it can'
-  const art = mediuxOn.value && preferMediuxArt.value ? ' MediUX artwork from your ranked creators comes first.' : ''
+  const art = mediuxOn.value && preferMediuxArt.value ? ' MediUX artwork from your creators comes first.' : ''
   return a.auto
     ? `New ${k} get a ${design} poster.${art} When ${design} can't be made (no textless poster or logo), ${fbText}. Existing ${k} are left as they are (use Batch Edit for them).`
     : a.autoBefore || g.autoSendPoster === false ? `Nothing is made for new ${k} on its own, not by scans or webhooks. You make posters in the designer or with Select.`
@@ -344,7 +344,7 @@ async function save() {
         <div class="psg-creators">
           <input v-for="(_c, i) in creators" :key="i" v-model="creators[i]" class="g-input" :placeholder="`#${i + 1}`" :aria-label="`Creator ${i + 1}`" />
         </div>
-        <p class="g-note">Only these creators are used. A title moves to a better-ranked creator's poster when one posts it.</p>
+        <p class="g-note">Only these creators are used. A title moves to a better creator's poster when one posts it.</p>
       </template>
     </template>
 
@@ -353,7 +353,7 @@ async function save() {
       <div v-for="g in groups" :key="g.id" class="g-block">
         <strong>{{ g.name || kind(g) }}</strong>
         <label class="g-opt"><input v-model="answers[g.id]!.first" type="radio" value="mediux" />
-          <span>MediUX: your best-ranked creator's poster{{ answers[g.id]!.auto ? `; ${nameOf(answers[g.id]!.preset)} when none of them has it` : '' }}</span></label>
+          <span>MediUX: your top creator's poster{{ answers[g.id]!.auto ? `; ${nameOf(answers[g.id]!.preset)} when none of them has it` : '' }}</span></label>
         <p v-if="answers[g.id]!.first === 'mediux' && !answers[g.id]!.auto" class="g-warn">
           With automatic posters off, a title none of your creators has keeps the server's poster.
           <button type="button" class="g-link" @click="answers[g.id]!.auto = true">Use {{ nameOf(answers[g.id]!.preset) }} for those</button>

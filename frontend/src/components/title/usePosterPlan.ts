@@ -500,7 +500,8 @@ export function usePosterPlan(
     return `When another app changes the poster, Simposter draws the ${p.preset_name} overlays on it (${OVERLAY_ONLY_SOURCE[p.source]}).`
   })
 
-  watch(() => movie().key, () => {
+  // Also when a title's ids come in after its page opened (TitleWindow.findIds).
+  watch(() => `${movie().key}|${applicable.value}`, () => {
     seq++
     followNo++
     waiting.value = []

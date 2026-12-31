@@ -2387,7 +2387,8 @@ def get_ui_settings() -> Optional[Dict[str, Any]]:
 # them: the app version (upgrade backups), and the template fallback options
 # (Templates page: fallback filters, logo mode, language and logo source),
 # and the log settings (Settings > Logs saves them on their own).
-_KEPT_SETTINGS_PREFIXES = ("app.", "fallback.", "pref.", "logs.")
+# and an existing-titles run a restart cut off (first_run.py).
+_KEPT_SETTINGS_PREFIXES = ("app.", "fallback.", "pref.", "logs.", "first_run_")
 
 
 def _flat_setting_keys(settings_data: Dict[str, Any]) -> List[str]:

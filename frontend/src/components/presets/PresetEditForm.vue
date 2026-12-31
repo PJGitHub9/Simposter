@@ -10,6 +10,7 @@ import { getApiBase } from '@/services/apiBase'
 import { useNotification } from '@/composables/useNotification'
 import { FIELD_GROUPS, changedFieldPayload, fieldsFor, fromDisplay, isFieldVisible, prefillFor, toDisplay, type PresetField } from '@/services/presetFields'
 import { presetOverlayLists, type OverlayLists, type PresetOverlayLists } from '@/services/presetOverlayLists'
+import OverlayCheckNote from '@/components/common/OverlayCheckNote.vue'
 import PresetOverlayList from './PresetOverlayList.vue'
 import { useSettingsStore } from '@/stores/settings'
 
@@ -345,8 +346,8 @@ defineExpose({ dirty })
       You have no {{ overlayKindName }} overlays yet, so there's nothing to add here.
       <RouterLink :to="{ path: '/overlays', query: { kind: overlayShape } }">Make one in Overlays</RouterLink>, then come back and add it to this design.
     </p>
+    <template v-if="group === 'overlays'">
     <PresetOverlayList
-      v-if="group === 'overlays'"
       :model-value="shownLists"
       :configs="overlayConfigs"
       :no-below="isCard || isThumb"
@@ -354,6 +355,8 @@ defineExpose({ dirty })
       @update:model-value="setLists"
       @override="overrideSeason"
     />
+    <OverlayCheckNote v-if="!isCard && !isThumb && shownLists.ids.length > 1" :ids="shownLists.ids" />
+    </template>
 
     <template v-else-if="group === 'fallback'">
       <p class="pef-note">

@@ -73,7 +73,7 @@ const EXAMPLES: Example[] = [
       'Use MediUX: Yes, and list your creators, best first',
       'Priority: MediUX'],
     settings: 'Settings, Library groups: the library default\'s From set to MediUX, with your design as the fallback. Creators in Settings, Artwork sources, MediUX.',
-    note: 'A title moves up to a better-ranked creator\'s poster when one posts it.' },
+    note: 'A title moves up to a better creator\'s poster when one posts it.' },
   { name: 'Your design first, MediUX before TMDb, TVDB and Fanart',
     want: 'Every title gets your design. When it can\'t be made (no textless poster or logo), the poster with text comes from your MediUX creators first.',
     guide: ['Automatic posters: tick the library and pick your design',
@@ -102,7 +102,7 @@ const ORDER: [string, string][] = [
 ]
 const MISSING: [string, string, string][] = [
   ['Simposter design', "The rule's design, else the library's", "The design's own fallback: a poster with text, another design, or nothing"],
-  ['MediUX', 'Your best-ranked creator who has it', "If missing: the title's choice, then the rule's, then the library's"],
+  ['MediUX', 'Your top creator who has it', "If missing: the title's choice, then the rule's, then the library's"],
   ["Server's poster + overlays", "The server's poster with overlays", 'Nothing'],
   ["Don't touch", 'Nothing', 'Nothing'],
 ]

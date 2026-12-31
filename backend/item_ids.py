@@ -201,3 +201,30 @@ def resolve_movie_tmdb_id(rating_key: str, log_prefix: str = "") -> Optional[str
     logger.info("%s Found TMDb id %s for %s, which the library cache didn't have (%s)",
                 log_prefix, tmdb_id, rating_key, how)
     return tmdb_id
+
+
+def find_ids(rating_key: str, is_tv: bool) -> Dict[str, Optional[int]]:
+    """A title's TMDb and TVDB id now (v2.3.0-beta.12): the library cache's,
+    else what its own server says, saved to the cache. The first library scan
+    reads ids title by title, so a title opened before its turn has none yet."""
+    tmdb, tvdb = db.get_ids_for_rating_key(rating_key)
+    if not tmdb and not is_tv:
+        found = resolve_movie_tmdb_id(rating_key, "[TITLE]")
+        if found:
+            tmdb = int(found)
+            db.update_movie_tmdb(rating_key, tmdb)
+    elif not tmdb:
+        from . import media_server
+        client = media_server.get_client(db.get_server_id_for_rating_key(rating_key) or "plex-1")
+        try:
+            meta = client.get_item_metadata(rating_key) if client else None
+        except Exception as e:
+            logger.debug("[TITLE] Couldn't read the ids of %s: %s", rating_key, e)
+            meta = None
+        if getattr(meta, "tmdb_id", None):
+            tmdb = int(meta.tmdb_id)
+            db.update_tv_tmdb(rating_key, tmdb)
+        if getattr(meta, "tvdb_id", None) and not tvdb:
+            tvdb = int(meta.tvdb_id)
+            db.update_tv_tvdb(rating_key, tvdb)
+    return {"tmdb_id": int(tmdb) if tmdb else None, "tvdb_id": int(tvdb) if tvdb else None}

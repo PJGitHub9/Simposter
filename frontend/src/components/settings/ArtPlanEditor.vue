@@ -195,7 +195,7 @@ function onCardWaiting(v: string) {
         <PlanBox :value="planValue" :presets="posterPresets" aria-prefix="Poster" :rows="part === 'poster'"
           :inherit-overlay-label="`the design (${posterName || 'none set'})`" @change="onPlanBox" />
         <span v-if="followGapsDiffer" class="ap-help">Shows that follow one creator's MediUX set still {{ plan.fillFollowedGaps ? 'get your design for missing pieces' : 'keep the server\'s for missing pieces' }}, as set before. Changing If missing sets both.</span>
-        <span v-if="mediuxPoster" class="ap-help" title="Each piece comes from your best-ranked creator who has it. If missing is what a title gets until then, and for the pieces a followed set doesn't have. To keep one creator's set for a title, import it on the title's page or with Batch Edit.">Your best-ranked creator who has the piece, replaced when a better one posts it.</span>
+        <span v-if="mediuxPoster" class="ap-help" title="Each piece comes from your top creator who has it. If missing is what a title gets until then, and for the pieces a followed set doesn't have. To keep one creator's set for a title, import it on the title's page or with Batch Edit.">Your top creator who has the piece, replaced when a better one posts it.</span>
         <!-- Titles you or a rule switch to Simposter design: normally the design
              named above, so it's only asked when there is none, or it differs. -->
         <div v-if="showOwnDesign" class="ap-own" data-setting="Design for titles switched to Simposter design">
@@ -352,7 +352,7 @@ function onCardWaiting(v: string) {
         </div>
         <span v-if="card.source === 'design' && card.auto && !card.presetId" class="ap-help ap-warn">Pick a design, or no cards are made.</span>
         <span v-if="card.source === 'mediux' && !mediuxPoster && !card.auto" class="ap-help ap-warn">Turn on Auto-send to use it.</span>
-        <span v-if="card.source === 'mediux' && !mediuxPoster && card.auto" class="ap-help">Each episode gets the best-ranked creator's title card, checked daily, for shows whose poster plan is Simposter design.</span>
+        <span v-if="card.source === 'mediux' && !mediuxPoster && card.auto" class="ap-help">Each episode gets the top creator's title card, checked daily, for shows whose poster plan is Simposter design.</span>
         <span v-if="card.source === 'mediux' && card.mediuxOverlayPresetId" class="ap-help">Drawn on each MediUX title card sent. Overlay check keeps them up to date.</span>
         <span v-if="card.source === 'server' && card.overlays" class="ap-help" title="Pick them in Designs, under the title card design. Overlay check keeps them up to date, and new episodes get them a few minutes after Sonarr or Tautulli reports them.">Drawn on each episode's own image.</span>
       </section>
@@ -365,7 +365,7 @@ function onCardWaiting(v: string) {
         Also check for new titles when a library scan runs
       </label>
       <label v-if="mediuxPoster || plan.backdrop.source === 'mediux' || card.source === 'mediux'" class="ap-check"
-             title="Off: each piece comes from the best-ranked creator that has it. On: the creator with the most pieces for the title is used first, and the rest are filled by rank.">
+             title="Off: each piece comes from the top creator that has it. On: the creator with the most pieces for the title is used first, and the rest are filled by rank.">
         <input type="checkbox" :checked="!!plan.oneCreator" @change="set({ oneCreator: chk($event) })" />
         MediUX: keep pieces from one creator when possible
       </label>

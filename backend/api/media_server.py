@@ -375,6 +375,9 @@ def _scan_one_library(client, server_id: str, library_id: str, media_type: str, 
             from ..config import logger as _log
             _log.warning("[MEDIA_SERVER_SCAN] Couldn't start auto-generation for %s library %s: %s", server_id, library_id, e)
 
+    from .. import setup_later
+    setup_later.check_async()  # the setup's sends this server missed
+
     return {
         "library_id": library_id,
         "library_name": library_name,
@@ -894,7 +897,8 @@ def _run_initial_scans(req: InitialScansRequest) -> None:
         _initial_scans_running = False
 
 
-_INITIAL_SCANS_KEY = "initial_scans_left"
+# "app.": pressing Finish saves Settings, which must keep it (database._KEPT_SETTINGS_PREFIXES).
+_INITIAL_SCANS_KEY = "app.initial_scans_left"
 
 
 def resume_initial_scans() -> None:

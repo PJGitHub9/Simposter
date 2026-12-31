@@ -84,7 +84,7 @@ export function eventText(e: HomeEvent, names: string[]): string {
     case 'resent': return `Sent again to ${to}`
     case 'overlay_refresh': return `Overlays refreshed on ${to}`
     case 'overlay_removed': return `Overlays removed on ${to}`
-    case 'overlay_only_sent': return `Overlays applied on ${to}`
+    case 'overlay_only_sent': return e.reason === 'mediux_first' || e.reason === 'mediux_follow' ? `MediUX poster with overlays sent to ${to}` : `Overlays applied on ${to}`
     case 'saved_local': return 'Saved to disk'
     default: return `Send failed on ${to}`
   }

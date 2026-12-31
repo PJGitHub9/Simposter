@@ -1,5 +1,5 @@
 """Setup wizard's "first run" for library groups (backend/first_run.py)."""
-from typing import List, Optional
+from typing import List, Literal, Optional
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
@@ -51,3 +51,34 @@ def api_first_run_notice_seen():
 @router.get("/first-run/status")
 def api_first_run_status():
     return first_run.get_status()
+
+
+class SendLater(BaseModel):
+    """What the setup's "Try it" step sent, for the servers that didn't have the title yet."""
+    how: Literal["mediux", "overlay", "design"]
+    server_id: str = "plex-1"
+    rating_key: str = ""
+    library_id: str
+    media_type: Literal["movie", "tv"]
+    title: str = ""
+    tmdb_id: Optional[int] = None
+    tvdb_id: Optional[int] = None
+    preset_id: Optional[str] = None
+    set_id: Optional[str] = None
+    with_overlays: bool = False
+    logos: bool = False
+    sent_to: List[str] = []
+
+
+@router.post("/first-run/send-later")
+def api_first_run_send_later(req: SendLater):
+    """Send the same poster to the group's other servers once their library is
+    read (backend/setup_later.py). Returns their ids; none when all have it."""
+    from .. import item_ids, setup_later
+    if not (req.tmdb_id or req.tvdb_id) and req.rating_key:
+        # The scan hasn't read this title's ids yet: ask its own server.
+        found = item_ids.find_ids(req.rating_key, req.media_type == "tv")
+        req.tmdb_id, req.tvdb_id = found["tmdb_id"], found["tvdb_id"]
+    if not (req.tmdb_id or req.tvdb_id) or (req.how == "mediux" and not req.set_id) or (req.how != "mediux" and not req.preset_id):
+        raise HTTPException(400, "Nothing to send later")
+    return {"waiting": setup_later.add(req.model_dump())}

@@ -78,7 +78,7 @@ const overlayList = computed(() => props.presets.filter(p => p.id !== props.inhe
 const missingNamed = computed(() => missingList.value.filter(p => !props.inheritDesignId || p.id !== props.inheritDesignId || p.id === v.value.missing))
 const offerMissing = (what: string) => props.inheritMissing !== what || v.value.missing === what
 const FROM_HINT: Record<string, string> = {
-  mediux: 'A finished poster from your highest-ranked MediUX creator.',
+  mediux: 'A finished poster from your top MediUX creator.',
   design: 'Simposter makes it from your design.',
   server: "Keeps the poster that's on your server now and draws overlays on it.",
   leave: "Keeps the poster that's on your server now, exactly as it is.",
@@ -113,7 +113,7 @@ const missingTitle = computed(() => v.value.missing === 'keep' ? props.keepMissi
         <span class="pb-label">From</span>
         <select class="pb-select" :value="value.from" :disabled="disabled" :aria-label="label('From')" @change="onFrom">
           <option v-if="inheritFromLabel" value="">{{ inheritFromLabel }}</option>
-          <option value="mediux" title="Your highest-ranked MediUX creator who has it, upgraded when a better one posts it">MediUX</option>
+          <option value="mediux" title="Your top MediUX creator who has it, upgraded when a better one posts it">MediUX</option>
           <option v-if="setLabel" value="set">{{ setLabel }}</option>
           <option value="design" title="Simposter makes it with a poster design, overlays included">Simposter design</option>
           <option value="server" title="Keep the poster that's on the server (another app's, or one you uploaded) and draw overlays on it">Server's poster + overlays</option>

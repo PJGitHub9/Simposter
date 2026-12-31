@@ -22,7 +22,7 @@ export const MODE_HELP: Record<PosterMode, string> = {
   full: "Simposter makes the poster with the library's design, and its overlays.",
   overlay_only: "Keeps the poster that's on the server (another app's, or one you uploaded) and draws overlays on it: the design picked for the title, else this library's MediUX overlay design, else its design. Drawn as soon as the plan applies.",
   leave_alone: "Keeps the server's poster. Automatic sends skip it; a poster you send from the editor still replaces it.",
-  mediux: "Each piece from your highest-ranked MediUX creator who has it, moving up when a better one posts. A piece none of them has gets the library's choice for that case (usually your design).",
+  mediux: "Each piece from your top MediUX creator who has it, moving up when a better one posts. A piece none of them has gets the library's choice for that case (usually your design).",
   mediux_overlay: 'Like MediUX, no overlays, with your overlay design drawn on top.',
 }
 

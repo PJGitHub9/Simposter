@@ -473,3 +473,27 @@ def api_keep_starter(starter_id: str):
         raise HTTPException(404, "This starter overlay isn't added")
     _store_fp(starter_id, starter_fingerprint(starter))
     return {"status": "ok"}
+
+
+@router.get("/overlay-check")
+def api_overlay_check(ids: str, rating_key: str = ""):
+    """v2.3.0-beta.12: which of these overlays draw nothing on this title, and
+    which cover each other. An overlay not added yet is read from its starter.
+    Without a title, the newest one is used. Read only."""
+    from .. import overlay_spots
+    configs = []
+    for i in dict.fromkeys(x.strip() for x in ids.split(",") if x.strip()):
+        cfg = db.get_overlay_config(i)
+        if not cfg:
+            cfg = next((s for s in _load_starters() if s["id"] == i), None)
+            for f in (cfg or {}).get("fonts") or []:
+                _download_font(f)
+        if cfg:
+            configs.append({**cfg, "id": i})
+    key = rating_key or overlay_spots.newest_title()
+    if not configs or not key:
+        return {"title": "", "nothing": [], "overlaps": []}
+    try:
+        return overlay_spots.check(configs[:20], key)
+    except KeyError:
+        raise HTTPException(404, "That title isn't in your libraries")

@@ -318,7 +318,7 @@ function inactiveNote(rule: PosterModeRule): string {
       {{ hasPlex ? `The label is a Plex label, or a tag in the linked ${arrLabel}.` : `The tag is one in the linked ${arrLabel}.` }}
       Each rule's poster box works like the group's: <b>From</b> picks where the poster comes from,
       <b>Overlays</b> sits beside MediUX or the server's poster, and <b>If missing</b> (MediUX only) is what the title
-      gets while none of your ranked creators has the poster, and for pieces a followed set doesn't have.
+      gets while none of your creators has the poster, and for pieces a followed set doesn't have.
       For the poster, "Don't touch" beats "Server's poster" and MediUX, and those beat "Simposter design".
       Overlays come from the design picked for the title, else the rule's overlay design, else this group's
       overlay design, else its design, whether or not scans make posters. They're drawn as soon as a title gets the tag.
@@ -377,7 +377,7 @@ function inactiveNote(rule: PosterModeRule): string {
         Other pieces<span v-if="pieceCount(rule)" class="rule-pieces-n">{{ pieceCount(rule) }}</span>
       </button>
       <span v-if="inactiveNote(rule)" class="rule-inactive">{{ inactiveNote(rule) }}</span>
-      <span v-else-if="counts[i] != null" class="rule-count">{{ counts[i] }} title{{ counts[i] === 1 ? '' : 's' }} matched</span>
+      <span v-else-if="counts[i] != null" class="rule-count" :class="{ none: !counts[i] }">{{ counts[i] ? `${counts[i]} title${counts[i] === 1 ? '' : 's'} matched` : 'No titles match yet' }}</span>
       <div v-if="showPieces(rule, i)" class="rule-sets" :aria-label="`What rule ${i + 1} sets`">
         <button v-for="c in chips(rule)" :key="c.piece" type="button" class="set-chip" :class="{ set: c.value }"
                 :title="c.value ? `This rule sets ${c.label.toLowerCase()}: ${c.value}` : `Group default: this rule leaves ${c.label.toLowerCase()} alone`"
@@ -452,7 +452,7 @@ function inactiveNote(rule: PosterModeRule): string {
             </select>
           </div>
         </template>
-        <span class="rp-help">For new titles this rule matches, sent automatically like the group's artwork. "Send it" sends the backdrop from the group's source, TMDb or MediUX. "Make it with a design" and "Make them with a design" use the design picked next to them (a MediUX title's title cards still come from MediUX; the design is used while no creator has one). "From MediUX" takes the piece from your ranked creators' sets and follows it; while no creator has it, the title gets what the group would send.<template v-if="showThumb(rule)"> MediUX thumb art, and overlays on the server's thumb art, go to Jellyfin and Emby only.</template></span>
+        <span class="rp-help">For new titles this rule matches, sent automatically like the group's artwork. "Send it" sends the backdrop from the group's source, TMDb or MediUX. "Make it with a design" and "Make them with a design" use the design picked next to them (a MediUX title's title cards still come from MediUX; the design is used while no creator has one). "From MediUX" takes the piece from your creators' sets and follows it; while no creator has it, the title gets what the group would send.<template v-if="showThumb(rule)"> MediUX thumb art, and overlays on the server's thumb art, go to Jellyfin and Emby only.</template></span>
       </div>
     </div>
     <div v-if="showAdv && tryChoices.length" class="rules-try">
@@ -550,6 +550,8 @@ function inactiveNote(rule: PosterModeRule): string {
   font-size: var(--fs-meta);
   color: var(--accent);
 }
+
+.rule-count.none { color: var(--text-secondary); }
 
 .rule-inactive {
   font-size: var(--fs-meta);
@@ -778,7 +780,7 @@ function inactiveNote(rule: PosterModeRule): string {
 
 <style scoped>
 /* light theme: generated overrides (simposter-v2 UI polish) */
-:root[data-theme='light'] .rule-count { color: color-mix(in srgb, var(--accent) 75%, black); }
+:root[data-theme='light'] .rule-count:not(.none) { color: color-mix(in srgb, var(--accent) 75%, black); }
 :root[data-theme='light'] .rule-inactive { color: color-mix(in srgb, #fbbf24 55%, black); }
 :root[data-theme='light'] .rule-remove:hover { color: color-mix(in srgb, #ff6b6b 55%, black); }
 :root[data-theme='light'] .rule-pieces-n { color: color-mix(in srgb, var(--accent) 75%, black); }

@@ -112,9 +112,9 @@ const reasons = computed(() => {
     const used = src?.source === 'fallback' || plan.now?.kind === 'mediux_fallback'
     out.push({
       title: `If missing: ${what}`,
-      text: used ? 'Used now: none of your ranked creators has this poster.'
+      text: used ? 'Used now: none of your creators has this poster.'
         : src?.source === 'mediux' ? 'Not used: MediUX has this poster.'
-          : 'Used while none of your ranked creators has this poster.',
+          : 'Used while none of your creators has this poster.',
     })
   }
   return out
@@ -122,7 +122,7 @@ const reasons = computed(() => {
 const hints = computed(() => {
   const p = props.p
   const from: Record<string, string> = {
-    mediux: 'The best-ranked creator who has it. It moves up when a better one posts.',
+    mediux: 'The top creator who has it. It moves up when a better one posts.',
     set: 'The set you imported. It updates when the creator changes it. Pick another source to stop following it.',
     design: 'Simposter makes the poster with a poster design.',
     server: 'The poster on the server stays; overlays are drawn on it, and again when another app changes it.',

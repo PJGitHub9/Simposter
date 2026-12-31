@@ -3,6 +3,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import SectionCard from '@/components/ui/SectionCard.vue'
 import UiButton from '@/components/ui/UiButton.vue'
+import OverlayCheckNote from '@/components/common/OverlayCheckNote.vue'
 import PlanPreview from './PlanPreview.vue'
 import { PLAN_OPTIONS, planTouchesExisting, type PlanState, type SetupTitle } from './planModel'
 import type { SetupState } from './setupState'
@@ -11,7 +12,7 @@ const props = defineProps<{ s: SetupState; st: PlanState; titles: SetupTitle[]; 
 const s = props.s
 const st = props.st
 
-interface Starter { id: string; name: string; description: string; installed: boolean; needs_version?: string | null; credit?: { author?: string } }
+interface Starter { id: string; name: string; description: string; installed: boolean; needs_version?: string | null; credit?: { author?: string }; community_author?: string | null; shape?: string; preview_url?: string | null }
 const presets = ref<{ id: string; name?: string; options?: Record<string, any> }[]>([])
 const starters = ref<Starter[]>([])
 const startersError = ref('')
@@ -33,11 +34,20 @@ onMounted(async () => {
   try {
     const res = await fetch(`${s.apiBase}/api/overlay-starters`)
     if (!res.ok) throw new Error()
-    starters.value = (await res.json())?.starters || []
+    // Title card and thumb art overlays can't go on a poster.
+    starters.value = ((await res.json())?.starters || []).filter((x: Starter) => (x.shape || 'poster') === 'poster')
   } catch {
     startersError.value = "Couldn't load the overlay starters. You can add them later in Designs."
   }
   startersLoading.value = false
+})
+
+const broken = ref<Set<string>>(new Set())
+const picture = (x: Starter) => (x.preview_url && !broken.value.has(x.id) ? `${s.apiBase}/api/proxy-image?url=${encodeURIComponent(x.preview_url)}` : '')
+// The design's own overlays count too: a ticked one can land on top of them.
+const allOverlays = computed(() => {
+  const o = presets.value.find(p => p.id === st.presetId)?.options || {}
+  return [...new Set<string>([...(o.overlay_config_ids || []), ...st.overlayIds])]
 })
 
 // A new install adds a ticked starter right away, so the preview can show it.
@@ -65,9 +75,18 @@ const toggleStarter = async (x: Starter, on: boolean) => {
 
 // The previewed title stays put while the scan keeps adding newer ones.
 const sampleKey = ref('')
-const sample = computed(() => props.titles.find(t => t.key === sampleKey.value)
-  || props.titles.find(t => !t.ownMode && !t.isTv) || props.titles[0])
+// Titles the preview couldn't draw (a home recording without artwork), or that "Another title" left.
+const passed = ref<string[]>([])
+const sample = computed(() => {
+  const stay = props.titles.find(t => t.key === sampleKey.value && !passed.value.includes(t.key))
+  if (stay) return stay
+  const left = props.titles.filter(t => !passed.value.includes(t.key))
+  return left.find(t => !t.ownMode && !t.isTv && t.tmdbId) || left.find(t => !t.ownMode && !t.isTv) || left[0] || props.titles[0]
+})
 watch(() => sample.value?.key, k => { sampleKey.value = k || '' }, { immediate: true })
+const another = () => { if (sample.value) passed.value = [...passed.value, sample.value.key] }
+// Moves on by itself a few times, then says what went wrong.
+const onFailed = () => { if (passed.value.length < 3 && props.titles.length > passed.value.length + 1) another() }
 
 // The AURA tag the Aura app puts on posters it made, if the scan has seen it.
 const aura = computed(() => {
@@ -149,19 +168,24 @@ watch(usesMediux, async on => {
       <p v-if="noOverlays && !designOnly" class="ob-info-box" role="status">This design has no overlays yet. Tick one below, or your posters get none.</p>
 
       <div v-if="st.plan !== 'mediux'">
-        <div class="ob-label">Overlay starters (none ticked: no new overlays)</div>
+        <div class="ob-label">Overlays <span class="ob-optional">pick any, or none</span></div>
         <p v-if="startersLoading" class="ob-hint-text" role="status">Getting the overlay starters…</p>
         <div class="ps-starters">
-          <label v-for="x in starters" :key="x.id" class="ob-choice">
-            <input type="checkbox" :checked="st.overlayIds.includes(x.id)" :disabled="!!x.needs_version || installing === x.id"
-              @change="toggleStarter(x, ($event.target as HTMLInputElement).checked)" />
-            <span>{{ x.name }}
-              <span class="ob-choice-desc">{{ x.description }}<template v-if="x.credit?.author"> By {{ x.credit.author }}.</template><template v-if="x.needs_version"> Needs {{ x.needs_version }}.</template><template v-else-if="installing === x.id"> Adding…</template></span>
+          <label v-for="x in starters" :key="x.id" class="ps-card" :class="{ on: st.overlayIds.includes(x.id), off: !!x.needs_version }" :title="x.description">
+            <img v-if="picture(x)" :src="picture(x)" alt="" loading="lazy" @error="broken = new Set([...broken, x.id])" />
+            <span v-else class="ps-nopic" aria-hidden="true">No picture</span>
+            <span class="ps-row">
+              <input type="checkbox" :checked="st.overlayIds.includes(x.id)" :disabled="!!x.needs_version || installing === x.id"
+                @change="toggleStarter(x, ($event.target as HTMLInputElement).checked)" />
+              <span class="ps-name">{{ x.name }}</span>
             </span>
+            <span v-if="x.needs_version" class="ps-by">Needs {{ x.needs_version }}</span>
+            <span v-else-if="installing === x.id" class="ps-by" role="status">Adding…</span>
+            <span v-else-if="x.credit?.author || x.community_author" class="ps-by">by {{ x.credit?.author || x.community_author }}</span>
           </label>
         </div>
         <p v-if="startersError" class="ob-hint-text" role="alert">{{ startersError }}</p>
-        <p class="ob-hint-text">Ticked overlays are added to the design for movies and shows, not season posters.<template v-if="s.isRerun"> They're added when you finish, so the preview doesn't show new ones.</template></p>
+        <p class="ob-hint-text">They go on movie and show posters, not season posters.<template v-if="s.isRerun"> They're added when you finish, so the preview doesn't show new ones.</template></p>
       </div>
 
       <div v-if="usesMediux">
@@ -177,8 +201,10 @@ watch(usesMediux, async on => {
     </div>
 
     <SectionCard v-if="!designOnly" class="ps-side" title="Preview on one of your titles">
-      <PlanPreview v-if="sample && (!usesMediux || mediuxReady || s.isRerun)" :key="`${usesMediux}`" :s="s" :st="st" :title="sample" />
+      <PlanPreview v-if="sample && (!usesMediux || mediuxReady || s.isRerun)" :key="`${usesMediux}`" :s="s" :st="st" :title="sample" @failed="onFailed" />
       <p v-else class="ob-hint-text" role="status">{{ reading ? 'Reading your libraries. A preview shows here when the first titles are in.' : 'No titles to preview yet.' }}</p>
+      <UiButton v-if="titles.length > 1" size="sm" class="ps-another" @click="another">Another title</UiButton>
+      <OverlayCheckNote v-if="st.plan !== 'mediux'" :ids="allOverlays" :title-key="sample?.key" :reading="reading || !sample?.tmdbId" />
     </SectionCard>
   </div>
 </template>
@@ -187,10 +213,24 @@ watch(usesMediux, async on => {
 <style scoped>
 .ps { display: flex; flex-wrap: wrap; gap: var(--space-6); align-items: flex-start; }
 .ps-main { flex: 3 1 360px; min-width: 0; }
-.ps-side { flex: 2 1 260px; min-width: 0; }
+/* Stays in view, so each tick shows on the preview. */
+.ps-side { flex: 2 1 260px; min-width: 0; position: sticky; top: 0; }
+@media (max-width: 900px) { .ps-side { position: static; } }
 .ps-set { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.ps-another { margin-top: var(--space-2); }
 .ps-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .ps-select { appearance: auto; background: var(--surface-soft); }
-.ps-starters { display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto; padding: 2px; }
+.ps-starters { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: var(--space-3); max-height: 520px; overflow-y: auto; padding: 2px; }
+.ps-card { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 6px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-soft); cursor: pointer; }
+.ps-card:hover { border-color: var(--accent); }
+.ps-card.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.ps-card.off { opacity: 0.6; cursor: default; }
+.ps-card:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ps-row { display: flex; align-items: flex-start; gap: 6px; margin-top: 6px; }
+.ps-card input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.ps-card img, .ps-nopic { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 6px; background: var(--surface); }
+.ps-nopic { display: grid; place-items: center; font-size: var(--fs-meta); color: var(--text-secondary); }
+.ps-name { min-width: 0; font-size: var(--fs-small); font-weight: 600; line-height: 1.3; color: var(--text-primary); overflow-wrap: anywhere; }
+.ps-by { font-size: var(--fs-meta); color: var(--text-secondary); }
 .ps-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
 </style>

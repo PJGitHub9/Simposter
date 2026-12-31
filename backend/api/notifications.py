@@ -355,13 +355,16 @@ def _lib_text(items: List[Any], limit: int = 20, one_per_line: bool = False) -> 
 
 
 def _action_sentence(action: str, asset_type: str, server_id: Optional[str],
-                     synced_server_ids: Optional[List[str]]) -> str:
+                     synced_server_ids: Optional[List[str]], source: str = "") -> str:
     """One readable line for a single send: "Poster sent to Plex, Jellyfin"."""
     parts = [p for p in (asset_type or "poster").split("+") if p]
     names = {"poster": "Poster", "logo": "Logo", "backdrop": "Backdrop",
              "square_art": "Square art", "thumb_art": "Thumb art"}
     noun = " and ".join(names.get(p, p) for p in parts) or "Poster"
     servers = _get_servers_label(action, server_id, synced_server_ids)
+    if action == "overlay_only_sent" and source in ("mediux_first", "mediux_follow"):
+        # MediUX's own poster went up with the overlays on it.
+        return "MediUX poster with overlays sent" + (f" to {servers}" if servers else "")
     if action == "overlay_only_sent":
         return f"Overlays applied on {servers}" if servers else "Overlays applied"
     if action == "resent_to_plex":
@@ -672,7 +675,7 @@ def _build_notification_embed(
     if asset_label:
         fields.append(("Asset", asset_label))
     # Why it was sent (v1.9.81): "Radarr: movie file upgraded", "Sonarr: new episode S02E03"...
-    description = _action_sentence(action, asset_type, server_id, synced_server_ids)
+    description = _action_sentence(action, asset_type, server_id, synced_server_ids, source)
     if reason:
         description += f"\n**Why:** {reason}"
     embed = {
@@ -969,7 +972,7 @@ def send_mediux_first_notification(sent: List[str], templated: List[str], errors
     if sent:
         fields.append(("\U0001F3A8 From MediUX", sent))
     if templated:
-        fields.append(("\U0001F9E9 Made with your design (no ranked creator has it yet)", templated))
+        fields.append(("\U0001F9E9 Made with your design (none of your creators has it yet)", templated))
     if errors:
         fields.append(("\u26A0\uFE0F Problems", f"{len(errors)} (see the log)"))
     parts = []

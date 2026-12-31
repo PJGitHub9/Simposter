@@ -214,7 +214,7 @@ def api_retry_now(rating_key: str):
     if _pre is not None:
         if _pre == "skip":
             return {"status": "skipped", "resolved": False,
-                    "reason": "No set from a better-ranked MediUX creator yet"}
+                    "reason": "No set from a better MediUX creator yet"}
         return {"status": "skipped", "resolved": True,
                 "reason": "No longer waiting for a better MediUX creator"}
 

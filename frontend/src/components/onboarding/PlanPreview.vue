@@ -5,7 +5,7 @@ import { posterUrl, renderPreview, type PlanState, type Preview, type SetupTitle
 import type { SetupState } from './setupState'
 
 const props = defineProps<{ s: SetupState; st: PlanState; title: SetupTitle }>()
-const emit = defineEmits<{ (e: 'ready', p: Preview | null): void }>()
+const emit = defineEmits<{ (e: 'ready', p: Preview | null): void; (e: 'failed'): void }>()
 const preview = ref<Preview | null>(null)
 const busy = ref(false)
 const error = ref('')
@@ -27,10 +27,12 @@ const load = async () => {
   } catch (e) {
     if (mine !== run) return
     error.value = e instanceof Error ? e.message : 'Preview failed'
+    emit('failed')
   }
   busy.value = false
 }
-watch(() => [props.title.key, props.st.plan, props.st.presetId, props.st.overlayIds.join()], load, { immediate: true })
+// One text, not a list: a list counts as new each time the scan refreshes the titles, and drew it again.
+watch(() => [props.title.key, props.st.plan, props.st.presetId, props.st.overlayIds.join()].join('|'), load, { immediate: true })
 </script>
 
 <template>

@@ -329,7 +329,7 @@ const rowActionLabel = (row: HistoryRow) => {
     case 'resent': return `Resent to ${names}`
     case 'overlay_refresh': return `Overlay refreshed on ${names}`
     case 'overlay_removed': return `Overlays removed on ${names}`
-    case 'overlay_only_sent': return `Overlays applied on ${names}`
+    case 'overlay_only_sent': return `${wholePoster(row.source) ? 'MediUX poster with overlays sent to' : 'Overlays applied on'} ${names}`
     case 'title_cards_sent': return titleCardsLabel(names, row.detail)
     default: return getActionLabel(row)
   }
@@ -420,6 +420,9 @@ const formatDate = computed(() => (timestamp: string) => {
 // picker, resend modal, TopNav badge -- Quirk #79) rather than a fixed
 // string, so it reads "Sent to Jellyfin"/"Sent to <custom name>"/"Sent to
 // Plex" correctly regardless of which server the row is actually for.
+// MediUX's own poster went up with the overlays on it, not just the overlays.
+const wholePoster = (source?: string | null) => source === 'mediux_first' || source === 'mediux_follow'
+
 const getActionLabel = (record: HistoryRecord) => {
   switch (record.action) {
     case 'sent_to_plex':
@@ -435,7 +438,7 @@ const getActionLabel = (record: HistoryRecord) => {
     case 'overlay_removed':
       return `Overlays removed on ${mediaServerLabel(record.server_id || 'plex-1', settings.mediaServers.value)}`
     case 'overlay_only_sent':
-      return `Overlays applied on ${mediaServerLabel(record.server_id || 'plex-1', settings.mediaServers.value)}`
+      return `${wholePoster(record.source) ? 'MediUX poster with overlays sent to' : 'Overlays applied on'} ${mediaServerLabel(record.server_id || 'plex-1', settings.mediaServers.value)}`
     case 'title_cards_sent':
       return titleCardsLabel(mediaServerLabel(record.server_id || 'plex-1', settings.mediaServers.value), record.detail)
     case 'saved_local':

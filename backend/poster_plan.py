@@ -287,7 +287,7 @@ def describe(plan: Dict[str, Any]) -> str:
     poster = LABELS["poster"].get(plan.get("poster"), plan.get("poster"))
     mx = plan.get("mediux") or {}
     if plan.get("poster") == "mediux":
-        poster += " (best-ranked creator, else the design)" if mx.get("pick") == "ranked" else \
+        poster += " (top creator, else the design)" if mx.get("pick") == "ranked" else \
             f" (following {mx.get('creator') or 'a set'})"
     ov = " + overlays" if plan.get("overlays") else ""
     return f"{poster}{ov}; on change: {LABELS['on_change'].get(plan.get('on_change'), plan.get('on_change'))}"
@@ -467,7 +467,7 @@ def _now(plan: Dict[str, Any], rating_key: str, group_id: str, media_type: str,
             if sent:
                 parts.append(f"The poster used is {sent}'s from MediUX.")
             if r.get("creator_wait"):
-                parts.append("A better-ranked MediUX creator's poster replaces it when one posts.")
+                parts.append("A better MediUX creator's poster replaces it when one posts.")
             if why:
                 parts.append(f"Simposter keeps trying and switches to {name} when it can.")
             return {"kind": "design_fallback" if why else "creator_wait", "text": " ".join(parts)} if parts else None
@@ -482,11 +482,11 @@ def _now(plan: Dict[str, Any], rating_key: str, group_id: str, media_type: str,
                 preset = (plan.get("design_preset") or {}).get("preset_name") or "the library's design"
                 return {"kind": "mediux_fallback",
                         "text": f"None of your ranked MediUX creators has this yet, so {preset} was sent. "
-                                f"It switches to a ranked creator's poster when one posts."}
+                                f"It switches to one of your creators's poster when one posts."}
             if src == mediux_first.SERVER_OV:
                 return {"kind": "mediux_fallback",
                         "text": "None of your ranked MediUX creators has this yet, so the server's poster was kept "
-                                "and the plan's overlays were drawn on it. It switches to a ranked creator's poster "
+                                "and the plan's overlays were drawn on it. It switches to one of your creators's poster "
                                 "when one posts."}
             if src == "mediux":
                 f = _follow_row(group_id, media_type, ikey)
@@ -495,7 +495,7 @@ def _now(plan: Dict[str, Any], rating_key: str, group_id: str, media_type: str,
                 if creator and 0 < rank < mediux_ranking.UNRANKED:
                     return {"kind": "creator_wait",
                             "text": f"Using {creator}'s poster (your #{rank + 1} creator). "
-                                    f"It moves to a better-ranked creator when one posts."}
+                                    f"It moves to a better creator when one posts."}
     except Exception as e:
         logger.debug("[PLAN] Status lookup failed: %s", e)
     return None
@@ -608,7 +608,7 @@ def why(plan: Dict[str, Any], server_id: str, rating_key: str) -> str:
             elif (plan.get("mediux") or {}).get("pick") == "set":
                 parts.append("the set sends its poster" + (", with overlays." if overlays else "."))
             else:
-                parts.append("the poster comes from your highest-ranked MediUX creator who has it"
+                parts.append("the poster comes from your top MediUX creator who has it"
                              + (f", else {design}" if design else ", else the server's poster is kept")
                              + (f", with overlays from {ov}." if overlays and ov else
                                 (", with overlays (no design with overlays found)." if overlays else ".")))

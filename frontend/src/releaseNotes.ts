@@ -10,6 +10,27 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.3.0-beta.12',
+    date: '2026-12-31',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Setup shows a picture of every overlay, and says when two cover each other or have nothing to show.',
+          'A poster sent from setup also reaches servers whose library is read later.',
+          'A title opened during the first scan shows its poster plan and MediUX sets right away.',
+          'History says when a whole MediUX poster was sent, not just overlays.',
+          'A search with no match in this library says where to look.',
+          'Plainer words: "your top creator" and "Check overlays".',
+        ],
+      },
+      {
+        title: 'Fixed',
+        items: ['Scan progress no longer covers the Preview and send button.'],
+      },
+    ],
+  },
+  {
     version: 'v2.3.0-beta.11',
     date: '2026-12-31',
     sections: [

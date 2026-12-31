@@ -1,12 +1,16 @@
 <script setup lang="ts">
 // The bar that stays at the bottom while titles are ticked.
 import { computed, ref } from 'vue'
+import { useBottomBar } from '@/composables/useBottomBar'
 import UiButton from '@/components/ui/UiButton.vue'
 import { MODE_HELP, MODE_LABELS, type PosterMode } from '@/services/posterModes'
 import type { BrowserItem, LibraryBrowser } from './useLibraryBrowser'
 
 const props = defineProps<{ browser: LibraryBrowser; shown: BrowserItem[] }>()
 const b = props.browser
+// The activity pill moves up above this bar instead of covering Preview and send.
+const bar = ref<HTMLElement | null>(null)
+useBottomBar(bar)
 
 const items = computed(() => b.pickedItems.value)
 const count = computed(() => items.value.length)
@@ -25,7 +29,7 @@ const MODES: PosterMode[] = ['full', 'mediux', 'mediux_overlay', 'leave_alone', 
 </script>
 
 <template>
-  <div v-if="count || b.selecting.value" class="sel-bar" role="toolbar" aria-label="Selected titles">
+  <div v-if="count || b.selecting.value" ref="bar" class="sel-bar" role="toolbar" aria-label="Selected titles">
     <strong class="sel-n" role="status">{{ count }} selected</strong>
     <UiButton v-if="!allShown" variant="ghost" size="sm" @click="b.setPicked(shown.map(i => i.key), true)">Select all {{ shown.length }}</UiButton>
     <select v-model="choice" class="sel-plan" :disabled="off" aria-label="Set the poster plan of the selected titles" @change="setPlan">
@@ -64,7 +68,7 @@ const MODES: PosterMode[] = ['full', 'mediux', 'mediux_overlay', 'leave_alone', 
 @media (pointer: coarse) { .sel-plan { height: 44px; } }
 /* Phones: one row that scrolls sideways, so the bar stays low. */
 @media (max-width: 640px) {
-  .sel-bar { align-self: stretch; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; bottom: calc(var(--bottom-bar-h, 0px) + var(--space-2)); }
+  .sel-bar { align-self: stretch; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; bottom: var(--space-2); }
   .sel-bar > * { flex: none; }
   .sel-bar .sel-send { order: -2; }
   .sel-bar .sel-plan { order: -1; }

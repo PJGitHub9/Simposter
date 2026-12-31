@@ -154,7 +154,7 @@ def test_why_line():
     mediux_client.is_enabled = lambda: True
     try:
         line = poster_plan.why(plan, "plex-1", "9")
-        assert line.startswith("Library default: the poster comes from your highest-ranked MediUX creator"), line
+        assert line.startswith("Library default: the poster comes from your top MediUX creator"), line
         assert "else pj, with overlays from pj." in line, line
         # v2.2.0: no backup design: the server's poster is kept; MediUX off says so.
         line = poster_plan.why(dict(plan, design_preset=None), "plex-1", "9")

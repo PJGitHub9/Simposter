@@ -112,3 +112,12 @@ def api_title_facts(copy: List[str] = Query(default=[])):
         if sep and server_id and rating_key:
             out.append(with_shared(facts_for(server_id, rating_key, names), names))
     return {"copies": out}
+
+
+@router.get("/title-ids")
+def api_title_ids(rating_key: str, is_tv: bool = False) -> Dict[str, Optional[int]]:
+    """v2.3.0-beta.12: a title's TMDb and TVDB id. One the library scan hasn't
+    read yet is asked from the title's own server, so its page works right away."""
+    from ..middleware.validation import validate_rating_key
+    from ..item_ids import find_ids
+    return find_ids(validate_rating_key(rating_key), is_tv)

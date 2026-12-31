@@ -86,7 +86,7 @@ function add() {
       </select>
       <button type="button" class="pol-btn" :disabled="!addChoice" @click="add">Add on top</button>
     </div>
-    <p class="pol-hint">Top of the list is drawn on top. Badge sets and Kometa queues pick by weight, whatever the order.</p>
+    <p class="pol-hint">Top of the list is drawn on top.</p>
   </div>
 </template>
 

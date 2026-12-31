@@ -1,5 +1,26 @@
 # Changelog
 
+## v2.3.0-beta.12 (2026-12-31)
+
+The rough edges a first-time user ran into. Saved settings don't change, and nothing is sent by updating.
+
+### Changed
+- **Setup, Overlays**: every overlay shows its picture, and only the ones that go on a poster are offered (`tests/test_beta12.py`).
+- **Setup and a design's Overlays tab** say when two overlays cover each other, and where. Setup also says when an overlay has nothing to show on the title in the preview.
+- **Setup, preview**: **Another title** shows the plan on a different one, and a title that can't be drawn is skipped.
+- **Setup, Try it**: a server whose library wasn't read yet gets the same poster once it has been. Before, it was left out. This stops if you change that title's plan or send it a poster in the meantime.
+- **A title opened during the first scan** looks its ids up on your server right away, so its poster plan and MediUX sets show. Before, the page stayed nearly empty.
+- **History, Home and notifications** say "MediUX poster with overlays sent" when the whole MediUX poster went up, not just the overlays.
+- **A search that isn't in this library** says so, and where to find the title.
+- **Finish setup** on Home no longer lists things the setup did by itself.
+- Plainer words: "your top creator" instead of "best-ranked creator", and **Check overlays** on the title page instead of "Re-check now".
+
+### Fixed
+- The scan progress no longer covers **Preview and send** while titles are selected.
+- The setup's preview was drawn again each time the scan found more titles.
+- Restarting during the first library scan picks the scan up again. Finishing the setup used to erase that.
+- A label or tag rule that matches nothing yet isn't shown in green.
+
 ## v2.3.0-beta.11 (2026-12-31)
 
 A livelier Home, nothing hidden behind a Library tools menu, and Overlays and Designs each on their own. Saved settings don't change, and nothing is sent by updating.

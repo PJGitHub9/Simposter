@@ -84,8 +84,8 @@ const lines = computed<Line[]>(() => {
   ]
 })
 
-// These start out set, so they only show when something is off.
-const STARTS_DONE = ['schedules', 'timezone']
+// The setup sets these itself, so they only show when something is off.
+const STARTS_DONE = ['schedules', 'timezone', 'labels', 'refresh', 'extras']
 const shown = computed(() => lines.value.filter(l => l.done !== null && !(l.done && STARTS_DONE.includes(l.id)) && (l.id !== 'kometa' || settings.plexActive.value) && !flag.value?.hidden.includes(l.id)))
 const open = computed(() => shown.value.filter(l => !l.done).length)
 const visible = computed(() => !!flag.value && !flag.value.off && settings.loaded.value && open.value > 0)

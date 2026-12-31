@@ -342,7 +342,7 @@ defineExpose({ run, openGuide, canRun, running, done, total, nowLine, shortLine,
 
     <div v-if="showAll" class="mba-all">
     <p class="bt-note mba-small">
-      Following keeps one set per title. To have each piece come from your best-ranked creator that has it, and move up
+      Following keeps one set per title. To have each piece come from your top creator that has it, and move up
       when a better one posts it, set the library's or the title's poster plan to MediUX instead.
     </p>
 
@@ -489,7 +489,7 @@ defineExpose({ run, openGuide, canRun, running, done, total, nowLine, shortLine,
         <input v-model="includeAutoPick" type="checkbox" />
         Include titles on MediUX
       </label>
-      <p class="bt-sub bt-indent">{{ includeAutoPick ? 'They follow the set from now on, instead of auto pick.' : 'Left as they are: auto pick already sends each piece from your best-ranked creator.' }}</p>
+      <p class="bt-sub bt-indent">{{ includeAutoPick ? 'They follow the set from now on, instead of auto pick.' : 'Left as they are: auto pick already sends each piece from your top creator.' }}</p>
     </fieldset>
 
     <fieldset v-if="hasOverlays" class="bt-group" :disabled="running">

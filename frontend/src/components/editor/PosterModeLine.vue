@@ -483,7 +483,7 @@ watch(() => props.movie.key, () => {
         <span class="pp-label">From</span>
         <select class="pp-select" :value="shown.from" :disabled="!groupLoaded || saving" aria-label="Poster from"
           @change="edit({ from: picked($event) as PlanValue['from'] })">
-          <option value="mediux" title="Your highest-ranked MediUX creator who has it, upgraded when a better one posts it">MediUX</option>
+          <option value="mediux" title="Your top MediUX creator who has it, upgraded when a better one posts it">MediUX</option>
           <option v-if="followingCreator" value="set">MediUX: {{ followingCreator }}'s set</option>
           <option value="design" title="Simposter makes the poster with one of your poster designs, overlays included">Simposter design</option>
           <option value="server" title="Keep the poster that's on the server (another app's, or one you uploaded) and draw overlays on it">Server's poster</option>
@@ -589,7 +589,7 @@ watch(() => props.movie.key, () => {
     </template>
     <p v-else-if="mode === 'leave_alone'" class="pm-note pm-warn">Simposter leaves this poster alone; sending will still replace it.</p>
     <p v-else-if="mode === 'mediux' || mode === 'mediux_overlay'" class="pm-note">
-      Simposter sends MediUX's poster as soon as one of your ranked creators has it.
+      Simposter sends MediUX's poster as soon as one of your creators has it.
     </p>
     <p v-else-if="warning" class="pm-note pm-warn">
       {{ warning }}

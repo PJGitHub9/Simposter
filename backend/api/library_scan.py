@@ -793,6 +793,8 @@ def api_scan_library(library_id: Optional[str] = Query(None), force_poster_refre
         mediux_boxset.queue_apply_new()  # new titles of followed boxsets
         from .. import arr_tags
         arr_tags.sync_after_scan()  # Simposter's tags in Radarr/Sonarr (v1.9.70)
+        from .. import setup_later
+        setup_later.check_async()  # the setup's sends a server missed
         scan_progress.finish_scan("done")
         return result
     except HTTPException as e:

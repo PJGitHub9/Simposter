@@ -104,7 +104,7 @@ const lines = computed<string[]>(() => {
     const until = waitingValue.value === 'server' ? 'the poster on the server stays'
       : `${nameOf(props.posterPresets, waitingValue.value)} makes one`
     const ov = po.overlays ? `, with ${nameOf(props.posterPresets, overlayValue.value)}'s overlays` : ''
-    out.push(`Posters: MediUX, from your best-ranked creator that has one${ov}. Until one of them does, ${until}. A better-ranked creator's poster replaces it later.`)
+    out.push(`Posters: MediUX, from your top creator that has one${ov}. Until one of them does, ${until}. A better creator's poster replaces it later.`)
   } else {
     out.push(`Posters: the server keeps its own${po.overlays ? `, with ${nameOf(props.posterPresets, overlayValue.value)}'s overlays drawn on it` : ', untouched'}.`)
   }
@@ -160,7 +160,7 @@ const lines = computed<string[]>(() => {
         </select>
       </div>
       <label class="g-opt"><input type="radio" :checked="p.poster.source === 'mediux'" @change="setPoster('mediux')" />
-        <span>MediUX<span class="g-sub">Each poster{{ isTv ? ', season poster and title card' : '' }} comes from your best-ranked MediUX creator that has it, and moves up when a better one posts it.</span></span></label>
+        <span>MediUX<span class="g-sub">Each poster{{ isTv ? ', season poster and title card' : '' }} comes from your top MediUX creator that has it, and moves up when a better one posts it.</span></span></label>
       <p v-if="p.poster.source === 'mediux' && !mediuxOn" class="g-warn">MediUX is off (Settings → Artwork sources), so every title gets the "If missing" choice on the next screen.</p>
       <p v-else-if="p.poster.source === 'mediux' && !ranking.length" class="g-note">No creators are ranked yet (Settings → Artwork sources), so each title takes its most popular MediUX set.</p>
       <label class="g-opt"><input type="radio" :checked="p.poster.source === 'server'" @change="setPoster('server')" />
@@ -171,7 +171,7 @@ const lines = computed<string[]>(() => {
     <template v-else-if="step === 'posterMore'">
       <template v-if="p.poster.source === 'mediux'">
         <h3>While none of your creators has a poster</h3>
-        <p>Some titles have no set from your ranked creators yet. Until one posts a poster:</p>
+        <p>Some titles have no set from your creators yet. Until one posts a poster:</p>
         <div class="g-row">
           <span>If missing</span>
           <select :value="waitingValue" aria-label="If missing" @change="setWaiting(val($event))">
@@ -228,7 +228,7 @@ const lines = computed<string[]>(() => {
           <input type="checkbox" :checked="!!p.titlecard.auto" @change="plan = withPiece(plan, 'titlecard', { auto: chk($event) })" />
           <span>Make them automatically for new shows and episodes</span></label>
         <label class="g-opt"><input type="radio" :checked="p.titlecard.source === 'mediux'" @change="setCards('mediux')" />
-          <span>MediUX<span class="g-sub">Each episode gets your best-ranked creator's card, checked daily.</span></span></label>
+          <span>MediUX<span class="g-sub">Each episode gets your top creator's card, checked daily.</span></span></label>
         <label class="g-opt"><input type="radio" :checked="p.titlecard.source === 'server'" @change="setCards('server')" />
           <span>Keep the server's<span class="g-sub">Each episode keeps its own picture. Simposter can draw a title card design's overlays on it.</span></span></label>
         <div v-if="p.titlecard.source === 'server'" class="g-row">
@@ -308,7 +308,7 @@ const lines = computed<string[]>(() => {
       <p>When {{ arr }} adds a {{ one }}, its webhook tells Simposter straight away, and Simposter sends the artwork you picked on the earlier steps: the poster, and any other pieces set to go out automatically.</p>
       <label v-if="p.poster.source === 'design'" class="g-opt"><input type="checkbox" :checked="p.poster.auto !== false" @change="plan = withPiece(plan, 'poster', { auto: chk($event) })" />
         <span>Make the poster for each new {{ one }} automatically<span class="g-sub">Made with {{ nameOf(posterPresets, posterPreset) || 'your design' }}{{ isTv ? ', season posters included' : '' }}. Off: new {{ kind }} keep the server's poster until you make one in the editor or Batch Edit. {{ hasThumb ? (isTv ? 'Backdrops, thumb art and title cards' : 'Backdrops and thumb art') : isTv ? 'Backdrops and title cards' : 'Backdrops' }} have their own switches on the earlier steps.</span></span></label>
-      <p v-else class="g-note">{{ p.poster.source === 'mediux' ? `New ${kind} get a MediUX poster automatically, from your best-ranked creator that has one.` : p.poster.overlays ? `New ${kind} keep the server's poster, and your overlays are drawn on it automatically.` : `New ${kind} keep the server's poster.` }}</p>
+      <p v-else class="g-note">{{ p.poster.source === 'mediux' ? `New ${kind} get a MediUX poster automatically, from your top creator that has one.` : p.poster.overlays ? `New ${kind} keep the server's poster, and your overlays are drawn on it automatically.` : `New ${kind} keep the server's poster.` }}</p>
       <label class="g-opt"><input type="checkbox" :checked="p.scan" @change="plan = { ...plan, scan: chk($event) }" />
         <span>Also check for new {{ kind }} when a library scan runs<span class="g-sub">For a library {{ arr }} doesn't manage, or as a backup if a webhook is missed. A new {{ one }} found by a scan gets the same artwork.</span></span></label>
     </template>
@@ -319,7 +319,7 @@ const lines = computed<string[]>(() => {
       <label v-if="isTv" class="g-opt"><input type="checkbox" :checked="p.fillFollowedGaps" @change="plan = { ...plan, fillFollowedGaps: chk($event) }" />
         <span>Fill new seasons and episodes the set doesn't have yet<span class="g-sub">They're made with your designs until the creator adds theirs, then replaced. Shows you imported with Batch Edit and a Fill with choice use that choice instead.</span></span></label>
       <label v-if="anyMediux" class="g-opt"><input type="checkbox" :checked="!!p.oneCreator" @change="plan = { ...plan, oneCreator: chk($event) }" />
-        <span>For MediUX, keep a title's pieces from one creator when possible<span class="g-sub">Off: each piece comes from your best-ranked creator that has it, so one show can mix creators.</span></span></label>
+        <span>For MediUX, keep a title's pieces from one creator when possible<span class="g-sub">Off: each piece comes from your top creator that has it, so one show can mix creators.</span></span></label>
     </template>
 
     <template v-else-if="step === 'rules'">

@@ -82,8 +82,29 @@ const chosenSet = ref<string | null>(null)
 const editing = ref<FollowPiece | null>(null)
 const changedSomething = ref(false)
 
-const title = computed<FollowTitle | null>(() => {
+// v2.3.0-beta.12: the first library scan reads ids title by title. A title
+// opened before its turn gets them from its server now, so its page fills in.
+const foundIds = ref<{ key: string; tmdb_id: number | null; tvdb_id: number | null } | null>(null)
+const findingIds = ref(false)
+const item = computed(() => {
   const m = props.movie
+  const f = foundIds.value
+  return f && f.key === String(m.key) && !m.tmdb_id && !(m as any).tvdb_id ? { ...m, tmdb_id: f.tmdb_id, tvdb_id: f.tvdb_id } : m
+})
+async function findIds() {
+  const m = props.movie
+  if (m.tmdb_id || (m as any).tvdb_id || m.mediaType === 'collection' || (m as any).apiMode) return
+  findingIds.value = true
+  try {
+    const res = await fetch(`${apiBase}/api/title-ids?rating_key=${encodeURIComponent(String(m.key))}&is_tv=${isTv.value}`)
+    const d = res.ok ? await res.json() : null
+    if (d && (d.tmdb_id || d.tvdb_id) && String(props.movie.key) === String(m.key)) foundIds.value = { key: String(m.key), ...d }
+  } catch { /* the note under the title says what's missing */ }
+  finally { findingIds.value = false }
+}
+
+const title = computed<FollowTitle | null>(() => {
+  const m = item.value
   if (m.library_id == null || (!m.tmdb_id && !m.tvdb_id)) return null
   return {
     server_id: m.server_id || 'plex-1',
@@ -228,12 +249,15 @@ function onImageError(piece: FollowPiece) {
   images.value = { ...images.value, [piece]: null }
 }
 
+// Not an error: said in the plain style of the other lines.
+const infoNote = ref('')
 async function loadInfo() {
   infoError.value = ''
+  infoNote.value = ''
   if (!title.value) {
-    infoError.value = useActivity().jobs.value.some(j => j.id === 'library-scan' && j.state === 'running')
-      ? "The library scan hasn't read this title's TMDb id yet. Its poster plan and MediUX sets show once it has."
-      : 'This title has no TMDb id yet, so MediUX sets and following are not available. Editing still works.'
+    infoNote.value = useActivity().jobs.value.some(j => j.id === 'library-scan' && j.state === 'running')
+      ? 'Your library is still being read. This page fills in when it gets to this title.'
+      : "Your server hasn't matched this title to TMDb, so it has no poster plan and no MediUX sets. You can still make a poster in the designer."
     info.value = null
     return
   }
@@ -628,7 +652,7 @@ const rowFollows = (p: FollowPiece) => rowFor(p)?.status === 'following' || !!wa
 
 // --- Editors -------------------------------------------------------------
 
-const editorMovie = computed<MovieInput>(() => ({ ...props.movie, mediaType: 'movie' }))
+const editorMovie = computed<MovieInput>(() => ({ ...item.value, mediaType: 'movie' }))
 const otherServers = computed(() =>
   copies.value.filter(c => !(c.server_id === ownServer.value && c.rating_key === props.movie.key))
     .map(c => ({ server_id: c.server_id, rating_key: c.rating_key })))
@@ -636,7 +660,7 @@ const artItem = computed(() => ({
   key: props.movie.key,
   title: props.movie.title,
   year: props.movie.year,
-  tmdb_id: props.movie.tmdb_id ? Number(props.movie.tmdb_id) : null,
+  tmdb_id: item.value.tmdb_id ? Number(item.value.tmdb_id) : null,
   is_tv: isTv.value,
   server_id: ownServer.value,
   library_id: props.movie.library_id ?? null,
@@ -655,7 +679,7 @@ const squareItem = computed(() => {
     poster: props.movie.poster ?? null,
     logo_url: props.movie.logo_url ?? null,
     square_art_url: props.movie.square_art_url ?? null,
-    tmdb_id: props.movie.tmdb_id ? Number(props.movie.tmdb_id) : null,
+    tmdb_id: item.value.tmdb_id ? Number(item.value.tmdb_id) : null,
     mediaType: (isTv.value ? 'tv-show' : 'movie') as 'tv-show' | 'movie',
     library_id: c ? c.library_id : (props.movie.library_id ?? null),
     server_id: c ? c.server_id : ownServer.value,
@@ -665,7 +689,7 @@ const thumbItem = computed(() => ({
   key: props.movie.key,
   title: props.movie.title,
   year: props.movie.year,
-  tmdb_id: props.movie.tmdb_id ? Number(props.movie.tmdb_id) : null,
+  tmdb_id: item.value.tmdb_id ? Number(item.value.tmdb_id) : null,
   mediaType: (isTv.value ? 'tv-show' : 'movie') as 'tv-show' | 'movie',
   library_id: props.movie.library_id ?? null,
   server_id: ownServer.value,
@@ -692,7 +716,7 @@ async function closeEditor() {
 
 // ── Poster plan and server facts ─────────────────────────────────────────
 const isCollection = computed(() => props.movie.mediaType === 'collection')
-const posterPlan = usePosterPlan(() => props.movie, {
+const posterPlan = usePosterPlan(() => item.value, {
   servers: () => serverNames.value,
   say: (text, isError) => say(text, isError),
   changed: () => { changedSomething.value = true; void loadFacts(); void loadInfo(); void loadImages() },
@@ -713,7 +737,7 @@ async function loadFacts() {
   } catch { facts.value = [] }
 }
 
-// "Re-check now": a check-only Overlay check of this title's posters.
+// "Check overlays": a check-only Overlay check of this title's posters.
 const checking = ref(false)
 const canRecheck = computed(() => posterPlan.applicable && facts.value.some(f => f.refreshable))
 let gone = false
@@ -926,6 +950,13 @@ onBeforeUnmount(() => {
   }
 })
 
+// The list's own refresh brought the ids while the page was open.
+watch(() => props.movie.tmdb_id || (props.movie as any).tvdb_id, async (now, was) => {
+  if (!now || was || foundIds.value?.key === String(props.movie.key)) return
+  await reload()
+  await loadSets()
+  loadCollection()
+})
 watch(() => props.movie.key, async () => {
   info.value = null
   sets.value = []
@@ -934,6 +965,10 @@ watch(() => props.movie.key, async () => {
   view.value = 'now'
   tab.value = 'poster'
   say('')
+  if (!title.value) {
+    void loadImages()
+    await findIds()
+  }
   await reload()
   await loadSets()
   loadCollection()
@@ -956,7 +991,7 @@ watch(() => props.movie.key, async () => {
         <!-- All three are about the poster; the other tabs have their own Send. -->
         <template v-if="tab === 'poster'" #actions>
           <UiButton @click="edit('poster')">Open in designer</UiButton>
-          <UiButton v-if="canRecheck" :busy="checking" title="Check this title's overlays. Nothing is sent." @click="recheck">Re-check now</UiButton>
+          <UiButton v-if="canRecheck" :busy="checking" title="Check this title's overlays. Nothing is sent." @click="recheck">Check overlays</UiButton>
           <UiButton v-if="posterPlan.applicable && posterPlan.canApply" variant="primary" :disabled="posterPlan.saving || checking || !!posterPlan.draft" :title="posterPlan.draft ? 'Finish the plan change first' : undefined" @click="previewAndSend">
             {{ canPreviewSend ? 'Preview and send' : 'Send poster now' }}
           </UiButton>
@@ -964,11 +999,12 @@ watch(() => props.movie.key, async () => {
       </PageHeader>
 
       <p v-if="infoError" class="tw-note tw-warn">{{ infoError }}</p>
+      <p v-else-if="findingIds || infoNote" class="tw-note tw-msg" role="status">{{ findingIds ? 'Looking this title up…' : infoNote }}</p>
       <p v-for="b in info?.boxsets || []" :key="b.id" class="tw-note">
         Part of boxset <button type="button" class="tw-link" @click="openBoxset(b.id)">{{ b.title || `Boxset ${b.id}` }}</button>
       </p>
       <p v-if="mediuxFirstHere" class="tw-note tw-msg" role="status">
-        MediUX is sending this {{ isTv ? 'show' : 'movie' }}'s artwork from your ranked creators now. It shows here when it's done.
+        MediUX is sending this {{ isTv ? 'show' : 'movie' }}'s artwork from your creators now. It shows here when it's done.
         Importing a set by hand switches the {{ isTv ? 'show' : 'movie' }} to that set instead.
       </p>
       <p v-if="message" class="tw-note tw-msg" :class="{ 'tw-warn': messageIsError }" role="status">{{ message }}</p>
@@ -979,7 +1015,7 @@ watch(() => props.movie.key, async () => {
       </div>
 
       <div v-show="tab === 'poster'" role="tabpanel" aria-labelledby="tp-tab-poster">
-        <TitlePoster ref="posterTab" :movie="movie" :p="posterPlan" :poster="(images.poster as string) || null" :facts="facts"
+        <TitlePoster ref="posterTab" :movie="item" :p="posterPlan" :poster="(images.poster as string) || null" :facts="facts"
           @edit="edit('poster')" @image-error="onImageError('poster')">
           <section v-if="rowFor('poster') || waitingFor('poster')" class="tp-follow">
             <span class="tw-tag" :class="'tw-tag-' + tagFor('poster').kind">Poster: {{ tagFor('poster').text }}</span>
