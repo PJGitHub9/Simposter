@@ -10,6 +10,18 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.2.1',
+    date: '2026-12-31',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          'Updated backend libraries (FastAPI, python-multipart, APScheduler) and frontend build tools (Tailwind CSS, PostCSS, Prettier, eslint-plugin-vue, @vue/tsconfig, minimatch). Nothing changes in how Simposter works.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.2.0',
     date: '2026-12-31',
     sections: [

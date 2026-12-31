@@ -1,5 +1,13 @@
 # Changelog
 
+## v2.2.1 (2026-12-31)
+
+Dependency updates from Dependabot. Nothing changes in how Simposter works.
+
+### Changed
+- Backend: FastAPI 0.168.4, python-multipart 0.0.37, APScheduler 3.11.4.
+- Frontend build tools: Tailwind CSS 4.3.5, PostCSS 8.5.35, Prettier 3.10.3, eslint-plugin-vue 10.14.0, @vue/tsconfig 0.9.1, minimatch 11.0.31.
+
 ## v2.2.0 (2026-12-31)
 
 Everything from the v2.2.0 betas, on top of v2.1.24.
