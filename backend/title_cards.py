@@ -15,11 +15,15 @@ row per poster. Each import writes one log line.
 """
 from __future__ import annotations
 
+import hashlib
+from base64 import b64encode as _b64encode
 import io
 import logging
 import sqlite3
 import threading
 import time
+from collections import OrderedDict, deque
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
@@ -264,10 +268,46 @@ def _forget_thumb(server_id: str, item_id: str) -> None:
 # re-encoded isn't reported. What happens then follows the "Changed outside
 # Simposter" setting (poster_drift.get_action()).
 
+# v2.2.0-beta.33: every write to title_card_sent moves this on, so an Overlay
+# Refresh run can keep one copy of a server's rows (~8,000 on pj's Plex, read
+# once per show copy before) and still never use one older than the table.
+_sent_version = 0
+_sent_version_lock = threading.Lock()
+
+
+def _sent_changed() -> None:
+    global _sent_version
+    with _sent_version_lock:
+        _sent_version += 1
+
+
+def _writes_sent(fn):
+    """Marks a function that writes title_card_sent (see _sent_version)."""
+    import functools
+
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        try:
+            return fn(*args, **kwargs)
+        finally:
+            _sent_changed()
+    return wrapper
+
+
+def sent_rows_for_run(server_id: str) -> Dict[str, Dict[str, Any]]:
+    """_sent_rows(server_id), read once per Overlay Refresh run while nothing
+    writes the table (backend/run_cache.py); a fresh read outside a run. The
+    dict is shared: read it, don't change it."""
+    from . import run_cache
+    return run_cache.get_or_load(("title_card_sent", server_id), lambda: _sent_rows(server_id),
+                                 version=_sent_version)
+
+
 _SENT_TABLE = ("CREATE TABLE IF NOT EXISTS title_card_sent (server_id TEXT NOT NULL, item_id TEXT NOT NULL, "
                "fingerprint TEXT, stamp TEXT, changed_at TIMESTAMP, PRIMARY KEY (server_id, item_id))")
 
 
+@_writes_sent
 def _remember_sent(server_id: str, item_id: str, data: bytes, origin: Optional[str] = None,
                    keep_overlays: bool = False) -> None:
     """origin (v1.9.120): "set" for a MediUX set's card, "made" for one made
@@ -286,15 +326,17 @@ def _remember_sent(server_id: str, item_id: str, data: bytes, origin: Optional[s
         fp = poster_drift.fingerprint(data)
         with db.get_db() as conn:
             _ensure_sent_table(conn)
+            # v2.2.0-beta.33: the fingerprint is stored as raw bytes (fp_to_db).
             conn.execute("INSERT INTO title_card_sent (server_id, item_id, fingerprint, stamp, changed_at, origin) "
                          "VALUES (?, ?, ?, NULL, NULL, ?) ON CONFLICT(server_id, item_id) DO UPDATE SET "
                          "fingerprint = excluded.fingerprint, stamp = NULL, changed_at = NULL, "
                          "origin = excluded.origin",
-                         (server_id, str(item_id), fp, origin))
+                         (server_id, str(item_id), poster_drift.fp_to_db(fp), origin))
     except Exception as e:
         logger.debug("[TITLE_CARDS] Couldn't remember the card sent to %s %s: %s", server_id, item_id, e)
 
 
+@_writes_sent
 def forget_sent(server_id: str, item_id: str) -> None:
     """The episode shows the server's own image again, not a card Simposter sent."""
     from . import database as db
@@ -308,9 +350,20 @@ def _sent_rows(server_id: str) -> Dict[str, Dict[str, Any]]:
     from . import database as db
     with db.get_db() as conn:
         _ensure_sent_table(conn)
-        return {r["item_id"]: dict(r) for r in conn.execute(
+        rows = conn.execute(
             "SELECT item_id, fingerprint, stamp, changed_at, label, origin, still FROM title_card_sent WHERE server_id = ?",
-            (server_id,))}
+            (server_id,)).fetchall()
+    return {r["item_id"]: _sent_dict(r) for r in rows}
+
+
+def _sent_dict(r) -> Dict[str, Any]:
+    """A title_card_sent row with its fingerprint as base64 text, whichever way
+    it's stored (raw bytes since v2.2.0-beta.33)."""
+    d = dict(r)
+    fp = d.get("fingerprint")
+    if isinstance(fp, bytes):
+        d["fingerprint"] = _b64encode(fp).decode("ascii")  # = db_compact.fp_from_db
+    return d
 
 
 # v1.9.69: what a changed card is, so History's Changed Outside Simposter tab
@@ -335,6 +388,7 @@ def _ensure_sent_table(conn) -> None:
                     raise
 
 
+@_writes_sent
 def _set_meta(server_id: str, item_id: str, label: str, tmdb_id: int, season: int, episode: int,
               show_key: str, library_id: Optional[str]) -> None:
     from . import database as db
@@ -370,7 +424,7 @@ def _changed_row(server_id: str, item_id: str) -> Optional[Dict[str, Any]]:
         _ensure_sent_table(conn)
         r = conn.execute("SELECT * FROM title_card_sent WHERE server_id = ? AND item_id = ?",
                          (server_id, str(item_id))).fetchone()
-    return dict(r) if r else None
+    return _sent_dict(r) if r else None
 
 
 def _followed_entry(row: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], Optional[Dict[str, Any]]]:
@@ -420,6 +474,7 @@ def resend_changed(server_id: str, item_id: str) -> bool:
     return ok
 
 
+@_writes_sent
 def dismiss_changed(server_id: str, item_id: str) -> None:
     """Keep the server's card: adopt it as the baseline and stop reporting it."""
     from . import database as db, poster_drift
@@ -433,12 +488,13 @@ def dismiss_changed(server_id: str, item_id: str) -> None:
         _ensure_sent_table(conn)
         if fp:
             conn.execute("UPDATE title_card_sent SET fingerprint = ?, changed_at = NULL WHERE server_id = ? AND item_id = ?",
-                         (fp, server_id, str(item_id)))
+                         (poster_drift.fp_to_db(fp), server_id, str(item_id)))
         else:
             conn.execute("UPDATE title_card_sent SET changed_at = NULL WHERE server_id = ? AND item_id = ?",
                          (server_id, str(item_id)))
 
 
+@_writes_sent
 def _set_stamp(server_id: str, item_id: str, stamp: Optional[str], changed: Optional[bool] = None) -> None:
     from . import database as db
     sql = "UPDATE title_card_sent SET stamp = ?"
@@ -578,12 +634,16 @@ def _send(copy_type: str, server_id: str, item_id: str, data: bytes, origin: Opt
 
 def _send_designed(c: Dict[str, Any], ep: Dict[str, Any], base: bytes, options: Dict[str, Any],
                    preset_id: Optional[str], gid: Optional[str], tmdb_id, tvdb_id,
-                   seasons: Dict[Any, Dict[str, Any]]) -> None:
+                   seasons: Dict[Any, Dict[str, Any]],
+                   saved_lists: Optional[Tuple[List[str], List[str]]] = None) -> bytes:
     """Send a designed card to one copy's episode, with the preset's
-    overlays drawn for that episode (pr-116 edits). Raises like _send."""
+    overlays drawn for that episode (pr-116 edits). Raises like _send.
+    saved_lists (v2.2.0-beta.14): the preset's saved overlay lists, read once
+    per run by render_cards instead of once per card and server."""
     from . import title_card_overlays as tco
     ids, below = tco.option_lists(options)
-    if preset_id and (ids, below) != tco.preset_lists(preset_id):
+    saved = saved_lists if saved_lists is not None else (tco.preset_lists(preset_id) if preset_id else ([], []))
+    if preset_id and (ids, below) != tuple(saved):
         # Sent with overlays the preset doesn't have saved (the designer's
         # unsaved edits): kept as sent, not redrawn from the preset later.
         preset_id = None
@@ -598,6 +658,7 @@ def _send_designed(c: Dict[str, Any], ep: Dict[str, Any], base: bytes, options: 
                            int(ep["season"]), int(ep["episode"]), e)
     _send(c["type"], c["server_id"], ep["key"], payload, "made")
     tco.keep_designed(record, base)
+    return payload
 
 
 def _set_card_preset(server_id: str, library_id: Optional[str], rating_key: str, tmdb_id, tvdb_id,
@@ -618,7 +679,7 @@ def _set_card_preset(server_id: str, library_id: Optional[str], rating_key: str,
 
 
 def _send_set(c: Dict[str, Any], ep: Dict[str, Any], base: bytes, preset_id: Optional[str], gid: Optional[str],
-              tmdb_id, tvdb_id, seasons: Dict[Any, Dict[str, Any]]) -> None:
+              tmdb_id, tvdb_id, seasons: Dict[Any, Dict[str, Any]]) -> bytes:
     """Send a MediUX set's card to one copy's episode, with the overlays of
     title card preset `preset_id` drawn on it when given (pr-116 edits; kept
     current by Overlay Refresh like a designed card). Raises like _send."""
@@ -635,23 +696,188 @@ def _send_set(c: Dict[str, Any], ep: Dict[str, Any], base: bytes, preset_id: Opt
                            int(ep["season"]), int(ep["episode"]), e)
     _send(c["type"], c["server_id"], ep["key"], payload, "set")
     tco.keep_designed(record, base)
+    return payload
 
 
-def upload(copy_type: str, server_id: str, item_id: str, data: bytes) -> None:
+# --- Sending one card to every server at once (v2.2.0-beta.14) -----------------
+#
+# A show's cards used to be made and sent one by one: draw the card, make the
+# upload file (then PNG) for Plex, send it, make the same file again for
+# Jellyfin, send it, then the next card. render_cards now keeps a few cards in
+# flight: the next ones are drawn while earlier ones upload, each card goes to
+# every server at the same time, and the upload file is made once per card.
+# Counts, errors and History come out in episode order, as before.
+
+_CARDS_IN_FLIGHT = 3    # episodes being drawn or sent at the same time (one show)
+_DRAWS_AT_ONCE = 2      # of those, cards being drawn at the same time (CPU)
+_SENDS_PER_SERVER = 2   # uploads to one server at the same time (every run together)
+_send_slots: Dict[str, threading.BoundedSemaphore] = {}
+_send_slots_lock = threading.Lock()
+
+_ENCODE_KEEP = 6        # upload files kept for the other servers of the same card
+_ENCODE_SECONDS = 120.0
+_encode_memo: "OrderedDict[Tuple[bytes, str], list]" = OrderedDict()
+_encode_lock = threading.Lock()
+
+
+def _server_slot(server_id: str) -> threading.BoundedSemaphore:
+    with _send_slots_lock:
+        slot = _send_slots.get(server_id)
+        if slot is None:
+            slot = _send_slots[server_id] = threading.BoundedSemaphore(_SENDS_PER_SERVER)
+        return slot
+
+
+def _upload_format() -> str:
+    """The Settings that change the upload file, so a file made before they
+    changed is never reused: the title card upload format and its JPEG quality
+    (v2.2.0-beta.18, apart from posters' serverUploadFormat), and jpgQuality,
+    which PNG's over-the-size-limit JPEG fallback uses."""
+    from . import database as db
+    from .api.save import title_card_upload_settings
+    try:
+        fmt, quality = title_card_upload_settings()
+        q = (db.get_ui_settings() or {}).get("imageQuality") or {}
+        return f"tc-{fmt}:{quality}:{q.get('jpgQuality', 95)}"
+    except Exception:
+        return "?"
+
+
+def _encoded(data: bytes, for_plex: bool, encode, tag: str = "") -> Tuple[bytes, str]:
+    """encode(data, for_plex=...) once for the same card bytes: the Plex and
+    Jellyfin copies of a card get the same upload file (the bytes don't depend
+    on the server, see api/save.encode_poster_for_plex), so the second server
+    reuses the first one's instead of making the PNG again. Servers sending
+    the same card at the same moment wait for one encode."""
+    key = (hashlib.sha1(data).digest(), _upload_format() + tag)
+    now = time.monotonic()
+    with _encode_lock:
+        entry = _encode_memo.get(key)
+        if entry is not None and (entry[1].is_set() and entry[2] is None or now - entry[0] > _ENCODE_SECONDS):
+            _encode_memo.pop(key, None)
+            entry = None
+        mine = entry is None
+        if mine:
+            entry = [now, threading.Event(), None]
+            _encode_memo[key] = entry
+            while len(_encode_memo) > _ENCODE_KEEP:
+                _encode_memo.popitem(last=False)
+        else:
+            _encode_memo.move_to_end(key)
+    if mine:
+        try:
+            entry[2] = encode(data, for_plex=for_plex)
+        finally:
+            entry[1].set()
+        return entry[2]
+    entry[1].wait(60)
+    return entry[2] if entry[2] is not None else encode(data, for_plex=for_plex)
+
+
+def _send_to_all(targets: List[Tuple[Dict[str, Any], Dict[str, Any]]], send, label: str) -> Tuple[List[str], List[str]]:
+    """send(copy, episode) for every target at the same time, at most
+    _SENDS_PER_SERVER uploads per server. One server failing doesn't stop the
+    others. Returns (server ids it went to, errors), both in targets' order."""
+    def one(c, ep):
+        with _server_slot(c["server_id"]):
+            send(c, ep)
+
+    results: List[Optional[BaseException]] = []
+    if len(targets) <= 1:
+        for c, ep in targets:
+            try:
+                one(c, ep)
+                results.append(None)
+            except Exception as e:
+                results.append(e)
+    else:
+        with ThreadPoolExecutor(max_workers=len(targets), thread_name_prefix="title-card-send") as pool:
+            futures = [pool.submit(one, c, ep) for c, ep in targets]
+            for f in futures:
+                try:
+                    f.result()
+                    results.append(None)
+                except Exception as e:
+                    results.append(e)
+    sent, errors = [], []
+    for (c, _ep), err in zip(targets, results):
+        if err is None:
+            sent.append(c["server_id"])
+        else:
+            errors.append(f"{label} on {c['server_id']}: {getattr(err, 'detail', err)}")
+    return sent, errors
+
+
+_DONE = object()
+
+
+def _in_order(items: List[Any], work, keep, in_flight: int) -> None:
+    """work(item) for every item, up to `in_flight` at the same time, and
+    keep(result) on this thread in the items' order (so counts, errors and the
+    first card sent come out as if they ran one by one). work must not raise."""
+    if in_flight <= 1 or len(items) <= 1:
+        for item in items:
+            keep(work(item))
+        return
+    queued = iter(items)
+    window: deque = deque()
+    with ThreadPoolExecutor(max_workers=in_flight, thread_name_prefix="title-card") as pool:
+        def top_up():
+            # Two more than the workers: one starts the moment a worker frees up.
+            while len(window) < in_flight + 2:
+                item = next(queued, _DONE)
+                if item is _DONE:
+                    return
+                window.append(pool.submit(work, item))
+        top_up()
+        while window:
+            result = window.popleft().result()
+            top_up()
+            keep(result)
+
+
+def upload(copy_type: str, server_id: str, item_id: str, data: bytes, keep_original: bool = False) -> None:
     """Put `data` on the episode as its title card, without remembering it as
     a card Simposter made (title_card_overlays.py uploads the server's own
-    image with overlays this way)."""
+    image with overlays this way). Sent in the title card upload format
+    (v2.2.0-beta.18: JPEG by default, posters keep their own setting).
+    keep_original: a JPEG goes as it is (the server's own card put back, a
+    card copied from another server)."""
+    from functools import partial
     from .media_server.base import ImageType
-    from .api.save import normalize_backdrop_for_plex
+    from .api.save import encode_title_card_for_upload
     client = _client(server_id)
     if client is None:
         raise ValueError(f"server {server_id} isn't configured")
-    payload, ctype = normalize_backdrop_for_plex(data, for_plex=copy_type == "plex")
-    if copy_type == "silo":
-        client.upload_episode_still(str(item_id), payload, ctype)
-    else:
-        client.upload_image(str(item_id), ImageType.POSTER, payload, ctype)
+    encode = partial(encode_title_card_for_upload, keep_original=keep_original)
+    payload, ctype = _encoded(data, copy_type == "plex", encode, ":keep" if keep_original else "")
+    from . import log_labels
+    with log_labels.item(log_labels.current() or _episode_label(server_id, item_id)):
+        if copy_type == "silo":
+            client.upload_episode_still(str(item_id), payload, ctype)
+        else:
+            client.upload_image(str(item_id), ImageType.POSTER, payload, ctype)
     _forget_thumb(server_id, item_id)
+
+
+def _episode_label(server_id: str, item_id: str) -> Optional[str]:
+    """'Show S01E02' for the log line (v2.2.0-beta.32), from what the title card
+    records keep; "a title card" when the episode isn't in them yet."""
+    from . import database as db
+    try:
+        with db.get_db() as conn:
+            for table in ("title_card_overlays", "title_card_sent"):
+                try:
+                    row = conn.execute(f"SELECT label FROM {table} WHERE server_id = ? AND item_id = ? "
+                                       "AND label IS NOT NULL AND label != '' LIMIT 1",
+                                       (str(server_id), str(item_id))).fetchone()
+                except Exception:
+                    continue
+                if row and row[0]:
+                    return f"title card for {row[0]}"
+    except Exception:
+        pass
+    return "a title card"
 
 
 def download(copy_type: str, server_id: str, item_id: str, strict: bool = False) -> Optional[bytes]:
@@ -754,6 +980,8 @@ def import_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
     replaced_from: List[str] = []
     per_server: Dict[str, int] = {}
     sent_pairs: List[Tuple[int, int]] = []
+    from . import history_cards
+    previews = history_cards.Collector()  # History's pop-out (v2.2.0-beta.28)
     done = 0
     for (sn, en), entry in sorted(cards.items()):
         targets = [(c, k[(sn, en)]) for c, k in keys if (sn, en) in k]
@@ -767,14 +995,21 @@ def import_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
                 out["errors"].append(f"{label}: {e}")
                 data = None
             ok = False
-            for c, ep in targets if data else []:
-                try:
-                    _send_set(c, ep, data, card_preset, gid, tmdb_id, tvdb_id,
-                              season_meta.setdefault(c["server_id"], {}))
-                    ok = True
-                    per_server[c["server_id"]] = per_server.get(c["server_id"], 0) + 1
-                except Exception as e:
-                    out["errors"].append(f"{label} on {c['server_id']}: {getattr(e, 'detail', e)}")
+            if data:
+                sent_cards: Dict[str, bytes] = {}
+
+                def send(c, ep):
+                    sent_cards[c["server_id"]] = _send_set(c, ep, data, card_preset, gid, tmdb_id, tvdb_id,
+                                                           season_meta.setdefault(c["server_id"], {}))
+
+                # Every server at the same time (v2.2.0-beta.14).
+                went, errs = _send_to_all(targets, send, label)
+                out["errors"].extend(errs)
+                for sid in went:
+                    per_server[sid] = per_server.get(sid, 0) + 1
+                ok = bool(went)
+                if went:
+                    previews.add(label, sent_cards.get(went[0]) or data)
             if ok:
                 out["sent"] += 1
                 sent_pairs.append((sn, en))
@@ -804,16 +1039,19 @@ def import_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
                     len(out["errors"]))
     if out["sent"]:
         _history(copies, able, per_server, title, creator, kinds, replaced_from,
-                 source or ("manual" if by_hand else mf.SOURCE), sent_pairs, reason)
+                 source or ("manual" if by_hand else mf.SOURCE), sent_pairs, reason,
+                 previews.previews(out["sent"]))
         mf.schedule_check()
     return out
 
 
 def _history(copies, able, per_server: Dict[str, int], title: str, creator: str,
              kinds: Dict[str, int], replaced_from: List[str], source: str,
-             pairs: Optional[List[Tuple[int, int]]] = None, reason: Optional[str] = None) -> None:
+             pairs: Optional[List[Tuple[int, int]]] = None, reason: Optional[str] = None,
+             card_previews: Optional[Dict[str, Any]] = None) -> None:
     """One History line per server the cards went to, e.g. "10 title cards
-    from tallinex (4 replaced willtong93's)". Never raises."""
+    from tallinex (4 replaced willtong93's)", with up to ten of the cards
+    (history_cards). Never raises."""
     from . import database as db
     text = history_text(creator, kinds, replaced_from, pairs, reason)
     year = copies[0].get("year") if copies else None
@@ -823,7 +1061,7 @@ def _history(copies, able, per_server: Dict[str, int], title: str, creator: str,
         try:
             db.record_poster_history(str(c["rating_key"]), str(c.get("library_id") or "") or None, title, year,
                                      None, None, "title_cards_sent", source=source, server_id=c["server_id"],
-                                     piece=TITLE_CARD, detail=text)
+                                     piece=TITLE_CARD, detail=text, card_previews=card_previews)
         except Exception as e:
             logger.debug("[TITLE_CARDS] History line for %s on %s: %s", title, c["server_id"], e)
 
@@ -867,11 +1105,22 @@ def history_text(creator: str, kinds: Dict[str, int], replaced_from: List[str],
 TITLECARD_TEMPLATE = "titlecard"
 
 
-def episode_text(season: int, episode: int, title: str) -> Dict[str, str]:
+def episode_text(season: int, episode: int, title: str, season_name: str = "") -> Dict[str, str]:
     """The {episode...} values a title card preset's text can use."""
     return {"episode_title": title or "", "episode_number": str(episode),
             "episode_code": f"S{int(season):02d}E{int(episode):02d}",
-            "season_number": str(season), "season_text": "Specials" if int(season) == 0 else f"Season {season}"}
+            "season_number": str(season), "season_text": "Specials" if int(season) == 0 else f"Season {season}",
+            "season_name": season_name or ""}
+
+
+def season_name_of(tmdb_id: int, season: int) -> str:
+    """TMDb's name for a season ({season name}); "" when it can't be read."""
+    from .tmdb_client import get_tv_seasons
+    try:
+        return next((s["name"] for s in get_tv_seasons(int(tmdb_id)) if s["index"] == int(season)), "")
+    except Exception as e:
+        logger.debug("[TITLE_CARDS] TMDb season names of %s: %s", tmdb_id, e)
+        return ""
 
 
 def _season_episodes(tmdb_id: int, season: int) -> Dict[int, Dict[str, Any]]:
@@ -939,6 +1188,7 @@ def server_still(targets: List[Tuple[Dict[str, Any], Dict[str, Any]]],
     return None, ""
 
 
+@_writes_sent
 def _keep_still(server_id: str, item_id: str, url: Optional[str]) -> None:
     """Remember the server's own picture a sent card was drawn on."""
     if not str(url or "").startswith("/api/render-source/"):
@@ -951,7 +1201,7 @@ def _keep_still(server_id: str, item_id: str, url: Optional[str]) -> None:
 
 
 def design_card(preset_options: Dict[str, Any], background: str, logo: Optional[str], show_title: str,
-                year, season: int, episode: int, episode_title: str) -> bytes:
+                year, season: int, episode: int, episode_title: str, season_name: str = "") -> bytes:
     """One title card as JPEG bytes: the title card preset over `background`
     (the episode's still) with the show's logo. Overlays are left off here:
     _send_designed draws them per episode copy, with that episode's values."""
@@ -959,7 +1209,7 @@ def design_card(preset_options: Dict[str, Any], background: str, logo: Optional[
     opts = dict(preset_options or {})
     for k in ("overlay_config_ids", "overlay_config_ids_below", "overlay_config_id"):
         opts.pop(k, None)
-    opts.update(episode_text(season, episode, episode_title),
+    opts.update(episode_text(season, episode, episode_title, season_name),
                 movie_title=show_title or "", movie_year=str(year) if year else "")
     use_logo = None if str(opts.get("logo_mode") or "").lower() == "none" else logo
     img = render_poster_image(TITLECARD_TEMPLATE, background, use_logo, opts)
@@ -1002,18 +1252,21 @@ def send_one(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optional[in
     year = copies[0].get("year")
     ep_title = episode_title or next((e.get("title") for _c, e in targets if e.get("title")), "") or f"Episode {episode}"
     try:
-        data = design_card(options, background, logo, title, year, int(season), int(episode), ep_title)
+        data = design_card(options, background, logo, title, year, int(season), int(episode), ep_title,
+                           season_name_of(tmdb_id, season))
     except Exception as e:
         out["errors"].append(f"{label}: {e}")
         return out
     seasons: Dict[str, Dict[Any, Dict[str, Any]]] = {}  # per server: overlay values per season
-    for c, ep in targets:
-        try:
-            _send_designed(c, ep, data, options, preset_id or None, gid, tmdb_id, tvdb_id,
-                           seasons.setdefault(c["server_id"], {}))
-            out["servers"].append(c["server_id"])
-        except Exception as e:
-            out["errors"].append(f"{label} on {c['server_id']}: {getattr(e, 'detail', e)}")
+    sent_cards: Dict[str, bytes] = {}
+
+    def send(c, ep):
+        sent_cards[c["server_id"]] = _send_designed(c, ep, data, options, preset_id or None, gid, tmdb_id, tvdb_id,
+                                                    seasons.setdefault(c["server_id"], {}))
+
+    went, errs = _send_to_all(targets, send, label)
+    out["servers"].extend(went)
+    out["errors"].extend(errs)
     if not out["servers"]:
         return out
     out["sent"] = 1
@@ -1031,13 +1284,18 @@ def send_one(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optional[in
         except Exception:
             name = preset_id
     text = f"{label} title card made by hand" + (f" from {name}" if name else "")
+    from . import history_cards
+    shown = history_cards.Collector()  # History's pop-out (v2.2.0-beta.28)
+    shown.add(label, sent_cards.get(out["servers"][0]) if out["servers"] else data)
+    previews = shown.previews(1)
     for c, _e in targets:
         if c["server_id"] not in out["servers"]:
             continue
         try:
             db.record_poster_history(str(c["rating_key"]), str(c.get("library_id") or "") or None, title, year,
                                      TITLECARD_TEMPLATE, preset_id or None, "title_cards_sent", source="manual",
-                                     server_id=c["server_id"], piece=TITLE_CARD, detail=text)
+                                     server_id=c["server_id"], piece=TITLE_CARD, detail=text,
+                                     card_previews=previews)
         except Exception as e:
             logger.debug("[TITLE_CARDS] History line for %s on %s: %s", title, c["server_id"], e)
     logger.info("[TITLE_CARDS] %s %s: sent a hand-made title card to %s", title, label, ", ".join(out["servers"]))
@@ -1094,14 +1352,15 @@ def preview_card(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
         return {"error": "No episode still on TMDb or your media server and no backdrop on TMDb or your media server"}
     ep_title = info.get("name") or ep.get("title") or f"Episode {en}"
     logo_url = batch_art.pick_logo_url(images, preset_opts)
+    s_name = season_name_of(tmdb_id, sn)
     try:
-        data = design_card(preset_opts, bg, logo_url, title, copies[0].get("year"), sn, en, ep_title)
+        data = design_card(preset_opts, bg, logo_url, title, copies[0].get("year"), sn, en, ep_title, s_name)
     except Exception as e:
         if not (from_server and fallback_bg):
             raise
         # The server's picture couldn't be read (say a dead online link): the backdrop.
         logger.info("[TITLE_CARDS] Preview of %s: the server's picture failed (%s), using the backdrop", title, e)
-        data = design_card(preset_opts, fallback_bg, logo_url, title, copies[0].get("year"), sn, en, ep_title)
+        data = design_card(preset_opts, fallback_bg, logo_url, title, copies[0].get("year"), sn, en, ep_title, s_name)
     from . import title_card_overlays as tco
     ids, below = tco.option_lists(preset_opts)
     if ids:
@@ -1175,66 +1434,107 @@ def render_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
     fallback_bg = batch_art._pick(images.get("backdrops") or [])
     logo = batch_art.pick_logo_url(images, preset_opts)  # the preset's logo choice, like posters
     item_key = custom_posters._item_key("tv", tmdb_id, tvdb_id)
-    tmdb_eps: Dict[int, Dict[int, Dict[str, Any]]] = {}
-    season_meta: Dict[str, Dict[Any, Dict[str, Any]]] = {}  # per server: overlay values per season
-    sent_rows = {c["server_id"]: _sent_rows(c["server_id"]) for c, _k in keys}
+    # Once per season and once per run (v2.2.0-beta.14), not once per card.
+    seasons_used = sorted({sn for sn, _en in pairs})
+    tmdb_eps = {sn: _season_episodes(int(tmdb_id), sn) for sn in seasons_used}
+    season_names = {sn: season_name_of(tmdb_id, sn) for sn in seasons_used}
+    from . import title_card_overlays as tco
+    saved_lists = tco.preset_lists(preset_id)
+    season_meta: Dict[str, Dict[Any, Dict[str, Any]]] = {c["server_id"]: {} for c, _k in keys}  # overlay values per season
+    sent_rows = {c["server_id"]: _sent_rows(c["server_id"]) for c, _k in keys}  # read once, before the workers
     drawn_on: Dict[str, int] = {}
     per_server: Dict[str, int] = {}
+    draw_slots = threading.BoundedSemaphore(_DRAWS_AT_ONCE)
+    from . import history_cards
+    previews = history_cards.Collector()  # History's pop-out (v2.2.0-beta.28)
     done = 0
-    for sn, en in pairs:
+
+    def make(pair: Tuple[int, int]) -> Dict[str, Any]:
+        """Draw one episode's card and send it to every server (a worker
+        thread). Never raises: problems go in "errors"."""
+        sn, en = pair
         label = f"S{sn:02d}E{en:02d}"
-        if sn not in tmdb_eps:
-            tmdb_eps[sn] = _season_episodes(int(tmdb_id), sn)
-        info = tmdb_eps[sn].get(en) or {}
-        targets = [(c, k[(sn, en)]) for c, k in keys if (sn, en) in k]
-        ep_title = info.get("name") or next((e.get("title") for _c, e in targets if e.get("title")), "") or f"Episode {en}"
-        bg, bg_from = info.get("still"), "TMDb"
-        if not bg:
-            bg, bg_from = server_still(targets, sent_rows)
-        if not bg:
-            bg, bg_from = fallback_bg, "the show's backdrop"
-        data = None
-        if not bg:
-            out["errors"].append(f"{label}: no episode still on TMDb or your media server and no backdrop on TMDb or your media server")
-        else:
+        r: Dict[str, Any] = {"pair": pair, "label": label, "data": None, "servers": [], "errors": [], "bg_from": ""}
+        try:
+            info = tmdb_eps.get(sn, {}).get(en) or {}
+            targets = [(c, k[(sn, en)]) for c, k in keys if (sn, en) in k]
+            ep_title = info.get("name") or next((e.get("title") for _c, e in targets if e.get("title")), "") or f"Episode {en}"
+            bg, bg_from = info.get("still"), "TMDb"
+            if not bg:
+                bg, bg_from = server_still(targets, sent_rows)
+            if not bg:
+                bg, bg_from = fallback_bg, "the show's backdrop"
+            if not bg:
+                r["errors"].append(f"{label}: no episode still on TMDb or your media server and no backdrop on TMDb or your media server")
+                return r
             try:
-                data = design_card(preset_opts, bg, logo, title, year, sn, en, ep_title)
+                with draw_slots:
+                    data = design_card(preset_opts, bg, logo, title, year, sn, en, ep_title,
+                                       season_names.get(sn, ""))
             except Exception as e:
                 if bg_from in ("TMDb", "the show's backdrop") or not fallback_bg:
-                    out["errors"].append(f"{label}: {e}")
-                else:
-                    # The server's picture couldn't be read (say a dead online
-                    # link from Jellyfin's lookup): the backdrop, as before.
-                    logger.info("[TITLE_CARDS] %s %s: %s failed (%s), using the show's backdrop",
-                                title or item_key, label, bg_from, e)
-                    bg, bg_from = fallback_bg, "the show's backdrop"
-                    try:
-                        data = design_card(preset_opts, bg, logo, title, year, sn, en, ep_title)
-                    except Exception as e2:
-                        out["errors"].append(f"{label}: {e2}")
-        ok = False
-        for c, ep in targets if data else []:
-            try:
-                _send_designed(c, ep, data, preset_opts, preset_id, gid, tmdb_id, tvdb_id,
-                               season_meta.setdefault(c["server_id"], {}))
-                ok = True
-                _keep_still(c["server_id"], ep["key"], bg)
-                per_server[c["server_id"]] = per_server.get(c["server_id"], 0) + 1
-            except Exception as e:
-                out["errors"].append(f"{label} on {c['server_id']}: {getattr(e, 'detail', e)}")
-        if ok:
-            drawn_on[bg_from] = drawn_on.get(bg_from, 0) + 1
+                    r["errors"].append(f"{label}: {e}")
+                    return r
+                # The server's picture couldn't be read (say a dead online
+                # link from Jellyfin's lookup): the backdrop, as before.
+                logger.info("[TITLE_CARDS] %s %s: %s failed (%s), using the show's backdrop",
+                            title or item_key, label, bg_from, e)
+                bg, bg_from = fallback_bg, "the show's backdrop"
+                try:
+                    with draw_slots:
+                        data = design_card(preset_opts, bg, logo, title, year, sn, en, ep_title,
+                                           season_names.get(sn, ""))
+                except Exception as e2:
+                    r["errors"].append(f"{label}: {e2}")
+                    return r
+            r["data"] = data
+            r["bg_from"] = bg_from
+            sent_cards: Dict[str, bytes] = {}
+
+            def send(c, ep):
+                sent_cards[c["server_id"]] = _send_designed(c, ep, data, preset_opts, preset_id, gid, tmdb_id,
+                                                            tvdb_id, season_meta.setdefault(c["server_id"], {}),
+                                                            saved_lists=saved_lists)
+                try:
+                    _keep_still(c["server_id"], ep["key"], bg)
+                except Exception as e:  # the card went; only the note of its picture failed
+                    logger.debug("[TITLE_CARDS] Keeping the still of %s on %s: %s", label, c["server_id"], e)
+
+            r["servers"], errs = _send_to_all(targets, send, label)
+            if r["servers"]:
+                r["sent_card"] = sent_cards.get(r["servers"][0])
+            r["errors"].extend(errs)
+        except Exception as e:  # belt and braces: one card never stops the show
+            r["errors"].append(f"{label}: {e}")
+        return r
+
+    def keep(r: Dict[str, Any]) -> None:
+        nonlocal done
+        out["errors"].extend(r["errors"])
+        for sid in r["servers"]:
+            per_server[sid] = per_server.get(sid, 0) + 1
+        if r["servers"]:
+            sn, en = r["pair"]
+            drawn_on[r["bg_from"]] = drawn_on.get(r["bg_from"], 0) + 1
             out["sent"] += 1
             out["pairs"].append((sn, en))
             if out["preview"] is None:
-                out["preview"] = data
+                out["preview"] = r["data"]
+            previews.add(r["label"], r.get("sent_card") or r["data"])
             try:
                 mf.drop(gid, "tv", item_key, TITLE_CARD, follow_index(sn, en), reason="Replaced by a Simposter title card")
             except Exception as e:
-                logger.debug("[TITLE_CARDS] Follow drop for %s: %s", label, e)
+                logger.debug("[TITLE_CARDS] Follow drop for %s: %s", r["label"], e)
         done += 1
         if progress:
             progress(done, len(pairs))
+
+    started = time.monotonic()
+    _in_order(pairs, make, keep, _CARDS_IN_FLIGHT)
+    if len(pairs) > 1:
+        logger.info("[TITLE_CARDS] %s: %d cards drawn and sent in %.0fs (%.1fs per card, up to %d at a time)",
+                    title or item_key, len(pairs), time.monotonic() - started,
+                    (time.monotonic() - started) / len(pairs), _CARDS_IN_FLIGHT)
     out["servers"] = list(per_server)
     if out["sent"]:
         _record_stamps([c for c, _k in keys])
@@ -1251,7 +1551,8 @@ def render_cards(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optiona
             try:
                 db.record_poster_history(str(c["rating_key"]), str(c.get("library_id") or "") or None, title, year,
                                          TITLECARD_TEMPLATE, preset_id, "title_cards_sent", source=source,
-                                         server_id=c["server_id"], piece=TITLE_CARD, detail=text)
+                                         server_id=c["server_id"], piece=TITLE_CARD, detail=text,
+                                         card_previews=previews.previews(out["sent"]))
             except Exception as e:
                 logger.debug("[TITLE_CARDS] History line for %s on %s: %s", title, c["server_id"], e)
     logger.info("[TITLE_CARDS] %s: made %d of %d title cards with preset %s (%d error(s))",
@@ -1357,6 +1658,11 @@ def refresh_one(server_id: str, library_id: str, tmdb_id: int, tvdb_id: Optional
                 out.update(action="reread", text="This card was made in the designer without a saved preset, "
                                                  "so I only read it again.")
                 return out
+            # v2.2.0-beta.33: "the episode's newest picture and name": TMDb is asked
+            # again, not the show details and season kept for up to a day.
+            from .tmdb_client import forget_cached
+            if str(tmdb_id or "").isdigit():
+                forget_cached([f"/tv/{tmdb_id}", f"/tv/{tmdb_id}/season/{sn}"])
             res = render_cards(server_id, library_id, tmdb_id, tvdb_id, preset, only={(sn, en)})
             if res["sent"]:
                 out.update(action="made", text="Made this card again with your preset and the episode's newest "

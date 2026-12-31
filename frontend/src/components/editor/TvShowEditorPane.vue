@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { pickLogo } from '@/services/logoPick'
 import PresetRefreshPrompt from '@/components/presets/PresetRefreshPrompt.vue'
 import { candidateThumb, mediuxDisplayUrl } from '@/services/mediuxImage'
 import { usePresetRefreshPrompt } from '@/composables/usePresetRefreshPrompt'
@@ -173,7 +174,7 @@ const uploadLogoFile = async (file: File) => {
     if (!res.ok) throw new Error('Upload failed')
     const data = await res.json()
     uploadedLogoUrl.value = `${apiBase}${data.url}`
-    selectedLogo.value = uploadedLogoUrl.value
+    chooseLogo(uploadedLogoUrl.value)
   } catch (e) {
     console.error('[TvShowEditorPane] Logo upload failed:', e)
   } finally {
@@ -190,7 +191,7 @@ const onLogoDrop = (e: DragEvent) => {
 const clearUploadedLogo = () => {
   const wasSelected = selectedLogo.value === uploadedLogoUrl.value
   uploadedLogoUrl.value = null
-  if (wasSelected) selectedLogo.value = filteredLogos.value[0]?.url || null
+  if (wasSelected) applyLogoPreference()
 }
 
 // Upload-choice modal (local file or remote URL) for both poster and logo —
@@ -206,7 +207,7 @@ const onPosterUploaded = (url: string) => {
 }
 const onLogoUploaded = (url: string) => {
   uploadedLogoUrl.value = url
-  selectedLogo.value = url
+  chooseLogo(url)
   showLogoUploadModal.value = false
 }
 
@@ -480,7 +481,10 @@ const saveSeasonsCache = () => {
 
 const posterUrlForRatingKey = (ratingKey?: string | null) => {
   if (!ratingKey || isApiMode.value) return undefined
-  return `${apiBase}/api/movie/${ratingKey}/poster?raw=1`
+  // Seasons aren't in the title cache, so a Jellyfin, Emby or Silo season needs
+  // its server named: without it the poster was looked up on Plex.
+  const server = isNonPlexItem.value ? `&server_id=${encodeURIComponent(props.movie.server_id as string)}` : ''
+  return `${apiBase}/api/movie/${ratingKey}/poster?raw=1${server}`
 }
 const toPlexPosterUrl = (path?: string | null) => {
   if (!path) return undefined
@@ -646,6 +650,7 @@ const lastPreview = render.lastPreview
 const getCurrentSettings = () => ({
   selectedPoster: selectedPoster.value,
   selectedLogo: selectedLogo.value,
+  logoByHand: logoByHand.value,
   posterFilter: posterFilter.value,
   posterLanguageFilter: posterLanguageFilter.value,
   logoPreference: logoPreference.value,
@@ -685,13 +690,16 @@ const getCurrentSettings = () => ({
   textBox: { ...textBox.value },
 })
 
+let restoringLogo = false
 const applySettings = (s: any) => {
   if (!s) return
   if (s.selectedPoster !== undefined) selectedPoster.value = s.selectedPoster
-  if (s.selectedLogo !== undefined) selectedLogo.value = s.selectedLogo
   if (s.posterFilter !== undefined) posterFilter.value = s.posterFilter
   if (s.posterLanguageFilter !== undefined) posterLanguageFilter.value = s.posterLanguageFilter
-  if (s.logoPreference !== undefined) logoPreference.value = s.logoPreference
+  if (s.logoPreference !== undefined && s.logoPreference !== logoPreference.value) {
+    restoringLogo = true  // the watcher must not pick over a restored logo
+    logoPreference.value = s.logoPreference
+  }
   if (s.logoLanguageFilter !== undefined) logoLanguageFilter.value = s.logoLanguageFilter
   if (s.showTmdbPosters !== undefined) showTmdbPosters.value = s.showTmdbPosters
   if (s.showFanartPosters !== undefined) showFanartPosters.value = s.showFanartPosters
@@ -725,6 +733,8 @@ const applySettings = (s: any) => {
   if (s.strokeWidth !== undefined) strokeWidth.value = s.strokeWidth
   if (s.strokeColor !== undefined) strokeColor.value = s.strokeColor
   if (s.textBox !== undefined) textBox.value = { ...defaultTextBox(), ...s.textBox }
+  if (s.logoByHand) chooseLogo(s.selectedLogo ?? null)
+  else if (s.selectedLogo !== undefined) applyLogoPreference()
 }
 
 const currentTargetKey = computed(() => currentSeason.value?.key || props.movie.key)
@@ -1342,6 +1352,8 @@ const optionsPayload = computed(() => {
   if (seasonText) {
     payload.season_text = seasonText
     payload.season_number = seasonNumber
+    payload.season_name = currentSeason.value?.title || ''
+    payload.season_show_tmdb_id = tmdbId.value
   }
 
   return payload
@@ -1595,11 +1607,53 @@ const saveAsNewPreset = async () => {
 }
 
 const applyLogoPreference = () => {
+  logoByHand.value = false
   if (!logos.value.length) return
   if (logoMode.value === 'none') return
   const ordered = filteredLogos.value
   if (!ordered.length) return
-  selectedLogo.value = ordered[0]?.url || null
+  const known = settledLogos.get(logoPickKey(logoPreference.value, logoMode.value))
+  if (known !== undefined && (known === null || ordered.some((l) => l.url === known))) {
+    logoPickSeq++
+    selectedLogo.value = known
+    return
+  }
+  const shown = ordered[0]?.url || null
+  selectedLogo.value = shown
+  void matchBatchLogo(shown)
+}
+
+// v2.2.0-beta.12: the order above guesses which logos are white from their
+// file names. Ask for the pick Batch Edit and webhooks make (it looks at the
+// logos), so the editor starts on the same one. A logo picked here meanwhile,
+// another title or a filtered-out logo keeps what is shown. Picks are kept, so
+// going from season to season starts on the right one.
+let logoPickSeq = 0
+const logoByHand = ref(false)
+const settledLogos = new Map<string, string | null>()
+const logoPickKey = (preference: string, mode: string) =>
+  [tmdbId.value, preference, mode, selectedTemplate.value, selectedPreset.value].join('|')
+const matchBatchLogo = async (shown: string | null) => {
+  const seq = ++logoPickSeq
+  const id = tmdbId.value
+  if (!id) return
+  const key = logoPickKey(logoPreference.value, logoMode.value)
+  const url = await pickLogo(id, true, { logo_preference: logoPreference.value, logo_mode: logoMode.value },
+    { template_id: selectedTemplate.value, preset_id: selectedPreset.value })
+  if (url !== undefined) settledLogos.set(key, url)
+  if (seq !== logoPickSeq || id !== tmdbId.value || selectedLogo.value !== shown || url === undefined) return
+  if (url === null || filteredLogos.value.some((l) => l.url === url)) selectedLogo.value = url
+}
+const chooseLogo = (url: string | null) => {
+  logoPickSeq++
+  logoByHand.value = true
+  selectedLogo.value = url
+}
+// The logo a season or series was left with: the one picked by hand, else the
+// automatic pick (which may have settled after its settings were kept).
+const cachedLogo = (c: any): string | null | undefined => {
+  if (!c || c.logoByHand) return c?.selectedLogo
+  return settledLogos.get(logoPickKey(c.logoPreference ?? logoPreference.value, c.logoMode ?? logoMode.value)) ?? c.selectedLogo
 }
 
 const applyPosterFilter = () => {
@@ -1634,7 +1688,7 @@ const applyPosterFilter = () => {
   }
 }
 
-const fetchTmdbAssets = async () => {
+const clearAssets = () => {
   posters.value = []
   logos.value = []
   selectedPoster.value = null
@@ -1642,6 +1696,12 @@ const fetchTmdbAssets = async () => {
   bgAdjust.value = {}
   seasonAssetsCache.value = {}
   showLevelAssets.value = { posters: [], logos: [], backdrops: [] }
+  logoByHand.value = false
+  logoPickSeq++
+}
+const fetchTmdbAssets = async () => {
+  clearAssets()
+  const forKey = props.movie.key // another show may be opened while these load
   try {
     // Detect media type (movie or TV show)
     const mediaType = props.movie.mediaType || 'movie'
@@ -1660,6 +1720,7 @@ const fetchTmdbAssets = async () => {
 
     const tmdbRes = await fetch(tmdbEndpoint)
     const tmdb = await tmdbRes.json()
+    if (props.movie.key !== forKey) return
     tmdbId.value = tmdb.tmdb_id || null
     tvdbId.value = tmdb.tvdb_id || null
   }
@@ -1673,6 +1734,7 @@ const fetchTmdbAssets = async () => {
 
     const imgRes = await fetch(imagesEndpoint)
     const imgs = await imgRes.json()
+    if (props.movie.key !== forKey) return
     posters.value = imgs.posters || []
     logos.value = imgs.logos || []
     showLevelAssets.value = {
@@ -1917,7 +1979,13 @@ const toggleLabel = (label: string) => {
   selectedLabels.value = set
 }
 
+// True from a show change until the new show's seasons and artwork are in: a
+// preview before that would be drawn with the last show's poster or a guess.
+let showLoading = false
+// The preview being drawn now: asking for the very same one again doesn't draw it twice.
+let drawing: { key: string; seq: number; changeSeq: number } | null = null
 const doPreview = async (skipBackgroundRender = false) => {
+  if (showLoading) return
   if (overlayOnly.value) return doOverlayOnlyPreview()
   if (mediuxFirst.value && !mxOwn.value) {
     // The MediUX poster doesn't change with the editor's settings: fetched once per piece.
@@ -2020,6 +2088,8 @@ const doPreview = async (skipBackgroundRender = false) => {
   if (capturedSeasonText) {
     capturedOptionsPayload.season_text = capturedSeasonText
     capturedOptionsPayload.season_number = capturedSeasonNumber
+    capturedOptionsPayload.season_name = season?.title || ''
+    capturedOptionsPayload.season_show_tmdb_id = tmdbId.value
   }
 
   // Generate cache key based on captured settings
@@ -2039,8 +2109,18 @@ const doPreview = async (skipBackgroundRender = false) => {
   // globally-watched lastPreview ref would get attributed to whichever season is current by the time
   // it resolves, not the season it was actually rendered for. Instead, attribute the result to the
   // captured season explicitly below, and only update the visible preview if that season is still current.
+  if (cacheKey && drawing?.key === cacheKey && drawing.seq === previewRequestSeq) {
+    drawing.changeSeq = capturedChangeSeq
+    return
+  }
   const requestSeq = ++previewRequestSeq
-  const result = await render.preview(props.movie, capturedBgUrl, capturedLogoUrl, capturedOptionsPayload, capturedTemplate, capturedPreset, false, true)
+  const mine = drawing = { key: cacheKey, seq: requestSeq, changeSeq: capturedChangeSeq }
+  let result
+  try {
+    result = await render.preview(props.movie, capturedBgUrl, capturedLogoUrl, capturedOptionsPayload, capturedTemplate, capturedPreset, false, true)
+  } finally {
+    if (drawing === mine) drawing = null
+  }
 
   if (result?.image_base64) {
     const imageUrl = `data:image/jpeg;base64,${result.image_base64}`
@@ -2050,7 +2130,8 @@ const doPreview = async (skipBackgroundRender = false) => {
       renderedPreviewCache.value[cacheKey] = imageUrl
     }
 
-    if (season) {
+    // Not a poster of a show that isn't open any more.
+    if (season && seasons.value.some(s => s.key === season.key)) {
       const existingIndex = renderedPreviews.value.findIndex(p => p.seasonKey === season.key)
       if (existingIndex >= 0) {
         const existing = renderedPreviews.value[existingIndex]
@@ -2068,7 +2149,7 @@ const doPreview = async (skipBackgroundRender = false) => {
         const idx = renderedPreviews.value.findIndex(p => p.seasonKey === season.key)
         activePreviewIndex.value = idx >= 0 ? idx : renderedPreviews.value.length - 1
         lastPreview.value = imageUrl
-        if (previewChangeSeq === capturedChangeSeq) previewDirty.value = false
+        if (previewChangeSeq === mine.changeSeq) previewDirty.value = false
       }
     }
   }
@@ -2115,10 +2196,12 @@ const seasonRenderInputs = (season: Season, baseOptions: Record<string, any>, cu
   let thisSeasonText = ''
   let thisSeasonNumber = ''
   if (!seasonIsSeries) {
-    thisSeasonText = seasonTitle.includes('Special') ? 'Specials' : `Season ${seasonIndex}`
+    thisSeasonText = seasonIndex === 0 ? 'Specials' : `Season ${seasonIndex}`
     thisSeasonNumber = String(seasonIndex)
     seasonOptions.season_text = thisSeasonText
     seasonOptions.season_number = thisSeasonNumber
+    seasonOptions.season_name = seasonTitle
+    seasonOptions.season_show_tmdb_id = tmdbId.value
   }
 
   // For background renders, don't send text overlay, logo mode, or custom text
@@ -2151,6 +2234,8 @@ const seasonRenderInputs = (season: Season, baseOptions: Record<string, any>, cu
     if (thisSeasonText) {
       seasonOptions.season_text = thisSeasonText
       seasonOptions.season_number = thisSeasonNumber
+      seasonOptions.season_name = seasonTitle
+      seasonOptions.season_show_tmdb_id = tmdbId.value
     }
   } else {
     // User has modified this season - apply all of their season-specific customizations,
@@ -2158,7 +2243,7 @@ const seasonRenderInputs = (season: Season, baseOptions: Record<string, any>, cu
     applyCachedPresetFields(seasonOptions, cachedSettings)
   }
 
-  const seasonLogoUrl = cachedSettings?.selectedLogo || currentLogoUrl
+  const seasonLogoUrl = cachedLogo(cachedSettings) || currentLogoUrl
 
   seasonOptions = withBgAdjust(seasonOptions, seasonBgUrl)
 
@@ -2185,6 +2270,7 @@ const renderAllSelectedSeasons = async () => {
   delete (baseOptions as any).custom_text
   delete (baseOptions as any).season_text
   delete (baseOptions as any).season_number
+  delete (baseOptions as any).season_name
 
   // Build array of seasons to render (excluding current which is already rendered)
   const seasonsToRender = selectedKeys
@@ -2299,6 +2385,7 @@ const doSave = async () => {
   delete (baseOptions as any).custom_text
   delete (baseOptions as any).season_text
   delete (baseOptions as any).season_number
+  delete (baseOptions as any).season_name
 
   // Save for each selected season
   for (const seasonKey of selectedSeasonKeys) {
@@ -2323,10 +2410,12 @@ const doSave = async () => {
     let thisSeasonText = ''
     let thisSeasonNumber = ''
     if (!season.isSeries) {
-      thisSeasonText = season.title.includes('Special') ? 'Specials' : `Season ${season.index}`
+      thisSeasonText = season.index === 0 ? 'Specials' : `Season ${season.index}`
       thisSeasonNumber = String(season.index)
       seasonOptions.season_text = thisSeasonText
       seasonOptions.season_number = thisSeasonNumber
+      seasonOptions.season_name = season.title
+      seasonOptions.season_show_tmdb_id = tmdbId.value
     }
 
     // Apply cached settings if user modified this season. markFieldModified() only ever
@@ -2362,16 +2451,18 @@ const doSave = async () => {
       if (thisSeasonText) {
         seasonOptions.season_text = thisSeasonText
         seasonOptions.season_number = thisSeasonNumber
+        seasonOptions.season_name = season.title
+        seasonOptions.season_show_tmdb_id = tmdbId.value
       }
     }
 
     // Get logo for this season
     // If no user modifications, check if preset uses logo_mode=none
-    let seasonLogoUrl: string | null = cachedSettings?.selectedLogo || logoUrl.value
+    let seasonLogoUrl: string | null = cachedLogo(cachedSettings) || logoUrl.value
     if (!hasUserModifications) {
       // When relying on preset season_options, let the backend decide logo mode
       // Only pass logo URL if user explicitly selected one for this season
-      seasonLogoUrl = cachedSettings?.selectedLogo || null
+      seasonLogoUrl = cachedLogo(cachedSettings) || null
     } else if (cachedSettings?.logoMode === 'none') {
       // User explicitly set this season's Logo Mode to "No Logo". Without this,
       // falling back to logoUrl.value below sends whatever logo the *currently
@@ -2450,6 +2541,7 @@ function sendBaseOptions(): Record<string, any> {
   delete base.custom_text
   delete base.season_text
   delete base.season_number
+  delete base.season_name
   return base
 }
 
@@ -3243,6 +3335,7 @@ const pinToPosterApi = async () => {
 // Fetch TV show seasons
 async function fetchSeasons() {
   if (!props.movie?.key) return
+  const forKey = props.movie.key
 
   if (isApiMode.value) {
     // No media-server season list: seasons come from TMDb. Synthetic, never-sent keys.
@@ -3254,6 +3347,7 @@ async function fetchSeasons() {
       const res = await fetch(`${apiBase}/api/tmdb/tv/${Number(props.movie.tmdb_id)}/seasons`)
       if (!res.ok) throw new Error('Failed to fetch seasons')
       const data: { index: number; name?: string; poster_path?: string | null }[] = await res.json()
+      if (props.movie.key !== forKey) return
       const mapped: Season[] = (Array.isArray(data) ? data : []).map(s => ({
         key: `${props.movie.key}-s${s.index}`,
         title: s.name || `Season ${s.index}`,
@@ -3284,6 +3378,7 @@ async function fetchSeasons() {
     const response = await fetch(`${apiBase}/api/tv-show/${props.movie.key}/seasons`)
     if (!response.ok) throw new Error('Failed to fetch seasons')
     const data = await response.json()
+    if (props.movie.key !== forKey) return
 
     // Convert Plex thumb URLs to full URLs and prepend a series-level entry
     const mappedSeasons = (data.seasons || []).map((s: Season) => ({
@@ -3574,17 +3669,36 @@ watch([
 
 watch(
   () => props.movie.key,
-  async () => {
+  async (key) => {
+    // Another show: drop the last one's artwork, seasons and drawn posters now,
+    // or the first previews of this show are drawn with them while its own loads.
+    showLoading = true
+    clearAssets()
+    tmdbId.value = null
+    existingPoster.value = null
+    renderedPreviews.value = []
+    const own = buildSeriesEntry()
+    seasons.value = [own]
+    selectedSeasons.value = new Set([own.key])
+    currentSeasonIndex.value = 0
     // Seasons first (the current poster depends on them); the rest don't depend
     // on each other, so they load at the same time.
     await fetchSeasons()
+    if (props.movie.key !== key) return
     await Promise.all([
-      (async () => { await fetchTmdbAssets(); await fetchImagesForCurrentSeason() })(),
+      (async () => {
+        await fetchTmdbAssets()
+        await fetchImagesForCurrentSeason()
+        if (props.movie.key !== key) return
+        showLoading = false
+        doPreview()
+      })(),
       fetchLabels(),
       fetchExistingPoster(),
       fetchExistingLogo(),
       presetService.load(),
     ])
+    if (props.movie.key !== key) return
     ensurePosterSelected() // Ensure series poster is selected after existing poster loads
     applyPresetOptions(selectedPreset.value)
   },
@@ -3596,6 +3710,7 @@ watch(posterFilter, () => {
 })
 
 watch(logoPreference, () => {
+  if (restoringLogo) { restoringLogo = false; return }
   applyLogoPreference()
 })
 
@@ -4263,7 +4378,7 @@ watch(tmdbId, () => {
                 class="thumb logo-thumb"
                 :class="{ active: selectedLogo === uploadedLogoUrl }"
                 title="Your uploaded logo"
-                @click="selectedLogo = uploadedLogoUrl"
+                @click="chooseLogo(uploadedLogoUrl)"
               >
                 <img :src="uploadedLogoUrl" alt="" referrerpolicy="no-referrer" />
                 <div class="source-badge">UPLOAD</div>
@@ -4274,7 +4389,7 @@ watch(tmdbId, () => {
                 :key="l.url"
                 class="thumb logo-thumb"
                 :class="{ active: selectedLogo === l.url }"
-                @click="selectedLogo = l.url"
+                @click="chooseLogo(l.url)"
               >
                 <img :src="logoThumbSrc(l)" alt="" @error="onLogoThumbError(l)" />
                 <div class="source-badge">{{ (l.source || 'tmdb').toUpperCase() }}</div>
@@ -4565,7 +4680,7 @@ watch(tmdbId, () => {
 
         <!-- Actions -->
         <div class="acc-actions">
-          <div v-if="!isApiMode" class="pinned-labels">
+          <div v-if="!isApiMode && linkedServers.some(s => s.server_id === 'plex-1')" class="pinned-labels">
             <div class="pinned-labels-title">
               Labels to remove on send
               <span v-if="selectedLabels.size" class="pinned-labels-count">{{ selectedLabels.size }} selected</span>
@@ -4721,7 +4836,7 @@ watch(tmdbId, () => {
           <div class="preview-header-row">
             <div class="preview-label">
               <div class="preview-title-row">
-                <span>Preview<span v-if="mxShowing" class="status-badge" title="The poster MediUX sends for this piece"> MediUX</span><span v-if="overlayOnly" class="status-badge" title="Overlay only: the selected preset's overlays drawn on the poster that's on the server now"> Overlay only</span></span>
+                <span>Preview<span v-if="mxShowing" class="status-badge" title="The poster MediUX sends for this piece"> MediUX</span><span v-if="overlayOnly" class="status-badge" title="Server's poster + overlays: the selected preset's overlays drawn on the poster that's on the server now"> Server's poster + overlays</span></span>
                 <button type="button" class="mobile-preview-toggle" @click="toggleMobilePreview">{{ mobilePreviewSmall ? 'Larger' : 'Smaller' }}</button>
               </div>
               <div v-if="currentSeason" class="current-season-label">{{ currentSeason.title }}</div>

@@ -31,14 +31,14 @@ def _png():
 def test_measured_once_and_matches_colorsys():
     data, img = _png()
     calls = []
-    real = selection.requests.get
-    selection.requests.get = lambda url, timeout=8: calls.append(url) or _Resp(data)
+    real = selection.safe_get
+    selection.safe_get = lambda url, timeout=8: calls.append(url) or _Resp(data)
     selection._LOGO_COLOR_CACHE.clear()
     try:
         a = selection.analyze_logo_color("https://image.tmdb.org/t/p/original/a.png")
         b = selection.analyze_logo_color("https://image.tmdb.org/t/p/original/a.png")
     finally:
-        selection.requests.get = real
+        selection.safe_get = real
     assert len(calls) == 1 and a == b and a["valid"]
     px = np.array(img)[..., :3].reshape(-1, 3) / 255.0
     hsv = np.array([colorsys.rgb_to_hsv(*p) for p in px])
@@ -53,14 +53,14 @@ def test_failed_download_is_tried_again():
         calls.append(url)
         raise OSError("offline")
 
-    real = selection.requests.get
-    selection.requests.get = boom
+    real = selection.safe_get
+    selection.safe_get = boom
     selection._LOGO_COLOR_CACHE.clear()
     try:
         assert not selection.analyze_logo_color("https://x.invalid/b.png")["valid"]
         selection.analyze_logo_color("https://x.invalid/b.png")
     finally:
-        selection.requests.get = real
+        selection.safe_get = real
     assert len(calls) == 2
 
 

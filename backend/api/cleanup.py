@@ -25,6 +25,7 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from .. import database as db
+from ..auth import is_login_file
 from ..config import (
     settings,
     plex_headers,
@@ -204,10 +205,25 @@ def api_cleanup_scan(history_days: int = Query(180, ge=1)):
     categories.append({
         "id": "clean_base",
         "label": "Clean base posters",
-        "description": "Other apps' posters kept for Overlay only titles that are no longer in your library.",
+        "description": "Other apps' posters kept for Server's poster + overlays titles that are no longer in your library.",
         "kind": "files",
         "count": len(clean_orphans),
         "bytes": _dir_size(clean_orphans),
+    })
+
+    # --- Title card clean copies nothing will draw on again (v2.2.0-beta.27) ---
+    from ..title_card_overlays import leftover_bases
+    card_leftovers = leftover_bases()
+    scan["title_card_base"] = [str(p) for p in card_leftovers]
+    categories.append({
+        "id": "title_card_base",
+        "label": "Leftover title card bases",
+        "description": "Clean copies of episode title cards (kept so overlays are drawn on the server's own card) "
+                        "for shows no longer in your library as of the last scan, for example a show your media "
+                        "server re-imported under a new id.",
+        "kind": "files",
+        "count": len(card_leftovers),
+        "bytes": _dir_size(card_leftovers),
     })
 
     # --- Resend cache, kept sent copies, History thumbnails ------------------
@@ -406,12 +422,18 @@ def _clean_locked(req: CleanRequest):
                 still_used = db.get_referenced_history_thumbnails()
                 thumb_dir = batch_dir / "history_thumbs"
                 moved_thumbs = []
+                from ..config import HISTORY_THUMBNAIL_DIR
+                wanted = []
                 for r in rows:
-                    tp = r.get("thumbnail_path")
-                    if not tp or Path(tp).name in still_used:
+                    if r.get("thumbnail_path"):
+                        wanted.append(r["thumbnail_path"])
+                    # Title card previews (v2.2.0-beta.28) go with their row too.
+                    wanted.extend(str(Path(HISTORY_THUMBNAIL_DIR) / n) for n in db.card_preview_files(r.get("card_previews")))
+                for tp in dict.fromkeys(wanted):
+                    if Path(tp).name in still_used:
                         continue
                     src = Path(tp)
-                    if src.exists():
+                    if src.exists() and not is_login_file(src):
                         thumb_dir.mkdir(exist_ok=True)
                         dest = thumb_dir / src.name
                         shutil.move(str(src), str(dest))
@@ -433,7 +455,7 @@ def _clean_locked(req: CleanRequest):
                     if not asset:
                         continue
                     src = OVERLAY_ASSETS_DIR / asset["file_path"]
-                    if src.exists():
+                    if src.exists() and not is_login_file(src):
                         dest = cat_dir / src.name
                         shutil.move(str(src), str(dest))
                     exported.append(asset)
@@ -459,7 +481,7 @@ def _clean_locked(req: CleanRequest):
                                                "file_path", "title", "preset_hash", "created_at",
                                                "last_served_at", "hits")}
                     src = Path(r["file_path"])
-                    if src.exists():
+                    if src.exists() and not is_login_file(src):
                         dest = cat_dir / f"{r['id']}_{src.name}"
                         shutil.move(str(src), str(dest))
                         entry["trashed_path"] = str(dest)
@@ -628,6 +650,17 @@ def api_cleanup_restore(req: TrashActionRequest):
     return {"restored_files": restored_files, "restored_rows": restored_rows}
 
 
+def _prune_shared() -> None:
+    """Emptied trash can leave a title card base's shared file with no episode
+    copy linking to it (backend/shared_files.py): remove those."""
+    from .. import shared_files
+    for name in ("title_card_base", "thumb_base"):
+        try:
+            shared_files.prune(Path(settings.CONFIG_DIR) / "cache" / name)
+        except Exception as e:
+            logger.debug("[CLEANUP] Shared file prune in %s: %s", name, e)
+
+
 @router.post("/cleanup/trash/empty")
 def api_cleanup_empty_batch(req: TrashActionRequest):
     batch_dir = _batch_dir(req.batch_id)
@@ -635,6 +668,7 @@ def api_cleanup_empty_batch(req: TrashActionRequest):
         raise HTTPException(404, f"Trash batch {req.batch_id} not found")
     freed = sum(f.stat().st_size for f in batch_dir.rglob("*") if f.is_file())
     shutil.rmtree(batch_dir, ignore_errors=True)
+    _prune_shared()
     logger.info("[CLEANUP] Permanently emptied trash batch %s (%s)", req.batch_id, _human_bytes(freed))
     return {"bytes_freed": freed}
 
@@ -646,6 +680,7 @@ def api_cleanup_empty_all_trash():
     freed = sum(f.stat().st_size for f in TRASH_DIR.rglob("*") if f.is_file())
     shutil.rmtree(TRASH_DIR, ignore_errors=True)
     TRASH_DIR.mkdir(parents=True, exist_ok=True)
+    _prune_shared()
     logger.info("[CLEANUP] Permanently emptied all cleanup trash (%s)", _human_bytes(freed))
     return {"bytes_freed": freed}
 
@@ -823,8 +858,7 @@ def api_cleanup_media_server_run_task(server_id: str, task_key: str):
 
 @router.get("/cleanup/database/stats")
 def api_cleanup_database_stats():
-    import sqlite3
-    conn = sqlite3.connect(str(db.DB_PATH), timeout=10)
+    conn = db.connect_other(db.DB_PATH)  # v2.2.0-beta.33: 30 s wait, like get_db()
     try:
         page_count = conn.execute("PRAGMA page_count;").fetchone()[0]
         freelist_count = conn.execute("PRAGMA freelist_count;").fetchone()[0]

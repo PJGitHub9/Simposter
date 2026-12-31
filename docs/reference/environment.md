@@ -1,6 +1,6 @@
-# Environment variables
+# Environment, files and fonts
 
-**None of these are required.** The settings below — Plex connection, API keys, library names — can be set (and changed later) through the setup wizard or the Settings UI instead, with no env vars or config file editing at all. Setting them as env vars is purely a convenience for pre-filling values (e.g. scripted/repeatable Docker deployments) so you don't have to re-enter them through the UI.
+**None of these are required.** Everything below — Plex connection, API keys, library names — can be set (and changed later) through the setup wizard or the Settings UI instead, with no env vars or config file editing at all. Setting them as env vars is purely a convenience for pre-filling values (e.g. scripted/repeatable Docker deployments) so you don't have to re-enter them through the UI.
 
 | Variable | What it pre-fills | Example |
 |----------|--------------------|---------|
@@ -17,6 +17,10 @@
 | `JELLYFIN_API_KEY` | API key for that Jellyfin server | `0123abcd` |
 | `WEBHOOK_SECRET` | Webhook secret, used until one is saved in Settings → Automation (see [Webhooks](../automation/webhooks.md#shared-setup)) | `a-long-random-string` |
 | `ALLOWED_ORIGINS` | Other web addresses allowed to call Simposter's API from a browser, comma-separated. Simposter refuses changes a browser sends from any other site (localhost is always allowed) | `https://dash.example.com` |
+| `ALLOWED_HOSTS` | Your own domain names for Simposter, comma-separated (`*.example.com` allows every name under it). With the login off, Simposter only answers to IP addresses, names with no dot and home-network names such as `.local`, `.lan` and `.ts.net`; with the login on you can enter it in Settings → Security as the [Public address](security.md#public-address) instead | `simposter.example.com` |
+| `SIMPOSTER_HOST_CHECK` | `off` stops Simposter checking the address it was called by (not recommended without the login) | `off` |
+| `SIMPOSTER_AUTH` | `off` ignores the login for as long as it is set: the way back in if you're locked out | `off` |
+| `FRAME_ANCESTORS` | Which pages may show Simposter in a frame. Unset: any page (dashboards like Homarr rely on this) | `'self' https://homarr.lan` |
 | `DISABLE_UPDATE_CHECK` | Set to `1` to stop Simposter checking GitHub for a newer version of your branch | `1` |
 | `CONFIG_DIR` | Config directory path (Docker default: `/config`) | `/config` |
 
@@ -33,14 +37,42 @@
 | `TVDB_API_KEY` / `FANART_API_KEY` | Used until a key is saved in Settings → Sources |
 | Emby | Set up in the UI only |
 
-## Container and troubleshooting
+## Files and folders
 
-These aren't Settings values. They're read every time Simposter starts.
+Everything Simposter keeps lives in the `/config` folder (the `./config` bind mount in Docker). Back it up and you've backed up Simposter.
 
-| Variable | What it does | Default |
-|----------|--------------|---------|
-| `PUID`, `PGID` | Docker: the user and group Simposter runs as, and that own `/config` (see [Install](../getting-started/install.md)) | `1000` |
-| `UMASK` | Docker: permissions of new files | `0000` |
-| `LOG_LEVEL` | How much is logged, for example `DEBUG` | `INFO` |
-| `PLEX_VERIFY_TLS` | Set to `false` to accept a Plex certificate that can't be verified | `true` |
-| `TVDB_PIN` | Subscriber PIN, only for TVDB keys that need one | none |
+```
+config/
+├── settings/
+│   └── simposter.db       # SQLite — settings, presets, history, cache
+├── logs/
+│   └── simposter.log      # Application logs
+├── cache/
+│   ├── poster_renders/    # Cached rendered posters for resend mode
+│   └── title_card_base/   # Clean copies of the server's title cards (overlays are drawn on these)
+├── overlays/              # Pre-rendered effect layers (matte/fade/vignette), rebuilt automatically
+├── assets/                # Overlay images (uploaded or imported from Kometa files)
+├── fonts/                 # Your own fonts, and fonts added with Kometa imports
+├── fonts_cache/           # Fonts Simposter downloaded (starter fonts, Kometa's fonts)
+└── output/                # Saved poster files
+    └── {Library}/
+        └── {Title} ({Year}).jpg
+```
+
+Legacy `presets.json` and `ui_settings.json` migrate automatically to SQLite on first run. A database backup is created automatically on version upgrades.
+
+### How much space the cache really takes {#cache-size}
+
+Since 2.2.0-beta.27, identical images in `config/cache` are kept once: the same title card on two servers (`title_card_base/`) and the two resend copies of a poster (`poster_renders/` and `poster_renders_by_tmdb/`) are **hard links** to one file. That needs a disk that can make hard links. Most can: ext4, XFS, btrfs and ZFS on Linux, Synology and other NAS volumes, and NFS. Some can't, for example a Windows folder or an SMB share mounted into Docker.
+
+- **Simposter checks this itself** for each folder when it starts. Where hard links don't work, the log says `Hard links don't work in …`, and the copies are kept as separate files, as before. Nothing breaks or is lost; it only takes more space. Simposter checks again on the next start, so turning hard links on later still saves the space.
+- **Check the real size** with `du -sh /path/to/config/cache` on the host, which counts a shared file once. File managers and some NAS screens add up every name, so they can show the old size.
+- **Unraid:** turn on **Support Hard Links** in Settings → Global Share Settings, and run `du` on the pool path (for example `/mnt/cache/appdata/...`) rather than `/mnt/user/...`.
+- Search the Logs page for `[CACHE]` to see what was saved on the first start.
+
+## Fonts
+
+- **Starter fonts**: importing the Simposter defaults (in the setup wizard, or Presets → **Import Simposter defaults**) also downloads a set of free fonts: Arimo, Roboto, Inter, Montserrat, Lato, Comfortaa and Bebas Neue. Fonts used by any presets you import are downloaded too.
+- **More free fonts**: Simposter can also download any font from its own font collection (24 open-licensed families such as Poppins, Oswald and Playfair Display) the first time a preset or overlay asks for it, so shared presets render the same on another install.
+- **Arial and Helvetica** aren't free to ship, and the Docker image doesn't have them. When a preset asks for one and it isn't installed, Simposter uses Arimo, a free font with the same shape and spacing as Arial.
+- **Your own fonts**: put `.ttf`/`.otf` files in `config/fonts` and use the file name (without extension) as the font name. They take priority over everything else, so you can use a font you own, like Helvetica.

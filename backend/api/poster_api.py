@@ -21,6 +21,20 @@ from ..schemas import (PosterApiBulkRequest, PosterApiClearRequest, PosterApiPin
 
 router = APIRouter()
 
+_LOGIN_NO_KEY_DETAIL = ("The login is on, so the Poster API needs a key. Set one on Simposter's "
+                        "Poster API page and add it to the address (&key=...).")
+_no_key_warned_at = 0.0
+
+
+def _login_needs_key() -> bool:
+    """v2.2.0-beta.10: while the login is on, the Poster API never runs open."""
+    try:
+        from .. import auth
+        return auth.is_enabled()
+    except Exception:
+        # Can't tell: keep it closed.
+        return True
+
 
 @router.get("/poster-api/settings")
 def get_poster_api_settings():
@@ -115,6 +129,18 @@ def handle_poster_request(request: Request, tmdb_id: Optional[int], type_: Optio
     cfg = store.get_settings()
     if not cfg.enabled:
         raise HTTPException(status_code=404, detail="Not found")
+
+    if not cfg.key and _login_needs_key():
+        # Without this, anyone who can reach Simposter could still have it render
+        # posters (and use its TMDb quota) with the login on.
+        global _no_key_warned_at
+        if time.monotonic() - _no_key_warned_at > 600:
+            _no_key_warned_at = time.monotonic()
+            logger.warning("[POSTER API] Refused %s: the login is on and no Poster API key is set. "
+                           "Set one on the Poster API page.", request.url.path)
+        _log_request(_TYPE_MAP.get((type_ or "").strip().lower()), tmdb_id if (tmdb_id or 0) > 0 else None,
+                     season, preset, "", "bad_key", None, started)
+        raise HTTPException(status_code=401, detail=_LOGIN_NO_KEY_DETAIL)
 
     if cfg.key:
         supplied = request.query_params.get("key") or ""
@@ -232,6 +258,8 @@ def poster_api_status(request: Request):
     return {
         "enabled": cfg.enabled,
         "key_set": bool(cfg.key),
+        # With the login on, requests are refused until a key is set (v2.2.0-beta.10).
+        "login_requires_key": _login_needs_key(),
         "default_movie_preset": cfg.defaultMoviePreset,
         "default_tv_preset": cfg.defaultTvPreset,
         "default_preset_missing": missing,

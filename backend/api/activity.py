@@ -71,7 +71,8 @@ def _jobs() -> List[Dict[str, Any]]:
             s = dict(batch_status)
         running = s.get("state") == "running"
         return _job("batch", "batch", "Batch Edit", running, s.get("processed"), s.get("total"),
-                    s.get("current_movie") or "", "Stopped" if s.get("state") == "cancelled" else "",
+                    s.get("current_movie") or "",
+                    "Stopped" if s.get("state") == "cancelled" else (s.get("summary") or ""),
                     s.get("error") or ("" if s.get("state") != "error" else "failed"))
 
     def mediux_batch():
@@ -146,7 +147,7 @@ def _jobs() -> List[Dict[str, Any]]:
     def mediux_first():
         from .. import mediux_first as mx
         title = getattr(mx, "current_title", "")
-        return _job("mediux-first", "mediux", "MediUX (auto pick)", bool(title), current=title or "")
+        return _job("mediux-first", "mediux", "MediUX", bool(title), current=title or "")
 
     def library_scan():
         # The library scan (Plex and Jellyfin/Emby share one status, movies.scan_status).

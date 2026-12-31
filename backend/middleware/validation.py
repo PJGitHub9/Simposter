@@ -157,8 +157,19 @@ def _check_ssrf(url: str, strict: bool = False) -> Tuple[Optional[str], str, Lis
 
     # Normalize before the prefix check so a crafted "../" can't make an unsafe path
     # (e.g. a cloud metadata path) masquerade as one of our own safe prefixes.
-    normalized_path = posixpath.normpath(parsed.path or "/")
-    is_safe_internal_path = normalized_path.startswith(_SAFE_INTERNAL_PATH_PREFIXES)
+    # The path is decoded first (v2.2.0): "%2e%2e" is sent as a literal "..", which
+    # normpath alone doesn't see. Any dot segment or backslash makes it not one of ours.
+    from urllib.parse import unquote
+    raw_path = parsed.path or "/"
+    decoded_path = raw_path
+    for _ in range(3):
+        nxt = unquote(decoded_path)
+        if nxt == decoded_path:
+            break
+        decoded_path = nxt
+    has_dot_segment = "\\" in decoded_path or any(seg in (".", "..") for seg in decoded_path.split("/"))
+    normalized_path = posixpath.normpath(decoded_path)
+    is_safe_internal_path = (not has_dot_segment) and normalized_path.startswith(_SAFE_INTERNAL_PATH_PREFIXES)
 
     # This app's own known-safe serving paths are trusted regardless of what IP the
     # hostname happens to resolve to. This matters on deployments (seedboxes, VPN

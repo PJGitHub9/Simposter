@@ -191,7 +191,18 @@ def _presets(plan: Dict[str, Any], server_id: str, library_id: Optional[str], me
         from . import design_preset
         from . import piece_plan
         rule = piece_plan.title_rule(server_id, rating_key, library_id, media_type == "tv", tmdb_id) if rating_key else None
-        design = design_preset.mediux_fallback(server_id, library_id, media_type, rule)
+        design = design_preset.mediux_fallback(server_id, library_id, media_type, rule,
+                                               group_id=group_id or None, item_key=item_key)
+        # v2.2.0: the title's own "If missing", for the plan card's third row.
+        from . import overlay_check
+        plan["if_missing_title"] = overlay_check.if_missing(group_id or None, media_type, item_key)
+        plan["if_missing_none"] = not (design and design.get("preset_id"))
+        # What "rule or library" gives when the title has no pick of its own.
+        inherited = (design_preset.mediux_fallback(server_id, library_id, media_type, rule)
+                     if plan["if_missing_title"] else design)
+        plan["if_missing_inherited"] = (overlay_only.preset_name(inherited.get("template_id") or "uniformlogo",
+                                                                 inherited["preset_id"])
+                                        if inherited and inherited.get("preset_id") else None)
     elif not design:
         design = overlay_only.overlay_design_preset(server_id, library_id, media_type)
     plan["design_preset"] = ({"template_id": design.get("template_id"), "preset_id": design.get("preset_id"),
@@ -450,6 +461,11 @@ def _now(plan: Dict[str, Any], rating_key: str, group_id: str, media_type: str,
                 return {"kind": "mediux_fallback",
                         "text": f"None of your ranked MediUX creators has this yet, so {preset} was sent. "
                                 f"It switches to a ranked creator's poster when one posts."}
+            if src == mediux_first.SERVER_OV:
+                return {"kind": "mediux_fallback",
+                        "text": "None of your ranked MediUX creators has this yet, so the server's poster was kept "
+                                "and the plan's overlays were drawn on it. It switches to a ranked creator's poster "
+                                "when one posts."}
             if src == "mediux":
                 f = _follow_row(group_id, media_type, ikey)
                 creator = (f or {}).get("creator") or ""
@@ -497,13 +513,7 @@ def last_send(server_id: str, rating_key: str) -> Optional[Dict[str, Any]]:
         return None
 
 
-_PLAN_NAMES = {
-    "full": "Simposter design",
-    "overlay_only": "the server's poster with overlays",
-    "leave_alone": "Don't touch",
-    "mediux": "MediUX, no overlays",
-    "mediux_overlay": "MediUX, with overlays",
-}
+from .plan_names import MODE_NAMES as _PLAN_NAMES  # noqa: E402
 
 
 def rule_contest(group_id: str, media_type: str, key, mode: str, reason: str) -> str:
@@ -569,11 +579,15 @@ def why(plan: Dict[str, Any], server_id: str, rating_key: str) -> str:
                     parts.append("Overlays aren't drawn on it yet." if ov
                                  else "No overlays can be drawn until a design preset is picked in Settings, Libraries.")
         elif poster == "mediux":
-            if (plan.get("mediux") or {}).get("pick") == "set":
+            from . import mediux_client
+            if not mediux_client.is_enabled():
+                parts.append("the poster would come from MediUX, but MediUX is off in Settings, Sources, "
+                             "so the poster stays as it is.")
+            elif (plan.get("mediux") or {}).get("pick") == "set":
                 parts.append("the set sends its poster" + (", with overlays." if overlays else "."))
             else:
                 parts.append("the poster comes from your highest-ranked MediUX creator who has it"
-                             + (f", else {design}" if design else "")
+                             + (f", else {design}" if design else ", else the server's poster is kept")
                              + (f", with overlays from {ov}." if overlays and ov else
                                 (", with overlays (no preset with overlays found)." if overlays else ".")))
                 now = plan.get("now") or {}

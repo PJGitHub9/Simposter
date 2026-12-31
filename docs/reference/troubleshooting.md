@@ -17,7 +17,7 @@ Answer a question or two and the doctor points you at the likely cause and the f
     Use the address Simposter can reach from inside its container. In Docker that's often the server's LAN IP, not `localhost`, or the container name when both are on the same Docker network (for example `http://plex:32400`). **Test connection** in **Settings → Media Servers** says whether it got through. See [Media servers](../servers/index.md#connecting-servers).
 
 ??? question "Silo says the API key can't upload images"
-    Create the key on an admin account, leave every permission unticked (in Silo that means full access) and don't tie it to a profile. See [Silo](../servers/silo.md).
+    Create the key on an admin account, leave every permission unticked (in Silo that means full access) and don't tie it to a profile. See [Silo](../servers/index.md#silo).
 
 ??? question "The container can't write to `/config`"
     Set `PUID` and `PGID` (and optionally `UMASK`) under `environment:` to the user and group that own the folder on your host. On Unraid that's usually `99` and `100`. See [Install](../getting-started/install.md#docker-compose-recommended).
@@ -36,10 +36,10 @@ Answer a question or two and the doctor points you at the likely cause and the f
     - A webhook secret is set but not sent, or doesn't match. That's rejected with a 401 in the log.
 
 ??? question "A title got two posters, or was drawn with the wrong preset"
-    An older webhook (from before v1.9.140, or with a preset in its address) and a new per-library webhook may both be in Radarr or Sonarr. Remove the older one in **Settings → Media Servers**. A matching **Simposter design** rule's preset always wins over the library's. See [Webhooks](../automation/webhooks.md#one-webhook-for-each-library-v19140).
+    An older webhook (from before v1.9.140, or with a preset in its address) and a new per-library webhook may both be in Radarr or Sonarr. Remove the older one in **Settings → Media Servers**. A matching **Simposter design** rule's preset always wins over the library's. See [Webhooks](../automation/webhooks.md#one-webhook-for-each-library).
 
 ??? question "New titles found by a scan don't get posters"
-    Turn on **Auto-send** for the poster and **Also check for new titles when a library scan runs** in the library's artwork plan. A library's very first scan only records what is already there. See [Poster plans and automatic posters](../guide/poster-plans.md#get-posters-automatically-for-new-movies-and-episodes).
+    Turn on **Auto-send** for the poster and **Also check for new titles when a library scan runs** in the library's artwork plan. A library's very first scan only records what is already there. See [Poster plans and automatic posters](../guide/poster-plans.md#the-boxes).
 
 ??? question "A poster went out with the fallback look"
     The preset couldn't be met yet: no textless poster, or no logo anywhere. The title stays in the [retry queue](../guide/history.md#retry-queue) and gets the intended look once the artwork appears. [How a poster and logo are picked](../guide/presets.md#how-a-poster-and-logo-are-picked) has the full flow.
@@ -47,16 +47,16 @@ Answer a question or two and the doctor points you at the likely cause and the f
 ## Artwork
 
 ??? question "My collection posters have no logo"
-    Collection logos only come from Fanart.tv. Add a Fanart.tv key in **Settings → Sources**. For collections Fanart.tv has nothing for, use **Import Logo From Movie** in the collection editor. See [Fanart.tv and collections](../guide/collections.md#fanarttv-and-collections).
+    Collection logos only come from Fanart.tv. Add a Fanart.tv key in **Settings → Sources**. For collections Fanart.tv has nothing for, use **Import Logo From Movie** in the collection editor. See [Fanart.tv and collections](../guide/artwork.md#fanarttv-and-collections).
 
 ??? question "Kometa keeps replacing my posters"
     Turn on **Kometa compatibility** in **Settings → Libraries** (or **Using Kometa?** in the wizard) so Simposter removes Kometa's "Overlay" label when it sends. Changes made by other apps are listed under [Changed outside Simposter](../guide/history.md#changed-outside-simposter).
 
 ??? question "Text renders in a different font than I picked"
-    Arial and Helvetica aren't in the Docker image, so Simposter uses Arimo, which has the same shape. To use a font you own, put its `.ttf` or `.otf` file in `config/fonts`. See [Fonts](fonts.md).
+    Arial and Helvetica aren't in the Docker image, so Simposter uses Arimo, which has the same shape. To use a font you own, put its `.ttf` or `.otf` file in `config/fonts`. See [Fonts](environment.md#fonts).
 
 ??? question "Overlay badges show twice on Silo"
-    Silo can draw its own badges. Turn Silo's card overlays off when you use Simposter's. See [Silo](../servers/silo.md).
+    Silo can draw its own badges. Turn Silo's card overlays off when you use Simposter's. See [Silo](../servers/index.md#silo).
 
 ## Speed
 

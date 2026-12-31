@@ -527,10 +527,12 @@ def import_set(server_id: str, library_id: str, media_type: str, tmdb_id: Option
                 set_id, creator or "?", title or item_key, sent or "nothing",
                 [x["piece"] for x in skipped] or "nothing", len(errors))
     # v1.9.150: say what went wrong, not just how many (Widow's Bay: "3 error(s)").
+    # v2.2.0-beta.15: the reason first and the show last, so the Logs page's
+    # Problems list groups the same reason on different shows as one kind.
     for err in errors[:5]:
-        logger.warning("[MEDIUX_FOLLOW]   %s: %s", title or item_key, str(err)[:300])
+        logger.warning("[MEDIUX_FOLLOW] Import problem: %s (for %s)", str(err)[:300], title or item_key)
     if len(errors) > 5:
-        logger.warning("[MEDIUX_FOLLOW]   ... and %d more", len(errors) - 5)
+        logger.info("[MEDIUX_FOLLOW] Import problems: %d more for %s", len(errors) - 5, title or item_key)
     return {"status": status, "sent": sent, "skipped": skipped, "errors": errors, "waiting": waiting,
             "filled": gaps["filled"], "kept": gaps["kept"], "replaced": gaps["replaced"], "reset": gaps["reset"],
             "others": from_others}
@@ -721,6 +723,74 @@ def refollow(server_id: str, library_id: str, media_type: str, tmdb_id: Optional
     return out
 
 
+def add_overlays(server_id: str, library_id: str, media_type: str, tmdb_id: Optional[int],
+                 tvdb_id: Optional[int]) -> Dict[str, Any]:
+    """The List view's Fix (v2.2.0) for a set imported without overlays: send
+    the followed posters (show/movie and seasons) again from their sets with
+    the library's overlays, and keep following them, now with overlays. The
+    plan becomes "Server's poster + overlays", set by "fix". Returns
+    {status: ok|error, sent, errors}. Never raises."""
+    from . import custom_posters
+    out: Dict[str, Any] = {"status": "error", "sent": [], "errors": []}
+    try:
+        gid, copies = _copies(server_id, library_id, media_type, tmdb_id, tvdb_id)
+        if not copies:
+            out["errors"].append("Title not found in this library group")
+            return out
+        item_key = custom_posters._item_key(media_type, tmdb_id, tvdb_id)
+        rows = [r for r in list_for_item(gid, media_type, item_key)
+                if r["piece"] == "poster" and r["status"] == "following" and not r.get("with_overlays")
+                and r.get("set_id")]
+        if not rows:
+            out["errors"].append("No followed poster without overlays")
+            return out
+        title, year = copies[0].get("title") or "", copies[0].get("year")
+        by_set: Dict[str, List[Dict[str, Any]]] = {}
+        for r in rows:
+            by_set.setdefault(str(r["set_id"]), []).append(r)
+        for set_id, set_rows in by_set.items():
+            try:
+                s = _find_set(media_type, tmdb_id, set_id)
+            except Exception as e:
+                out["errors"].append(f"MediUX: {e}")
+                continue
+            if not s:
+                out["errors"].append(f"{set_rows[0].get('creator') or 'The creator'}'s set isn't on MediUX any more")
+                continue
+            entries: Dict[int, Dict[str, Any]] = {}
+            for r in set_rows:
+                idx = int(r["season_index"])
+                if idx < 0:
+                    e = s.get("poster")
+                else:
+                    sp = s.get("season_posters") or {}
+                    e = sp.get(idx) or sp.get(str(idx))
+                if e:
+                    entries[idx] = e
+            if not entries:
+                continue
+            from . import overlay_only
+            from .mediux_first import library_overlay
+            c0 = copies[0]
+            ov = (library_overlay(c0["server_id"], c0.get("library_id"), media_type)
+                  or overlay_only.overlay_design_preset(c0["server_id"], c0.get("library_id"), media_type))
+            # set_mode False: the plan changes only once the overlays are on (below).
+            _import_posters(gid, media_type, tmdb_id, tvdb_id, item_key, copies, entries, set_id,
+                            s.get("creator") or set_rows[0].get("creator") or "", True, title, year,
+                            out["sent"], out["errors"], set_mode=False, overlay_preset=ov)
+        if follows_with_overlays(gid, media_type, item_key):
+            from . import poster_mode
+            poster_mode.set_manual(gid, media_type, [{"tmdb_id": tmdb_id, "tvdb_id": tvdb_id}], "overlay_only",
+                                   set_by="fix")
+        out["status"] = "ok" if out["sent"] else "error"
+        if out["sent"]:
+            logger.info("[MEDIUX_FOLLOW] %s: overlays added to its followed set's posters", title or item_key)
+    except Exception as e:
+        logger.warning("[MEDIUX_FOLLOW] Adding overlays failed: %s", e)
+        out["errors"].append(str(e))
+    return out
+
+
 def _each_copy(copies, fn) -> List[Any]:
     """fn(copy) for every copy, one server at a time per server but the
     servers side by side (v1.9.42: a set's 9 MB backdrop to three servers
@@ -764,9 +834,62 @@ def _import_art(gid, media_type, item_key, copies, piece, entry, set_id, creator
     return ok
 
 
+def _send_bare(copies, bare, images, is_tv, title, year, errors) -> bool:
+    """v2.2.0-beta.15: a poster the overlay preset draws nothing on (often the
+    season posters, when the preset only has show overlays) goes out as the
+    set made it. Before, it was skipped and logged as an error ("preset has
+    no overlays") on every server, so those posters never arrived.
+    Returns True when at least one went out; real failures go to `errors`."""
+    from . import custom_posters
+    want: Dict[Tuple[str, str], List[int]] = {}
+    for r in bare:
+        idx = -1 if r.get("season_index") is None else int(r["season_index"])
+        if idx in images:
+            want.setdefault((str(r.get("server_id")), str(r.get("copy_rating_key") or "")), []).append(idx)
+    known = {(str(c.get("server_id")), str(c.get("rating_key"))) for c in copies}
+    for sid, rk in want:
+        if (sid, rk) not in known:
+            errors.append(f"poster on {sid}: couldn't send it without overlays (not one of this title's copies)")
+    n_sent = 0
+    lock = threading.Lock()
+
+    def one(c):
+        nonlocal n_sent
+        sid = str(c.get("server_id"))
+        idxs = want.get((sid, str(c.get("rating_key")))) or []
+        if not idxs:
+            return
+        season_keys: Dict[int, str] = {}
+        if any(i >= 0 for i in idxs):
+            try:
+                season_keys = custom_posters._season_keys(c)
+            except Exception as ex:
+                errors.append(f"seasons on {sid}: {ex}")
+        for idx in idxs:
+            try:
+                if idx < 0:
+                    custom_posters._upload_as_is(c, is_tv, None, images[idx], title, year, source=SOURCE)
+                elif idx in season_keys:
+                    custom_posters._upload_as_is({**c, "rating_key": season_keys[idx]}, True, idx, images[idx],
+                                                 title, year, source=SOURCE)
+                else:
+                    continue
+                with lock:
+                    n_sent += 1
+            except Exception as ex:
+                errors.append(f"{'poster' if idx < 0 else f'season {idx}'} on {sid}: {getattr(ex, 'detail', ex)}")
+
+    _each_copy(copies, one)
+    if n_sent:
+        logger.info("[MEDIUX_FOLLOW] %s: the overlay preset has nothing to draw on %d poster(s), "
+                    "so they went out as the set made them", title or "?", n_sent)
+    return n_sent > 0
+
+
 def _import_posters(gid, media_type, tmdb_id, tvdb_id, item_key, copies, entries, set_id, creator,
                     with_overlays, title, year, sent, errors, set_mode: bool = True,
-                    overlay_preset: Optional[Dict[str, str]] = None, done_out: Optional[Set[int]] = None) -> None:
+                    overlay_preset: Optional[Dict[str, str]] = None, done_out: Optional[Set[int]] = None,
+                    set_by: str = "import") -> None:
     """Send the show/movie poster (-1) and season posters in `entries`, then
     follow each one that went out. `set_mode` False (the follow job) leaves
     the title's poster mode as the user has it.
@@ -793,7 +916,7 @@ def _import_posters(gid, media_type, tmdb_id, tvdb_id, item_key, copies, entries
             custom_posters.store(media_type, tmdb_id, tvdb_id, None if idx < 0 else idx,
                                  entries[idx]["url"], title, SOURCE)
         if set_mode:
-            poster_mode.set_manual(gid, media_type, ids, "overlay_only")
+            poster_mode.set_manual(gid, media_type, ids, "overlay_only", set_by=set_by)
         c0 = copies[0]
         if overlay_preset and overlay_preset.get("preset_id"):
             cfg = dict(overlay_preset)
@@ -811,16 +934,21 @@ def _import_posters(gid, media_type, tmdb_id, tvdb_id, item_key, copies, entries
             affected_seasons=[k for k in images if k >= 0] or None,
             tmdb_id=tmdb_id, tvdb_id=tvdb_id, title_hint=title, year_hint=year)
         ok = False
+        bare: List[Dict[str, Any]] = []
         for r in res.get("results", []):
             if r.get("status") == "ok":
                 ok = True
+            elif r.get("reason") == overlay_only.NO_OVERLAYS:
+                bare.append(r)
             elif r.get("reason"):
                 errors.append(f"poster on {r.get('server_id')}: {r.get('reason')}")
+        if bare and _send_bare(copies, bare, images, is_tv, title, year, errors):
+            ok = True
         if ok:
             done = set(images)
     else:
         if set_mode:
-            poster_mode.set_manual(gid, media_type, ids, "leave_alone")
+            poster_mode.set_manual(gid, media_type, ids, "leave_alone", set_by=set_by)
         def one(c):
             season_keys: Dict[int, str] = {}
             if any(k >= 0 for k in images):
@@ -1590,7 +1718,7 @@ def _remember_fill(server_id, library_id, media_type, tmdb_id, tvdb_id, title, p
         logger.debug("[MEDIUX_FOLLOW] Couldn't keep the fill choice for tmdb %s: %s", tmdb_id, e)
 
 
-AUTO_PICK_LEFT = "Uses MediUX (auto pick); left as is"
+AUTO_PICK_LEFT = "Uses MediUX; left as is"
 
 
 def _auto_pick(server_id: str, library_id: str, media_type: str, tmdb_id: int, tvdb_id) -> bool:

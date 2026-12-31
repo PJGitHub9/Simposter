@@ -1,8 +1,11 @@
 <script setup lang="ts">
-export type SearchEditChoice = 'poster' | 'logo' | 'backdrop' | 'square-art'
+export type SearchEditChoice = 'poster' | 'logo' | 'backdrop' | 'square-art' | 'thumb-art'
 
-const props = defineProps<{
+defineProps<{
   item: { title: string; year?: number | string }
+  // v2.2.0-beta.12: only what this title's servers take.
+  squareArt: boolean
+  thumbArt: boolean
 }>()
 
 const emit = defineEmits<{
@@ -35,7 +38,7 @@ const emit = defineEmits<{
             </svg>
             <div>
               <p class="name">Logo</p>
-              <p class="desc">The clearlogo Plex shows for this item.</p>
+              <p class="desc">The clearlogo your media server shows for this item.</p>
             </div>
           </button>
           <button class="choice-item" @click="emit('choose', 'backdrop')">
@@ -47,13 +50,22 @@ const emit = defineEmits<{
               <p class="desc">The background art behind the item's details page.</p>
             </div>
           </button>
-          <button class="choice-item" @click="emit('choose', 'square-art')">
+          <button v-if="squareArt" class="choice-item" @click="emit('choose', 'square-art')">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
               <rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><polyline points="21 15 16 10 5 21" />
             </svg>
             <div>
               <p class="name">Square Art</p>
               <p class="desc">Square (1:1) art — for clients that use it, e.g. Plexamp-style grids.</p>
+            </div>
+          </button>
+          <button v-if="thumbArt" class="choice-item" @click="emit('choose', 'thumb-art')">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="7.5" cy="10.5" r="1.5" /><polyline points="22 15 17 11 8 18" />
+            </svg>
+            <div>
+              <p class="name">Thumb Art</p>
+              <p class="desc">The wide tile Jellyfin and Emby show in rows.</p>
             </div>
           </button>
         </div>

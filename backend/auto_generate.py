@@ -69,7 +69,7 @@ def _poster_mode_gate(rating_key: str, library_id: str, is_tv: bool, template_id
     copies in its library group (a show: its show and season posters), and
     the outcome "ok"/"skipped"/"error" is returned."""
     from . import poster_mode
-    mode = poster_mode.gate("plex-1", rating_key, library_id, is_tv, fresh_tags=True)
+    mode = poster_mode.gate("plex-1", rating_key, library_id, is_tv, fresh_tags=True, targeted=True)
     if mode == "full":
         return None
     from . import piece_plan
@@ -560,7 +560,7 @@ def _deliver_cached_plex_render(server_id: str, library_id: str, media_type: str
     # Never copy Plex's full poster onto a leave-alone or overlay-only title.
     from . import poster_mode
     if poster_mode.gate(server_id, rating_key, library_id, media_type == "tv",
-                        tmdb_id=tmdb_id, tvdb_id=item.get("tvdb_id"), fresh_tags=True) != "full":
+                        tmdb_id=tmdb_id, tvdb_id=item.get("tvdb_id"), fresh_tags=True, targeted=True) != "full":
         return False
     cache_type = "tv-show" if media_type == "tv" else "movie"
     client = get_client(server_id)
@@ -722,9 +722,9 @@ def _draw_seasons(mode: str, server_id: str, library_id: str, item: Dict[str, An
 def _overlay_only_new_item(server_id: str, library_id: str, media_type: str, item: Dict[str, Any],
                            cfg: Optional[Dict[str, Any]], results: Dict[str, Any]) -> None:
     """A new Jellyfin/Emby item whose title is overlay-only: overlays on this
-    copy only (each server's own scan handles its own copy). The preset is the
-    waiting webhook's, else the group's auto-generate preset, else the one
-    Plex's copy was last sent with."""
+    copy only (each server's own scan handles its own copy). The preset comes
+    from overlay_only.resolve_preset, as for the first draw; the waiting
+    webhook's preset, else the group's auto-generate preset, is its last resort."""
     from . import overlay_only
     rating_key = item["rating_key"]
     title = item.get("title") or rating_key
@@ -739,12 +739,19 @@ def _overlay_only_new_item(server_id: str, library_id: str, media_type: str, ite
         pending = claim_pending_sync(server_id, "tv" if media_type == "tv" else "movie", item.get("tmdb_id"))
     except Exception:
         pending = None
+    came_with = None
     if pending and pending.get("preset_id"):
-        preset_info, source = {"template_id": pending.get("template_id"), "preset_id": pending.get("preset_id")}, "webhook"
-    elif cfg:
-        preset_info = cfg
-    elif item.get("tmdb_id"):
-        preset_info = db.get_last_plex_send_preset(media_type, item.get("tmdb_id"))
+        came_with, source = {"template_id": pending.get("template_id"), "preset_id": pending.get("preset_id")}, "webhook"
+    elif cfg and cfg.get("preset_id"):
+        came_with = cfg
+    # v2.2.0: the same overlays as the first draw and drift (last drawn, the
+    # rule's, last sent, the library's overlay preset), then the preset it came with.
+    try:
+        state = db.get_overlay_state(server_id, str(rating_key), None) or {}
+    except Exception:
+        state = {}
+    preset_info = overlay_only.resolve_preset(state, "tv" if media_type == "tv" else "movie", item.get("tmdb_id"),
+                                              server_id, library_id, str(rating_key), last_resort=came_with)
     if not preset_info or not preset_info.get("preset_id"):
         results["skipped"] += 1
         logger.info("[AUTO_GEN] %s on %s is overlay-only but no preset is known for it; nothing sent", title, server_id)
@@ -834,7 +841,8 @@ def process_new_media_server_content(
             if not item.get("rating_key"):
                 continue
             _mode = poster_mode.gate(server_id, item["rating_key"], library_id, media_type == "tv",
-                                     tmdb_id=item.get("tmdb_id"), tvdb_id=item.get("tvdb_id"), fresh_tags=True)
+                                     tmdb_id=item.get("tmdb_id"), tvdb_id=item.get("tvdb_id"), fresh_tags=True,
+                                     targeted=True)
             if _mode == "leave_alone":
                 results["skipped"] += 1
                 if cfg:

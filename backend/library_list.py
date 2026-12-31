@@ -22,6 +22,15 @@ Per title:
              title cards only, with the creators
   cards      TV: where the episode title cards came from, how many episodes
              have one Simposter sent, and the overlays drawn on them
+  overlays   (v2.2.0-beta.16) the overlay preset drawn on each piece: poster,
+             season posters and (TV) title cards, and whether the plan adds
+             poster overlays that aren't drawn yet
+  decides    which matching rule decides the plan and each piece; `idle` the
+             matching rules that decide nothing for this title
+  conflict   a poster sent by hand that the plan will (MediUX) or can (an
+             automatic Simposter design send) replace; keep_mine() keeps it
+
+keep_mine() is the one write here: the List view's "Keep mine" button.
 """
 import json
 import logging
@@ -55,13 +64,7 @@ CARD_LABELS = {
     "made": "Made in Simposter",
     "server": "Server's title cards",
 }
-MODE_LABELS = {
-    "full": "Simposter design",
-    "overlay_only": "Keep the server's poster, add overlays",
-    "leave_alone": "Don't touch (keep the server's poster)",
-    "mediux": "MediUX, no overlays",
-    "mediux_overlay": "MediUX, with overlays",
-}
+from .plan_names import MODE_NAMES as MODE_LABELS  # noqa: E402
 
 
 def _chunks(values: List[Any]) -> Iterable[List[Any]]:
@@ -138,6 +141,104 @@ def _rule_number(rules: List[Dict[str, Any]], reason: str) -> Optional[int]:
     return None
 
 
+# What a rule's piece is called in the List view (piece_plan.STACK_PIECES, and
+# "poster": a MediUX rule's "Until then").
+PIECE_LABELS = {
+    "plan": "Poster plan",
+    "poster": "Until MediUX has one",
+    "season": "Season posters",
+    "backdrop": "Backdrop",
+    "thumb": "Thumb art",
+    "titlecard": "Title cards",
+}
+# Plans that draw overlays on the poster themselves (Simposter design draws its
+# own preset's, which may or may not have any).
+OVERLAY_MODES = ("overlay_only", "mediux_overlay")
+
+
+def _raw_rules(gid: str) -> List[Dict[str, Any]]:
+    """The group's rules as stored (with their pieces), numbered the same way
+    as poster_mode.rules_for (invalid entries dropped)."""
+    from . import poster_mode
+    if not gid or str(gid).startswith("lib:"):
+        return []
+    g = poster_mode._find_group(gid) or {}
+    out: List[Dict[str, Any]] = []
+    for r in g.get("posterModeRules") or []:
+        if not isinstance(r, dict):
+            continue
+        source = r.get("source") or "plex_label"
+        value = str(r.get("value") or "").strip()
+        mode = r.get("mode")
+        if source in poster_mode.RULE_SOURCES and value and \
+                (mode in poster_mode._RULE_RANK or mode == poster_mode.LIBRARY_POSTER):
+            out.append(r)
+    return out
+
+
+def _decides(raw: List[Dict[str, Any]], matched: List[int], plan_rule: Optional[int]) -> Tuple[List[Dict[str, Any]], List[int]]:
+    """([{piece, label, rule}], idle rule numbers) for one title: the rule that
+    decides the plan, and for each piece the rule that wins it the way
+    piece_plan.stack() picks (most hands-off, then the higher rule)."""
+    from . import piece_plan
+    out: List[Dict[str, Any]] = []
+    used = set()
+    if plan_rule:
+        out.append({"piece": "plan", "label": PIECE_LABELS["plan"], "rule": plan_rule})
+        used.add(plan_rule)
+        pr = raw[plan_rule - 1] if 0 < plan_rule <= len(raw) else None
+        waiting = ((pr or {}).get("pieces") or {}).get("poster")
+        if isinstance(waiting, dict) and waiting:
+            out.append({"piece": "poster", "label": PIECE_LABELS["poster"], "rule": plan_rule})
+    for piece in piece_plan.STACK_PIECES:
+        best = None
+        for n in matched:
+            if not 0 < n <= len(raw):
+                continue
+            p = (raw[n - 1].get("pieces") or {}).get(piece)
+            if piece_plan._valid_piece(piece, p) and \
+                    (best is None or piece_plan._hands_off(piece, p) > piece_plan._hands_off(piece, best[1])):
+                best = (n, p)
+        if best:
+            out.append({"piece": piece, "label": PIECE_LABELS[piece], "rule": best[0]})
+            used.add(best[0])
+    return out, [n for n in matched if n not in used]
+
+
+def _same_preset(sent: Optional[Tuple[Any, Any]], design: Optional[Tuple[Any, Any]]) -> bool:
+    """A hand send with the very preset an automatic send would use."""
+    if not sent or not design or not sent[1] or not design[1]:
+        return False
+    short = lambda v: str(v).split(":", 1)[1] if ":" in str(v) else str(v)  # noqa: E731
+    return (sent[0] or "uniformlogo") == (design[0] or "uniformlogo") and short(sent[1]) == short(design[1])
+
+
+def _conflict(src: str, mode: str, kept_by_hand: bool, follows: bool,
+              sent: Optional[Tuple[Any, Any]] = None, design: Optional[Tuple[Any, Any]] = None) -> Optional[Dict[str, str]]:
+    """A poster sent by hand that the plan replaces. MediUX sends its own
+    poster (unless the hand send is kept: mediux_first MANUAL); a Simposter
+    design goes out again on the next automatic send (a new download, an
+    upgrade, a label change) when the library or the rule has a design
+    preset to send, unless the hand send used that same preset.
+    Keep server poster (+ overlays) keeps it."""
+    from . import poster_mode
+    if src != "by_hand" or follows:
+        return None
+    if mode in poster_mode.MEDIUX_MODES and not kept_by_hand:
+        return {"kind": "will", "label": "Will be replaced",
+                "why": "The poster plan is MediUX, so MediUX's poster goes out over the one you sent by hand."}
+    if mode == "full" and design and not _same_preset(sent, design):
+        return {"kind": "can", "label": "Can be replaced",
+                "why": "The poster plan is Simposter design, so the next automatic send (a new download, "
+                       "an upgrade or a label change) puts the design back over the one you sent by hand."}
+    return None
+
+
+def _rule_design(rules: List[Dict[str, Any]], n: Optional[int]) -> Optional[Tuple[Any, Any]]:
+    r = rules[n - 1] if n and 0 < n <= len(rules) else None
+    return (r.get("template_id") or "uniformlogo", r["preset_id"]) if r and r.get("preset_id") else None
+
+
 def _following(rows: List[Any]) -> Optional[Dict[str, Any]]:
     """The follow rows of one title that still follow: what they cover."""
     from .mediux_follow import TITLE_CARD
@@ -174,6 +275,9 @@ def rows_for(server_id: str, library_id: Optional[str], media_type: str,
     except Exception:
         gid = ""
     rules = poster_mode.rules_for(gid) if gid else []
+    raw_rules = _raw_rules(gid) if gid else []
+    if len(raw_rules) != len(rules):
+        raw_rules = []
     ident_no = {}
     for i, r in enumerate(rules):
         ident_no.setdefault(poster_mode.rule_ident(r), i + 1)
@@ -200,6 +304,21 @@ def rows_for(server_id: str, library_id: Optional[str], media_type: str,
         k = str(r["rating_key"])
         if k not in ov or r["server_id"] == server_id:
             ov[k] = r
+
+    # Overlays drawn on season posters (TV): per show (TMDb id), the presets and
+    # how many seasons have overlays.
+    season_ov: Dict[int, Dict[str, Any]] = {}
+    if is_tv:
+        tmdbs = sorted({int(it["tmdb_id"]) for it in items if str(it.get("tmdb_id") or "").isdigit()})
+        for r in _in_rows("SELECT tmdb_id, season_index, server_id, template_id, preset_id, options_json "
+                          "FROM overlay_state WHERE season_index >= 0 AND media_type = 'tv'", "tmdb_id", tmdbs):
+            if r["tmdb_id"] is None or not _overlay_ids(r["options_json"]):
+                continue
+            so = season_ov.setdefault(int(r["tmdb_id"]), {"names": [], "seasons": set()})
+            so["seasons"].add(int(r["season_index"]))
+            n = names.name(r["template_id"], r["preset_id"]) or "Overlays"
+            if n not in so["names"]:
+                so["names"].append(n)
 
     follows: Dict[str, List[Any]] = {}
     mx_pieces: Dict[str, str] = {}
@@ -235,6 +354,20 @@ def rows_for(server_id: str, library_id: Optional[str], media_type: str,
         except Exception:
             group = {}
 
+    # The preset an automatic Simposter design send uses: a rule's own, else the library's.
+    lib_design: Optional[Tuple[Any, Any]] = None
+    if library_id:
+        try:
+            from . import overlay_only
+            d = overlay_only._group_auto_generate(server_id, str(library_id), media_type) or {}
+            if d.get("preset_id"):
+                lib_design = (d.get("template_id") or "uniformlogo", d["preset_id"])
+        except Exception as e:
+            logger.debug("[LIST] Library design preset unavailable: %s", e)
+
+    from . import overlay_check
+    overlay_check.backfill()
+    fine = overlay_check.dismissed(gid, media_type) if gid else {}
     out: Dict[str, Dict[str, Any]] = {}
     for it in items:
         key = str(it["key"])
@@ -275,13 +408,42 @@ def rows_for(server_id: str, library_id: Optional[str], media_type: str,
         poster_ov = names.name(o["template_id"], o["preset_id"]) if (o is not None and ov_ids) else None
         if poster_ov is None and o is not None and ov_ids:
             poster_ov = "Overlays"
+        kept_by_hand = mxs == "manual"
         title_hits = hits.get(poster_mode.item_key(media_type, it.get("tmdb_id"),
                                                     it.get("tvdb_id") if is_tv else None) or ("", ""), [])
+        matched = sorted({ident_no[h2] for h2 in title_hits if h2 in ident_no})
+        plan_rule = _rule_number(rules, reason)
+        decides, idle = _decides(raw_rules, matched, plan_rule) if raw_rules else (
+            ([{"piece": "plan", "label": PIECE_LABELS["plan"], "rule": plan_rule}] if plan_rule else []),
+            [n for n in matched if n != plan_rule])
+        expects = mode in OVERLAY_MODES or bool(poster_follow is not None and poster_follow["with_overlays"])
+        # v2.2.0 release 2: should have overlays but has none (overlay_check),
+        # with a reason; "This is fine" holds while the plan stays the same.
+        check = overlay_check.status(
+            mode, reason, it.get("poster_mode_set_by"), tuple(it.get("poster_rule_plan") or ("full", "")),
+            ({"overlays": bool(poster_follow["with_overlays"])} if poster_follow is not None
+             and mode not in poster_mode.MEDIUX_MODES else None),
+            src, poster_ov, mxs)
+        pkey = overlay_check.plan_key(mode, reason, it.get("poster_mode_set_by"),
+                                      tuple(it.get("poster_rule_plan") or ("full", "")))
+        dismissed = bool(check) and overlay_check.is_dismissed(fine, ikey, *pkey)
+        ov_row: Dict[str, Any] = {
+            "poster": poster_ov,
+            "missing": bool(check) and not dismissed,
+            "expected": expects or bool(check),
+            "reason": check,
+            "dismissed": dismissed,
+            "set_by": it.get("poster_mode_set_by"),
+            "plan_key": list(pkey),
+        }
+        if is_tv:
+            so = season_ov.get(int(it["tmdb_id"])) if str(it.get("tmdb_id") or "").isdigit() else None
+            ov_row["seasons"] = {"names": so["names"], "count": len(so["seasons"])} if so else None
         row: Dict[str, Any] = {
             "poster": {"source": src, "label": POSTER_LABELS[src], "creator": creator, "preset": preset,
                        "overlays": poster_ov, "sent_at": when},
             "plan": {"mode": mode, "label": MODE_LABELS.get(mode, mode), "reason": reason,
-                     "rule": _rule_number(rules, reason),
+                     "rule": plan_rule,
                      "manual": reason == "manual", "library_default": reason == "library default" or not reason,
                      # A poster that follows a MediUX set: the follow keeps it current and the
                      # stored plan only takes over if the follow stops (poster_plan.from_mode,
@@ -290,16 +452,159 @@ def rows_for(server_id: str, library_id: Optional[str], media_type: str,
                      "follows": ({"creator": poster_follow["creator"] or "",
                                   "overlays": bool(poster_follow["with_overlays"])}
                                  if poster_follow is not None and mode not in poster_mode.MEDIUX_MODES else None)},
-            "rules": sorted({ident_no[h2] for h2 in title_hits if h2 in ident_no}),
+            "rules": matched,
+            "decides": decides,
+            "idle": idle,
             "following": _following(frows),
+            "overlays": ov_row,
+            "kept_by_hand": kept_by_hand,
+            "conflict": _conflict(src, mode, kept_by_hand, poster_follow is not None,
+                                  (h["template_id"], h["preset_id"]) if h is not None else None,
+                                  _rule_design(rules, plan_rule) or lib_design),
         }
         if is_tv:
             c = cards.get(int(it["tmdb_id"])) if it.get("tmdb_id") else None
             row["cards"] = _card_row(c, frows, mode, ikey in mx_card_titles if ikey else False, group, names)
+            ov_row["cards"] = ({"names": row["cards"]["overlays"].split(", "), "count": row["cards"]["overlaid"]}
+                               if row["cards"]["overlays"] else None)
         out[key] = row
     return {"rules": [{"n": i + 1, "source": r["source"], "value": r["value"], "mode": r["mode"]}
                       for i, r in enumerate(rules)],
+            "group_id": gid or None,
             "rows": out}
+
+
+def keep_mine(server_id: str, library_id: Optional[str], media_type: str,
+              items: List[Dict[str, Any]]) -> Dict[str, int]:
+    """The List view's "Keep mine" (v2.2.0-beta.16): keep the poster sent by
+    hand on these titles.
+      MediUX plan        the poster is marked kept by hand (as a hand send in
+                         MediUX does): MediUX goes on with the seasons and title
+                         cards; the editor's Resume plan undoes it
+      Simposter design   the plan is set by hand to Keep server poster, so
+                         automatic sends skip the title; Back to rules undoes it
+    Titles whose poster no plan would replace are left as they are.
+    Returns {"kept": n, "plan_set": n, "skipped": n}."""
+    from . import poster_mode, mediux_first
+    server_id = server_id or "plex-1"
+    if not library_id:
+        return {"kept": 0, "plan_set": 0, "skipped": len(items or [])}
+    gid = poster_mode.group_id_for(server_id, str(library_id), media_type)
+    res = rows_for(server_id, library_id, media_type, items)
+    kept = plan_set = skipped = 0
+    to_leave: List[Dict[str, Any]] = []
+    for it in items or []:
+        row = res["rows"].get(str(it.get("key") or ""))
+        if not row or not row.get("conflict"):
+            skipped += 1
+            continue
+        if row["plan"]["mode"] in poster_mode.MEDIUX_MODES:
+            ikey = _ikey(media_type, it.get("tmdb_id"), it.get("tvdb_id") if media_type == "tv" else None)
+            if not ikey:
+                skipped += 1
+                continue
+            mediux_first.on_manual(gid, media_type, ikey, -1)
+            kept += 1
+        else:
+            to_leave.append({"tmdb_id": it.get("tmdb_id"), "tvdb_id": it.get("tvdb_id")})
+    if to_leave:
+        plan_set = poster_mode.set_manual(gid, media_type, to_leave, "leave_alone", set_by="list")
+        skipped += len(to_leave) - plan_set
+    logger.info("[LIST] Keep mine: %d kept in MediUX, %d set to Don't touch, %d skipped",
+                kept, plan_set, skipped)
+    return {"kept": kept, "plan_set": plan_set, "skipped": skipped}
+
+
+def _flagged(server_id: str, library_id: Optional[str], media_type: str, items: List[Dict[str, Any]]):
+    """(group id, [(item, row)]) for the given titles the overlay check flags."""
+    from . import poster_mode
+    server_id = server_id or "plex-1"
+    if not library_id:
+        return None, []
+    gid = poster_mode.group_id_for(server_id, str(library_id), media_type)
+    res = rows_for(server_id, library_id, media_type, items)
+    out = []
+    for it in items or []:
+        row = res["rows"].get(str(it.get("key") or ""))
+        if row and (row.get("overlays") or {}).get("missing"):
+            out.append((it, row))
+    return gid, out
+
+
+def overlays_fine(server_id: str, library_id: Optional[str], media_type: str,
+                  items: List[Dict[str, Any]]) -> Dict[str, int]:
+    """"This is fine" (v2.2.0): stop flagging these titles while their plan stays the same."""
+    from . import overlay_check
+    gid, flagged = _flagged(server_id, library_id, media_type, items)
+    plans = {}
+    for it, row in flagged:
+        k = _ikey(media_type, it.get("tmdb_id"), it.get("tvdb_id") if media_type == "tv" else None)
+        if k:
+            pk = (row.get("overlays") or {}).get("plan_key")
+            plans[k] = tuple(pk) if pk else (row["plan"]["mode"], row["plan"]["reason"])
+    n = overlay_check.dismiss(gid, media_type, list(plans), plans) if gid else 0
+    logger.info("[LIST] This is fine: %d title(s) no longer flagged for missing overlays", n)
+    return {"dismissed": n}
+
+
+def fix_overlays(server_id: str, library_id: Optional[str], media_type: str,
+                 items: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Fix (v2.2.0): give these flagged titles the overlays their plan wants.
+      imported            keep following the MediUX set, now with overlays
+      older import, no    back to the tag rule or library default, which
+        set followed      wants overlays and acts now
+      MediUX plans        MediUX first sends the title again (targeted)
+      otherwise           overlays drawn on each copy's current poster
+    Only the titles asked for, never a whole library; the sends run in the
+    background. Returns {fixed (started), errors}."""
+    import threading
+    from . import poster_mode, mediux_first, overlay_check
+    server_id = server_id or "plex-1"
+    gid, flagged = _flagged(server_id, library_id, media_type, items)
+    started, errors = 0, []
+    later: List[Any] = []
+    for it, row in flagged:
+        ovs = row.get("overlays") or {}
+        code = (ovs.get("reason") or {}).get("code")
+        mode = row["plan"]["mode"]
+        tmdb, tvdb = it.get("tmdb_id"), it.get("tvdb_id") if media_type == "tv" else None
+        ids = [{"tmdb_id": tmdb, "tvdb_id": tvdb}]
+        try:
+            if code == "imported":
+                later.append(("follow", tmdb, tvdb, None))
+            elif row["plan"].get("manual") and ovs.get("set_by") in overlay_check.NOT_CHOSEN:
+                poster_mode.set_manual(gid, media_type, ids, None, draw_overlays=True)
+            elif mode in poster_mode.MEDIUX_MODES and tmdb:
+                mediux_first.queue(gid, media_type, int(tmdb), tvdb, delay=1.0, ask_mediux=True, resend=True,
+                                   applied=True)
+            else:
+                key = poster_mode.item_key(media_type, tmdb, tvdb)
+                copies = [(c[0], c[1]) for c in poster_mode._member_copies(gid, media_type, key[0], key[1])] if key else []
+                if not copies:
+                    errors.append(f"{it.get('key')}: not found on your servers")
+                    continue
+                later.append(("draw", copies, None, None))
+            started += 1
+        except Exception as e:
+            logger.warning("[LIST] Fix overlays failed for %s: %s", it.get("key"), e)
+            errors.append(str(e))
+    if later:
+        def run():
+            from . import mediux_follow, overlay_only
+            for kind, a, b, _ in later:
+                try:
+                    if kind == "follow":
+                        r = mediux_follow.add_overlays(server_id, str(library_id), media_type, a, b)
+                        for e in r.get("errors") or []:
+                            logger.info("[LIST] Fix overlays: %s", e)
+                    else:
+                        for sid, rk in a:
+                            overlay_only.on_external_poster(sid, rk, None, notify=len(later) <= 3)
+                except Exception as e:
+                    logger.warning("[LIST] Fix overlays failed: %s", e)
+        threading.Thread(target=run, name="fix-overlays", daemon=True).start()
+    logger.info("[LIST] Fix overlays: %d of %d flagged title(s) started", started, len(flagged))
+    return {"fixed": started, "errors": errors[:20]}
 
 
 def _cards(gid: str, tmdb_ids: List[Any], names: _Names) -> Dict[int, Dict[str, Any]]:
@@ -332,6 +637,7 @@ def _cards(gid: str, tmdb_ids: List[Any], names: _Names) -> Dict[int, Dict[str, 
             conn.execute(tco._TABLE)
     except Exception:
         pass
+    preset_names: Dict[str, str] = {}
     for r in _in_rows("SELECT tmdb_id, season, episode, preset_id FROM title_card_overlays WHERE preset_id IS NOT NULL",
                       "tmdb_id", ids):
         if r["tmdb_id"] is None:
@@ -339,7 +645,12 @@ def _cards(gid: str, tmdb_ids: List[Any], names: _Names) -> Dict[int, Dict[str, 
         c = get(int(r["tmdb_id"]))
         if r["season"] is not None and r["episode"] is not None:
             c["overlaid"].add((int(r["season"]), int(r["episode"])))
-        n = tco._preset_name(str(r["preset_id"]))
+        # One lookup per preset, not per episode (v2.2.0: 12,000 episodes opened
+        # 12,000 database connections and took about 7 s).
+        pid = str(r["preset_id"])
+        n = preset_names.get(pid)
+        if n is None:
+            n = preset_names[pid] = tco._preset_name(pid)
         if n not in c["overlay_presets"]:
             c["overlay_presets"].append(n)
     if gid:

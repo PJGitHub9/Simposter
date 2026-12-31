@@ -46,6 +46,8 @@ The text can use these values, filled in for each episode:
 | `{episode_code}` | The season and episode code, like S01E05 |
 | `{episode}` | The episode number |
 | `{season number}` | The season number |
+| `{season}` | "Season 1", or "Specials" |
+| `{season name}` | The season's own name on TMDb |
 | `{title}` | The show's name |
 
 ### Second text box
@@ -66,7 +68,7 @@ The second box goes out everywhere the preset is used: cards made from a show, B
 
 ## Make title cards for one show
 
-Open the show's [title window](title-window.md). Its **Title cards** section shows one season at a time (pick it with the S1, S2 chips), with each episode's card on your servers now.
+Open the show's [title window](interface.md#the-title-window). Its **Title cards** section shows one season at a time (pick it with the S1, S2 chips), with each episode's card on your servers now.
 
 ![Title cards in the title window](../images/title-cards.png)
 
@@ -116,7 +118,7 @@ Each card says where it came from:
 - **Made in Simposter**: made with a title card preset or the designer. **Made in Simposter · pending set upgrade** means the creator you follow has no card for that episode yet.
 - **Server's own**: anything else.
 
-History has one line per import and server (not one per card), for example **Title cards on Plex: 10 title cards from tallinex (6 new, 4 replaced willtong93's)**. Its Source says Manual, MediUX first or MediUX follow.
+History has one line per import and server (not one per card), for example **Title cards on Plex: 10 title cards from tallinex (6 new, 4 replaced willtong93's)**. Its Source says Manual, MediUX first or MediUX follow. Its picture is the first card; click it to see up to ten of the cards sent. A run of more than ten shows the first ten, and **Open the show** shows every card.
 
 Batch Edit's **Import from MediUX** and the boxset window (TV libraries) have a **Title cards** piece that does the same for many shows, with a **Title card overlays** choice to draw a preset's overlays on the creator's cards. See [MediUX](mediux.md).
 
@@ -135,10 +137,10 @@ If a followed card is replaced on a server (by Kometa, another app or by hand), 
 
 ## Title cards for new episodes
 
-Each TV library's [artwork plan](poster-plans.md#get-posters-automatically-for-new-movies-and-episodes) (**Settings → Libraries → Edit → Artwork**) has a **Title cards** box that decides what new shows and episodes get:
+Each TV library's [artwork plan](poster-plans.md#the-boxes) (**Settings → Libraries → Edit → Artwork**) has a **Title cards** box that decides what new shows and episodes get:
 
 - **Simposter design** with a title card preset: a new show gets cards for every episode, and later episodes of a show Simposter carded get one too. Older episodes without a card aren't touched.
 - **Keep the server's**, with or without the overlays of a title card preset (**Overlays from**) drawn on each episode's own image.
 - **MediUX** (your ranked creators): each episode gets the best-ranked creator's card, with **Overlays** (a title card preset's overlays, or none) and **If missing** (keep the server's image, or make it with a preset). It works with any poster choice; with a Simposter design poster, turn on **Auto-send** and new shows and episodes get them, checked daily for a better-ranked creator's card.
 
-**Auto-send** in the box's corner makes Simposter send cards on its own when Sonarr adds an episode. A [poster plan rule](poster-plans.md#poster-plans) can give some shows a different title card choice, for example MediUX cards for shows with a certain Plex label. The setup wizard's **Also for new titles → Title cards** turns this on for new installs.
+**Auto-send** in the box's corner makes Simposter send cards on its own when Sonarr adds an episode. A [poster plan rule](poster-plans.md#the-plan-box) can give some shows a different title card choice, for example MediUX cards for shows with a certain Plex label. The setup wizard's **Also for new titles → Title cards** turns this on for new installs.

@@ -11,10 +11,10 @@ export type PosterMode = 'full' | 'overlay_only' | 'leave_alone' | 'mediux' | 'm
 // from, plus overlays. The stored mode names (full, overlay_only, ...) are unchanged.
 export const MODE_LABELS: Record<PosterMode, string> = {
   full: 'Simposter design',
-  overlay_only: "Keep the server's poster, add overlays",
-  leave_alone: "Don't touch (keep the server's poster)",
+  overlay_only: "Server's poster + overlays",
+  leave_alone: "Don't touch",
   mediux: 'MediUX, no overlays',
-  mediux_overlay: 'MediUX, with overlays',
+  mediux_overlay: 'MediUX + overlays',
 }
 
 /** What each mode does, for tooltips on the mode pickers. */
@@ -90,6 +90,18 @@ export function groupIdFor(
   const server = serverId || 'plex-1'
   if (server === 'plex-1') return `group-${mediaType}-${libraryId}`
   return `lib:${server}:${libraryId}`
+}
+
+// v2.2.0: a MediUX import's "Poster overlays" box starts on the library's
+// choice: ticked when the library default draws overlays.
+export function libraryWantsOverlays(
+  groups: { members?: { serverId: string; libraryId: string }[]; posterModeDefault?: string | null }[] | null | undefined,
+  serverId: string,
+  libraryId: string | number | null | undefined,
+): boolean {
+  if (libraryId == null || libraryId === '') return false
+  const g = (groups || []).find(x => (x.members || []).some(m => m.serverId === (serverId || 'plex-1') && String(m.libraryId) === String(libraryId)))
+  return g?.posterModeDefault === 'overlay_only' || g?.posterModeDefault === 'mediux_overlay'
 }
 
 export type ModeItem = { tmdb_id?: number | string | null; tvdb_id?: number | string | null }

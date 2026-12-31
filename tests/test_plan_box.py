@@ -90,7 +90,7 @@ def test_why_line_names_the_winning_rule():
     key = ("tvdb", "55")
     poster_mode.replace_group_hits("gt", "tv", {key: ["plex_label:aura-poster", "plex_label:kids", "plex_label:only-cards"]})
     text = poster_plan.rule_contest("gt", "tv", key, "overlay_only", 'plex label "Aura-poster"')
-    assert 'plex label "kids"' in text and "MediUX, with overlays" in text, text
+    assert 'plex label "kids"' in text and "MediUX + overlays" in text, text
     assert "higher in the rule list" in text, text
     # Hands-off wins.
     poster_mode.replace_group_hits("gt", "tv", {key: ["plex_label:kids", "plex_label:keep"]})
@@ -113,7 +113,8 @@ def test_one_plan_box_everywhere():
     for f in ("settings/ArtPlanEditor.vue", "settings/PosterModeRules.vue"):
         assert "<PlanBox" in (ROOT / "frontend/src/components" / f).read_text(encoding="utf-8"), f
     line = (ROOT / "frontend/src/components/editor/PosterModeLine.vue").read_text(encoding="utf-8")
-    for word in (">From<", ">Overlays<", "If missing:", "Don't touch", "Back to rules"):
+    # v2.2.0: If missing is a row of its own here too, set per title.
+    for word in (">From<", ">Overlays<", ">If missing<", "/api/poster-plan/if-missing", "Don't touch", "Back to rules"):
         assert word in line, word
     assert "until you click Apply" not in line
     lst = (ROOT / "frontend/src/components/common/LibraryList.vue").read_text(encoding="utf-8")

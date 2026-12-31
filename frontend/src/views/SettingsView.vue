@@ -27,6 +27,7 @@ import AdvancedTab from './settings/AdvancedTab.vue'
 import NotificationsTab from './settings/NotificationsTab.vue'
 import CleanupTab from './settings/CleanupTab.vue'
 import MediaServersTab from './settings/MediaServersTab.vue'
+import SecurityTab from './settings/SecurityTab.vue'
 
 interface LibraryMapping {
   id: string
@@ -60,7 +61,7 @@ const route = useRoute()
 const router = useRouter()
 
 // Active tab state - initialize from URL or default to 'general'
-const activeTab = ref<'general' | 'ratings' | 'libraries' | 'media-servers' | 'output' | 'performance' | 'automation' | 'notifications' | 'advanced' | 'cleanup'>(
+const activeTab = ref<'general' | 'ratings' | 'libraries' | 'media-servers' | 'output' | 'performance' | 'automation' | 'notifications' | 'advanced' | 'cleanup' | 'security'>(
   (route.query.tab as any) || 'general'
 )
 
@@ -174,6 +175,9 @@ const draggingSource = ref<string | null>(null)
 // Image Quality
 const localOutputFormat = ref('jpg')
 const localJpgQuality = ref(95)
+const localServerUploadFormat = ref<'png' | 'jpeg'>('png')
+const localTitleCardUploadFormat = ref<'png' | 'jpeg'>('jpeg')
+const localTitleCardJpgQuality = ref(85)
 const localPngCompression = ref(6)
 const localWebpQuality = ref(90)
 // Performance
@@ -348,6 +352,9 @@ const loadLocalSettings = async () => {
   localFanartApiKey.value = settings.fanart.value.apiKey
   localOutputFormat.value = settings.imageQuality.value.outputFormat
   localJpgQuality.value = settings.imageQuality.value.jpgQuality
+  localServerUploadFormat.value = settings.imageQuality.value.serverUploadFormat === 'jpeg' ? 'jpeg' : 'png'
+  localTitleCardUploadFormat.value = settings.imageQuality.value.titleCardUploadFormat === 'png' ? 'png' : 'jpeg'
+  localTitleCardJpgQuality.value = settings.imageQuality.value.titleCardJpgQuality ?? 85
   localPngCompression.value = settings.imageQuality.value.pngCompression
   localWebpQuality.value = settings.imageQuality.value.webpQuality
   localConcurrentRenders.value = settings.performance.value.concurrentRenders
@@ -431,6 +438,9 @@ const captureSettingsSnapshot = () => {
     jpgQuality: localJpgQuality.value,
     pngCompression: localPngCompression.value,
     webpQuality: localWebpQuality.value,
+    serverUploadFormat: localServerUploadFormat.value,
+    titleCardUploadFormat: localTitleCardUploadFormat.value,
+    titleCardJpgQuality: localTitleCardJpgQuality.value,
     concurrentRenders: localConcurrentRenders.value,
     tmdbRateLimit: localTmdbRateLimit.value,
     tvdbRateLimit: localTvdbRateLimit.value,
@@ -581,6 +591,9 @@ const checkForChanges = () => {
     jpgQuality: localJpgQuality.value,
     pngCompression: localPngCompression.value,
     webpQuality: localWebpQuality.value,
+    serverUploadFormat: localServerUploadFormat.value,
+    titleCardUploadFormat: localTitleCardUploadFormat.value,
+    titleCardJpgQuality: localTitleCardJpgQuality.value,
     concurrentRenders: localConcurrentRenders.value,
     tmdbRateLimit: localTmdbRateLimit.value,
     tvdbRateLimit: localTvdbRateLimit.value,
@@ -733,7 +746,7 @@ const checkForChanges = () => {
   sectionsWithChanges.value.apiKeys = differs(['tmdbApiKey', 'tvdbApiKey', 'fanartApiKey', 'apiOrder', 'mediux'])
   sectionsWithChanges.value.ratings = differs(['mdblist', 'omdb', 'wetrakr', 'simkl', 'floppy', 'maintainerr', 'seerr'])
   sectionsWithChanges.value.posterApi = differs(['posterApiEnabled'])
-  sectionsWithChanges.value.imageQuality = differs(['outputFormat', 'jpgQuality', 'pngCompression', 'webpQuality'])
+  sectionsWithChanges.value.imageQuality = differs(['outputFormat', 'jpgQuality', 'pngCompression', 'webpQuality', 'serverUploadFormat', 'titleCardUploadFormat', 'titleCardJpgQuality'])
   sectionsWithChanges.value.performance = differs(['concurrentRenders', 'useOverlayCache', 'memoryLimit'])
   sectionsWithChanges.value.rateLimits = differs(['tmdbRateLimit', 'tvdbRateLimit', 'trustedProxies'])
   sectionsWithChanges.value.automation = differs([
@@ -842,7 +855,10 @@ const saveSettings = async () => {
     outputFormat: localOutputFormat.value,
     jpgQuality: localJpgQuality.value,
     pngCompression: localPngCompression.value,
-    webpQuality: localWebpQuality.value
+    webpQuality: localWebpQuality.value,
+    serverUploadFormat: localServerUploadFormat.value,
+    titleCardUploadFormat: localTitleCardUploadFormat.value,
+    titleCardJpgQuality: localTitleCardJpgQuality.value
   }
   settings.performance.value = {
     concurrentRenders: localConcurrentRenders.value,
@@ -1671,6 +1687,7 @@ const PAGE_INFO: Record<string, { title: string; what: string }> = {
   performance: { title: 'Performance', what: 'Rendering speed, UI animations, rate limits and caches.' },
   advanced: { title: 'Advanced', what: 'Source order, settings backup and the setup wizard.' },
   cleanup: { title: 'Cleanup', what: 'Clear out old files, and run your servers\' own maintenance.' },
+  security: { title: 'Security', what: 'An optional login and which addresses Simposter answers to.' },
 }
 const pageInfo = computed(() => PAGE_INFO[activeTab.value] || { title: 'Settings', what: '' })
 const tabWrapRef = ref<HTMLElement | null>(null)
@@ -1860,6 +1877,12 @@ onMounted(() => {
         >
           Cleanup
         </button>
+        <button
+          :class="['tab', { active: activeTab === 'security' }]"
+          @click="activeTab = 'security'"
+        >
+          Security
+        </button>
       </div>
     </nav>
 
@@ -2005,6 +2028,9 @@ onMounted(() => {
         :jpgQuality="localJpgQuality"
         :pngCompression="localPngCompression"
         :webpQuality="localWebpQuality"
+        :serverUploadFormat="localServerUploadFormat"
+        :titleCardUploadFormat="localTitleCardUploadFormat"
+        :titleCardJpgQuality="localTitleCardJpgQuality"
         :imageQualityChanged="sectionsWithChanges.imageQuality"
         :unsavedChanges="hasUnsavedChanges"
         @update:movieSaveLocation="localMovieSaveLocation = $event"
@@ -2017,6 +2043,9 @@ onMounted(() => {
         @update:jpgQuality="localJpgQuality = $event; sectionsWithChanges.imageQuality = true; hasUnsavedChanges = true"
         @update:pngCompression="localPngCompression = $event; sectionsWithChanges.imageQuality = true; hasUnsavedChanges = true"
         @update:webpQuality="localWebpQuality = $event; sectionsWithChanges.imageQuality = true; hasUnsavedChanges = true"
+        @update:serverUploadFormat="localServerUploadFormat = $event; sectionsWithChanges.imageQuality = true; hasUnsavedChanges = true"
+        @update:titleCardUploadFormat="localTitleCardUploadFormat = $event; sectionsWithChanges.imageQuality = true; hasUnsavedChanges = true"
+        @update:titleCardJpgQuality="localTitleCardJpgQuality = $event; sectionsWithChanges.imageQuality = true; hasUnsavedChanges = true"
         @save="saveSettings"
       />
 
@@ -2146,6 +2175,7 @@ onMounted(() => {
         @import-db="handleDbImport"
         @save="saveSettings"
       />
+      <SecurityTab v-if="activeTab === 'security'" />
       <CleanupTab
         :changed="sectionsWithChanges"
         v-if="activeTab === 'cleanup'"

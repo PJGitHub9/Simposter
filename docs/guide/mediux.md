@@ -4,8 +4,8 @@
 
 | Way | What it does | Where |
 |-----|--------------|-------|
-| **Import a set and follow it** | One creator's set for a title, kept up to date when the creator changes it | The [title window](title-window.md#mediux-sets), [Batch Edit](#in-batch-edit), [boxsets](#boxsets) |
-| **MediUX (auto pick)** | Each piece from the best of your ranked creators, upgraded when a better one posts it | A title's [poster plan](poster-plans.md#poster-plans), or a library's artwork plan |
+| **Import a set and follow it** | One creator's set for a title, kept up to date when the creator changes it | The [title window](interface.md#mediux-sets), [Batch Edit](#in-batch-edit), [boxsets](#boxsets) |
+| **MediUX** | Each piece from the best of your ranked creators, upgraded when a better one posts it | A title's [poster plan](poster-plans.md#the-plan-box), or a library's artwork plan |
 | **A source for your own designs** | MediUX posters as backgrounds in the editor, alongside TMDb, Fanart.tv and TVDB | The editor's **Image** tab |
 
 ## Turn it on and rank your creators
@@ -38,7 +38,7 @@ flowchart LR
 |---|---|
 | **When it checks** | The exact minute is picked at random once per install, so not every Simposter asks MediUX at the same moment. Nothing is checked while you follow nothing. |
 | **Your changes win** | Send a poster, logo or backdrop yourself (editor, Batch Edit, Poster Import, the Logos or Backdrops pages) and only that piece stops following. On a show, a season you replace stops following on its own. |
-| **Stop following** | The editor shows *Following &lt;creator&gt;'s set · Stop*. Stop ends following for the poster (and its seasons); the logo and backdrop keep following. **Follow again** in the [title window](title-window.md) follows a stopped piece again. |
+| **Stop following** | The editor shows *Following &lt;creator&gt;'s set · Stop*. Stop ends following for the poster (and its seasons); the logo and backdrop keep following. **Follow again** in the [title window](interface.md#the-title-window) follows a stopped piece again. |
 | **Creator removes a piece** | You keep the last one. |
 | **MediUX is down** | The check waits until the next night; nothing stops following because of it. |
 | **Poster plan** | A followed poster counts as Don't touch for automatic renders (webhooks, auto-generate, retries), so they never replace it. |
@@ -54,9 +54,9 @@ flowchart LR
 | **Cards you replaced or stopped following** | Left alone. |
 | **Notification** | Each card sent for a new episode or after an upgrade gets its own, for example **Title card for Dig (2026) S01E09 sent**, with the card as a small picture (*MediUX following* toggles in Settings → Notifications). |
 
-## MediUX (auto pick)
+## MediUX, piece by piece {#mediux-auto-pick}
 
-**MediUX (auto pick)** is a poster plan for titles you'd rather take from MediUX than from your own preset (it was called MediUX first).
+**MediUX** is a poster plan for titles you'd rather take from MediUX than from your own preset (it was called MediUX first).
 
 !!! info "Auto pick or follow a set?"
     - **Follow a set**: one creator's set for a title. Import it in the title's window or with Batch Edit.
@@ -77,12 +77,12 @@ flowchart TD
 - **Each piece from your best creator.** The poster, each season poster and each episode's title card can come from different creators: if your #1 has seasons 1 to 3 and your #2 also has season 4, season 4 comes from #2.
 - **Only your ranking.** Creators outside your ranking are never used. Before you rank any creator, each title takes its most popular MediUX set (for title cards, the most popular set that has title cards).
 - **Upgrades** are looked for every night after the follow check, after library scans (new seasons and episodes) and when Sonarr or Tautulli reports something new.
-- **Title cards you imported yourself** from the title window are left alone; choosing MediUX (auto pick) for the show again hands them back.
+- **Title cards you imported yourself** from the title window are left alone; choosing MediUX for the show again hands them back.
 
 | Topic | How it works |
 |---|---|
-| **+ overlays** | **MediUX, with overlays** draws a preset's overlays on the MediUX posters. It uses the first of these that has overlays: the preset you picked for the title in the editor (**Use ... overlays** in the MediUX note above the preview), the library's design preset, the preset last drawn on or sent with the title. If none has any, the MediUX poster isn't sent and the editor note says so. Template posters look the way the design preset makes them either way. |
-| **Your changes win** | A poster or season you send yourself is kept and never replaced. Choosing MediUX (auto pick) again takes the whole title back. |
+| **+ overlays** | **MediUX + overlays** draws a preset's overlays on the MediUX posters. It uses the first of these that has overlays: the preset you picked for the title in the editor (**Use ... overlays** in the MediUX note above the preview), the library's design preset, the preset last drawn on or sent with the title. If none has any, the MediUX poster isn't sent and the editor note says so. Template posters look the way the design preset makes them either way. |
+| **Your changes win** | A poster or season you send yourself is kept and never replaced. Choosing MediUX again takes the whole title back. |
 | **Automatic renders** | Webhooks, auto-generate and retries skip an auto pick title; they only prompt it to look for new pieces. If MediUX can't be read, nothing falls back to your preset; it tries again later. |
 | **Switching to another plan** | Stops following everything MediUX sent, so the new plan applies. |
 | **Set in the editor** | Starts at once, like Batch Edit and rules (there's no separate Apply step since v2.1.19). |
@@ -203,7 +203,7 @@ One choice per ticked piece, used by both 3 and 4:
 
 - **Kept unless you Start over**: pieces you stopped following or replaced by hand (a season poster you changed, a title card you made in the Title cards tab). Each result counts them.
 - **Always kept**: title cards you picked by hand in the title window, and pieces from the set just imported.
-- **Include titles on MediUX (auto pick)** is off by default: those titles already get each piece from your best-ranked creator, so they're left alone and listed as such (boxsets aren't affected). Tick it to give them a followed set too.
+- **Include titles on MediUX** is off by default: those titles already get each piece from your best-ranked creator, so they're left alone and listed as such (boxsets aren't affected). Tick it to give them a followed set too.
 - **Also replace pieces from creators not in your ranking** (with **Your creator order**, a fill ticked and *use its most popular set* off, since that could pick them again): a gap that follows a creator outside your ranking (say one a most popular set pick left behind) stops following them, gets the fill, and waits for your creators like the other fillers. Without it, a gap that follows another creator's set is left alone.
 
 ### 7. Overlays
@@ -220,3 +220,63 @@ Progress shows in the bar and at the top of the tab (**See results** takes you t
 - the creator and pieces it got,
 - what was **Replaced**, **Filled**, **Waiting for** the creator, or **Left as is**,
 - any error in red, or why it was skipped.
+
+## MediUX paths
+
+MediUX artwork reaches a title three ways. All three send pieces on their own schedule, which is why the [gate](poster-plans.md#which-plan-a-title-has) treats their titles as "don't render".
+
+| Path | Who picks the set | Updated when |
+|---|---|---|
+| **MediUX** poster plan | Your creator ranking, piece by piece | A higher-ranked creator posts a piece |
+| **A set you imported and follow** | You, in the title window or Batch Edit | That creator changes the set |
+| **A followed boxset** | You, on the Boxsets page | The creator changes it, or a new title of the boxset arrives |
+
+### The MediUX poster plan {#mediux-mediux-auto-pick}
+
+```mermaid
+flowchart TD
+  T["Trigger: nightly check, library scan,<br/>Sonarr/Tautulli new item, or a webhook nudge"] --> P[For each piece:<br/>poster, each season, each title card]
+  P --> R{A ranked creator<br/>has this piece?}
+  R -- yes --> B[Take it from the<br/>highest-ranked one]
+  R -- "no: poster or season" --> D[Make it with the<br/>library's design preset]
+  R -- "no: title card" --> K[Keep the server's card]
+  B --> O{+ overlays?}
+  O -- yes --> OV[Draw the preset's overlays on it]
+  O -- no --> SEND[Send]
+  OV --> SEND
+  D --> SEND
+  SEND --> U[Later: a higher-ranked<br/>creator posts it] --> P
+```
+
+- **Nobody ranked yet**: each title takes its most popular set.
+- **Your changes win**: a poster or season you send by hand is kept (the title shows as paused).
+- **MediUX unreachable**: nothing falls back to your preset; it tries again later.
+- **Set in the editor**: nothing goes until you press **Apply MediUX now**.
+
+### Followed sets
+
+```mermaid
+flowchart LR
+  N["Nightly 4-5 AM:<br/>sets MediUX says changed"] --> C{A piece you still<br/>follow changed?}
+  S["Sunday 5-6 AM:<br/>every set you follow"] --> C
+  C -- yes --> SEND[New version sent<br/>with your overlays]
+  C -- no --> X[Nothing]
+  E["New episode or season<br/>(scan, Sonarr, Tautulli)"] --> EP{The set has it?}
+  EP -- yes --> SEND
+  EP -- "no, and a fill was picked" --> FILL[Fill from a preset,<br/>replaced when the creator adds it]
+```
+
+- **A piece you change by hand** stops following; the rest of the set keeps following.
+- **Switch followed sets to a higher-ranked creator** (Settings → Sources) moves a followed title to a better creator's set, up to 100 titles a night.
+- **Asking MediUX politely**: the nightly checks read MediUX's list of sets changed each day and ask about only the titles it names (titles waiting for a first set, MediUX first titles, the switch to a higher-ranked creator). Sunday's full check reads every title you follow, one a second.
+
+### Boxsets {#mediux-boxsets}
+
+```mermaid
+flowchart TD
+  A[Apply a boxset] --> T[Each title you have gets<br/>its set and follows it]
+  A --> F{Follow boxset ticked?}
+  F -- yes --> NW[A boxset title added later] --> G[The gate keeps it from a template<br/>render: the boxset sends its poster]
+```
+
+More detail on every option: [MediUX](mediux.md).

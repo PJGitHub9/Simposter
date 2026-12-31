@@ -460,7 +460,7 @@ def _webhook_poster_mode(server_id: Optional[str], rating_key: str, library_id: 
         if has_rules:
             labels = _fetch_item_labels(rating_key)
     return poster_mode.gate(server_id, rating_key, library_id, is_tv, labels=labels,
-                            tmdb_id=tmdb_id, tvdb_id=tvdb_id, fresh_tags=True)
+                            tmdb_id=tmdb_id, tvdb_id=tvdb_id, fresh_tags=True, targeted=True)
 
 
 def _handle_poster_mode(mode: str, server_id: Optional[str], rating_key: str, library_id: Optional[str],
@@ -492,17 +492,44 @@ def _handle_poster_mode(mode: str, server_id: Optional[str], rating_key: str, li
     if not auto_send:
         logger.info("[WEBHOOK] %s is overlay-only and sending is off for this webhook; nothing sent", log_title)
         return True
-    if not preset_id:
+    from .. import overlay_only
+    # v2.2.0: the same overlays as the first draw and drift (the preset last
+    # drawn, the rule's, the last sent, the library's overlay preset); the
+    # preset this webhook came with stands where the design preset stood.
+    try:
+        state = db.get_overlay_state(server_id or "plex-1", str(rating_key), None) or {}
+    except Exception:
+        state = {}
+    chosen = overlay_only.resolve_preset(state, "tv" if is_tv else "movie", tmdb_id, server_id or "plex-1",
+                                         library_id, str(rating_key),
+                                         last_resort={"template_id": template_id, "preset_id": preset_id}
+                                         if preset_id else None)
+    if not chosen or not chosen.get("preset_id"):
         logger.info("[WEBHOOK] %s is overlay-only but no preset is known; nothing sent", log_title)
         return True
-    from .. import overlay_only
-    res = overlay_only.apply_for_title(server_id or "plex-1", rating_key, library_id, is_tv, template_id or "uniformlogo",
-                                       preset_id, source, include_series=True, include_seasons=bool(is_tv and include_seasons),
+    res = overlay_only.apply_for_title(server_id or "plex-1", rating_key, library_id, is_tv,
+                                       chosen.get("template_id") or "uniformlogo", chosen["preset_id"], source,
+                                       include_series=True, include_seasons=bool(is_tv and include_seasons),
                                        affected_seasons=affected_seasons, other_copies=other_copies,
                                        tmdb_id=tmdb_id, tvdb_id=tvdb_id, title_hint=title, year_hint=year)
     logger.info("[WEBHOOK] %s is overlay-only: %s (%d poster%s)", log_title, res["status"], len(res["results"]),
                 "" if len(res["results"]) == 1 else "s")
     return True
+
+
+def webhook_auto_send() -> bool:
+    """Settings > Automation, "Send webhook posters to your media servers"
+    (v2.2.0: before, only the WEBHOOK_AUTO_SEND environment variable was read
+    and the switch did nothing). The environment variable still wins when it
+    is set."""
+    import os
+    if "WEBHOOK_AUTO_SEND" in os.environ:
+        return bool(settings.WEBHOOK_AUTO_SEND)
+    try:
+        auto = (db.get_ui_settings() or {}).get("automation") or {}
+        return bool(auto.get("webhookAutoSend", True))
+    except Exception:
+        return True
 
 
 def _get_default_remove_labels(library_id: str) -> List[str]:

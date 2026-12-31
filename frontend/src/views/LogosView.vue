@@ -221,7 +221,7 @@ onMounted(() => {
       <template v-else-if="filter === 'missing'">No items are missing a logo.</template>
       <template v-else-if="filter === 'has_logo'">No logos cached yet. Run a library scan.</template>
       <template v-else-if="withLogo.length === 0">
-        No clearlogos found in Plex for this library. Run a library scan to check for clearlogos.
+        No clearlogos found on your media server for this library. Run a library scan to check for clearlogos.
       </template>
     </div>
 

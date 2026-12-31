@@ -1083,7 +1083,7 @@ def api_mediux_first_overlay_preset(req: MediuxFirstOverlay):
         raise HTTPException(400, "That preset has no overlays. Tick some and save the preset first.")
     if not mx.choose_overlay_preset(req.server_id, req.library_id, req.media_type, req.tmdb_id, req.tvdb_id,
                                     req.template_id, req.preset_id):
-        raise HTTPException(409, "This title isn't set to MediUX (auto pick) + overlays")
+        raise HTTPException(409, "This title isn't set to MediUX + overlays")
     return {"status": "queued"}
 
 
@@ -1093,7 +1093,7 @@ def api_mediux_first_apply(req: _Title):
     if not req.tmdb_id:
         raise HTTPException(400, "This title has no TMDb id")
     if not mx.apply_now(req.server_id, req.library_id, req.media_type, req.tmdb_id, req.tvdb_id):
-        raise HTTPException(409, "This title isn't set to MediUX (auto pick)")
+        raise HTTPException(409, "This title isn't set to MediUX")
     return {"status": "queued"}
 
 

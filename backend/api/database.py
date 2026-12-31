@@ -14,6 +14,7 @@ from typing import Any, Dict
 from fastapi import APIRouter, HTTPException, Query
 
 from .. import database as db
+from ..auth import is_login_file
 from ..config import logger, settings, SECRET_FIELD_PATHS, SECRET_LIST_FIELD_PATHS, same_origin
 
 router = APIRouter()
@@ -151,6 +152,8 @@ def _export_pinned_posters() -> list:
         return out
     for r in rows:
         try:
+            if is_login_file(r["file_path"]):
+                continue
             data = Path(r["file_path"]).read_bytes()
         except OSError:
             continue
@@ -273,6 +276,7 @@ def api_import_database(data: Dict[str, Any]):
                    VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)""",
                 preset_rows,
             )
+        db._run_cache.invalidate()  # v2.2.0-beta.33: a running Overlay Refresh reads settings/presets again
 
         pinned_restored = _import_pinned_posters(data.get("poster_api_pinned"))
         if pinned_restored:

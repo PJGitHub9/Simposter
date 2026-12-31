@@ -41,6 +41,9 @@ logger = logging.getLogger("simposter")
 MODES = ("mediux", "mediux_overlay")
 SOURCE = "mediux_first"
 MEDIUX, TEMPLATE, MANUAL = "mediux", "template", "manual"
+# v2.2.0: no creator has the piece, "If missing" keeps the server's poster, and
+# the plan has overlays: they were drawn on the server's poster.
+SERVER_OV = "server_overlays"
 # Follow rows dropped for these reasons were the user's choice: leave the piece alone.
 _USER_REASONS = ("Changed by hand", "Stopped by you")
 
@@ -49,6 +52,10 @@ _TABLE = ("CREATE TABLE IF NOT EXISTS mediux_first_pieces (group_id TEXT NOT NUL
           "PRIMARY KEY (group_id, media_type, item_key, season_index))")
 
 _timers: Dict[Tuple[str, str, int], threading.Timer] = {}
+# v2.2.0: whether a waiting run is a library-wide sweep; a targeted call for the same title wins.
+_sweeps: Dict[Tuple[str, str, int], bool] = {}
+# v2.2.0: pieces sent again to add overlays, by preset (see _refresh).
+_ov_tried: Set[Tuple[str, str, int, Optional[str]]] = set()
 _timers_lock = threading.Lock()
 _run_lock = threading.Lock()
 _RETRY_SECONDS = 15 * 60
@@ -335,23 +342,29 @@ def on_mode_change(group_id: str, media_type: str, id_type: str, item_id: str, n
 # --- Running --------------------------------------------------------------------
 
 def queue(group_id: str, media_type: str, tmdb_id: int, tvdb_id=None, delay: float = 60.0,
-          ask_mediux: bool = False, retry: bool = False, resend: bool = False, applied: bool = False) -> None:
+          ask_mediux: bool = False, retry: bool = False, resend: bool = False, applied: bool = False,
+          sweep: bool = False) -> None:
     """refresh() in the background after `delay` seconds; calls for the same
     title while one waits are merged. `retry`: once more 15 minutes later (a
-    server can take a while to show a new season)."""
+    server can take a while to show a new season). `sweep`: part of a
+    library-wide pass (see refresh); merged with a targeted call, it isn't."""
     k = (group_id, media_type, int(tmdb_id))
     with _timers_lock:
         if k in _timers:
+            _sweeps[k] = _sweeps.get(k, True) and sweep
             return
+        _sweeps[k] = sweep
 
         def run():
             with _timers_lock:
                 _timers.pop(k, None)
+                was_sweep = _sweeps.pop(k, sweep)
             with _run_lock:
                 refresh(group_id, media_type, int(tmdb_id), tvdb_id, ask_mediux=ask_mediux, resend=resend,
-                        applied=applied)
+                        applied=applied, sweep=was_sweep)
             if retry:
-                queue(group_id, media_type, tmdb_id, tvdb_id, delay=_RETRY_SECONDS, ask_mediux=False)
+                queue(group_id, media_type, tmdb_id, tvdb_id, delay=_RETRY_SECONDS, ask_mediux=False,
+                      sweep=was_sweep)
 
         t = threading.Timer(delay, run)
         t.daemon = True
@@ -360,9 +373,10 @@ def queue(group_id: str, media_type: str, tmdb_id: int, tvdb_id=None, delay: flo
 
 
 def nudge(server_id: Optional[str], rating_key: str, library_id: Optional[str], is_tv: bool,
-          tmdb_id=None, tvdb_id=None) -> None:
+          tmdb_id=None, tvdb_id=None, sweep: bool = True) -> None:
     """An automatic render reached a MediUX first title (poster_mode.gate):
-    look again in a minute and 15 minutes later. Never raises."""
+    look again in a minute and 15 minutes later. `sweep` unless the render was
+    this title's own trigger (gate's `targeted`). Never raises."""
     try:
         from . import poster_mode
         res = poster_mode._resolve(server_id or "plex-1", str(rating_key), library_id, is_tv, tmdb_id, tvdb_id)
@@ -371,7 +385,8 @@ def nudge(server_id: Optional[str], rating_key: str, library_id: Optional[str], 
         group_id, media_type, (id_type, item_id) = res
         tmdb = _tmdb_for(media_type, id_type, item_id) or (int(tmdb_id) if tmdb_id else None)
         if tmdb:
-            queue(group_id, media_type, tmdb, int(item_id) if id_type == "tvdb" else None, delay=60.0, retry=True)
+            queue(group_id, media_type, tmdb, int(item_id) if id_type == "tvdb" else None, delay=60.0, retry=True,
+                  sweep=sweep)
     except Exception as e:
         logger.debug("[MEDIUX_FIRST] nudge failed for %s: %s", rating_key, e)
 
@@ -382,7 +397,7 @@ def after_scan() -> None:
     for group_id, media_type, id_type, item_id in titles():
         tmdb = _tmdb_for(media_type, id_type, item_id)
         if tmdb:
-            queue(group_id, media_type, tmdb, int(item_id) if id_type == "tvdb" else None, delay=10.0)
+            queue(group_id, media_type, tmdb, int(item_id) if id_type == "tvdb" else None, delay=10.0, sweep=True)
     if card_titles():
         t = threading.Timer(15.0, _cards_after_scan)
         t.daemon = True
@@ -477,7 +492,8 @@ def check_all(full: bool = False) -> Dict[str, int]:
             stopped = True
             break
         with _run_lock:
-            res = refresh(group_id, media_type, tmdb, int(item_id) if id_type == "tvdb" else None, ask_mediux=ask)
+            res = refresh(group_id, media_type, tmdb, int(item_id) if id_type == "tvdb" else None, ask_mediux=ask,
+                          sweep=True)
         if res.get("skipped") in ("MediUX can't be read", MEDIUX_OFF):
             stopped = True
             break
@@ -650,13 +666,17 @@ def _sets(media_type: str, tmdb_id: int, ask_mediux: bool) -> Optional[List[Dict
 
 
 def refresh(group_id: str, media_type: str, tmdb_id: int, tvdb_id=None, ask_mediux: bool = False,
-            resend: bool = False, applied: bool = False) -> Dict[str, Any]:
+            resend: bool = False, applied: bool = False, sweep: bool = False) -> Dict[str, Any]:
     """Fill and upgrade one MediUX first title. Never raises.
+    `sweep` (v2.2.0): a library-wide pass (the daily or weekly check, the pass
+    after a scan). It keeps the older fallbacks, so titles that got nothing
+    before this update wait for their own trigger (a webhook, a plan change,
+    Fix) instead of all being sent at once.
     Returns {sent: [...], template: [...], errors: [...], skipped: reason}."""
     global current_title
     out: Dict[str, Any] = {"sent": [], "template": [], "errors": [], "skipped": ""}
     try:
-        _refresh(group_id, media_type, int(tmdb_id), tvdb_id, ask_mediux, out, resend, applied)
+        _refresh(group_id, media_type, int(tmdb_id), tvdb_id, ask_mediux, out, resend, applied, sweep)
     except Exception as e:
         logger.warning("[MEDIUX_FIRST] %s tmdb %s failed: %s", media_type, tmdb_id, e)
         out["errors"].append(str(e))
@@ -666,7 +686,7 @@ def refresh(group_id: str, media_type: str, tmdb_id: int, tvdb_id=None, ask_medi
 
 
 def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bool = False,
-             applied: bool = False) -> None:
+             applied: bool = False, sweep: bool = False) -> None:
     from . import custom_posters, mediux_ranking as mr, mediux_follow as mf, overlay_only
     is_tv = media_type == "tv"
     if is_tv and not tvdb_id:
@@ -713,7 +733,9 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
     from . import piece_plan, poster_mode as _pm, design_preset as _dp
     _title_rule = piece_plan._rule_for_key(group_id, media_type, _pm.item_key(media_type, tmdb_id, tvdb_id) or ("tmdb", str(tmdb_id)))
     season_pick = (piece_plan.season_for_key(group_id, _pm.item_key(media_type, tmdb_id, tvdb_id) or ("tmdb", str(tmdb_id)),
-                                             member[0], member[1], _dp.mediux_fallback(member[0], member[1], media_type, _title_rule))
+                                             member[0], member[1], _dp.mediux_fallback(member[0], member[1], media_type, _title_rule,
+                                                                                         legacy_unset=sweep, group_id=group_id,
+                                                                                         item_key=ikey))
                    if is_tv else {"source": "series"})
     design_seasons: List[int] = []
     wanted = [-1]
@@ -740,6 +762,11 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
     # most pieces this title needs leads; the rest are filled by rank.
     preferred = (_preferred(ranked, [i for i in wanted if i < 0 or season_pick["source"] != "design"], want_backdrop, is_tv)
                  if plan["one_creator"] else None)
+    with_overlays = mode == "mediux_overlay"
+    # v2.2.0: a targeted run sends a piece that went out without overlays (no
+    # overlay preset then) again once a preset with overlays is there.
+    ov_now = (overlay_preset(group_id, media_type, ikey, copies[0]["server_id"], copies[0].get("library_id"),
+                             copies[0].get("rating_key"), tmdb_id) if with_overlays and not sweep else None)
     for idx in wanted:
         row = follows.get(("poster", idx))
         if _held_back(row) or sources.get(idx) == MANUAL:
@@ -752,24 +779,39 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
         best = _pick(ranked, preferred, lambda s: _poster_entry(s, idx))
         if best:
             # resend: the overlays changed, so the current MediUX pieces go out again.
-            if _better(row, best[0], rk, preferred) or (resend and sources.get(idx) == MEDIUX):
+            add_overlays = (ov_now is not None and sources.get(idx) == MEDIUX and row is not None
+                            and row.get("status") == "following" and not row.get("with_overlays")
+                            and (group_id, ikey, idx, ov_now.get("preset_id")) not in _ov_tried)
+            if add_overlays:
+                # Tried once per preset (until a restart), so a failed send isn't repeated every run.
+                _ov_tried.add((group_id, ikey, idx, ov_now.get("preset_id")))
+            if _better(row, best[0], rk, preferred) or ((resend or add_overlays) and sources.get(idx) == MEDIUX):
                 sid = str(best[0].get("set_id"))
                 send.setdefault(sid, {})[idx] = best[1]
                 set_by_id[sid] = best[0]
-        elif cur is None and sources.get(idx) != TEMPLATE:
+        elif cur is None and sources.get(idx) not in (TEMPLATE, SERVER_OV):
             need_template.append(idx)
 
-    with_overlays = mode == "mediux_overlay"
     from . import design_preset
-    preset = design_preset.mediux_fallback(member[0], member[1], media_type, _title_rule)
+    preset = design_preset.mediux_fallback(member[0], member[1], media_type, _title_rule, legacy_unset=sweep,
+                                           group_id=group_id, item_key=ikey)
     ov = None
-    if with_overlays and send:
+    send_overlays = with_overlays
+    if ov_now is not None:
+        ov = ov_now
+    elif with_overlays and (send or (need_template and not (preset and preset.get("preset_id")))):
         ov = overlay_preset(group_id, media_type, ikey, copies[0]["server_id"], copies[0].get("library_id"),
                             copies[0].get("rating_key"), tmdb_id)
-        if not ov:
+    if with_overlays and send and not ov:
+        if sweep:
             out["errors"].append("no overlays to draw: pick a preset with overlays in the editor (the auto pick "
                                  "note) or set a design preset in Settings, Libraries")
             send = {}
+        else:
+            # v2.2.0: send the MediUX poster all the same, and say why it has no overlays.
+            send_overlays = False
+            out["errors"].append("sent without overlays: no preset with overlays (pick one in the editor or in "
+                                 "Settings, Libraries)")
     # A run takes a while (downloads, overlays, cards). If the title stops
     # being MediUX first meanwhile (Import + follow in the title window, a new
     # plan), stop before the next step instead of sending over it (v1.9.64).
@@ -788,8 +830,8 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
         sent: List[str] = []
         errors: List[str] = []
         mf._import_posters(group_id, media_type, tmdb_id, tvdb_id, ikey, copies, entries, sid, creator,
-                           with_overlays, title, year, sent, errors, set_mode=False,
-                           overlay_preset=ov if with_overlays else None)
+                           send_overlays, title, year, sent, errors, set_mode=False,
+                           overlay_preset=ov if send_overlays else None)
         out["errors"].extend(errors)
         now = {(r["piece"], int(r["season_index"])): r for r in mf.list_for_item(group_id, media_type, ikey)}
         for idx in entries:
@@ -799,7 +841,28 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
                 out["sent"].append(f"{_label(idx)} from {mr.creator_label(creator, rk) or creator}")
 
     if need_template and still_on():
-        if not preset or not preset.get("preset_id"):
+        if (not preset or not preset.get("preset_id")) and with_overlays and ov and not sweep:
+            # v2.2.0: "If missing" keeps the server's poster, but the plan has
+            # overlays: draw them on the server's poster (once; marked).
+            c0 = copies[0]
+            seasons_ov = [i for i in need_template if i >= 0]
+            res = overlay_only.apply_for_title(c0["server_id"], str(c0["rating_key"]), c0.get("library_id"), is_tv,
+                                               ov.get("template_id") or "uniformlogo", ov["preset_id"], SOURCE,
+                                               include_series=-1 in need_template, include_seasons=bool(seasons_ov),
+                                               affected_seasons=seasons_ov or None, tmdb_id=tmdb_id, tvdb_id=tvdb_id,
+                                               title_hint=title, year_hint=year) or {}
+            # Only pieces that were drawn are marked; the others are tried again next time.
+            ok = {(-1 if r.get("season_index") is None else int(r["season_index"]))
+                  for r in res.get("results") or [] if r.get("status") == "ok"}
+            done = [i for i in need_template if i in ok]
+            for idx in done:
+                _mark(group_id, media_type, ikey, idx, SERVER_OV)
+            if done:
+                out["template"] = [f"{_label(i)} (overlays on the server's poster)" for i in done]
+            if len(done) < len(need_template):
+                out["errors"].append("couldn't draw the overlays on the server's "
+                                     + ", ".join(_label(i) for i in need_template if i not in done))
+        elif not preset or not preset.get("preset_id"):
             out["errors"].append("no auto-generate preset for this library, so there's no preset to fall back to")
         else:
             _render_template(copies[0], media_type, preset, need_template)
@@ -1451,9 +1514,16 @@ def preview(server_id: str, rating_key: str, library_id: Optional[str], media_ty
     from . import custom_posters, overlay_only
     idx = -1 if season_index is None else int(season_index)
     from . import design_preset, piece_plan
+    try:
+        from . import poster_mode as _pm
+        _gid = _pm.group_id_for(server_id or "plex-1", str(library_id), media_type) if library_id else None
+    except Exception:
+        _gid = None
     preset = design_preset.mediux_fallback(server_id, library_id, media_type,
                                            piece_plan.title_rule(server_id, rating_key, library_id, media_type == "tv",
-                                                                 tmdb_id, tvdb_id)) or {}
+                                                                 tmdb_id, tvdb_id),
+                                           group_id=_gid,
+                                           item_key=custom_posters._item_key(media_type, tmdb_id, tvdb_id)) or {}
     preset_info = {"template_id": preset.get("template_id") or "", "preset_id": preset.get("preset_id") or "",
                    "preset_name": overlay_only.preset_name(preset.get("template_id") or "uniformlogo",
                                                            preset["preset_id"]) if preset.get("preset_id") else ""}

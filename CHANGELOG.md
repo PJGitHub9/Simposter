@@ -1,9 +1,122 @@
 # Changelog
 
-## v2.1.25 (2026-12-31)
+## v2.2.1 (2026-12-31)
+
+Dependency updates from Dependabot. Nothing changes in how Simposter works.
 
 ### Changed
-- **Documentation review**: the developer pages Architecture and How a poster is made still described v1.5 and v1.6 (Plex only, Pinia, tables that don't exist) and are rewritten from the current code. Across the other pages, the old plan names "Keep server poster" and "Use library rules" now read Don't touch and Back to rules; the MediUX page no longer says an editor plan waits for Apply; the Tautulli webhook address no longer shows a preset as if it were needed; Boxsets and TV collections are listed; the files, environment variable and settings references and the contributing checks are filled in. No app behaviour changed.
+- Backend: FastAPI 0.168.4, python-multipart 0.0.37, APScheduler 3.11.4.
+- Frontend build tools: Tailwind CSS 4.3.5, PostCSS 8.5.35, Prettier 3.10.3, eslint-plugin-vue 10.14.0, @vue/tsconfig 0.9.1, minimatch 11.0.31.
+
+## v2.2.0 (2026-12-31)
+
+Everything from the v2.2.0 betas, on top of v2.1.24.
+
+### Added
+- **Optional login** (Settings → Security): Simposter's own login page, or your reverse proxy's (Authelia, Authentik). With the login on, webhooks need a webhook secret and the Poster API needs its key. Public address and reverse proxy IP settings.
+- **"Should have overlays" flag** in the List view, with **Fix** and **This is fine**, and a **Needs a look** filter.
+- **Change poster plans from the List view**, an **Overlays** column, and badges on hand-sent posters a plan will replace.
+- **A title's own "If missing"** in the editor's plan card.
+- **Title card uploads as JPEG** (quality 85, default) and an opt-in JPEG option for posters (PNG stays the default).
+- **Download logs** and a **Debug package** button on the Logs page.
+- **`{season name}`** in custom text, for a season's own name.
+- Title cards in History show small pictures of the cards sent.
+
+### Faster
+- Overlay Refresh reads settings and plans once per run, renders once for all servers, and only re-checks the title cards an edit can change.
+- Title cards for a whole show are sent to every server at the same time.
+- TMDb answers are cached, so missing seasons aren't asked for again all day.
+- The TV List view and the vignette effect are much quicker.
+
+### Smaller
+- The database stores MediUX data compressed and tidies old History daily (one test database went from 201 MB to 112 MB).
+- Cache trims: title card clean copies kept once, smaller resend copies and History thumbnails, with a fallback for disks that can't make hard links.
+- Old logs are trimmed every day, and only the newest 5 upgrade backups are kept.
+
+### Changed
+- One set of poster plan names everywhere, with older options under Advanced.
+- The first-run wizard is shorter.
+- Clearer logs: one category per line, one line per send, and Problems grouped by kind.
+- Docs folded from 63 pages into 30.
+- The unused scripts API key is gone.
+
+### Fixed
+- The webhook send switch in Settings → Automation is now read.
+- MediUX + overlays never quietly sends nothing; "Keep the server's" with overlays draws them.
+- "Database is locked" errors at busy times.
+- Many editor fixes: lost TMDb ids, wrong logos, save-to-disk names, season thumbnails on Jellyfin, Emby and Silo.
+- Security: login bypasses, an open redirect after login, DNS rebinding, and scripts hidden in shared overlay files.
+
+### Before you update
+- **You can't go back to v2.1.x with the upgraded database.** To go back, restore the upgrade backup Simposter makes (`settings/simposter_<old version>.db.bak`).
+
+The v2.1.15, v2.1.16, v2.1.22 and v2.1.23 notes below were missing from the v2.2-test changelog and are back in place; their fixes were already in the betas.
+
+## v2.2.0-beta.34 (2026-12-30)
+
+### Fixed
+- **Jellyfin and Emby: every image upload failed** ("cannot access local variable 'time'") since v2.2.0-beta.32, so posters, logos, backdrops and title cards never reached those servers (`backend/media_server/jellyfin_client.py`, `tests/test_uploads_reach_the_server.py`). Plex and Silo weren't affected.
+
+## v2.2.0-beta.33 (2026-12-30)
+
+Speed and database size, from pj's Dec 29 log and database. Nothing that decides whether a poster or title card changed was touched, so the first Overlay Refresh after updating sends nothing new.
+
+### Changed
+- **Faster Overlay Refresh** (`backend/run_cache.py`): inside a run, presets, overlays, settings, library groups, title ids and collection keys are read once instead of once per poster copy. Each read opened its own database connection: about 190 ms per unchanged movie in pj's log, where 1,921 movie copies (637 movies on Plex, Jellyfin and Silo) were checked every 2 hours in 7-12 minutes and none changed. In a test run, 240 unchanged posters used 1,091 connections instead of 4,810. The UI and webhooks still read fresh values, and a preset, overlay or setting saved during a run is seen by that run straight away.
+- **A title's poster plan is decided once per run**, not once for each server's copy. Checking plans was the silent first ~100 s of every movie run.
+- **Title cards**: a server's sent-card records (~8,000 rows on Plex) are read once per run instead of once per show copy (~70 ms × 1,203 show copies). New index `idx_title_card_overlays_show` makes each show's card lookup about 60× faster.
+- **One render and one encode for all servers**: copies of a title whose overlays draw the same thing share one render (Plex, Jellyfin and Silo were each drawn, 3-4 s apart). A copy that draws something different (another language badge, a Media server rule) is still drawn on its own.
+- **Maintainerr and Seerr data is fetched when it's over an hour old**, not on every run. A run started with Force, and Overlays → Scheduler → Refresh now, still fetch it.
+- **Progress in the log**: a whole-group run says which step it's on (poster plans, updating data, checking posters, checking title cards) and writes a line about every minute or 10%, e.g. `Movies: 193 of 1,921 checked, 0 changed`.
+- **TMDb answers are kept** (new `tmdb_cache` table): "not found" for a season or show is remembered for a day, or 6 hours for a show still on air (pj's log: 3,616 requests in a day for 49 seasons TMDb doesn't have, one asked 1,200 times). Show details are kept up to a day for ended shows and 6 hours for shows on air (never past the next episode's air date), and survive a restart (~3,300 lookups a day for 259 shows before). Finished seasons are kept a day without crew and guest-star lists; seasons on air are read fresh, so new episodes' title cards still get TMDb's newest picture and name. Refresh now, Clear cache and a title card's refresh button ask TMDb again straight away. 429, 5xx and connection errors are never kept.
+- **Smaller database** (`backend/db_compact.py`): MediUX answers and sets are stored compressed (pj's 62 MB of answers → about 16 MB; 13 MB of sets → 1.6 MB). Image fingerprints are stored as raw bytes instead of base64 text and compare exactly as before. A tracked poster's layer looks are kept once in `overlay_designs` instead of in every record (about 60 different looks across 2,743 records). Older rows are moved once in the background after start-up, in small batches, and read the same while that runs; then the file is compacted once with VACUUM and switched to incremental auto-vacuum. On a copy of pj's database: 201.6 MB → 112.1 MB in about 5 s. The upgrade backups shrink with it.
+- **Daily database tidy**: History lines from overlay refreshes are kept 30 days, always keeping the newest 3 per title on each server (their thumbnails go when nothing else uses them). The Overlay Refresh log is kept 30 days. Stored MediUX answers older than 30 days are pruned once a day (before, on about 2% of MediUX requests). Other History is never touched.
+
+### Fixed
+- **"Database is locked"**: the database now waits up to 30 s for a lock (it was 10 s, and pj's 04:00 failures came exactly 10 s apart); WAL is set once at start instead of on every connection; one idle connection stays open so SQLite doesn't rebuild its write-ahead log hundreds of times a minute (queries still open their own connections). Other modules' own connections wait 30 s too.
+- A database write held open longer than 2 s logs a warning naming the code that held it, to find what froze every page for 30 s.
+- Debug packages leave out the kept TMDb answers and unpack the compressed MediUX sets before cleaning them.
+
+### Note
+- **Don't go back to dev (v2.1.x) with this database.** Older versions can't read the compressed MediUX answers, byte fingerprints or shared looks. To go back, restore the upgrade backup Simposter makes before this version runs.
+
+## v2.2.0-beta.32 (2026-12-29)
+
+### Added
+- **Debug package** (Logs page, next to Download; `POST/GET /api/logs/debug-package`, `GET /api/logs/debug-package/download`, `backend/debug_package.py`): one `simposter-debug-<date>.zip` with `simposter-cleaned.db`, today's and the day before's log (each cut to its last 10 MB), `info.json` (version, rows and bytes per table, size and file count per cache folder) and `README.txt`. Made in a background thread from a `VACUUM INTO` copy, kept for an hour in `<config>/debug-package`. Cleaning, in every text cell and log line:
+  - known values: every saved key/token/secret (settings, media servers, Radarr/Sonarr, list sign-ins, the values Simposter was started with), the hosts of every saved address, the login's username and Seerr usernames;
+  - patterns: the log download's key/token/header/cookie patterns, web addresses whose site isn't a public artwork or list site (kept ones lose their query), `host='…'`, IPv4/IPv6, home network names (`.local`, `.lan`, `plex.direct`, `duckdns.org`…), e-mail addresses, the owner in MDBList list addresses, and media/save folders (the file name stays);
+  - settings from an allow-list: a key that isn't on it keeps only true/false and numbers; inside the kept ones any field named like an address, key, token, password, PIN, user, e-mail or proxy is `[removed]` (an empty one stays empty);
+  - `list_source_auth.data_json` is `{}`, Seerr users and avatars are `[user]`, the image fingerprints and `mediux_etags.body` are emptied (a 200 MB database became a 9.8 MB zip in about 30 s). A key column that cleans to the same text as another row keeps one row.
+  - After cleaning, every known value is searched for again; a column that still has one is emptied and named in `info.json`.
+- Logs: Level → **Warnings and errors**.
+
+### Changed
+- **One category per log line** (`backend/log_categories.py`, applied by the log formatter and mirrored in `LogsView.vue` for older log days): tags with a server id (`[SILO_CLIENT:silo-…]`, `[JELLYFIN_CLIENT:…]`, `[MEDIA_SERVER_SEND:…]`, `[WEBHOOK_SYNC:…]`) are written as `[SILO] [silo-…]` etc.; tags with spaces and second names are merged (`LIVE KOMETA` → `KOMETA`, `BATCH TV` → `BATCH`, `SONARR_WEBHOOK` → `SONARR`, `PLEXSEND`/`PLEX_CLIENT` → `PLEX`, `MEDIA_SERVER_SCAN` → `SCAN`, `TITLE_CARD_OVERLAYS` → `TITLE_CARDS`…); a line without a tag gets one from its module (`DB`, …, else `APP`). The Logs page only read `[WORD]` tags, so Silo's, Jellyfin's client and the per-server lines had no category. The Problems box knows Silo too.
+- **Quieter INFO log** (in one day's log of a large library: 13,100 overlay lines, 7,000 plan lines, 4,500 TMDb lines): an overlay render is one line, `Title S01E02: drew 2 of 8 layers (…) from 'A' (2 layers), 'B' (6 layers)`; the data the rules saw and the not-drawn count are at DEBUG. A title's poster plan (`[MODE]`) is logged at INFO the first time and when it changes. TMDb's missing seasons (404) and "Fetching TV show details" are at DEBUG. The request lines of three polled pages (`/api/overlay-refresh/data-refresh`, `/api/activity`, `/api/title-cards/import`) are dropped like the other progress polls.
+- **Send lines**: Plex, Jellyfin/Emby and Silo write one line per image, `Sent poster to Silo: Dune (2021) (6.2 MB, item …, HTTP 200) in 1.3 s`. A title card names its episode (`title card for Stags S01E02`, from the title card records) instead of "untitled item", Silo's title card sends are at INFO, and a title already ending in its year doesn't get it twice ("Stags (2024) (2024)").
+
+### Fixed
+- The Level in the log settings is used: at start (unless `LOG_LEVEL` is set in the container) and as soon as it's saved. It was saved and never read, so "set the log level to DEBUG" did nothing.
+
+## v2.2.0-beta.31 (2026-12-29)
+
+### Changed
+- **Overlay Refresh after an overlay or title card preset edit only checks the title cards the edit can change.** Each title card record now also keeps which overlays drew on it and the values their rules checked at its last check (new columns `drawn` and `facts` in `title_card_overlays`, kept out of the signature, so nothing is redrawn because of them). After you save an overlay, the refresh offer (`/api/overlay-refresh/by-overlay`) lists only cards that drew it before or whose values pass its rules as saved now; a preset edit (`/by-preset` with the old list) only lists cards that drew an overlay that was taken out, moved or reordered, or that an added overlay's rules match. Cards checked before this version, rules on a value that wasn't noted, and overlays using group/weight or suppress are checked as before. The offer says how many shows were left out. Before, an edit checked every card of the preset (about 50 ms per card, 15 minutes or more on a large library).
+- A refresh started for title cards only skips the library group's poster housekeeping (tracking other servers' copies, bringing back parked posters).
+
+### Fixed
+- A title card whose overlays didn't change is now settled before any image work: no clean copy is read from disk and nothing is downloaded (every scheduled run used to read every card's kept copy). The checked values of unchanged cards are written once per show, only when they moved.
+- A redraw that comes out byte for byte the same as the card Simposter last sent (new column `sent_hash`) isn't uploaded again.
+
+## v2.2.0-beta.30 (2026-12-29)
+
+Brings over v2.1.24 from dev (PR 130 by Xornop; its notes follow). Where it met this branch's own changes, both were kept:
+
+- Making title cards still draws several cards at once and sends each to every server at the same time (beta.14), and History still keeps their small pictures (beta.28). Each card now picks its picture as dev does: the TMDb still, else the episode's own image on the media server, else the picture its last card was drawn on, else Jellyfin's or Emby's online lookup, and only then the show's backdrop. A server picture that can't be read falls back to the backdrop. The server's records of sent cards are read once per run, before the cards are drawn.
+- The title window's preview and the cards keep this branch's season names ({season name}).
+- A TV batch run that fails on the series poster is still listed as failed (beta.12), and a show drawn on the server's own poster (no TMDb key) doesn't take a MediUX set for its seasons.
+- Docs: the full backup size note went to History, backups and tools (the old Backups page is a "moved" note here); the title card note on "Don't touch" shows keeps this branch's plan name.
 
 ## v2.1.24 (2026-12-29)
 
@@ -30,6 +143,111 @@ Merges PR 130 by Xornop (thank you!).
 
 ### Fixed
 - **Preset names fit in the plan box**: the Overlays (and Preset) box beside From in Settings → Libraries and in tag rules was squeezed to half the row and cut off preset names ("simposter-main" showed as "simposter-mair"). It now grows to fit the name and moves under From when the row is too narrow; on phones each box keeps its own line. Pointing at a box shows the full choice, here and in the editor's Poster plan card.
+
+## v2.2.0-beta.29 (2026-12-29)
+
+### Fixed
+- **Disks that can't make hard links** (a Windows folder or SMB share mounted into Docker, an Unraid share with Support Hard Links off): beta.27's shared copies now check each folder once per start with two small test files (shared_files.links_work) instead of finding out on the first failed write. Where links don't work, copies are written as plain files as before, the log says `Hard links don't work in …` once, and the one-time passes don't mark themselves done: resend copies are still re-encoded at quality 90 (each copy on its own), and the linking runs on a later start if hard links are turned on. A disk that "links" by copying counts as not working.
+- The title card base pass now logs a `[CACHE]` line for each folder even when nothing was identical, so the log always says it ran.
+
+### Docs
+- Reference → Files and folders: **How much space the cache really takes**, with how to check the real size (`du -sh`, which counts a shared file once), which disks can make hard links, and Unraid's setting as one example.
+
+## v2.2.0-beta.28 (2026-12-29)
+
+### Added
+- **Title cards in History**: a title card line (one per run and server) keeps up to ten of the cards it sent as small pictures (360px JPEG, about 15 KB, backend/history_cards.py). The line's picture is the first card with the count on it; clicking it opens a pop-out with the cards and their episode codes. A run of more than ten shows the first ten and says to open the show to see every card (**Open the show**). The Plex and Jellyfin lines of one run share the same files. Lines from before this version have no cards.
+
+### Less disk space
+- **History thumbnails are 300px wide at JPEG quality 75** (were 400px at 80), about half the size. On the first start, older ones are shrunk once under the same names. Trimming old History entries in Cleanup also moves their card pictures to the trash.
+
+## v2.2.0-beta.27 (2026-12-29)
+
+Smaller cache: about a third of `config/cache` was copies of the same pictures.
+
+### Less disk space
+- **Title card clean copies are kept once** (backend/shared_files.py): the clean copy of an episode's card (`cache/title_card_base/`, and thumb art's `cache/thumb_base/`) was kept once per server, so the same card on Plex and Jellyfin took twice the space. Identical copies are now hard links to one file in the folder's `_shared/` folder. Every reader still reads the per-episode name, and a server that gets a new image only changes its own copy. On the first start, existing identical copies are linked (once, in the background; the log says how much it freed).
+- **Resend copies at JPEG quality 90** (was 95, still full size and 4:4:4): about 30% smaller. On the first start, older copies above quality 90 are re-encoded once, and identical copies in `cache/poster_renders/` and `cache/poster_renders_by_tmdb/` become one file (new sends already shared one since 2.2.0-beta.1). A copy is never re-encoded twice: its quality is read from the file.
+- **Leftover title card bases** in Settings → Cleanup: clean copies with no record, or whose show is no longer in a library as of the last scan (a show re-imported under a new id). Nothing is listed when no library has been scanned yet. Emptying the trash also removes shared files nothing uses any more.
+
+### Note
+- File managers that add up file sizes count each hard link, so these folders can look as big as before; `du -sh` shows the real size.
+
+## v2.2.0-beta.26 (2026-12-29)
+
+Release 4 of the simpler-setup plan: the docs.
+
+### Changed
+- **Docs folded from 63 pages into 30**, one page per idea. Each old page address is kept as a short "this page moved" note (built, not in the menu; `not_in_nav` in mkdocs.yml), so links from outside keep working. Links and anchors inside the docs and the question guides point to the new places.
+- **One Poster plans page** (guide/poster-plans.md) replaces the plan parts of the old Poster plans page, the poster plan gate, What's never touched, What should I use?'s plan part and Posters from another app. New **Common setups** page: MediUX + overlays else a Simposter design, Aura-labelled titles, MediUX with no overlays, one show on another plan.
+- **Poster doctor**: new branches for a title with no overlays (each overlay-check reason) and a title with the wrong plan.
+- **Contradictions fixed** against the code: a Plex label rule beats a tag rule on a tie; a title whose rule stops matching follows the library default; no Apply step; which preset draws overlays; season posters; MediUX with no poster uses If missing (else the design preset); which preset a webhook uses; the webhook switch in Automation.
+- Release 3's plan names everywhere in the docs; version stamps like "(v1.9.140)" are out of headings (anchors kept working).
+
+### Fixed
+- The "lost its rule" note said the title is treated as "Full"; it now says it follows the library default (poster_mode.warning_text).
+
+## v2.2.0-beta.25 (2026-12-29)
+
+Release 3 of the simpler-setup plan: one set of names and a tidier Settings.
+
+### Changed
+- **One set of poster plan names** (backend/plan_names.py, posterModes.ts MODE_LABELS): Simposter design, MediUX + overlays, MediUX no overlays, Server's poster + overlays, Don't touch. Used by the list view, the plan menus, logs and messages. "Overlay only", "Leave alone", "Keep server poster" and "MediUX (auto pick)" are gone from the screens; stored mode names are unchanged.
+- **Under Advanced, still working:** the library map, a rule's Other pieces and Try a title (a rule that already sets another piece keeps showing it), MediUX retrying and set switching, Performance's rendering and rate limits, Output's custom file names, the all-libraries poster setup guide, and the followed-sets option on non-MediUX TV libraries. Each fold opens when it holds a setting in use or unsaved changes.
+- **Webhooks:** Automation points to the Radarr & Sonarr card in Media Servers; the URL maker is labelled Advanced.
+- **Rule order** in one sentence on the rules list; the List view's hover text now says a Plex label rule beats a tag rule on a tie (as poster_mode._combine does).
+- **First-run wizard:** no Performance step (settings save when Automation is left); Group settings shows one poster plan box per library (ArtPlanEditor poster-only) and Walk me through it; Notifications says it sends through Apprise.
+
+## v2.2.0-beta.24 (2026-12-29)
+
+Release 2 of the simpler-setup plan: a badge with Fix, and the full plan box per title.
+
+### Added
+- **"Should have overlays" flag** (backend/overlay_check.py): a title whose plan wants overlays on its poster but has none on record shows the reason in the List view (overlays column, the "Should have overlays, doesn't" filter and Needs a look) and in the editor's Poster plan card. Reasons: imported from MediUX without overlays, MediUX has no poster yet, sent without overlays (no preset with overlays), overlays not drawn yet. Plans set by an older MediUX import or the setup wizard are checked against the title's tag rule or library default; plans set by hand in the editor or list, newer imports and Poster Import "as is" are choices and never flagged.
+- **Fix** (`POST /api/library-list/fix-overlays`): only the titles pressed or ticked, after one confirm. A set imported without overlays is sent again from the set with the library's overlays and stays followed (mediux_follow.add_overlays); MediUX plans are looked at again now; Server's poster + overlays titles get the overlays drawn.
+- **"This is fine"** (`POST /api/library-list/overlays-fine`): stops flagging a title while its plan stays the same.
+- **A title's own MediUX "If missing"** (`POST /api/poster-plan/if-missing`, table poster_plan_if_missing): the editor's plan card has an If missing row; it beats the tag rule's and the library's choice.
+
+### Changed
+- **set_by on hand-set plans** (poster_modes.set_by): editor, list, import, wizard, poster_import or fix. Older import-set plans on titles that follow a MediUX poster are noted once as import_legacy.
+- **Import windows** (Title window, Batch Edit → Import from MediUX): "Poster overlays" starts ticked when the library's default plan draws overlays.
+- **Why this poster**: says when MediUX is off, and "else the server's poster is kept" when no backup design is set.
+
+## v2.2.0-beta.23 (2026-12-29)
+
+Release 1 of the simpler-setup plan: no more quiet overlay gaps.
+
+### Fixed
+- **Unset MediUX "If missing" uses the design preset**: a MediUX title no ranked creator had yet fell back to the library's design preset only while "Make posters for new titles found by scans" was on; with scans off it got nothing. An unset "If missing" now means the library's design preset either way ("Keep the server's" is still a choice). The Settings plan box shows it the same way.
+- **MediUX + overlays never quietly sends nothing**: with no preset that has overlays, the MediUX poster went nowhere. It is now sent without overlays, the run says why, and the next run sends it again with overlays once a preset with them is set.
+- **"Keep the server's" with overlays draws them**: a MediUX + overlays title with "If missing: Keep the server's" got no overlays on the server's poster. The plan's overlays are now drawn on it, once; a ranked creator's poster still replaces it when one posts.
+- **Webhooks draw the same overlays as the first draw**: Radarr/Sonarr/Tautulli webhooks and new Jellyfin/Emby items for "Server's poster + overlays" titles used the design preset's overlays. They now go through the same choice as the first draw, drift and Overlay Refresh (preset last drawn, tag rule's overlay preset, last sent, library overlay preset); the preset the webhook came with (an older per-preset webhook address, or the design preset) is the last resort.
+- **The webhook send switch works**: Settings → Automation → "Send webhook posters to your media servers" was saved but never read. It is now; the WEBHOOK_AUTO_SEND environment variable still wins when set.
+
+### Changed
+- **No catch-up sends**: titles skipped before this update wait for their own webhook, plan change or Fix. Library-wide passes (the daily and weekly MediUX check, the pass after a library scan, and MediUX titles reached by Overlay Refresh, drift checks, the retry queue, batches and Media Mirror) keep the older rules, so the update never sends a whole library at once. Saving the Settings plan box with "If missing" left on the design preset keeps it unset for the same reason.
+
+## v2.2.0-beta.22 (2026-12-29)
+
+Brings over v2.1.23 from dev.
+
+### Fixed
+- **A new show on Jellyfin/Emby gets its poster from Sonarr's webhook**: a show Sonarr had just added was looked for 5 times 15 seconds apart, by its TVDB id only, then given up, and its later episode events were skipped as duplicates. The lookup now also uses the TMDb and IMDb ids Sonarr sends (Radarr's IMDb id too), then the name and year when exactly one title fits; it keeps looking for about 10 minutes with growing waits; and a lookup that gives up clears the 5-minute cooldown so the next event tries again. The log says how long it waited and which ids it tried.
+
+## v2.2.0-beta.21 (2026-12-29)
+
+Brings over v2.1.22 from dev.
+
+### Fixed
+- **Preset names fit in the plan box**: the Overlays (and Preset) box beside From in Settings → Libraries and in tag rules was squeezed to half the row and cut off preset names ("simposter-main" showed as "simposter-mair"). It now grows to fit the name and moves under From when the row is too narrow; on phones each box keeps its own line. Pointing at a box shows the full choice, here and in the editor's Poster plan card.
+
+## v2.2.0-beta.20 (2026-12-29)
+
+Brings over v2.1.14 and v2.1.17 to v2.1.21 from dev (their notes follow). Where they met this branch's own changes, this branch's were kept:
+
+- The List view keeps its own ticks, plan menu in each row, overlay filter and Needs a look (beta.16); dev's tick bar isn't added. It gains dev's "Why this poster" when you hover over a title's poster.
+- Reading your own uploads from disk, as this branch does, stays as it is.
+- Seerr requester notes keep this branch's wording.
 
 ## v2.1.21 (2026-12-29)
 
@@ -98,6 +316,104 @@ Nothing you've set changes: every library default, rule and title keeps its plan
 ### Fixed
 - **A batch no longer runs again when the browser sends it again**: a computer that went to sleep while a long Batch Edit ran never got the answer, and when it woke the browser sent the same request again on its own. Simposter only refused a second batch while one was still running, so each late resend started the whole run again (one 183-movie Make posters run ran four times in a user's log, each a few minutes after the last had ended, with a notification each time). Each Make posters (movies and TV), MediUX Import and Title cards press now sends a one-time id. A request with an id Simposter has already seen isn't run again: if the first run has finished it gets that run's result back, and if it is still running the page says so. The log says when a repeat was turned away. Ids are kept in memory for a day, so a restart forgets them; requests with no id (older pages, scripts) work as before.
 
+## v2.2.0-beta.19 (2026-12-28)
+
+Brings over v2.1.15 and v2.1.16 from dev.
+
+### Fixed
+- **Movies with no TMDb id on Jellyfin/Emby get a poster**: a movie the media server knows only by IMDb id, on a setup with no TMDb key, failed Batch Edit and webhooks with "No TMDb ID found.", while its preview worked. With no TMDb id, or no TMDb key, batch now draws the preset on the media server's own poster, never on one that already has Simposter's overlays (it uses the clean copy, or the art Simposter last drew on). No logo is added, and designs built from TMDb art get the server's poster as it is, with the preset's overlays and effects.
+- **The TMDb id is found another way**: with no TMDb id in the library cache, Batch Edit and the preview ask the Jellyfin/Emby server again (a movie identified after the last scan). A requested title gets Seerr's TMDb id (no key needed), and with a TMDb key an IMDb-only movie is matched on TMDb, in scans too. ProviderIds are read in any case ("tmdb", "TMDb").
+- **No TMDb key is no longer an error**: it's said once at info level, instead of an ERROR per lookup that the Logs page listed as "TMDb request failed"; the preview and batch say why they used the server's poster.
+- **Overlay Refresh draws a changed Seerr requester picture**: pictures were kept a week by their link, which Seerr keeps when a picture changes. Each run now downloads them again, a new picture counts as a change, and a second refresh of the same title no longer reuses the first render. Posters with a requester picture are redrawn once on the first refresh after updating.
+- **Seerr requester on a title with no TMDb id**: requests are also matched by the title's item id on the media server (Jellyseerr's Jellyfin/Emby id, Overseerr's Plex key, kept apart) and its IMDb id.
+
+## v2.2.0-beta.18 (2026-12-28)
+
+### Added
+- **Title card uploads** in Settings > Output, next to **Poster uploads**: title cards now have their own upload format, **JPEG** (default) or **PNG**, with their own JPEG quality (**85** by default, 50 to 100). TitleCardMaker uses about 70. Posters keep "Send posters to media servers as JPEG" (PNG by default), unchanged.
+- A 1920x1080 card that went up as a PNG of about 2 MB now goes as a JPEG of about 350 KB at 85 (about 130 KB at 70), so each card uploads faster and takes less room on the media server.
+- Every title card send uses it: Batch Edit title cards, MediUX title cards, cards sent by hand, webhooks and automatic sends, Overlay Refresh on title cards, and Full Copy.
+- A card that's already a JPEG (a MediUX card, a card Simposter drew) goes as it is when that file is smaller than the re-encoded one, so it never grows. When overlays come off and the server's own card is put back, or a card is copied from another server, the JPEG goes as it is.
+- Over Plex's upload size limit, a JPEG card steps its quality down until it fits. A PNG card keeps its JPEG fallback, as before.
+
+### Changed
+- Existing installs: title cards switch to JPEG at 85. Pick PNG under Title card uploads to keep them lossless. The poster setting no longer changes title cards.
+## v2.2.0-beta.17 (2026-12-28)
+
+### Added
+- **Download logs** on the Logs page (Activity > Logs): a **Download** button next to Refresh saves the day you're viewing as `simposter-YYYY-MM-DD.log`, or every kept day as one `simposter-logs-YYYY-MM-DD.zip`, so a log can be sent from a phone or any other device without going to the log folder. It's a plain file download, so it works in phone browsers.
+- API keys, tokens, passwords, webhook secrets and the login cookie are hidden in the downloaded copy. Besides the usual log redaction, the download also hides keys written as JSON or dict text (`"api_key": "..."`), header lines (`X-Plex-Token: ...`, `Authorization: Basic ...`), tokens inside encoded addresses (`X-Plex-Token%3D...`), and keys you saved after the line was written. A short note by the button says so.
+- `GET /api/logs/download` (`?date=YYYYMMDD` for one day, `?all=true` for the zip) is behind the login like the rest of the API, and only serves Simposter's own log files (`simposter.log` and `simposter-YYYYMMDD.log` in the log folder).
+
+## v2.2.0-beta.16 (2026-12-28)
+
+### Added
+- **Change the poster plan from the List view**: click a title's plan to pick another, or **Back to rules** to forget a plan set by hand. Tick titles (the heading's box ticks every title shown) and use **Set poster plan…** in the bar at the bottom to change many at once (2,000 per request, sent in parts beyond that). The page's Filter menu and the Posters view pick up the new plans.
+- **Will be replaced / Can be replaced badges** on posters sent by hand that the plan replaces. Will be replaced: the plan is MediUX and the poster isn't held back (a rule or a plan moved the title into MediUX after you sent it). Can be replaced: the plan is Simposter design, the library or the rule has a design preset, and you sent a different one, so the next automatic send puts the design back. **Keep mine** keeps your poster: on MediUX it marks the poster kept by hand (MediUX still does seasons and title cards; Resume plan undoes it), on Simposter design it sets the plan by hand to Keep server poster (Back to rules undoes it). POST `/api/library-list/keep-mine`.
+- **Overlays column**: one line per piece (Poster, and for TV Seasons and Title cards) with the overlay preset drawn on it and how many seasons or episodes, or "none". "none yet" marks a plan that adds overlays to the poster with none drawn yet.
+- **Overlays menu and Needs a look** above the list: filter by overlay preset, no overlays on any piece, or overlays not drawn yet; Needs a look (with a count) shows the badged and "none yet" titles.
+
+### Changed
+- **Rules column shows the rule that decides**, such as "3 Plan: Aura-poster", instead of every matching rule. **+N** opens them all with what each decides for the title (Season posters, Title cards, Backdrop… or "nothing here (another rule wins)"), worked out the same way rule stacking picks.
+- The plan cell says "rule 3" instead of repeating the rule's label; the Overlays lines under the poster and title card chips moved to the Overlays column.
+- With no library picked (the TV page's default), the list uses the one library all the titles come from, so plans, rules and title cards show for a Jellyfin, Emby or Silo library too.
+
+## v2.2.0-beta.15 (2026-12-28)
+
+### Fixed
+- **MediUX imports with overlays skipped posters the preset draws nothing on**: when the overlay preset has show overlays but no season overlays (or none at all), those season posters weren't sent anywhere. Each one was logged as an error, "preset has no overlays", once per server, and the import counted it as an error. Those posters now go out as the set made them, and the import no longer counts them as errors.
+
+### Changed
+- **Logs page: Problems starts closed**, since the log is right below it. Opening or closing it is remembered in this browser.
+- **Problems groups the same kind of line on different shows** into one row with a count: a MediUX import problem is logged with the reason first ("Import problem: season 2 on plex-1: timed out (for Bait)"), server ids like plex-1 or silo-… count as the same, older "preset has no overlays" lines are one row, and "No background URL available" for previews is one row.
+- **TMDb not having a season** (a 404 for a season or its episodes, common for new seasons and specials) is logged as a note instead of a warning, so it no longer fills Problems as "TMDb request failed". Other TMDb failures are still warnings.
+- "... and N more" after a MediUX import's problems is a note now, not a warning.
+
+## v2.2.0-beta.14 (2026-12-28)
+
+### Changed
+- **Title cards for a whole show are much faster** (Batch Edit's Title cards mode, a new show's cards, set fallbacks): cards were drawn and sent one at a time, to one server after another, about 2 seconds a card. Now up to 3 cards are in flight: the next ones are drawn while earlier ones upload, and each card goes to every server at the same time (at most 2 uploads per server at once). The upload file (PNG by default) is made once per card instead of once per server. TMDb season data, season names and the preset's overlay list are read once per show instead of once per card. Counts, errors, History and the notification picture come out in episode order, as before. A log line says how long the show took per card.
+- **MediUX title card imports and a card made by hand** also send to every server at the same time.
+- **Batch Edit's Title cards mode** shows the card it's on ("card 120 of 278") under the show's name, and the progress bar moves during a big show instead of only between shows.
+
+## v2.2.0-beta.13 (2026-12-28)
+
+### Added
+- **`{season name}` in custom text**: the season's own name, such as "Murder House", on season posters and title cards. It's the name your server has, or TMDb's when the server only says "Season 1", as Plex and Jellyfin often do. A season without one gets "Season 1". `{season_name}` works too. Listed under the Text field and in the poster editor docs.
+
+### Changed
+- **`{season}` is always "Season 1" (or "Specials")**: Batch Edit, its preview, webhooks and new titles used the name the server has for the season, while the editor wrote "Season 1". To keep the name on your posters, put `{season name}` in the preset's text instead.
+
+### Fixed
+- **A season with "Special" in its name was labelled "Specials"** in the editor's rendered posters, saves and sends. Only season 0 is now.
+
+## v2.2.0-beta.12 (2026-12-28)
+
+### Fixed
+- **Opening a show in the editor lost its TMDb id**: for a show Plex knows only by TVDB id, `GET /api/tv-show/{key}/tmdb` wrote Plex's missing TMDb id over the one a scan had stored, so the editor had no artwork and MediUX and title cards lost the show. It now keeps the stored id, or asks TMDb. If Plex can't be reached, the stored ids are used.
+- **Wrong TMDb id after the first scan**: when Plex lists two TMDb ids for a title, TMDb decides which is right. The wizard's first scan ran before the TMDb key was entered, so it guessed, and the guess was kept until a restart. The wizard now starts that scan after the API keys step, and a guess made without TMDb isn't remembered: the next scan checks again.
+- **A show whose posters all failed counted as done**: Batch Edit with season posters returned `ok` even when every poster failed. Such a show is now `error`; one with only some failures stays `ok` with `seasons_failed`. Both count as failed in the message and stay ticked. A run where everything failed shows a red message and a red activity pill, and one with some failures no longer shows a green one.
+- **Save to disk in the movie editor used the "default" folder**: `{library}` in the save path is now the title's library, also for API calls without a `library_id`. Editor saves are listed in History, and local saves and failures are listed under the title's own server instead of Plex.
+- **Saving square art or thumb art to disk replaced the saved poster**: with a save path that names the file (the default), all three got the same name. They are now saved next to it as `<name>-square-art` and `<name>-thumb`.
+- **Opening another show in the editor could first draw it with the last show's poster**, and leave that picture under Rendered Posters. The editor now starts clean and draws once the new show's artwork is in.
+- **Back from an editor opened through search shows the title's own library**, and reloading the page keeps the right copy when a title is in both a 4K and a regular library.
+- **Opening a season drew the same preview up to three times.** It's drawn once.
+- **Setup wizard: groups arranged by hand were lost** when going back to Select libraries and on again. They stay as long as the picked libraries are the same.
+- **Batch Edit changed a title's stored logo without sending one**: after saving to disk (or a poster-only send) Logos could list it under Missing logo, or show TMDb's logo as the current one. Only a logo that was sent changes it now.
+- **The white logo pick could change from one time to the next** when two logos scored the same.
+- **Save to disk with an image that no longer exists** failed with a server error; it now says to pick another image.
+- **Season thumbnails in the show editor** were broken for Jellyfin, Emby and Silo shows.
+- **Choices for servers you don't have** are gone: square art without Plex; thumb art without Jellyfin, Emby or a Silo that takes it (title window, Batch Edit, MediUX import, the artwork plan, its walkthrough and map); the Plex label setting, labels to remove and History's Plex filters. Search can open the thumb art editor. Backup / Restore, Logos and Backdrops no longer say Plex on other servers.
+- **The editor and Batch Edit picked different logos**: the editor went by file names to find white logos. It now asks for the pick Batch Edit and webhooks make (which never use MediUX logos). A logo you pick yourself stays.
+- **Logo and backdrop editors said nothing was cached** when opened from a title's window.
+- **Activity pill**: it moves up when a bar with buttons is at the bottom of the page, instead of covering them.
+- Smaller ones: disk-only runs say "saved" in Batch Results; the wizard's last page says when Auto-send is off; its "Walk me through it" and "Edit" buttons are styled; the library header counts all titles, not the page; the show page of Batch Edit follows Default Sort Order and says "shows"; the selected count uses all titles while filtering; "Import for 1 TV show"; no failed request for collections when no Plex library is picked; the thumb art designer fits a phone and its buttons are styled; opening another show in the editor no longer draws a first preview with the last show's artwork; rating sources list only the servers you have; the activity pill says how many failed after a mixed run; a missing Fanart.tv key is no longer logged as a warning for every title; an empty library page fills in while its first scan runs; show and season posters that fail in Batch Edit are listed in History.
+
+## v2.2.0-beta.11 (2026-12-28)
+
+### Changed
+- The test build includes dev's v2.1.11 to v2.1.13 (listed below): same size for every logo, channel logos, slimmer bundled starters, Batch Edit for TVDB-only shows, the Make posters button after a run, the Plex box, and TMDb ids for shows known only by TVDB id.
+
 ## v2.1.13 (2026-12-28)
 
 ### Fixed
@@ -118,6 +434,111 @@ Nothing you've set changes: every library default, rule and title keeps its plan
 ### Fixed
 - **Channel logos**: a streaming service TMDb lists as another service's channel ("HBO Max Amazon Channel", "AMC+ Roku Premium Channel", "... Apple TV Channel") now shows the service's own logo, not the channel's stacked logo.
 - **Bundled starters match simposter-assets**: the copies of the Ratings & info pills, Awards season and Spoiler blur starters that ship with Simposter (used when simposter-assets can't be reached) have the slimmer TV sizes: pills and flags about 54 px text in boxes about 1.4x the text, the award pill on its own along the bottom, and Awards season pills stacked up from the bottom left.
+
+## v2.2.0-beta.10 (2026-12-27)
+
+### Security
+- **While the login is on, the Poster API needs its key.** With no key set, every Poster API request (`/poster`, `/api/poster`, `/api/poster/movie/...`) is refused with a message saying so, whether the Poster API was already on when you turned the login on or you turn it on later. Before, a Poster API with no key stayed open to anyone who could reach Simposter. Settings → Security, Settings → General and the Poster API page warn when it's on without a key. With the login off nothing changes.
+
+## v2.2.0-beta.9 (2026-12-27)
+
+### Changed
+- **Settings → Security:** "Your reverse proxy's address" is now **Reverse proxy IP (NPM, Traefik…)**, with a note that it's the proxy's IP as Simposter sees it (usually its Docker network IP), not your domain. The domain goes in **Public address (your domain, if you use one)**. Nothing else changed; saved settings stay as they were.
+
+## v2.2.0-beta.8 (2026-12-27)
+
+### Added
+- **Public address** (Settings → Security, with the login on): the name people use to reach Simposter through your reverse proxy, like `simposter.example.com`. Simposter answers to it without the `ALLOWED_HOSTS` container variable, and accepts changes from a page at that address even if the proxy doesn't pass the name on. Only a plain host name is accepted (a pasted `https://` address is cut down to its name); up to 5. It only counts while the login is on; `ALLOWED_HOSTS` works as before.
+
+## v2.2.0-beta.7 (2026-12-27)
+
+Fixes from an independent audit of the login and reverse proxy code. **If you use the login, update.**
+
+### Security
+- **The login's password could be removed while the login was off.** Anyone on the network could set the save location to `/config`, then read or delete `settings/auth.json` through Local Assets and set a password of their own. Local Assets, History and overlay images now only open and delete images, and nothing that takes a file path from a page or the database touches the login's files.
+- **The login page could send you to another site** after logging in, through a crafted link to it (`/login?next=/.//other.site`).
+- **Login turned off by a read error.** If `auth.json` couldn't be read (permissions, or a config share that went away), Simposter treated the login as off. It now stays on.
+- **Proxy method:** headers that every request has (`Host`, `User-Agent`, `X-Forwarded-For`...) are refused as the user name header; with one of those, everyone coming through the proxy was logged in. A login header sent twice is ignored.
+- The session cookie is now marked `Secure` behind an https proxy that isn't listed.
+- Logging in ends the session that browser had before. A shorter "Stay logged in for" also counts for existing sessions. A session ended at the same moment as another request could keep working for up to 30 seconds.
+- Pages and images that need the login are marked `private`, so a proxy or CDN cache doesn't hand them to others.
+- Passwords are hashed with a stronger scrypt setting; a saved password is upgraded at the next login.
+- What was typed as a user name is no longer logged on a failed login (people type their password there), and passwords in addresses (`http://user:password@host`) and Plex sign-in codes are hidden in the log.
+- The wait after failed logins no longer holds a server thread, so many wrong tries at once can't stall every page. The wait ends 15 minutes after the last wrong try.
+- The list of logged-in browsers can't be read or cleared while the login is off.
+- "Don't ask on my local network" recognises more proxy headers (`Via`, Cloudflare's).
+- Websockets would need the login too, should one ever be added.
+
+### Fixed
+- Another app's unusual cookie on the same host name could keep you from staying logged in.
+- Correct logins no longer count towards the failed login limit.
+
+### Changed
+- **Settings → Security:** your reverse proxy's address can be set with Simposter's own login page too, so failed logins lock out the visitor who made them and not everyone behind the proxy.
+- Docs: what to watch for with the proxy method and the local network option, the Poster API without a key, and what to do about a forgotten password.
+
+## v2.2.0-beta.6 (2026-12-27)
+
+### Removed
+- **The API key for scripts** (Settings → Security) is gone, along with its `X-Api-Key` check: nothing in Simposter used it, and every key you don't need is one more that could leak. With the login on, the API needs a logged-in browser or your proxy's login. The webhook secret and the Poster API key are unchanged. A key made with beta.4 or beta.5 no longer works.
+
+## v2.2.0-beta.5 (2026-12-27)
+
+### Changed
+- **Settings → Security:** the user name, password, login method, reverse proxy and local-network settings only appear once **Ask for a login** is ticked, and can't be changed while it's off (the server refuses them too). Turning the login off keeps them for next time.
+- The **API key** box only appears while the login is on, and says what it's for: your own scripts calling Simposter's API. Webhooks keep using the webhook secret and the Poster API its own key.
+
+## v2.2.0-beta.4 (2026-12-27)
+
+### Added
+- **Send posters to media servers as JPEG** (Settings → Output → Image quality, off by default). Off: lossless PNG as before. On: JPEG at the JPEG quality setting (90 at the least) with full colour detail. About 6 times smaller on the media server's disk (Plex keeps every uploaded poster as it is) and quicker to make. Very sharp overlay text and thin edges can show faint smudging up close. Applies to every send: the editor, Batch Edit, webhooks, Overlay Refresh, resends and Media Mirror.
+
+## v2.2.0-beta.3 (2026-12-27)
+
+### Changed
+- **While the login is on, webhooks need a webhook secret.** With none set, Radarr, Sonarr, Tautulli and Jellyfin webhooks are refused (and the log says why), so nobody can start renders or sends through them without the login. Set one in Settings → Automation and add it to the webhooks. With the login off nothing changes. Settings → Security warns when no secret is set.
+- **Only the newest 5 upgrade backups are kept.** Simposter saves a full copy of the database before each upgrade (`settings/simposter_<version>.db.bak`); older ones are now deleted after each new one. Copies made before a restore are never deleted.
+
+## v2.2.0-beta.2 (2026-12-27)
+
+### Fixed
+- The test build includes dev's v2.1.9 (docs visual guides) and v2.1.10 (starter tests), and the release notes file merged with them builds again.
+
+## v2.2.0-beta.1 (2026-12-27)
+
+A security, speed and disk space pass, and an optional login. Test build on the v2.2-test branch.
+
+### Added
+- **Optional login** (Settings → **Security**, off by default). Simposter's own login page (one account; the password is stored as a salted scrypt hash), or your reverse proxy's login (Authelia, Authentik, oauth2-proxy...) passed in a header that is only believed from the proxy addresses you list. An **API key** for scripts (`X-Api-Key`). A list of logged-in browsers. Webhooks and the Poster API keep working with their own secret or key. Failed logins lock the address for 15 minutes (5 tries per user name, 30 in all), and any change to the Security settings asks for the current password, also while the login is off. "Don't ask on my local network" (off by default) only covers direct connections, never anything through a proxy. Uvicorn now runs with `--no-proxy-headers` so only Simposter reads `X-Forwarded-For`. Locked out: start with `SIMPOSTER_AUTH=off`. The login lives in `settings/auth.json` and `settings/auth.db`, never in database downloads or backups.
+- Your own uploaded backgrounds and logos are read from the upload folder when a poster is drawn, also when the editor sends their full address.
+- Docs: **Security and login** page.
+
+### Security
+- **Shared overlay files can't carry a script any more.** An image in an overlay file (overlay share, preset share, settings backup) is only kept when it is a real PNG, JPEG or WebP, and its type comes from the file, not from what the file says. Before, a file that said `svg+xml` was served as an SVG page of Simposter, and its script could read your keys.
+- **DNS rebinding blocked.** With the login off, Simposter only answers to IP addresses, names with no dot and home-network names (`.local`, `.lan`, `.home`, `.home.arpa`, `.internal`, `.ts.net`...). Your own domain goes in the new `ALLOWED_HOSTS` environment variable. Webhook and Poster API addresses are always answered.
+- The fetch check for Simposter's own paths could be passed with `%2e%2e` in the address; it now decodes the path first.
+- Logo colour matching uses the same fetch check as every other image download.
+- SVGs refused by the cleaner are no longer drawn by the older fallback renderers, and **CairoSVG is removed** (it couldn't load in the Docker image and fetched external references itself).
+- Pictures over 40 megapixels are refused before they are decoded (small files that unpack to huge images).
+- Every response has `X-Content-Type-Options: nosniff` and `Referrer-Policy: same-origin`; SVG responses get a sandboxing policy. `FRAME_ANCESTORS` can limit who frames Simposter.
+- Starter credit links only open `http(s)` addresses. The Logs page only takes YYYYMMDD dates. A non-ASCII webhook secret is a plain mismatch, not a server error. The Fanart key's first characters are no longer logged.
+
+### Faster
+- **TV List view**: one preset look-up per preset instead of one per episode (200 shows × 60 episodes: 7.5 s → under 0.1 s).
+- **Vignette** draws the same picture about 3× faster (140 ms → 45 ms on a 2000×3000 poster).
+- Fonts: the font folders are listed once a minute instead of on every text size try (about 3× faster font loading).
+- New database indexes for title card, overlay state, season media info, Poster API and MediUX follow look-ups; History sorts by its index (200k rows: 238 ms → 1 ms).
+- Library scans mark titles as seen in one write, and MDBList batch ratings are saved in one write per batch.
+- JSON, HTML, JS and CSS responses are gzipped (`/api/movies` for 10,000 titles: about 5 MB → 0.2 MB); the app's hashed files are cached by the browser.
+- The first page loads half the JavaScript (1.08 MB → 0.55 MB, 304 KB → 148 KB gzipped): the editor windows for logos, backdrops and square art, the setup and tour windows and the release notes load when first opened.
+- Opening a title no longer reads the full settings (which could ask Plex for library names) just to get the source order.
+- Fanart responses are kept in a bounded cache (it grew until restart).
+
+### Less disk space
+- **Resend copies**: every send saved the same full-size poster twice (by rating key and by TMDb id), and made the JPEG twice. It is now made once and the second file is a hard link: about half the space of `cache/poster_renders*`.
+- **Old logs are trimmed every day** to the number of days set on the Logs page. Before, they were only trimmed at a restart. Web request lines only go to the log at DEBUG.
+- The database's `-wal` file shrinks back to at most 64 MB after a big scan.
+- Docker: a `.dockerignore` keeps `.git`, docs, tests and local config out of the build; fonts are stored once; the container's start only fixes the owner of files that need it, instead of walking every cache file; package installs are cached between builds.
 
 ## v2.1.10 (2026-12-27)
 

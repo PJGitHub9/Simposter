@@ -701,7 +701,7 @@ def _upload(e: Dict[str, Any], key: str, data: bytes) -> None:
     sid = e["server_id"]
     art = e["asset_type"]
     if art == "title_card":
-        tc.upload(_server_kind(sid), sid, key, data)
+        tc.upload(_server_kind(sid), sid, key, data, keep_original=True)
         return
     client = get_client(sid)
     if client is None:
@@ -732,6 +732,7 @@ def _after_restore(e: Dict[str, Any], key: str, data: bytes) -> None:
                 tc._ensure_sent_table(conn)
                 conn.execute("DELETE FROM title_card_sent WHERE server_id = ? AND item_id = ?", (sid, str(key)))
                 conn.commit()
+            tc._sent_changed()  # v2.2.0-beta.33: a running Overlay Refresh reads the rows again
         except Exception as ex:
             logger.debug("%s title card record of %s: %s", LOG, key, ex)
         return

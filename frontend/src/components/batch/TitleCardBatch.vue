@@ -30,6 +30,8 @@ const summary = ref('')
 const total = ref(0)
 const left = ref(0)
 const current = ref('')
+// v2.2.0-beta.14: how far the running show is, so a big show moves the bar too.
+const showPart = ref(0)
 const results = ref<{ title: string; text: string; miss: boolean }[]>([])
 let timer: number | undefined
 let mine: { key: string; title: string }[] = []
@@ -67,7 +69,13 @@ async function pollDesign() {
     if (st.running && st.title_key) waiting.add(st.title_key)
     const busy = mine.filter(m => waiting.has(m.key))
     left.value = busy.length
-    current.value = st.running && mine.some(m => m.key === st.title_key) ? (st.label || '') : ''
+    const ours = st.running && mine.some(m => m.key === st.title_key)
+    const cardsTotal = ours ? Number(st.total) || 0 : 0
+    const cardsDone = ours ? Math.min(Number(st.done) || 0, cardsTotal) : 0
+    current.value = ours
+      ? (st.label || '') + (cardsTotal > 1 ? ` · card ${cardsDone} of ${cardsTotal}` : '')
+      : ''
+    showPart.value = cardsTotal ? cardsDone / cardsTotal : 0
     const res = st.results || {}
     results.value = mine.filter(m => !waiting.has(m.key) && res[m.key])
       .map(m => ({ title: m.title, ...resultText(res[m.key]) }))
@@ -168,7 +176,7 @@ onBeforeUnmount(() => window.clearInterval(timer))
       <template v-if="running">Making title cards: {{ total - left }} of {{ total }} shows done…</template>
       <template v-else>Make title cards for {{ plural(withId.length, 'show') }}{{ chosen ? ` with ${chosen.name}` : '' }}</template>
     </button>
-    <div v-if="running" class="bt-bar"><span :style="{ width: total ? `${Math.round(100 * (total - left) / total)}%` : '0%' }" /></div>
+    <div v-if="running" class="bt-bar"><span :style="{ width: total ? `${Math.round(100 * Math.min(total, total - left + showPart) / total)}%` : '0%' }" /></div>
     <p v-if="current" class="bt-sub">{{ current }}</p>
     <p v-if="error" class="bt-note bt-error">{{ error }}</p>
     <p v-if="summary" class="bt-note bt-done">{{ summary }}</p>

@@ -5,6 +5,7 @@ import { getApiBase } from '@/services/apiBase'
 import { copyToClipboard } from '@/services/clipboard'
 import { useSettingsStore } from '@/stores/settings'
 import { mediaServerLabel } from '@/services/mediaServerLabel'
+import { useServerKinds } from '@/composables/useServerKinds'
 
 interface Preset {
   id: string
@@ -140,6 +141,7 @@ const copiedWebhook = ref(false)
 // Tautulli handles both media types in one webhook, so it isn't offered a
 // picker here.
 const settingsStore = useSettingsStore()
+const { hasPlex, hasJellyfin } = useServerKinds()
 const webhookGroupId = ref('')
 
 interface WebhookGroupOption {
@@ -260,7 +262,9 @@ const webhookInstructions = computed(() => {
     <!-- Webhooks -->
     <div class="section" :class="{ 'unsaved-changes': automationChanged }">
       <h3>Webhooks</h3>
-      <p class="section-description">Radarr, Sonarr and Tautulli tell Simposter when something is added, and it makes the poster. </p>
+      <p class="section-description">Radarr, Sonarr and Tautulli tell Simposter when something is added, and it makes the poster.
+        Connect Radarr and Sonarr, and pick each library's, on their card in
+        <router-link to="/settings?tab=media-servers">Settings → Media Servers</router-link>. That card sets up their webhooks for you.</p>
       <label class="checkbox-label">
         <input type="checkbox" v-model="localWebhookAutoSend" />
         <span>Send webhook posters to your media servers</span>
@@ -295,8 +299,8 @@ const webhookInstructions = computed(() => {
       </details>
       <details class="fold">
         <summary>
-          <span class="fold-name">Make a webhook URL</span>
-          <span class="fold-what">For Radarr, Sonarr or Tautulli, with where to paste it</span>
+          <span class="fold-name">Advanced: make a webhook URL by hand</span>
+          <span class="fold-what">For Tautulli, Jellyfin, or a Radarr or Sonarr you set up yourself</span>
         </summary>
         <div class="fold-body">
       <div class="webhook-generator">
@@ -306,8 +310,8 @@ const webhookInstructions = computed(() => {
             <select v-model="webhookType">
               <option value="radarr">Radarr (Movies)</option>
               <option value="sonarr">Sonarr (TV Shows)</option>
-              <option value="tautulli">Tautulli (Plex)</option>
-              <option value="jellyfin">Jellyfin (spoiler blur)</option>
+              <option v-if="hasPlex || webhookType === 'tautulli'" value="tautulli">Tautulli (Plex)</option>
+              <option v-if="hasJellyfin || webhookType === 'jellyfin'" value="jellyfin">Jellyfin (spoiler blur)</option>
             </select>
           </label>
 
@@ -487,7 +491,7 @@ const webhookInstructions = computed(() => {
         <span>Send the logo with each poster</span>
       </label>
       <p class="help-text" style="margin: -8px 0 12px 0;">From the editor and Batch Edit (which has its own box starting from this).</p>
-      <label>
+      <label v-if="settingsStore.plexActive.value">
         <span class="label-text">Plex label to add <span class="plex-only-tag">Plex only</span></span>
         <input
           type="text"

@@ -21,8 +21,9 @@ from . import database as db
 logger = logging.getLogger("simposter")
 
 STALE_SECONDS = 3600
-# After a failed fetch, renders wait this long before trying again (Overlay
-# Refresh, which forces a sync, still tries every run).
+# After a failed fetch, renders and Overlay Refresh runs wait this long before
+# trying again (v2.2.0-beta.33: a run no longer forces a sync unless started
+# with Force; Overlays > Scheduler > "Refresh now" still does).
 RETRY_AFTER_FAILURE_SECONDS = 300
 # Episodes (pr-116 edits): a title card is checked against its episode's own
 # collections first.

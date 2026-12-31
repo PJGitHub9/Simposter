@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { afterBatchRun, newRequestId, plexIsSendTarget, repeatState } from '@/services/batchEdit'
+import { afterBatchRun, batchOutcome, newRequestId, plexIsSendTarget, repeatState } from '@/services/batchEdit'
+import { thumbSlot } from '@/services/thumbTargets'
 import { loadBackdropPresets } from '@/services/thumbPresets'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -42,7 +43,7 @@ type Movie = {
 }
 
 
-const { success, error: showError } = useNotification()
+const { success, info, error: showError } = useNotification()
 const { movies: moviesCache, moviesLoaded: moviesLoadedFlag } = useMovies()
 const runSummary = ref<InstanceType<typeof BatchRunSummary> | null>(null)
 const settings = useSettingsStore()
@@ -188,6 +189,8 @@ const plexAvailable = computed(() => plexIsSendTarget(
   libraryGroupPref.group.value ? libraryGroupPref.group.value.members.map(m => m.serverId) : null,
   currentServer.value))
 watch(plexAvailable, (ok) => { if (!ok) sendToPlex.value = false })
+// v2.2.0-beta.12: Thumb art shows only when a linked server takes it.
+const thumbAvailable = computed(() => otherServerOptions.value.some(o => thumbSlot(o.id, settings.mediaServers.value) !== null))
 const hasAnySendTarget = computed(() => sendToPlex.value || selectedTargets.value.size > 0)
 // Which server's poster/identity the grid displays (Quirk #85's exact pattern,
 // reused from MoviesView.vue) -- re-fetches so merged items resolve under the
@@ -584,7 +587,7 @@ const processBatch = async () => {
       source_server_id: currentServer.value || undefined,
       include_leave_alone: includeLeaveAlone.value,
       send_backdrops: hasAnySendTarget.value && sendBackdrops.value,
-      send_thumb_art: selectedTargets.value.size > 0 && sendThumbArt.value,
+      send_thumb_art: thumbAvailable.value && selectedTargets.value.size > 0 && sendThumbArt.value,
       thumb_preset_id: thumbPresetId.value || null,
       backdrop_preset_id: (sendBackdrops.value && backdropPresetId.value) || null,
       // v2.1.14: one id per press, so a request the browser sends again runs once.
@@ -620,11 +623,10 @@ const processBatch = async () => {
     await runSummary.value?.refresh(data.run_id)
 
     const results: any[] = data.results || []
-    const failedCount = results.filter(r => r.status === 'error').length
-    const succeededCount = results.filter(r => r.status === 'ok').length
-    let message = `Batch complete: ${succeededCount} succeeded`
-    if (failedCount > 0) message += `, ${failedCount} failed — see Batch Results`
-    success(message)
+    const outcome = batchOutcome(results)
+    if (outcome.kind === 'error') showError(outcome.message)
+    else if (outcome.kind === 'info') info(outcome.message)
+    else success(outcome.message)
 
     // Refresh status for sent/saved indicators
     await fetchPosterStatus()
@@ -708,7 +710,7 @@ const previewImage = ref<string | null>(null)
 // Thumb art preview under the poster while "Send thumb art" is ticked (v1.9.76)
 const thumbPreview = useBatchThumbPreview({
   apiBase,
-  enabled: computed(() => sendThumbArt.value && selectedTargets.value.size > 0),
+  enabled: computed(() => thumbAvailable.value && sendThumbArt.value && selectedTargets.value.size > 0),
   ratingKey: computed(() => currentPreviewMovie.value?.key),
   templateId: selectedTemplate,
   presetId: selectedPreset,
@@ -967,7 +969,7 @@ onMounted(async () => {
             <input type="checkbox" v-model="sendBackdrops" :disabled="!hasAnySendTarget" />
             Backdrops
           </label>
-          <label class="bt-check" :class="{ 'bt-off': selectedTargets.size === 0 }"
+          <label v-if="thumbAvailable" class="bt-check" :class="{ 'bt-off': selectedTargets.size === 0 }"
             title="A thumb art preset, or this poster preset on a 16:9 canvas, over the backdrop with the logo. Jellyfin and Emby only">
             <input type="checkbox" v-model="sendThumbArt" :disabled="selectedTargets.size === 0" />
             Thumb art
@@ -978,12 +980,12 @@ onMounted(async () => {
           <option value="">Backdrop: TMDb, as it is</option>
           <option v-for="p in backdropPresetList" :key="p.id" :value="p.id">Backdrop: {{ p.name || p.id }}</option>
         </select>
-        <select v-if="sendThumbArt && selectedTargets.size > 0" v-model="thumbPresetId" class="bt-select"
+        <select v-if="thumbAvailable && sendThumbArt && selectedTargets.size > 0" v-model="thumbPresetId" class="bt-select"
           aria-label="Thumb art preset" title="Which look the thumb art uses">
           <option value="">Thumb art: this poster preset, fitted to 16:9</option>
           <option v-for="p in thumbPresetList" :key="p.id" :value="p.id">Thumb art: {{ p.name || p.id }}</option>
         </select>
-        <p v-if="!hasAnySendTarget" class="bt-sub">Logos and backdrops need a server to send to. Thumb art is for Jellyfin and Emby.</p>
+        <p v-if="!hasAnySendTarget" class="bt-sub">Logos and backdrops need a server to send to.<template v-if="thumbAvailable"> Thumb art is for Jellyfin and Emby.</template></p>
       </fieldset>
 
       <fieldset v-if="sendToPlex && allLabels.length > 0" class="bt-group" :disabled="processing">
@@ -1004,7 +1006,7 @@ onMounted(async () => {
         </label>
         <p class="bt-sub">
           <template v-if="selectedOverlayOnlyCount > 0">{{ selectedOverlayOnlyCount }} selected title{{ selectedOverlayOnlyCount === 1 ? ' is' : 's are' }} Server poster + overlays: the preset's overlays are drawn on their current poster, and no new poster is made. </template>
-          <template v-if="selectedLeaveAloneCount > 0">{{ selectedLeaveAloneCount }} selected title{{ selectedLeaveAloneCount === 1 ? ' is' : 's are' }} Keep server poster or MediUX ({{ includeLeaveAlone ? 'processed because the box above is ticked' : 'skipped unless you tick the box above' }}).</template>
+          <template v-if="selectedLeaveAloneCount > 0">{{ selectedLeaveAloneCount }} selected title{{ selectedLeaveAloneCount === 1 ? ' is' : 's are' }} Don't touch or MediUX ({{ includeLeaveAlone ? 'processed because the box above is ticked' : 'skipped unless you tick the box above' }}).</template>
           <template v-if="selectedFollowingCount > 0">{{ selectedFollowingCount }} selected title{{ selectedFollowingCount === 1 ? ' follows' : 's follow' }} a MediUX set for the poster (counted above by the plan the set gave {{ selectedFollowingCount === 1 ? 'it' : 'them' }}).</template>
         </p>
       </fieldset>
@@ -1105,7 +1107,7 @@ onMounted(async () => {
 
       <div class="selection-row">
         <div class="selection-summary">
-          <h3>{{ selectedMovies.size }} of {{ moviesWithPosters.length }} selected</h3>
+          <h3>{{ selectedMovies.size }} of {{ movies.length }} selected</h3>
           <span v-if="filteredMovies.length > posterLimit" class="limit-notice">
             Showing {{ posterLimit }} of {{ filteredMovies.length }} movies
           </span>
@@ -1219,7 +1221,7 @@ onMounted(async () => {
         </div>
 
         <!-- Thumb art preview (Send thumb art ticked) -->
-        <div v-if="sendThumbArt && selectedTargets.size > 0 && selectedTemplate" class="preview-thumb-block">
+        <div v-if="thumbAvailable && sendThumbArt && selectedTargets.size > 0 && selectedTemplate" class="preview-thumb-block">
           <p class="preview-thumb-label">Thumb art</p>
           <div class="preview-thumb">
             <div v-if="thumbPreviewLoading" class="preview-loading">Rendering...</div>

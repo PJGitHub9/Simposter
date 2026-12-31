@@ -69,8 +69,8 @@ def from_legacy(group: Dict[str, Any], ui: Dict[str, Any]) -> Dict[str, Any]:
     mediux = source == "mediux"
 
     fb = g.get("mediuxFallbackPresetId")
-    if fb is None:  # the older rule: the design preset when scans make posters
-        waiting, wt, wp = ("design", dt, dp) if scan and dp else ("server", None, None)
+    if fb is None:  # unset: the design preset, scans on or off (v2.2.0 release 1)
+        waiting, wt, wp = ("design", dt, dp) if dp else ("server", None, None)
     elif fb == "none":
         waiting, wt, wp = "server", None, None
     else:
@@ -216,6 +216,13 @@ def to_legacy(plan: Dict[str, Any]) -> Tuple[Dict[str, Any], Dict[str, Any]]:
 def apply(group: Dict[str, Any], ui: Dict[str, Any], plan: Dict[str, Any]) -> None:
     """Write a plan into the group (and its Plex mapping) in place."""
     grp, auto = to_legacy(plan)
+    # v2.2.0: an unset MediUX "If missing" shows as the design preset; saved
+    # unchanged it stays unset, so library-wide sweeps keep the older rule.
+    if (group.get("mediuxFallbackPresetId") is None and grp.get("mediuxFallbackPresetId") not in (None, "none")
+            and grp.get("mediuxFallbackPresetId") == _split(auto.get("autoGenerateTemplateId"),
+                                                            auto.get("autoGeneratePresetId"))[1]):
+        grp["mediuxFallbackPresetId"] = None
+        grp["mediuxFallbackTemplateId"] = None
     group.update(grp)
     cfg = _auto_cfg(group, ui)
     if cfg is group:

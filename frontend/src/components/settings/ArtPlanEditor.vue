@@ -2,13 +2,15 @@
 // A library's artwork plan (v1.9.93, backend/art_plan.py): what Simposter
 // sends on its own for each piece, where it comes from and what it's drawn
 // with. Edits a copy and emits the whole plan.
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import type { ArtPiece, ArtPlan } from '@/stores/settings'
 import { withCardSource, withPosterSource } from '@/services/artPlanEdit'
+import { useServerKinds } from '@/composables/useServerKinds'
 import PlanBox, { type PlanValue } from '@/components/common/PlanBox.vue'
 
+const { hasPlex, hasSilo } = useServerKinds()
 type Ref = { id: string; name?: string }
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   modelValue: ArtPlan
   isTv: boolean
   // Poster presets, ids "template:preset".
@@ -17,10 +19,16 @@ const props = defineProps<{
   cardPresets: Ref[]
   // v1.9.161: backdrop presets, for drawing the TMDb backdrop through one.
   backdropPresets?: Ref[]
-}>()
+  // v2.2.0-beta.12: false when no server of this library takes thumb art.
+  hasThumb?: boolean
+  // v2.2.0 release 3: the first-run wizard shows only the poster's plan box.
+  posterOnly?: boolean
+}>(), { hasThumb: true, backdropPresets: undefined, posterOnly: false })
 const emit = defineEmits<{ (e: 'update:modelValue', plan: ArtPlan): void }>()
 
 const plan = computed(() => props.modelValue)
+// v2.2.0 release 3: the followed-sets fold starts open when the option is on.
+const gapsOpen = ref(!!props.modelValue.fillFollowedGaps)
 type PieceKey = 'poster' | 'season' | 'thumb' | 'backdrop' | 'titlecard'
 
 function set(patch: Partial<ArtPlan>) {
@@ -194,7 +202,7 @@ function onCardWaiting(v: string) {
       </section>
 
       <!-- Season posters (TV) -->
-      <section v-if="isTv" class="ap-piece">
+      <section v-if="isTv && !posterOnly" class="ap-piece">
         <header class="ap-head">
           <span class="ap-title">Season posters</span>
         </header>
@@ -220,7 +228,7 @@ function onCardWaiting(v: string) {
       </section>
 
       <!-- Backdrop -->
-      <section class="ap-piece">
+      <section v-if="!posterOnly" class="ap-piece">
         <header class="ap-head">
           <span class="ap-title" title="The wide background behind a title. Every server uses it: Plex, Jellyfin, Emby and Silo.">Backdrop <span class="ap-note">All servers</span></span>
           <label class="ap-auto" title="Send it automatically when Radarr or Sonarr adds a new title" :class="{ off: plan.backdrop.source === 'server' }">
@@ -233,7 +241,7 @@ function onCardWaiting(v: string) {
           <select :value="plan.backdrop.source" aria-label="Backdrop from" @change="onBackdropSource(val($event))">
             <option value="design" :disabled="!(backdropPresets || []).length">Simposter design</option>
             <option value="tmdb">TMDb (first textless)</option>
-            <option value="mediux">MediUX (auto pick)</option>
+            <option value="mediux">MediUX</option>
             <option value="server">Keep the server's</option>
           </select>
           <div class="ap-sub">
@@ -258,9 +266,9 @@ function onCardWaiting(v: string) {
       </section>
 
       <!-- Thumb art -->
-      <section class="ap-piece">
+      <section v-if="hasThumb && !posterOnly" class="ap-piece">
         <header class="ap-head">
-          <span class="ap-title" title="The wide tile Jellyfin and Emby show in rows. Plex has none. Silo shows its backdrop, or this thumb art when it takes thumb art as its backdrop (Settings → Media Servers).">Thumb art <span class="ap-note">Jellyfin, Emby</span></span>
+          <span class="ap-title" :title="'The wide tile Jellyfin and Emby show in rows.' + (hasPlex ? ' Plex has none.' : '') + (hasSilo ? ' Silo shows its backdrop, or this thumb art when it takes thumb art as its backdrop (Settings → Media Servers).' : '')">Thumb art <span class="ap-note">Jellyfin, Emby</span></span>
           <label class="ap-auto" title="Send it automatically when Radarr or Sonarr adds a new title" :class="{ off: plan.thumb.source === 'server' }">
             <input type="checkbox" :checked="!!plan.thumb.auto" :disabled="plan.thumb.source === 'server'" @change="setPiece('thumb', { auto: chk($event) })" /> Auto-send
           </label>
@@ -292,7 +300,7 @@ function onCardWaiting(v: string) {
       </section>
 
       <!-- Title cards -->
-      <section v-if="isTv" class="ap-piece">
+      <section v-if="isTv && !posterOnly" class="ap-piece">
         <header class="ap-head">
           <span class="ap-title">Title cards</span>
           <label class="ap-auto" title="Send them automatically when Sonarr adds a new show or episode" :class="{ off: card.source === 'server' || mediuxPoster }">
@@ -303,7 +311,7 @@ function onCardWaiting(v: string) {
           <span class="ap-label">From</span>
           <select :value="card.source" aria-label="Title cards from" :disabled="mediuxPoster" :title="mediuxPoster ? 'With MediUX posters, title cards come from MediUX too' : ''" @change="onCardSource(val($event))">
             <option value="design">Simposter design</option>
-            <option value="mediux">MediUX (auto pick)</option>
+            <option value="mediux">MediUX</option>
             <option value="server">Keep the server's</option>
           </select>
           <div class="ap-sub">
@@ -344,7 +352,7 @@ function onCardWaiting(v: string) {
     </div>
 
     <!-- Options -->
-    <div class="ap-options">
+    <div v-if="!posterOnly" class="ap-options">
       <label class="ap-check" title="Radarr's and Sonarr's webhook tells Simposter about a new title straight away. Tick this for a library they don't manage, or as a backup if a webhook is missed.">
         <input type="checkbox" :checked="plan.scan" @change="set({ scan: chk($event) })" />
         Also check for new titles when a library scan runs
@@ -354,18 +362,25 @@ function onCardWaiting(v: string) {
         <input type="checkbox" :checked="!!plan.oneCreator" @change="set({ oneCreator: chk($event) })" />
         MediUX: keep pieces from one creator when possible
       </label>
-      <label v-if="isTv && !mediuxPoster" class="ap-check">
-        <input type="checkbox" :checked="plan.fillFollowedGaps" @change="set({ fillFollowedGaps: chk($event) })" />
-        <span>
-          Followed MediUX sets: make missing pieces with Simposter design
-          <span class="ap-help ap-block">A new season or episode the followed set doesn't have yet is made with the design preset and title card preset until the creator adds theirs. Shows you imported with Batch Edit and a "Fill with" choice use that choice instead. With MediUX as the poster's From, the If missing row sets this.</span>
-        </span>
-      </label>
+      <!-- v2.2.0 release 3: with MediUX as From, If missing sets this; otherwise it folds under Advanced. -->
+      <details v-if="isTv && !mediuxPoster" class="ap-adv" :open="gapsOpen" @toggle="gapsOpen = ($event.target as HTMLDetailsElement).open">
+        <summary>Advanced: shows that follow a MediUX set</summary>
+        <label class="ap-check">
+          <input type="checkbox" :checked="plan.fillFollowedGaps" @change="set({ fillFollowedGaps: chk($event) })" />
+          <span>
+            Make missing pieces with Simposter design
+            <span class="ap-help ap-block">A new season or episode the followed set doesn't have yet is made with the design preset and title card preset until the creator adds theirs. Shows you imported with Batch Edit and a "Fill with" choice use that choice instead. With MediUX as the poster's From, the If missing row sets this.</span>
+          </span>
+        </label>
+      </details>
     </div>
   </div>
 </template>
 
 <style scoped>
+.ap-adv > summary { cursor: pointer; font-size: var(--fs-small); color: var(--text-secondary); padding: 2px 0; }
+.ap-adv > summary:hover { color: var(--text-primary); }
+.ap-adv[open] > summary { margin-bottom: 6px; }
 .art-plan { display: flex; flex-direction: column; gap: 12px; }
 .ap-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 10px; }
 .ap-piece { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 8px; background: rgba(255, 255, 255, 0.015); }

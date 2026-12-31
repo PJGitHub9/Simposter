@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useReloadAfterScan } from '@/composables/useReloadAfterScan'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MovieGrid from '../components/movies/MovieGrid.vue'
@@ -380,6 +381,17 @@ const listFilter = computed({
 })
 watch(viewMode, (v) => { if (v === 'grid') listShow.value = '' })
 
+// A plan changed in the List view: the page's Filter menu and the grid go by it too.
+const onPlansChanged = (plans: Record<string, { mode: string; reason: string }>) => {
+  for (const s of movies.value) {
+    const p = plans[s.key]
+    if (!p || (s.poster_mode === p.mode && s.poster_mode_reason === p.reason)) continue
+    s.poster_mode = p.mode
+    s.poster_mode_reason = p.reason
+    if (p.reason === 'manual') s.poster_mode_warning = ''
+  }
+}
+
 const listItems = computed(() => filtered.value.map((m) => ({ ...m, poster: posterCache.value[m.key] ?? m.poster ?? null })))
 
 const paged = computed(() => {
@@ -596,6 +608,8 @@ watch(() => route.query, (newQuery) => {
   filterLabel.value = (newQuery.label as string) || ''
 }, { deep: true })
 
+useReloadAfterScan(() => !movies.value.length && !loading.value, () => fetchMovies())
+
 onMounted(async () => {
   // Load caches AFTER route is fully ready (prevents loading wrong library)
   loadPosterCache()
@@ -720,8 +734,8 @@ onMounted(async () => {
       <div class="callout">Loading movies…</div>
       <LoadingTiles />
     </div>
-    <MovieGrid v-else-if="viewMode === 'grid'" heading="Movies" :items="paged" :cachedKeys="cachedKeys" @select="handleSelect" @refresh="handleRefreshPoster" @resend-done="handleRefreshPoster" />
-    <LibraryList v-else ref="libraryList" :items="listItems" :show="listShow" :isTv="false" :serverId="currentServer" :libraryId="currentLibrary" @select="handleSelect" />
+    <MovieGrid v-else-if="viewMode === 'grid'" heading="Movies" :items="paged" :total="sorted.length" :cachedKeys="cachedKeys" @select="handleSelect" @refresh="handleRefreshPoster" @resend-done="handleRefreshPoster" />
+    <LibraryList v-else ref="libraryList" :items="listItems" :show="listShow" :isTv="false" :serverId="currentServer" :libraryId="currentLibrary" @select="handleSelect" @plans-changed="onPlansChanged" />
     <TitleWindow v-if="windowMovie" :movie="windowMovie" @close="windowMovie = null" @changed="onWindowChanged" />
     <div v-if="viewMode === 'grid'" class="toolbar pagination">
       <div class="pager">

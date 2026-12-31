@@ -6,6 +6,7 @@ import time
 from ..tmdb_client import get_tv_show_details, get_tv_external_ids
 from backend.assets.selection import map_logo_mode_to_preference
 from ..tmdb_render import (
+    season_label,
     fetch_tv_series_images, series_set_id_for_seasons,
     NoPosterAvailableError, PresetContext, select_tv_series_assets, select_tv_season_assets,
 )
@@ -234,6 +235,7 @@ def _process_single_tv_show(
                 template_id=req.template_id,
                 preset_id=req.preset_id,
                 action="failed",
+                server_id=db.get_server_id_for_rating_key(rating_key) or "plex-1",
                 source=source,
                 status="failed",
                 error_message=str(e),
@@ -409,6 +411,22 @@ def _list_show_seasons(rating_key: str, server_id: str) -> List[Dict[str, Any]]:
     return seasons
 
 
+def _record_failed(rating_key: str, show_title: str, year, req, source: str, error: Exception,
+                   season_title: Optional[str] = None) -> None:
+    """A History row for one show or season poster that couldn't be made
+    (v2.2.0-beta.12: only movies and whole shows had one)."""
+    try:
+        db.record_poster_history(
+            rating_key=rating_key, library_id=str(req.library_id or ""),
+            title=f"{show_title} - {season_title}" if season_title else show_title,
+            year=year, template_id=req.template_id, preset_id=req.preset_id, action="failed",
+            server_id=db.get_server_id_for_rating_key(rating_key) or "plex-1",
+            source=source, status="failed", error_message=str(error),
+        )
+    except Exception as e:
+        logger.debug("[BATCH TV] Failed to record history for %s: %s", show_title, e)
+
+
 def _render_all_tv_seasons(
     rating_key: str,
     tmdb_id: int,
@@ -561,6 +579,7 @@ def _render_all_tv_seasons(
                 logger.warning("[BATCH TV] No series poster found for %s", show_title)
         except Exception as e:
             logger.error("[BATCH TV] Failed to render series poster for %s: %s", show_title, e)
+            _record_failed(rating_key, show_title, (show_details.get("first_air_date") or "")[:4] or None, req, source, e)
             if series_set_id is None and not server_art_why:
                 # No series pick to follow: the seasons use the set the series pick would choose.
                 try:
@@ -672,8 +691,11 @@ def _render_all_tv_seasons(
         poster_url = season_choice.poster_url
         logo_url = season_choice.logo_url
 
-        # Add season_text/season_number to season-specific options
-        season_render_options["season_text"] = season_title
+        # {season} is always "Season 1" / "Specials", like the editor; the name the
+        # server has for the season is {season name} (v2.2.0-beta.13).
+        season_render_options["season_text"] = season_label(season_index)
+        season_render_options["season_name"] = season_title
+        season_render_options["season_show_tmdb_id"] = tmdb_id
         season_render_options["season_number"] = str(season_index) if season_index is not None else ""
 
         # Render the poster with potentially updated template/preset from fallback.
@@ -703,6 +725,7 @@ def _render_all_tv_seasons(
             results.append(result)
         except Exception as season_err:
             logger.error("[BATCH TV] Failed to render %s - %s: %s", show_title, season_title, season_err)
+            _record_failed(rating_key, show_title, (show_details.get("first_air_date") or "")[:4] or None, req, source, season_err, season_title)
             results.append({
                 "rating_key": season_key,
                 "season": season_title,
@@ -717,10 +740,20 @@ def _render_all_tv_seasons(
     logger.info("[BATCH TV] '%s' done in %.1fs (rating_key=%s, %d season(s))",
                 show_title, time.time() - _seasons_start, rating_key, len(results))
 
-    return {
+    out = {
         "rating_key": rating_key,
         "show_title": show_title,
         "status": "ok",
         "seasons_processed": len(results),
         "results": results
     }
+    # v2.2.0-beta.12: the show was "ok" even when every poster failed. All
+    # failed: the show failed. Some made: still "ok" (so its extras and retry
+    # queue entry go ahead), with the failures counted.
+    failed = [r for r in results if r.get("status") == "error"]
+    if failed:
+        out["seasons_failed"] = len(failed)
+        if not any(r.get("status") == "ok" for r in results):
+            out["status"] = "error"
+            out["error"] = failed[0].get("error") or "Every poster failed"
+    return out

@@ -6,9 +6,11 @@ import { computed, ref } from 'vue'
 import GuideShell from '@/components/common/GuideShell.vue'
 import { useSettingsStore, type ArtPlan } from '@/stores/settings'
 import { joinPreset, splitPreset, withCardSource, withPiece, withPosterSource } from '@/services/artPlanEdit'
+import { useServerKinds } from '@/composables/useServerKinds'
 
+const { hasPlex, thumbElsewhere } = useServerKinds()
 type Ref = { id: string; name?: string }
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   modelValue: ArtPlan
   isTv: boolean
   libraryName: string
@@ -17,7 +19,8 @@ const props = defineProps<{
   cardPresets: Ref[]
   backdropPresets?: Ref[]  // v1.9.163
   ruleCount: number
-}>()
+  hasThumb?: boolean  // v2.2.0-beta.12: false when no server here takes it
+}>(), { hasThumb: true, backdropPresets: undefined })
 const emit = defineEmits<{ (e: 'close'): void; (e: 'apply', plan: ArtPlan): void }>()
 
 const settings = useSettingsStore()
@@ -101,7 +104,7 @@ const lines = computed<string[]>(() => {
     const until = waitingValue.value === 'server' ? 'the poster on the server stays'
       : `${nameOf(props.posterPresets, waitingValue.value)} makes one`
     const ov = po.overlays ? `, with ${nameOf(props.posterPresets, overlayValue.value)}'s overlays` : ''
-    out.push(`Posters: MediUX (auto pick), from your best-ranked creator that has one${ov}. Until one of them does, ${until}. A better-ranked creator's poster replaces it later.`)
+    out.push(`Posters: MediUX, from your best-ranked creator that has one${ov}. Until one of them does, ${until}. A better-ranked creator's poster replaces it later.`)
   } else {
     out.push(`Posters: the server keeps its own${po.overlays ? `, with ${nameOf(props.posterPresets, overlayValue.value)}'s overlays drawn on it` : ', untouched'}.`)
   }
@@ -114,19 +117,19 @@ const lines = computed<string[]>(() => {
     const tc = p.value.titlecard
     const ccOv = tc.source === 'mediux' && tc.mediuxOverlayPresetId ? `, with ${nameOf(props.cardPresets, tc.mediuxOverlayPresetId)}'s overlays` : ''
     out.push(tc.source === 'mediux'
-      ? `Title cards: MediUX (auto pick)${ccOv}. Until a creator has one, ${cardWaiting.value ? `${nameOf(props.cardPresets, cardWaiting.value)} makes it` : 'the server keeps its own'}.`
+      ? `Title cards: MediUX${ccOv}. Until a creator has one, ${cardWaiting.value ? `${nameOf(props.cardPresets, cardWaiting.value)} makes it` : 'the server keeps its own'}.`
       : tc.source === 'design'
         ? `Title cards: made with ${nameOf(props.cardPresets, tc.presetId) || 'a title card preset (pick one)'}${tc.auto ? ' for new episodes' : ', only when you make them'}.`
         : `Title cards: the server keeps its own${tc.overlays ? `, with ${nameOf(props.cardPresets, tc.overlayPresetId)}'s overlays` : ''}.`)
   }
   const bd = p.value.backdrop
   out.push(bd.source === 'server' || !bd.auto ? 'Backdrop: left as the server has it.'
-    : bd.source === 'mediux' ? `Backdrop: MediUX (auto pick), else ${bd.waiting === 'server' ? 'the server keeps its own'
+    : bd.source === 'mediux' ? `Backdrop: MediUX, else ${bd.waiting === 'server' ? 'the server keeps its own'
       : bd.waiting === 'design' && bd.presetId ? `made with ${nameOf(props.backdropPresets || [], bd.presetId)}` : 'TMDb\'s textless one'}.`
       : bd.source === 'design' ? `Backdrop: made with ${nameOf(props.backdropPresets || [], bd.presetId) || 'a backdrop preset (pick one)'}.`
       : 'Backdrop: TMDb\'s first textless one.')
   const th = p.value.thumb
-  out.push(th.source === 'server' || !th.auto ? `Thumb art: the server keeps its own${th.source === 'server' && th.overlays ? `, with ${nameOf(props.thumbPresets, th.overlayPresetId)}'s overlays (Jellyfin, Emby)` : ''}.`
+  if (props.hasThumb) out.push(th.source === 'server' || !th.auto ? `Thumb art: the server keeps its own${th.source === 'server' && th.overlays ? `, with ${nameOf(props.thumbPresets, th.overlayPresetId)}'s overlays (Jellyfin, Emby)` : ''}.`
     : `Thumb art (Jellyfin, Emby): made with ${nameOf(props.thumbPresets, th.presetId) || 'the poster preset at 16:9'}.`)
   out.push(p.value.scan ? `New ${k} get their artwork as soon as ${arr.value} adds them, and when a library scan finds them.`
     : `New ${k} get their artwork as soon as ${arr.value} adds them (library scans don't look for new ${k}).`)
@@ -141,7 +144,7 @@ const lines = computed<string[]>(() => {
               finish-label="Use these choices" @close="emit('close')" @back="back" @next="next" @finish="emit('apply', plan)">
     <template v-if="step === 'intro'">
       <h3>What should {{ libraryName || 'this library' }} get on its own?</h3>
-      <p>A few questions about this library's artwork: the poster, {{ isTv ? 'season posters, title cards, ' : '' }}the backdrop and thumb art. Each answer fills in the Artwork box, so you can check it before you save.</p>
+      <p>A few questions about this library's artwork: the poster, {{ isTv ? 'season posters, title cards, ' : '' }}{{ hasThumb ? 'the backdrop and thumb art' : 'and the backdrop' }}. Each answer fills in the Artwork box, so you can check it before you save.</p>
       <p class="g-note">Nothing changes until you press Save Changes. A label or tag rule, or a plan set by hand in a title's window, still wins over this.</p>
     </template>
 
@@ -157,7 +160,7 @@ const lines = computed<string[]>(() => {
         </select>
       </div>
       <label class="g-opt"><input type="radio" :checked="p.poster.source === 'mediux'" @change="setPoster('mediux')" />
-        <span>MediUX (auto pick)<span class="g-sub">Each poster{{ isTv ? ', season poster and title card' : '' }} comes from your best-ranked MediUX creator that has it, and moves up when a better one posts it.</span></span></label>
+        <span>MediUX<span class="g-sub">Each poster{{ isTv ? ', season poster and title card' : '' }} comes from your best-ranked MediUX creator that has it, and moves up when a better one posts it.</span></span></label>
       <p v-if="p.poster.source === 'mediux' && !mediuxOn" class="g-warn">MediUX is off (Settings → Sources), so every title gets the "If missing" choice on the next screen.</p>
       <p v-else-if="p.poster.source === 'mediux' && !ranking.length" class="g-note">No creators are ranked yet (Settings → Sources), so each title takes its most popular MediUX set.</p>
       <label class="g-opt"><input type="radio" :checked="p.poster.source === 'server'" @change="setPoster('server')" />
@@ -209,7 +212,7 @@ const lines = computed<string[]>(() => {
     <template v-else-if="step === 'cards'">
       <h3>Title cards (each episode's picture)</h3>
       <template v-if="p.poster.source === 'mediux'">
-        <p>With MediUX (auto pick) posters, title cards come from your MediUX creators too.</p>
+        <p>With MediUX posters, title cards come from your MediUX creators too.</p>
       </template>
       <template v-else>
         <label class="g-opt"><input type="radio" :checked="p.titlecard.source === 'design'" @change="setCards('design')" />
@@ -225,7 +228,7 @@ const lines = computed<string[]>(() => {
           <input type="checkbox" :checked="!!p.titlecard.auto" @change="plan = withPiece(plan, 'titlecard', { auto: chk($event) })" />
           <span>Make them automatically for new shows and episodes</span></label>
         <label class="g-opt"><input type="radio" :checked="p.titlecard.source === 'mediux'" @change="setCards('mediux')" />
-          <span>MediUX (auto pick)<span class="g-sub">Each episode gets your best-ranked creator's card, checked daily.</span></span></label>
+          <span>MediUX<span class="g-sub">Each episode gets your best-ranked creator's card, checked daily.</span></span></label>
         <label class="g-opt"><input type="radio" :checked="p.titlecard.source === 'server'" @change="setCards('server')" />
           <span>Keep the server's<span class="g-sub">Each episode keeps its own picture. Simposter can draw a title card preset's overlays on it.</span></span></label>
         <div v-if="p.titlecard.source === 'server'" class="g-row">
@@ -256,8 +259,8 @@ const lines = computed<string[]>(() => {
     </template>
 
     <template v-else-if="step === 'extras'">
-      <h3>Backdrop and thumb art</h3>
-      <p class="g-note">Backdrop: the wide background, on every server. Thumb art: the wide tile Jellyfin and Emby show in rows. Plex has none, and Silo shows its backdrop.</p>
+      <h3>{{ hasThumb ? 'Backdrop and thumb art' : 'Backdrop' }}</h3>
+      <p class="g-note">Backdrop: the wide background, on every server.<template v-if="hasThumb"> Thumb art: the wide tile Jellyfin and Emby show in rows.{{ thumbElsewhere }}</template></p>
       <div class="g-block">
         <strong>Backdrop</strong>
         <label class="g-opt"><input type="checkbox" :checked="!!p.backdrop.auto && p.backdrop.source !== 'server'" @change="plan = withPiece(plan, 'backdrop', chk($event) ? { auto: true, source: p.backdrop.source === 'server' ? 'tmdb' : p.backdrop.source } : { auto: false })" />
@@ -269,7 +272,7 @@ const lines = computed<string[]>(() => {
             : { source: val($event), presetId: null })">
             <option value="design" :disabled="!(backdropPresets || []).length">Simposter design</option>
             <option value="tmdb">TMDb (first textless)</option>
-            <option value="mediux">MediUX (auto pick)</option>
+            <option value="mediux">MediUX</option>
           </select>
         </div>
         <div v-if="p.backdrop.auto && p.backdrop.source === 'design'" class="g-row">
@@ -286,7 +289,7 @@ const lines = computed<string[]>(() => {
           </select>
         </div>
       </div>
-      <div class="g-block">
+      <div v-if="hasThumb" class="g-block">
         <strong>Thumb art <span class="g-sub">Jellyfin and Emby</span></strong>
         <label class="g-opt"><input type="checkbox" :checked="!!p.thumb.auto && p.thumb.source !== 'server'" @change="plan = withPiece(plan, 'thumb', chk($event) ? { auto: true, source: 'design' } : { auto: false })" />
           <span>Make thumb art for new {{ kind }}</span></label>
@@ -304,7 +307,7 @@ const lines = computed<string[]>(() => {
       <h3>What happens when a new {{ one }} is added?</h3>
       <p>When {{ arr }} adds a {{ one }}, its webhook tells Simposter straight away, and Simposter sends the artwork you picked on the earlier steps: the poster, and any other pieces set to go out automatically.</p>
       <label v-if="p.poster.source === 'design'" class="g-opt"><input type="checkbox" :checked="p.poster.auto !== false" @change="plan = withPiece(plan, 'poster', { auto: chk($event) })" />
-        <span>Make the poster for each new {{ one }} automatically<span class="g-sub">Made with {{ nameOf(posterPresets, posterPreset) || 'your preset' }}{{ isTv ? ', season posters included' : '' }}. Off: new {{ kind }} keep the server's poster until you make one in the editor or Batch Edit. Backdrops, thumb art{{ isTv ? ' and title cards' : '' }} have their own switches on the earlier steps.</span></span></label>
+        <span>Make the poster for each new {{ one }} automatically<span class="g-sub">Made with {{ nameOf(posterPresets, posterPreset) || 'your preset' }}{{ isTv ? ', season posters included' : '' }}. Off: new {{ kind }} keep the server's poster until you make one in the editor or Batch Edit. {{ hasThumb ? (isTv ? 'Backdrops, thumb art and title cards' : 'Backdrops and thumb art') : isTv ? 'Backdrops and title cards' : 'Backdrops' }} have their own switches on the earlier steps.</span></span></label>
       <p v-else class="g-note">{{ p.poster.source === 'mediux' ? `New ${kind} get a MediUX poster automatically, from your best-ranked creator that has one.` : p.poster.overlays ? `New ${kind} keep the server's poster, and your overlays are drawn on it automatically.` : `New ${kind} keep the server's poster.` }}</p>
       <label class="g-opt"><input type="checkbox" :checked="p.scan" @change="plan = { ...plan, scan: chk($event) }" />
         <span>Also check for new {{ kind }} when a library scan runs<span class="g-sub">For a library {{ arr }} doesn't manage, or as a backup if a webhook is missed. A new {{ one }} found by a scan gets the same artwork.</span></span></label>
@@ -316,12 +319,12 @@ const lines = computed<string[]>(() => {
       <label v-if="isTv" class="g-opt"><input type="checkbox" :checked="p.fillFollowedGaps" @change="plan = { ...plan, fillFollowedGaps: chk($event) }" />
         <span>Fill new seasons and episodes the set doesn't have yet<span class="g-sub">They're made with your presets until the creator adds theirs, then replaced. Shows you imported with Batch Edit and a Fill with choice use that choice instead.</span></span></label>
       <label v-if="anyMediux" class="g-opt"><input type="checkbox" :checked="!!p.oneCreator" @change="plan = { ...plan, oneCreator: chk($event) }" />
-        <span>For MediUX (auto pick), keep a title's pieces from one creator when possible<span class="g-sub">Off: each piece comes from your best-ranked creator that has it, so one show can mix creators.</span></span></label>
+        <span>For MediUX, keep a title's pieces from one creator when possible<span class="g-sub">Off: each piece comes from your best-ranked creator that has it, so one show can mix creators.</span></span></label>
     </template>
 
     <template v-else-if="step === 'rules'">
       <h3>Some {{ kind }} need something different?</h3>
-      <p>A rule gives the {{ kind }} with a Plex label or a Radarr/Sonarr tag their own plan, for example Keep the server's poster for {{ kind }} another app looks after. Rules are in this window's Rules section, after Artwork.</p>
+      <p>A rule gives the {{ kind }} with a {{ hasPlex ? 'Plex label or a ' : '' }}Radarr/Sonarr tag their own plan, for example Keep the server's poster for {{ kind }} another app looks after. Rules are in this window's Rules section, after Artwork.</p>
       <p class="g-note">{{ ruleCount ? `This library has ${ruleCount} rule${ruleCount === 1 ? '' : 's'}. ` : '' }}A rule wins over the library for the pieces it sets, and a plan set by hand in a title's window wins over both.</p>
     </template>
 
@@ -330,7 +333,7 @@ const lines = computed<string[]>(() => {
       <ul class="g-summary">
         <li v-for="(l, i) in lines" :key="i">{{ l }}</li>
       </ul>
-      <p class="g-note">"Use these choices" fills in the Artwork box. Press Save Changes to keep them. For {{ kind }} you already have, Batch Edit sends backdrops, thumb art and title cards in one go.</p>
+      <p class="g-note">"Use these choices" fills in the Artwork box. Press Save Changes to keep them. For {{ kind }} you already have, Batch Edit sends backdrops{{ hasThumb ? (isTv ? ', thumb art and title cards' : ' and thumb art') : isTv ? ' and title cards' : '' }} in one go.</p>
     </template>
   </GuideShell>
 </template>

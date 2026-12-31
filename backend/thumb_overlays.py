@@ -210,12 +210,8 @@ def _delete(server_id: str, item_id: str) -> None:
         _ensure(conn)
         conn.execute("DELETE FROM thumb_overlays WHERE server_id = ? AND item_id = ?", (server_id, str(item_id)))
         conn.commit()
-    path = clean_path(server_id, item_id)
-    if path is not None:
-        try:
-            path.unlink()
-        except OSError:
-            pass
+    from . import shared_files
+    shared_files.release(clean_path(server_id, item_id))
 
 
 def remove_server(server_id: str) -> int:
@@ -225,10 +221,12 @@ def remove_server(server_id: str) -> int:
         n = conn.execute("DELETE FROM thumb_overlays WHERE server_id = ?", (server_id,)).rowcount
         conn.commit()
     prefix = f"{_safe(server_id)}__"
+    from . import shared_files
     try:
         for f in _clean_dir().iterdir():
             if f.is_file() and f.name.startswith(prefix):
                 f.unlink(missing_ok=True)
+        shared_files.prune(_clean_dir())
     except OSError:
         pass
     return n
@@ -282,13 +280,13 @@ def _save_clean(server_id: str, item_id: str, data: bytes) -> None:
         ext = _FORMAT_EXT.get(Image.open(io.BytesIO(data)).format or "", "jpg")
     except Exception:
         ext = "jpg"
+    from . import shared_files
     old = clean_path(server_id, item_id)
     path = _clean_dir() / f"{_safe(server_id)}__{_safe(item_id)}.{ext}"
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_bytes(bytes(data))
-    os.replace(tmp, path)
+    # One file for identical copies (the same card on Plex and Jellyfin), v2.2.0-beta.27.
+    shared_files.write(path, bytes(data))
     if old is not None and old != path:
-        old.unlink(missing_ok=True)
+        shared_files.release(old)
 
 
 def _read_clean(server_id: str, item_id: str) -> Optional[bytes]:

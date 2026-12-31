@@ -8,7 +8,8 @@ Backup downloads full-size images itself (art_cache's full_copy_to).
 
 Resend caches (poster_renders, poster_renders_by_tmdb) are re-uploaded as-is
 when a poster is resent, so they keep full resolution and are only stored as
-JPEG quality 95 (4:4:4, Quirk #12) instead of multi-MB PNG.
+JPEG quality 90 (4:4:4, Quirk #12; 95 before v2.2.0-beta.27) instead of
+multi-MB PNG. Identical copies in the two folders are one file (hard links).
 
 shrink_existing() rewrites files written before this (once, in the background).
 """
@@ -35,7 +36,31 @@ _LIMITS = {
     "sent_logo": (800, 800, True),
 }
 _DISPLAY_QUALITY = 85
-_RENDER_QUALITY = 95
+_RENDER_QUALITY = 90  # v2.2.0-beta.27 (was 95): about 40% smaller, same size in pixels
+# A JPEG render is only re-encoded when its own quality is above 90 (read from
+# its quantization table), so a copy is never re-encoded twice, and only when
+# that makes it at least 10% smaller.
+_REENCODE_GAIN = 0.9
+# The JPEG standard's luminance table (libjpeg scales it by quality).
+_STD_LUMA_SUM = sum((
+    16, 11, 10, 16, 24, 40, 51, 61, 12, 12, 14, 19, 26, 58, 60, 55,
+    14, 13, 16, 24, 40, 57, 69, 56, 14, 17, 22, 29, 51, 87, 80, 62,
+    18, 22, 37, 56, 68, 109, 103, 77, 24, 35, 55, 64, 81, 104, 113, 92,
+    49, 64, 78, 87, 103, 121, 120, 101, 72, 92, 95, 98, 112, 100, 103, 99,
+))
+
+
+def jpeg_quality(img) -> Optional[int]:
+    """About the quality a JPEG was saved at (libjpeg's scale), or None."""
+    try:
+        table = (getattr(img, "quantization", None) or {}).get(0)
+        if not table:
+            return None
+        scale = sum(table) * 100.0 / _STD_LUMA_SUM
+        q = (200 - scale) / 2 if scale <= 100 else 5000 / scale
+        return max(1, min(100, round(q)))
+    except Exception:
+        return None
 
 
 def _open(content: bytes):
@@ -86,12 +111,25 @@ def shrink_display(content: bytes, kind: str) -> Tuple[bytes, str]:
 
 
 def shrink_render(content: bytes) -> bytes:
-    """A PNG render becomes a full-size JPEG quality 95; anything else is kept."""
-    if not content.startswith(b"\x89PNG"):
+    """A PNG render becomes a full-size JPEG quality 90; a JPEG one is
+    re-encoded at 90 when that makes it at least 10% smaller (a quality 95
+    file from before v2.2.0-beta.27). Anything else is kept as it is."""
+    is_png = content.startswith(b"\x89PNG")
+    is_jpeg = content[:3] == b"\xff\xd8\xff"
+    if not (is_png or is_jpeg):
         return content
     try:
         from PIL import Image
         img = _open(content)
+        if is_jpeg:
+            q = jpeg_quality(img)
+            if q is None or q <= _RENDER_QUALITY + 1:
+                return content
+        extra = {}
+        if img.info.get("icc_profile"):
+            extra["icc_profile"] = img.info["icc_profile"]
+        if img.info.get("exif"):
+            extra["exif"] = img.info["exif"]
         if img.mode in ("RGBA", "LA", "P"):
             rgba = img.convert("RGBA")
             bg = Image.new("RGB", rgba.size, (0, 0, 0))
@@ -100,8 +138,10 @@ def shrink_render(content: bytes) -> bytes:
         elif img.mode != "RGB":
             img = img.convert("RGB")
         buf = io.BytesIO()
-        img.save(buf, "JPEG", quality=_RENDER_QUALITY, subsampling=0, optimize=True)
+        img.save(buf, "JPEG", quality=_RENDER_QUALITY, subsampling=0, optimize=True, **extra)
         out = buf.getvalue()
+        if is_jpeg and len(out) > len(content) * _REENCODE_GAIN:
+            return content
         return out if len(out) < len(content) else content
     except Exception as e:
         logger.debug("[CACHE] Could not convert a render to JPEG: %s", e)
@@ -271,8 +311,232 @@ def shrink_sent_copies(force: bool = False) -> dict:
     return {"files": changed, "before": before, "after": after}
 
 
+# ---------------------------------------------------------------------------
+# v2.2.0-beta.27: resend copies at quality 90 and kept once, title card bases
+# kept once for every server
+# ---------------------------------------------------------------------------
+
+_RENDERS_MARKER = "render_cache_q90_links_v1"   # re-encoded at 90 (and linked, if links work)
+_RENDER_LINKS_MARKER = "render_cache_links_v1"   # identical copies linked (only where links work)
+_CARD_BASE_MARKER = "title_card_base_shared_v1"
+
+
+def _done(marker: str) -> bool:
+    from . import database as db
+    try:
+        with db.get_db() as conn:
+            return bool(conn.execute("SELECT 1 FROM applied_migrations WHERE name = ?", (marker,)).fetchone())
+    except Exception:
+        return False
+
+
+def _mark(marker: str) -> None:
+    from . import database as db
+    try:
+        with db.get_db() as conn:
+            conn.execute("INSERT OR IGNORE INTO applied_migrations (name) VALUES (?)", (marker,))
+            conn.commit()
+    except Exception:
+        pass
+
+
+def _same_file(path: Path, st: os.stat_result) -> bool:
+    """`path` is still the file `st` was read from (no send replaced it since)."""
+    try:
+        now = path.stat()
+    except OSError:
+        return False
+    return (now.st_ino, now.st_dev, now.st_mtime_ns, now.st_size) == (st.st_ino, st.st_dev, st.st_mtime_ns, st.st_size)
+
+
+def _replace_checked(path: Path, st: os.stat_result, make_tmp) -> bool:
+    """Put make_tmp(tmp) in place of `path` unless a send replaced `path`
+    after `st` was read. Returns whether it did."""
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.relink.tmp")
+    try:
+        if tmp.exists():
+            tmp.unlink()
+        make_tmp(tmp)
+        if not _same_file(path, st):
+            return False
+        os.replace(tmp, path)
+        return True
+    except OSError as e:
+        logger.debug("[CACHE] Could not replace %s: %s", path, e)
+        return False
+    finally:
+        if tmp.exists():
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
+
+
+def shrink_and_link_renders(force: bool = False) -> dict:
+    """Once: re-encode the resend copies (cache/poster_renders and
+    cache/poster_renders_by_tmdb) at quality 90, and make identical copies one
+    file. A copy a send replaces while this runs is left alone. Where the disk
+    can't make hard links, every copy is re-encoded on its own and the linking
+    is tried again on a later start (links_work), in case they are turned on."""
+    import hashlib
+    from . import shared_files
+    root = _cache_root()
+    links = shared_files.links_work(root / "poster_renders", root / "poster_renders_by_tmdb")
+    reencode = force or not _done(_RENDERS_MARKER)
+    link = links and (force or not _done(_RENDER_LINKS_MARKER))
+    if not reencode and not link:
+        return {"skipped": True}
+    groups: dict = {}
+    seen = set()
+    before = 0
+    for name in ("poster_renders", "poster_renders_by_tmdb"):
+        folder = root / name
+        if not folder.is_dir():
+            continue
+        for path in folder.iterdir():
+            try:
+                if not path.is_file() or path.suffix.lower() not in _IMAGE_EXTS:
+                    continue
+                st = path.stat()
+                inode = (st.st_dev, st.st_ino)
+                if inode in seen:
+                    continue  # already a link to a copy listed earlier
+                seen.add(inode)
+                before += st.st_size
+                digest = hashlib.sha256(path.read_bytes()).hexdigest()
+                groups.setdefault(digest, []).append((path, st))
+            except OSError:
+                continue
+    linked = reencoded = 0
+
+    def _reencode(path: Path, st: os.stat_result) -> os.stat_result:
+        try:
+            content = path.read_bytes()
+        except OSError:
+            return st
+        data = shrink_render(content)
+        if len(data) >= len(content):
+            return st
+        nonlocal reencoded
+        if _replace_checked(path, st, lambda tmp, data=data: tmp.write_bytes(data)):
+            os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns))
+            reencoded += 1
+            try:
+                return path.stat()
+            except OSError:
+                return st
+        return st
+
+    for items in groups.values():
+        keeper, kst = items[0]
+        if reencode:
+            kst = _reencode(keeper, kst)
+        if link:
+            for other, ost in items[1:]:
+                if _replace_checked(other, ost, lambda tmp: os.link(keeper, tmp)):
+                    linked += 1
+        elif reencode:
+            for other, ost in items[1:]:
+                _reencode(other, ost)
+    after = 0
+    seen.clear()
+    for name in ("poster_renders", "poster_renders_by_tmdb"):
+        folder = root / name
+        if not folder.is_dir():
+            continue
+        for path in folder.iterdir():
+            try:
+                st = path.stat()
+                if path.is_file() and (st.st_dev, st.st_ino) not in seen:
+                    seen.add((st.st_dev, st.st_ino))
+                    after += st.st_size
+            except OSError:
+                pass
+    _mark(_RENDERS_MARKER)
+    if links:
+        _mark(_RENDER_LINKS_MARKER)
+    logger.info("[CACHE] Resend copies: %d re-encoded at quality %d, %d identical copies now share one file%s: "
+                "%.2f GB -> %.2f GB", reencoded, _RENDER_QUALITY, linked,
+                "" if links else " (hard links don't work on this disk)", before / 1e9, after / 1e9)
+    return {"reencoded": reencoded, "linked": linked, "before": before, "after": after}
+
+
+def share_title_card_bases(force: bool = False) -> dict:
+    """Once: identical title card clean copies (the same card on two servers)
+    become one file (backend/shared_files.py). Thumb art's too."""
+    from . import shared_files
+    if not force and _done(_CARD_BASE_MARKER):
+        return {"skipped": True}
+    total_n = total_freed = 0
+    no_links = False
+    for name in ("title_card_base", "thumb_base"):
+        folder = _cache_root() / name
+        if not folder.is_dir():
+            continue
+        result = shared_files.share_existing(folder)
+        if result is None:
+            no_links = True  # tried again next start, in case hard links are turned on
+            continue
+        n, freed = result
+        total_n += n
+        total_freed += freed
+        logger.info("[CACHE] cache/%s: %d file(s) now share an identical copy, %.2f GB freed",
+                    name, n, freed / 1e9)
+    if no_links:
+        return {"files": total_n, "freed": total_freed, "no_links": True}
+    _mark(_CARD_BASE_MARKER)
+    return {"files": total_n, "freed": total_freed}
+
+
+_HISTORY_MARKER = "history_thumbnails_300_v1"
+
+
+def shrink_history_thumbnails(force: bool = False) -> dict:
+    """Once (v2.2.0-beta.28): History thumbnails wider than 300px become 300px
+    JPEG quality 75, under the same name (the rows point at it)."""
+    if not force and _done(_HISTORY_MARKER):
+        return {"skipped": True}
+    from PIL import Image
+    from . import database as db
+    folder = _cache_root() / "history_thumbnails"
+    width, quality = db.HISTORY_THUMB_WIDTH, db.HISTORY_THUMB_QUALITY
+    changed = before = after = 0
+    if folder.is_dir():
+        for path in list(folder.iterdir()):
+            try:
+                if not path.is_file() or path.suffix.lower() not in _IMAGE_EXTS or path.name.startswith("card_"):
+                    continue
+                st = path.stat()
+                content = path.read_bytes()
+                img = _open(content)
+                if img.width <= width:
+                    continue
+                img = img.resize((width, max(1, round(img.height * width / img.width))), Image.LANCZOS)
+                buf = io.BytesIO()
+                img.convert("RGB").save(buf, "JPEG", quality=quality)
+                data = buf.getvalue()
+                if len(data) >= len(content):
+                    continue
+                if _replace_checked(path, st, lambda tmp, data=data: tmp.write_bytes(data)):
+                    os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns))
+                    changed += 1
+                    before += len(content)
+                    after += len(data)
+            except Exception as e:
+                logger.debug("[CACHE] Could not shrink %s: %s", path, e)
+    _mark(_HISTORY_MARKER)
+    if changed:
+        logger.info("[CACHE] Shrank %d History thumbnail(s): %.0f MB -> %.0f MB", changed, before / 1e6, after / 1e6)
+    return {"files": changed, "before": before, "after": after}
+
+
 def start_shrink_existing() -> None:
     def _run():
         shrink_existing()
         shrink_sent_copies()
+        for step in (shrink_and_link_renders, share_title_card_bases, shrink_history_thumbnails):
+            try:
+                step()
+            except Exception as e:
+                logger.warning("[CACHE] %s stopped: %s", step.__name__, e)
     threading.Thread(target=_run, name="cache-shrink", daemon=True).start()

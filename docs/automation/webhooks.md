@@ -1,10 +1,27 @@
-# Webhooks
+# Radarr, Sonarr and webhooks
+
+Radarr and Sonarr tell Simposter the moment a movie or episode is imported, so posters arrive without a scan. This page covers connecting them; the webhooks themselves are in [Webhooks](webhooks.md).
+
+![Settings → Media Servers, with Radarr & Sonarr below the servers](../images/settings-media-servers.png)
+
+**Settings → Media Servers** also has a Radarr section and a Sonarr section. Add an instance with its address and API key (Radarr/Sonarr: Settings → General → API Key) and press Test Connection. You can add several, for example a separate 4K Radarr.
+
+Simposter uses them for three things:
+
+- **Libraries**: tick the libraries each instance serves under **Libraries** on its card (movie libraries on a Radarr, TV libraries on a Sonarr). Each library uses one Radarr or Sonarr, so ticking a library that's on another one moves it; unticking leaves it with none (no webhook, no tags). The library's own page shows which one it uses, with an **Edit** link back to the card.
+- **Tags for rules**: a library's rules can use the tags of the Radarr or Sonarr it's ticked on, in [poster plan rules](../guide/poster-plans.md#posters-from-another-app). For this Simposter only reads tags.
+- **Webhooks**: under an instance's **Webhooks**, **Add webhook** creates Simposter's webhook in Radarr or Sonarr for each ticked library that has none yet, and **Remove** takes one off again. Once an instance has webhooks, saving after you tick or untick a library adds or removes that library's webhook. See [Webhooks](webhooks.md).
+- **Simposter's own tags** (optional): **Tag the titles Simposter manages** adds tags such as `simposter` to the titles whose posters Simposter manages, so you can filter on them in other tools. Your other tags are never changed. See [Let another app own the poster](../guide/poster-plans.md#posters-from-another-app).
+
+Removing an instance unlinks it from its groups.
+
+## Webhooks
 
 Simposter can generate and send a poster automatically the moment new media is imported, without you ever opening the app. Three sources are supported: **Radarr** (movies), **Sonarr** (TV), and **Tautulli** (either, event-driven off Plex activity instead of the *arr apps).
 
 All three URLs are also generated for you in **Settings → Automation** — you don't have to hand-build them, but this page explains what each part means and covers a couple of things the generator doesn't show (dry-run testing, poster plans).
 
-## Shared setup
+### Shared setup
 
 ![Settings → Automation](../images/settings-automation.png)
 
@@ -24,15 +41,14 @@ All three URLs are also generated for you in **Settings → Automation** — you
 
 **Poster plans and webhooks**
 
-| Plan | What the Radarr, Sonarr and Tautulli webhooks do |
+| Plan | What all three webhooks do |
 |---|---|
 | **Don't touch** | Skip the title |
-| **MediUX** | Make nothing; MediUX is asked to look for new pieces |
-| **Keep the server's poster, add overlays** | Draw only the preset's overlays on its current poster, instead of a full render |
+| **Server's poster + overlays** | Draw only the preset's overlays on its current poster, instead of a full render |
 
-Set the plan per title (Batch Edit or the editor) or with poster plan rules on each library group in **Settings → Libraries** (a Plex label such as `Custom` can mean Don't touch). The old "Webhook Ignore Labels" setting became Don't touch rules on upgrade, and those titles are now also skipped by Overlay Refresh, retries, Batch Edit and Media Mirror. See [Posters from another app](../overlays/other-artwork.md#posters-from-another-app).
+Set the plan per title (Batch Edit or the editor) or with poster plan rules on each library group in **Settings → Libraries** (a Plex label such as `Custom` can mean Don't touch). The old "Webhook Ignore Labels" setting became Don't touch rules on upgrade, and those titles are now also skipped by Overlay Refresh, retries, Batch Edit and Media Mirror. See [Posters from another app](../guide/poster-plans.md#posters-from-another-app).
 
-## One webhook for each library (v1.9.140)
+### One webhook for each library
 
 Simposter adds one webhook for each library a Radarr or Sonarr serves, named after the library (e.g. **Simposter (Movies)**), with no preset in the address:
 
@@ -41,14 +57,14 @@ http://your-server:8003/api/webhook/radarr?group_id=<library id>
 http://your-server:8003/api/webhook/sonarr?include_seasons=true&group_id=<library id>
 ```
 
-### Which Radarr or Sonarr serves a library
+#### Which Radarr or Sonarr serves a library
 
 - **Exactly one per library**: ticked under **Libraries** on its card in Settings → Media Servers, or on the wizard's Radarr & Sonarr step. The lists show each one's address (host and port) so you can tell them apart.
 - **Ticking** a library that's on another one moves it there. **Unticking** leaves it with none, and its webhook is removed when you save.
 - **A new library** starts on the first enabled one in Settings → Media Servers.
 - **One Radarr serving two libraries** gets a webhook for each. Each looks the title up in its own library, so only the library that has it gets a poster; the other webhook stops quietly (at once when Simposter already knows the title is in the other library).
 
-### How webhooks get added and moved
+#### How webhooks get added and moved
 
 - **Setup wizard** (after its library step, including on a re-run): first adds the webhooks each Radarr now needs, then removes the ones for libraries another Radarr serves now. With the webhook box ticked, it asks for the Simposter address before it moves on.
 - **If one Radarr/Sonarr can't take its new webhooks**, it keeps its old ones and a note names it. The others still switch over, and the webhooks of libraries that moved are only removed once every Radarr (or every Sonarr) took its new ones.
@@ -56,7 +72,7 @@ http://your-server:8003/api/webhook/sonarr?include_seasons=true&group_id=<librar
 - **Make a webhook URL** (Settings → Automation) builds the same per-library address (`?group_id=`) and needs a library to build one.
 - **Older addresses** with `?group=<library name>` or `?library_id=<Plex library id>` still work and are treated as that library's webhook. If the name or id no longer matches a library, it acts as an older webhook (below).
 
-### Which preset draws a title
+#### Which preset draws a title
 
 1. The preset of a **Simposter design** rule that matches its Radarr/Sonarr tag or Plex label (Settings → Libraries, the group's **Poster plan rules**).
 2. Its library's **Design preset** (the group's **Library default**).
@@ -64,7 +80,7 @@ http://your-server:8003/api/webhook/sonarr?include_seasons=true&group_id=<librar
 
 With none of these, the title gets no poster and the log says to set a design preset. Settings → Libraries and the v2 tour also mark such a library.
 
-### Older webhooks
+#### Older webhooks
 
 A webhook from before v1.9.140 with no library in its address (the earlier "every library" kind, or one with a preset in its address) keeps working.
 
@@ -81,9 +97,9 @@ flowchart LR
   W -->|found| X[Older one is skipped]
 ```
 
-## Library groups
+### Library groups
 
-Each Radarr/Sonarr webhook is for one **library group** (a library, with all the servers in it; see [Library groups](../servers/library-groups.md)). The setup wizard and Settings → Media Servers add them for you. To make one by hand, pick the library in **Settings → Automation → Make a webhook URL**; the URL gets the group's id:
+Each Radarr/Sonarr webhook is for one **library group** (a library, with all the servers in it; see [Library groups](../servers/index.md#library-groups)). The setup wizard and Settings → Media Servers add them for you. To make one by hand, pick the library in **Settings → Automation → Make a webhook URL**; the URL gets the group's id:
 
 ```
 http://your-server:8003/api/webhook/radarr?group_id=<group id>
@@ -96,7 +112,7 @@ http://your-server:8003/api/webhook/radarr?group_id=<group id>
 
 A webhook with no library in its address is the older kind (see **Older webhooks** above): it still works and searches Plex first, then the Jellyfin/Emby libraries in your library groups, but new ones are always per library.
 
-## Radarr
+### Radarr
 
 **URL:**
 ```
@@ -119,7 +135,7 @@ Radarr sends its own fixed payload shape (no template configuration needed on Ra
 
 **Test/dry-run:** add `&test=true` to the URL. Logs the event and what *would* happen, without generating or sending a poster.
 
-## Sonarr
+### Sonarr
 
 **URL:**
 ```
@@ -139,13 +155,13 @@ Matches the show by TVDb ID (exact match). A newly-added show generates both the
 
 **Test/dry-run:** add `&test=true` to the URL.
 
-## Tautulli
+### Tautulli
 
 **URL:**
 ```
-http://your-server:8003/api/webhook/tautulli?event_types=added
+http://your-server:8003/api/webhook/tautulli?template_id=uniformlogo&preset_id=default&event_types=added
 ```
-Each title is drawn with its library's design preset, so the address needs no preset. `template_id` and `preset_id` can still be added as query parameters; as with older Radarr and Sonarr addresses, that preset is then used instead of the library's (a matching rule's preset still wins). Without `event_types`, Simposter acts on `watched` and `added`. You define the JSON body yourself in Tautulli (below).
+Unlike Radarr/Sonarr, Tautulli's template/preset are query params, not path segments — because Tautulli's payload is fully custom (you define the JSON body yourself), so Simposter can't infer anything from Tautulli's side.
 
 **Method:** POST
 **Trigger:** Recently Added (or whichever notification agent event you want to map — see Event Types below)
@@ -184,15 +200,15 @@ Each title is drawn with its library's design preset, so the address needs no pr
 | `library.update` | `updated` | Metadata updated |
 | `playback.stop` / `watched` | `watched` | Playback finished / Tautulli's Watched trigger |
 
-**Spoiler blur:** a watched episode by the person a "Watched by" rule names redraws that show's title cards, whatever `event_types` says. Add `"username": "{username}"` and `"grandparent_rating_key": "{grandparent_rating_key}"` to the JSON (see [Spoiler blur](../overlays/spoiler-blur.md#when-the-card-turns-sharp)).
+**Spoiler blur:** a watched episode by the person a "Watched by" rule names redraws that show's title cards, whatever `event_types` says. Add `"username": "{username}"` and `"grandparent_rating_key": "{grandparent_rating_key}"` to the JSON (see [Spoiler blur](../overlays/other-artwork.md#when-the-card-turns-sharp)).
 
 **Test/dry-run:** append `&test=true` — logs the event without generating a poster.
 
-## Jellyfin
+### Jellyfin
 
-The Jellyfin webhook (`/api/webhook/jellyfin`, v2.1.0) is for the [spoiler blur](../overlays/spoiler-blur.md#jellyfin) only: it tells Simposter when someone finished an episode or marked it watched, so that show's title cards are checked again. It doesn't make posters; Radarr and Sonarr do that for Jellyfin. Setup is on the spoiler blur page.
+The Jellyfin webhook (`/api/webhook/jellyfin`, v2.1.0) is for the [spoiler blur](../overlays/other-artwork.md#jellyfin) only: it tells Simposter when someone finished an episode or marked it watched, so that show's title cards are checked again. It doesn't make posters; Radarr and Sonarr do that for Jellyfin. Setup is on the spoiler blur page.
 
-## Debugging a webhook that isn't firing
+### Debugging a webhook that isn't firing
 
 This is a general troubleshooting checklist — two of the steps below use test tools that are easy to confuse with each other, so read #2 and #5 carefully: they're different things.
 
@@ -205,7 +221,7 @@ This is a general troubleshooting checklist — two of the steps below use test 
         ```
 
     - Copy the library's address from Settings and add `&test=true` to the end (use `?test=true` only if the address has no `?` yet).
-3. Check the **Logs** page — every real (non-test) webhook call is also logged with the media title and how long it took (`[RADARR_WEBHOOK]`/`[SONARR_WEBHOOK]`/`[TAUTULLI_WEBHOOK]` prefixes), so you can confirm it arrived even without appending `test=true`.
+3. Check the **Logs** page — every real (non-test) webhook call is also logged with the media title and how long it took (`[RADARR]`/`[SONARR]`/`[TAUTULLI]` categories), so you can confirm it arrived even without appending `test=true`.
 4. Confirm the item isn't set to Don't touch (a rule on its library group, or set by hand).
 5. Check the log line about where Simposter searched — if it says there was nowhere to look, check that your library group is saved in Settings → Libraries and the server is enabled in Settings → Media Servers.
 6. If you've set a webhook secret, double check it's actually being sent — a mismatched or missing secret is rejected with 401, not an error dialog.

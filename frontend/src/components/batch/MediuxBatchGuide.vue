@@ -7,8 +7,10 @@ import GuideShell from '@/components/common/GuideShell.vue'
 import { APPLY_LABELS, type ApplyPiece, type PosterPreset } from '@/services/titleWindow'
 import type { ThumbPresetRef } from '@/services/thumbPresets'
 import { describeChoices, type BatchChoices } from '@/services/batchGuide'
+import { useServerKinds } from '@/composables/useServerKinds'
 
 
+const { thumbElsewhere } = useServerKinds()
 const props = defineProps<{
   start: BatchChoices
   mediaType: 'movie' | 'tv'
@@ -17,6 +19,8 @@ const props = defineProps<{
   posterPresets: PosterPreset[]
   cardPresets: { id: string; name: string; overlays: boolean }[]
   thumbPresets?: ThumbPresetRef[]
+  // v2.2.0-beta.12: the pieces this library's servers take.
+  availablePieces?: ApplyPiece[]
 }>()
 const emit = defineEmits<{ (e: 'close'): void; (e: 'apply', c: BatchChoices): void }>()
 
@@ -24,7 +28,8 @@ const c = reactive<BatchChoices>(JSON.parse(JSON.stringify(props.start)))
 const isTv = computed(() => props.mediaType === 'tv')
 const kind = computed(() => (isTv.value ? 'shows' : 'movies'))
 const allPieces = computed<ApplyPiece[]>(() => (['poster', 'logo', 'backdrop', 'square_art', 'thumb', 'title_card'] as ApplyPiece[])
-  .filter(p => p !== 'title_card' || isTv.value))
+  .filter(p => p !== 'title_card' || isTv.value)
+  .filter(p => !props.availablePieces || props.availablePieces.includes(p)))
 function toggle(p: ApplyPiece) {
   c.pieces = c.pieces.includes(p) ? c.pieces.filter(x => x !== p) : [...c.pieces, p]
 }
@@ -78,10 +83,10 @@ const lines = computed<string[]>(() => describeChoices(c, {
   <GuideShell title="Import from MediUX" :index="idx" :count="steps.length" :can-next="canNext"
               finish-label="Use these choices" @close="emit('close')" @back="back" @next="next" @finish="emit('apply', { ...c, creator: c.creator.trim() })">
     <template v-if="step === 'intro'">
-      <h3>Give {{ titleCount }} {{ kind }} a MediUX set</h3>
+      <h3>Give {{ titleCount }} {{ titleCount === 1 ? kind.replace(/s$/, '') : kind }} a MediUX set</h3>
       <p v-if="!titleCount" class="g-warn">No {{ kind }} are selected yet. Close this, tick the {{ kind }} in the list, then walk through it again.</p>
       <p>Each selected title gets a creator's set and follows it, so their changes come in on their own. A few questions set up the import; you can check the form before pressing Import.</p>
-      <p class="g-note">Following keeps one set per title. If you'd rather have each piece from whichever of your ranked creators has it, and move up when a better one posts it, use Set poster plan… → MediUX (auto pick) instead. Nothing to import then.</p>
+      <p class="g-note">Following keeps one set per title. If you'd rather have each piece from whichever of your ranked creators has it, and move up when a better one posts it, use Set poster plan… → MediUX instead. Nothing to import then.</p>
     </template>
 
     <template v-else-if="step === 'whose'">
@@ -100,7 +105,7 @@ const lines = computed<string[]>(() => describeChoices(c, {
     <template v-else-if="step === 'pieces'">
       <h3>Which pieces?</h3>
       <label v-for="pc in allPieces" :key="pc" class="g-opt"><input type="checkbox" :checked="has(pc)" @change="toggle(pc)" />
-        <span>{{ APPLY_LABELS[pc] }}<span v-if="pc === 'poster' && isTv" class="g-sub">Includes the season posters.</span><span v-if="pc === 'backdrop'" class="g-sub">The wide background, on every server.</span><span v-if="pc === 'thumb'" class="g-sub">The wide tile Jellyfin and Emby show in rows. Plex has none.</span><span v-if="pc === 'square_art'" class="g-sub">Plex.</span></span></label>
+        <span>{{ APPLY_LABELS[pc] }}<span v-if="pc === 'poster' && isTv" class="g-sub">Includes the season posters.</span><span v-if="pc === 'backdrop'" class="g-sub">The wide background, on every server.</span><span v-if="pc === 'thumb'" class="g-sub">The wide tile Jellyfin and Emby show in rows.{{ thumbElsewhere }}</span><span v-if="pc === 'square_art'" class="g-sub">Plex.</span></span></label>
       <p class="g-note">Each title gets the ticked pieces its set has. The next questions say what happens to the rest.</p>
     </template>
 
@@ -159,7 +164,7 @@ const lines = computed<string[]>(() => describeChoices(c, {
           <option v-for="cp in cardPresets" :key="cp.id" :value="`preset:${cp.id}`">{{ cp.name }}</option>
         </select>
       </div>
-      <p class="g-note">"The rule's or library's choice" is the Until then choice in the library's Artwork or a matching rule. Thumb art goes to Jellyfin and Emby only. Logo and square art keep the server's.</p>
+      <p class="g-note">"The rule's or library's choice" is the Until then choice in the library's Artwork or a matching rule.<template v-if="allPieces.includes('thumb')"> Thumb art goes to Jellyfin and Emby only.</template> {{ allPieces.includes('square_art') ? 'Logo and square art keep' : 'The logo keeps' }} the server's.</p>
     </template>
 
     <template v-else-if="step === 'before'">
@@ -171,7 +176,7 @@ const lines = computed<string[]>(() => describeChoices(c, {
       <label class="g-opt" :class="{ off: !fillOn }"><input v-model="c.before" type="radio" value="startover" :disabled="!fillOn" />
         <span>Start over with these choices<span class="g-sub">{{ fillOn ? (isTv ? 'As if nothing was sent before. Title cards you picked by hand are kept.' : 'As if nothing was sent before.') : 'Needs a fill: go back and choose Fill it for now, or Fill it now and keep looking.' }}</span></span></label>
       <label class="g-opt"><input v-model="c.includeAutoPick" type="checkbox" />
-        <span>Include titles on MediUX (auto pick)<span class="g-sub">{{ c.includeAutoPick ? 'They follow the set from now on, instead of auto pick.' : 'Left alone: auto pick already sends each piece from your best-ranked creator.' }}</span></span></label>
+        <span>Include titles on MediUX<span class="g-sub">{{ c.includeAutoPick ? 'They follow the set from now on, instead of auto pick.' : 'Left alone: auto pick already sends each piece from your best-ranked creator.' }}</span></span></label>
     </template>
 
     <template v-else-if="step === 'overlays'">

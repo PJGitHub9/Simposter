@@ -2,7 +2,6 @@
 hide:
   - toc
 ---
-
 # The big picture
 
 Simposter on one page: what you set up, what starts a poster, and what happens on the way to your server. **The boxes in these diagrams are links**: click one to open its page. **⤢ Enlarge** under a diagram opens it full screen.
@@ -19,26 +18,26 @@ flowchart TD
   TP -- Simposter design --> PRE["Preset<br/>the look: art, logo,<br/>text, effects"]
   SRCS["Art sources<br/>TMDb · Fanart.tv · TVDB · MediUX"] --> PRE
   OVL["Overlays<br/>badges, ratings, text"] -- ticked in --> PRE
-  TP -- Keep the server's poster, add overlays --> OVS["Overlays drawn on<br/>the server's own poster"]
+  TP -- Server's poster + overlays --> OVS["Overlays drawn on<br/>the server's own poster"]
   OVL -.-> OVS
   TP -- MediUX --> MX["From your ranked<br/>MediUX creators"]
-  TP -- "Don't touch" --> KEEP["Nothing sent"]
+  TP -- Don't touch --> KEEP["Nothing sent"]
   PRE --> OUT["Sent to every server<br/>in the library group"]
   OVS --> OUT
   MX --> OUT
   click SRV "../servers/index.html" "Media servers"
-  click GRP "../servers/library-groups.html" "Library groups"
-  click LIB "../guide/poster-plans.html#1-set-the-librarys-artwork-plan" "The artwork plan"
-  click TP "../how-it-works/poster-plan.html" "The poster plan gate"
+  click GRP "../servers/index.html#library-groups" "Library groups"
+  click LIB "../guide/poster-plans.html#the-boxes" "The artwork plan"
+  click TP "../guide/poster-plans.html#which-plan-a-title-has" "The poster plan gate"
   click RULE "../guide/poster-plans.html#rules" "Poster plan rules"
-  click HAND "../guide/poster-plans.html#poster-plans" "Poster plans"
+  click HAND "../guide/poster-plans.html#the-plan-box" "Poster plans"
   click PRE "../guide/presets.html" "Presets"
-  click SRCS "../how-it-works/simposter-design.html#picking-the-art-and-the-fallbacks" "Picking the art"
+  click SRCS "../how-it-works/triggers.html#picking-the-art-and-the-fallbacks" "Picking the art"
   click OVL "../overlays/index.html" "Overlays"
-  click OVS "../overlays/other-artwork.html#posters-from-another-app" "Posters from another app"
+  click OVS "../guide/poster-plans.html#posters-from-another-app" "Posters from another app"
   click MX "../guide/mediux.html" "MediUX"
-  click KEEP "../how-it-works/skipped.html" "What's never touched"
-  click OUT "../servers/library-groups.html#sending-to-more-than-one-server" "Sending to more than one server"
+  click KEEP "../guide/poster-plans.html#whats-never-touched" "What's never touched"
+  click OUT "../servers/index.html#sending-to-more-than-one-server" "Sending to more than one server"
 ```
 
 <div class="sp-steps" markdown>
@@ -54,13 +53,13 @@ flowchart TD
 
 <div class="grid cards" markdown>
 
--   :material-palette: **[Simposter design](../guide/poster-plans.md#poster-plans)**
+-   :material-palette: **[Simposter design](../guide/poster-plans.md#the-plan-box)**
 
     ---
 
     Simposter makes the whole poster: art from TMDb, Fanart.tv, TVDB or MediUX, your logo box, text, effects and overlays. The default.
 
--   :material-layers-plus: **[Keep the server's poster, add overlays](../overlays/other-artwork.md#posters-from-another-app)**
+-   :material-layers-plus: **[Server's poster + overlays](../guide/poster-plans.md#posters-from-another-app)**
 
     ---
 
@@ -72,7 +71,7 @@ flowchart TD
 
     Each piece from the highest-ranked of your MediUX creators that has it, moving up when a better-ranked one posts it.
 
--   :material-lock: **[Don't touch](../how-it-works/skipped.md)**
+-   :material-lock: **[Don't touch](../guide/poster-plans.md#whats-never-touched)**
 
     ---
 
@@ -80,7 +79,7 @@ flowchart TD
 
 </div>
 
-Not sure which one fits a library? **[What should I use?](choose.md)** asks a couple of questions and tells you.
+Not sure which one fits a library? **[What should I use?](#what-should-i-use)** asks a couple of questions and tells you.
 
 ## What starts a poster
 
@@ -100,11 +99,11 @@ flowchart LR
   click T "../automation/webhooks.html#tautulli" "Tautulli"
   click S "../how-it-works/triggers.html#library-scans" "Library scans"
   click B "../how-it-works/triggers.html#batch-edit" "Batch Edit"
-  click R "../how-it-works/retries-and-upgrades.html#the-retry-queue" "The retry queue"
-  click O "../overlays/refresh.html" "Overlay Refresh"
+  click R "../how-it-works/triggers.html#the-retry-queue" "The retry queue"
+  click O "../overlays/other-artwork.html#overlay-refresh" "Overlay Refresh"
   click E "../how-it-works/triggers.html#the-editor" "The editor"
-  click G "../how-it-works/poster-plan.html" "The poster plan gate"
-  click M "../how-it-works/simposter-design.html" "Making a Simposter design"
+  click G "../guide/poster-plans.html#which-plan-a-title-has" "The poster plan gate"
+  click M "../how-it-works/triggers.html#making-a-simposter-design" "Making a Simposter design"
 ```
 
 ## A new movie arrives, step by step
@@ -133,13 +132,13 @@ sequenceDiagram
 ```
 
 - **Didn't arrive?** The [Poster doctor](../reference/troubleshooting.md#poster-doctor) walks you to the cause.
-- **Every step logs a tag** you can search for on the Logs page: `[RADARR_WEBHOOK]`, `[SONARR_WEBHOOK]`, `[MODE]`, `[AUTO_GEN]`, `[RETRY]`. The [How it works](../how-it-works/index.md) pages draw each step in full.
+- **Every step logs a tag** you can search for on the Logs page: `[RADARR]`, `[SONARR]`, `[MODE]`, `[AUTO_GEN]`, `[RETRY]`. The [How it works](#how-simposter-decides) pages draw each step in full.
 
 ## Where to go next
 
 <div class="grid cards" markdown>
 
--   :material-compass: **[What should I use?](choose.md)**
+-   :material-compass: **[What should I use?](#what-should-i-use)**
 
     Question-by-question guides: poster plans, how titles get posters, which artwork is which, where overlays go.
 
@@ -147,7 +146,7 @@ sequenceDiagram
 
     A clickable tour of the main screen, and of the [poster editor](../guide/poster-editor.md).
 
--   :material-view-gallery: **[Starter overlay gallery](../overlays/gallery.md)**
+-   :material-view-gallery: **[Starter overlay gallery](../overlays/index.md#starter-overlay-gallery)**
 
     Every ready-made overlay, with its picture, ready to add in one click.
 
@@ -156,3 +155,83 @@ sequenceDiagram
     Something didn't work? Answer a few questions to find out why.
 
 </div>
+
+## What should I use?
+
+Simposter has more than one way to do most things. Each guide below asks a question or two, then tells you what to use and where to read more. Press an earlier answer to go back and change it.
+
+### Where should posters come from?
+
+The poster plan: Simposter's design, another app's poster with your badges, MediUX, or hands off.
+
+<div class="sp-chooser" data-tree="poster-plan"><noscript>This guide needs JavaScript; every answer is in the table below.</noscript></div>
+
+??? note "All the answers at once"
+    <!-- chooser-table: poster-plan -->
+
+### How should titles get their posters?
+
+New titles as they arrive, the ones already there, or one by hand.
+
+<div class="sp-chooser" data-tree="trigger"><noscript>This guide needs JavaScript; every answer is in the table below.</noscript></div>
+
+??? note "All the answers at once"
+    <!-- chooser-table: trigger -->
+
+### Which kind of artwork is that?
+
+Posters, season posters, title cards, backdrops, thumb art, square art, logos and collections, by where they show.
+
+<div class="sp-chooser" data-tree="artwork"><noscript>This guide needs JavaScript; every answer is in the table below.</noscript></div>
+
+??? note "All the answers at once"
+    <!-- chooser-table: artwork -->
+
+### Where do my overlays go?
+
+Badges on Simposter's posters, on another app's posters, on title cards and on thumb art.
+
+<div class="sp-chooser" data-tree="overlays"><noscript>This guide needs JavaScript; every answer is in the table below.</noscript></div>
+
+??? note "All the answers at once"
+    <!-- chooser-table: overlays -->
+
+!!! tip "Something not working?"
+    The [Poster doctor](../reference/troubleshooting.md#poster-doctor) works the same way for problems.
+
+## How Simposter decides
+
+Every poster Simposter sends goes down the same road: **something starts it**, **the title's poster plan decides who makes it**, then the poster is **made, sent and remembered**. These pages draw that road from the code, one part at a time.
+
+```mermaid
+flowchart LR
+  T["1. A trigger<br/>webhook, scan, Batch Edit,<br/>retry, refresh, you"] --> G{"2. Poster plan<br/>for this title"}
+  G -- Don't touch --> L[Nothing sent]
+  G -- Server's poster + overlays --> O[Overlays drawn on<br/>the clean copy]
+  G -- MediUX --> M[MediUX sends its pieces<br/>on its own schedule]
+  G -- Simposter design --> P["3. Make the poster<br/>preset, art, fallbacks"]
+  P --> S["4. Send to every server<br/>in the library group"]
+  S --> A["5. Afterwards<br/>labels, extras, History,<br/>retry queue"]
+  click T "../how-it-works/triggers.html" "Triggers"
+  click G "../guide/poster-plans.html#which-plan-a-title-has" "The poster plan gate"
+  click O "../guide/poster-plans.html#how-server-poster--overlays-works" "How Server's poster + overlays works"
+  click M "../guide/mediux.html#mediux-paths" "MediUX paths"
+  click P "../how-it-works/triggers.html#making-a-simposter-design" "Making a Simposter design"
+  click S "../how-it-works/triggers.html#sending-and-afterwards" "Sending and afterwards"
+  click A "../how-it-works/triggers.html#retries-upgrades-and-changes" "Retries, upgrades and changes"
+  click L "../guide/poster-plans.html#whats-never-touched" "What's never touched"
+```
+
+Each box is a link to its page. **⤢ Enlarge** opens the diagram full screen.
+
+| Page | Answers |
+|---|---|
+| [Triggers](../how-it-works/triggers.md) | What starts a poster, and what each trigger checks first |
+| [The poster plan gate](../guide/poster-plans.md#which-plan-a-title-has) | Which plan a title has, and what each plan does |
+| [Making a Simposter design](../how-it-works/triggers.md#making-a-simposter-design) | Which preset, which art, what happens when art is missing |
+| [MediUX paths](../guide/mediux.md#mediux-paths) | Auto pick, followed sets and boxsets |
+| [Retries, upgrades and changes](../how-it-works/triggers.md#retries-upgrades-and-changes) | The retry queue, upgraded files, posters changed on the server |
+| [What's never touched](../guide/poster-plans.md#whats-never-touched) | Collections, hand-made posters and other things left alone |
+
+!!! tip "Read the logs alongside"
+    Each step logs a tag you can search for on the Logs page: `[RADARR]`, `[SONARR]`, `[AUTO_GEN]`, `[BATCH]`, `[MODE]`, `[RETRY]`, `[RESEND]`.

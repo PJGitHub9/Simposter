@@ -13,3 +13,18 @@ export function thumbSlot(serverId: string, servers: MediaServer[] | undefined):
   if (t === 'silo' && s?.thumbArtAsBackdrop) return 'backdrop'
   return null
 }
+
+/** v2.2.0-beta.12: the artwork these servers can take besides posters, logos and
+ *  backdrops. Square art is Plex only; thumb art is Jellyfin and Emby (and Silo,
+ *  when it takes it as its backdrop). Used to hide choices no server here has. */
+export function extraArtFor(serverIds: Iterable<string>, servers: MediaServer[] | undefined): { squareArt: boolean; thumbArt: boolean } {
+  const ids = Array.from(serverIds)
+  return { squareArt: ids.includes('plex-1'), thumbArt: ids.some(id => thumbSlot(id, servers) !== null) }
+}
+
+/** The servers of a library: its group's members, or just its own server. */
+export function libraryServerIds(
+  groups: { members?: { serverId: string; libraryId: string }[] }[] | undefined, serverId: string, libraryId: string): string[] {
+  const group = (groups || []).find(g => (g.members || []).some(m => m.serverId === serverId && String(m.libraryId) === String(libraryId)))
+  return group ? (group.members || []).map(m => m.serverId) : [serverId]
+}

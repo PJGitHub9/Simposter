@@ -301,7 +301,7 @@ async function save() {
           </select>
         </div>
       </div>
-      <p class="g-note">If a library will use MediUX (auto pick), this preset is its fallback when your creators have nothing. That only works with the box ticked.</p>
+      <p class="g-note">If a library will use MediUX, this preset is its fallback when your creators have nothing. That only works with the box ticked.</p>
     </template>
 
     <template v-else-if="step === 'webhooks'">
@@ -341,11 +341,11 @@ async function save() {
     </template>
 
     <template v-else-if="step === 'priority'">
-      <h3>MediUX (auto pick), or your own design first?</h3>
+      <h3>MediUX, or your own design first?</h3>
       <div v-for="g in groups" :key="g.id" class="g-block">
         <strong>{{ g.name || kind(g) }}</strong>
         <label class="g-opt"><input v-model="answers[g.id]!.first" type="radio" value="mediux" />
-          <span>MediUX (auto pick): your best-ranked creator's poster{{ answers[g.id]!.auto ? `; ${nameOf(answers[g.id]!.preset)} when none of them has it` : '' }}</span></label>
+          <span>MediUX: your best-ranked creator's poster{{ answers[g.id]!.auto ? `; ${nameOf(answers[g.id]!.preset)} when none of them has it` : '' }}</span></label>
         <p v-if="answers[g.id]!.first === 'mediux' && !answers[g.id]!.auto" class="g-warn">
           With automatic posters off, a title none of your creators has keeps its current poster.
           <button type="button" class="g-link" @click="answers[g.id]!.auto = true">Use {{ nameOf(answers[g.id]!.preset) }} for those</button>

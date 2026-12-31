@@ -31,8 +31,10 @@ if [ ! -f "$DB_FILE" ]; then
 fi
 chmod 0644 "$DB_FILE" || true
 
-# Ensure ownership on writable paths
-chown -R "$PUID:$PGID" /config /app >/dev/null 2>&1 || true
+# Ensure ownership on writable paths. Only files with another owner are changed
+# (v2.2.0): a full chown -R walked every cache file on every start, and on
+# Docker's overlay filesystem copied all of /app into the container's own layer.
+find /config /app \( ! -user "$PUID" -o ! -group "$PGID" \) -exec chown -h "$PUID:$PGID" {} + >/dev/null 2>&1 || true
 
 # Drop privileges and exec
 exec gosu "$PUID:$PGID" "$@"

@@ -478,6 +478,9 @@ def _notify(source: str, server_id: str, library_id: Optional[str], title: str, 
         logger.debug("[OVERLAY_ONLY] Notification failed: %s", e)
 
 
+NO_OVERLAYS = "preset has no overlays"
+
+
 def apply_for_item(server_id: str, rating_key: str, library_id: Optional[str], is_tv: bool,
                    template_id: str, preset_id: Optional[str], source: str,
                    season_index: Optional[int] = None,
@@ -496,7 +499,7 @@ def apply_for_item(server_id: str, rating_key: str, library_id: Optional[str], i
     template_id = template_id or "uniformlogo"
     ids, below = _overlay_lists(template_id, preset_id, season_index, overlay_lists)
     if not ids and not _legacy_overlay(template_id, preset_id):
-        return {"status": "skipped", "reason": "preset has no overlays"}
+        return {"status": "skipped", "reason": NO_OVERLAYS}
 
     log_title = _title_for_log(rating_key, season_index)
     if preview:
@@ -651,7 +654,7 @@ def apply_for_title(server_id: str, rating_key: str, library_id: Optional[str], 
             return out
         if not is_tv or include_series:
             r = apply_for_item(sid, rk, lib, is_tv, template_id, preset_id, source, upload=up, notify=False, **hints)
-            out.append({**r, "server_id": sid, "season_index": None})
+            out.append({**r, "server_id": sid, "season_index": None, "copy_rating_key": rk})
         if is_tv and include_seasons:
             try:
                 from .api.batch import _list_show_seasons
@@ -666,7 +669,7 @@ def apply_for_title(server_id: str, rating_key: str, library_id: Optional[str], 
                     continue
                 r = apply_for_item(sid, s["key"], lib, True, template_id, preset_id, source,
                                    season_index=s["index"], upload=up, notify=False, **hints)
-                out.append({**r, "server_id": sid, "season_index": s["index"]})
+                out.append({**r, "server_id": sid, "season_index": s["index"], "copy_rating_key": rk})
         return out
 
     # Each server copy is rendered, uploaded and checked on its own, so they run
@@ -912,12 +915,17 @@ def upgrade_once(delay: float = 90.0) -> None:
 
 def resolve_preset(state: Dict[str, Any], media_type: str, tmdb_id: Any,
                    server_id: str, library_id: Optional[str],
-                   rating_key: Optional[str] = None) -> Optional[Dict[str, Any]]:
+                   rating_key: Optional[str] = None,
+                   last_resort: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
     """Which template and preset an Overlay only title's overlays come from when
     Simposter draws them on its own (another app changed the poster, Overlay
     Refresh): the preset last drawn on it, else the one it was last sent with,
     else its library's auto-generate preset. None when none is known.
-    `source` says which: "last_drawn", "last_sent" or "auto_generate"."""
+    `last_resort` (v2.2.0): the preset a webhook or new item came with (an old
+    per-preset webhook address, or the design preset); it takes the design
+    preset's place at the end, so webhooks draw the same overlays as the first
+    draw and drift.
+    `source` says which: "last_drawn", "last_sent", "webhook" or "auto_generate"."""
     if state.get("preset_id"):
         return {"template_id": state.get("template_id"), "preset_id": state.get("preset_id"), "source": "last_drawn"}
     # v2.1.21: a "Server's poster" tag rule can name its own overlay preset.
@@ -938,6 +946,9 @@ def resolve_preset(state: Dict[str, Any], media_type: str, tmdb_id: Any,
     lib = library_overlay(server_id, library_id, media_type)
     if lib:
         return dict(lib, source="library")
+    if last_resort and last_resort.get("preset_id"):
+        return {"template_id": last_resort.get("template_id") or "uniformlogo",
+                "preset_id": last_resort["preset_id"], "source": "webhook"}
     cfg = overlay_design_preset(server_id, library_id, media_type)
     if cfg and cfg.get("preset_id"):
         return {"template_id": cfg.get("template_id"), "preset_id": cfg.get("preset_id"), "source": "auto_generate"}

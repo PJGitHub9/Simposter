@@ -1,8 +1,9 @@
 # backend/templates/universal.py
 # Universal template with full creative controls for cinematic posters
 
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List, Optional, Tuple
 from PIL import Image, ImageDraw, ImageOps, ImageEnhance, ImageFilter, ImageChops, ImageFont
+import re
 import random
 import numpy as np
 import os
@@ -109,10 +110,16 @@ def _add_vignette(img: Image.Image, strength: float) -> Image.Image:
 
     img = img.convert("RGB")
     w, h = img.size
+    steps = 60
+    if strength <= 1:
+        # v2.2.0: the loop below always ends with an ellipse wider than the whole
+        # picture, so its mask is one flat value and the 90 px blur of it changes
+        # nothing. Same picture, about 140 ms faster per render.
+        a = int(255 * strength * ((steps - 1) / steps))
+        return Image.composite(Image.new("RGB", (w, h), 0), img, Image.new("L", (w, h), a))
     vig = Image.new("L", (w, h), 0)
     draw = ImageDraw.Draw(vig)
 
-    steps = 60
     max_r = max(w, h)
 
     for i in range(steps):
@@ -628,6 +635,45 @@ def prefetch_fonts(names) -> List[str]:
     return fetched
 
 
+_FONT_LIST_CACHE: Dict[str, Tuple[float, List[Path]]] = {}
+_FONT_LIST_TTL = 60.0
+
+
+def _font_files(base_dir: Path) -> List[Path]:
+    """The font files under a folder, listed at most once a minute (v2.2.0: every
+    text layer walked the font folders about 8 times while fitting its size)."""
+    key = str(base_dir)
+    now = time.monotonic()
+    hit = _FONT_LIST_CACHE.get(key)
+    if hit and now - hit[0] < _FONT_LIST_TTL:
+        return hit[1]
+    files = [f for f in base_dir.rglob('*') if f.suffix.lower() in ('.ttf', '.otf', '.ttc')]
+    _FONT_LIST_CACHE[key] = (now, files)
+    return files
+
+
+_FONT_TOP_CACHE: Dict[str, Tuple[float, set]] = {}
+
+
+def _font_top_names(base_dir: Path) -> Optional[set]:
+    """File names directly in a font folder (cached like _font_files), or None where
+    file names aren't case-sensitive (Windows, macOS), so a real check is made."""
+    import sys
+    if os.name == "nt" or sys.platform == "darwin":
+        return None
+    key = str(base_dir)
+    now = time.monotonic()
+    hit = _FONT_TOP_CACHE.get(key)
+    if hit and now - hit[0] < _FONT_LIST_TTL:
+        return hit[1]
+    try:
+        names = {f.name for f in base_dir.iterdir()}
+    except OSError:
+        return None
+    _FONT_TOP_CACHE[key] = (now, names)
+    return names
+
+
 def _load_font(font_family: str, font_size: int, font_weight: str = "700"):
     """
     Load a font by name. Searches in this order:
@@ -650,11 +696,16 @@ def _load_font(font_family: str, font_size: int, font_weight: str = "700"):
         """Scan directory for matching fonts with fuzzy matching."""
         if not base_dir.exists():
             return None
+        top_names = _font_top_names(base_dir)
+
+        def _there(fp: Path) -> bool:
+            # The cached listing on case-sensitive systems; a real check elsewhere.
+            return (fp.name in top_names) if top_names is not None else fp.exists()
 
         # Try exact match first
         for ext in font_extensions:
             font_path = base_dir / f"{font_family}{ext}"
-            if font_path.exists():
+            if _there(font_path):
                 try:
                     logger.debug("[FONT] Loaded '%s' from %s", font_family, font_path)
                     return ImageFont.truetype(str(font_path), font_size)
@@ -665,7 +716,7 @@ def _load_font(font_family: str, font_size: int, font_weight: str = "700"):
             if boldish:
                 for suffix in ['-Bold', '-bold', 'Bold', 'bold', '-B', 'B', '-Heavy', 'Heavy']:
                     font_path = base_dir / f"{font_family}{suffix}{ext}"
-                    if font_path.exists():
+                    if _there(font_path):
                         try:
                             logger.debug("[FONT] Loaded '%s' (bold) from %s", font_family, font_path)
                             return ImageFont.truetype(str(font_path), font_size)
@@ -678,7 +729,7 @@ def _load_font(font_family: str, font_size: int, font_weight: str = "700"):
             matched_fonts = []
 
             # First pass: collect all matching fonts with metadata
-            for font_file in base_dir.rglob('*'):
+            for font_file in _font_files(base_dir):
                 if font_file.suffix.lower() not in ['.ttf', '.otf', '.ttc']:
                     continue
 
@@ -864,6 +915,30 @@ def _load_font(font_family: str, font_size: int, font_weight: str = "700"):
     return ImageFont.load_default()
 
 
+# "Season 2", "Series 2", "Staffel 2"...: a number, not a name.
+_PLAIN_SEASON = re.compile(r"(season|series|saison|staffel|temporada|stagione|seizoen|sezon|сезон)\s*\d+|specials", re.I)
+
+
+def season_name_text(options: Dict[str, Any]) -> str:
+    """The {season name} text (v2.2.0-beta.13): the name the server has for the
+    season, else TMDb's (Plex and Jellyfin often only say "Season 1"), else the
+    {season} text."""
+    plain = str(options.get("season_text") or "")
+    name = str(options.get("season_name") or "").strip()
+    if name and not _PLAIN_SEASON.fullmatch(name):
+        return name
+    show, number = options.get("season_show_tmdb_id"), str(options.get("season_number") or "")
+    if show and number.isdigit():
+        from ..tmdb_client import get_tv_seasons
+        try:
+            name = next((str(s["name"] or "").strip() for s in get_tv_seasons(int(show)) if s["index"] == int(number)), "")
+            if name and not _PLAIN_SEASON.fullmatch(name):
+                return name
+        except Exception as e:
+            logger.debug("[TEXT] TMDb season names of %s: %s", show, e)
+    return plain
+
+
 def _render_text_overlay(
     canvas: Image.Image,
     text: str,
@@ -930,6 +1005,9 @@ def _render_text_overlay(
     text = text.replace("{year}", movie_year)
     text = text.replace("{season}", season_text)
     text = text.replace("{season number}", season_number)
+    if "{season name}" in text or "{season_name}" in text:
+        season_name = season_name_text(options)
+        text = text.replace("{season name}", season_name).replace("{season_name}", season_name)
     # Title cards (v1.9.86): the episode's values. Only text that names them changes.
     if "{episode" in text:
         ep_title = str(options.get("episode_title", ""))
@@ -1657,6 +1735,8 @@ def _prepare_overlays(
     # Whole-overlay conditions, checked once the context is built: [(conditions, elements, name)]
     gated: list = []
     config_names: list = []
+    # Which overlay each layer comes from (overlay_summary(drawn=...), v2.2.0-beta.31).
+    element_config: dict = {}
     for config_id in config_ids:
         try:
             overlay_config = db.get_overlay_config(config_id)
@@ -1673,6 +1753,8 @@ def _prepare_overlays(
                 logger.debug("[OVERLAY] Overlay '%s': %d layers %s", overlay_config.get("name"), len(elements),
                              [e.get("type", "unknown") for e in elements])
             config_elements = [e for e in elements if isinstance(e, dict)]
+            for e in config_elements:
+                element_config.setdefault(id(e), config_id)
             all_elements.extend(config_elements)
             if overlay_config.get("conditions"):
                 gated.append((overlay_config["conditions"], config_elements, overlay_config.get("name") or config_id))
@@ -1685,6 +1767,7 @@ def _prepare_overlays(
     ctx = overlay_engine.build_context(meta, elements=all_elements + [{"conditions": conds} for conds, _, _ in gated])
     # Every condition the item is checked against (layers and whole overlays), for overlay_summary(facts=...).
     ctx["_condition_elements"] = every_element + [{"conditions": conds} for conds, _, _ in gated]
+    ctx["_element_config"] = element_config
     gated_reasons: dict = {}
     for conds, config_elements, config_name in gated:
         failed = next((c for c in conds if isinstance(c, dict) and not overlay_engine.check_condition(c, ctx)), None)
@@ -1728,7 +1811,13 @@ def _item_title(meta: Dict[str, Any]) -> str:
             title = None
     if not title:
         return f"item {meta.get('rating_key')}" if meta.get("rating_key") else "this poster"
-    return f"{title} ({year})" if year else str(title)
+    name = str(title)
+    # "Stags (2024)" already carries its year (v2.2.0-beta.32: was "Stags (2024) (2024)").
+    if year and not name.rstrip().endswith(f"({year})"):
+        name = f"{name} ({year})"
+    if meta.get("episode_code"):  # a title card: say which episode
+        name = f"{name} {meta['episode_code']}"
+    return name
 
 
 def _log_overlay_summary(meta, ctx, config_names, every_element, eligible, gated_reasons, selected) -> None:
@@ -1739,9 +1828,10 @@ def _log_overlay_summary(meta, ctx, config_names, every_element, eligible, gated
     if not config_names:
         return
     overlays = ", ".join(f"'{n}' ({c} layer{'s' if c != 1 else ''})" for n, c in config_names)
-    logger.info("[OVERLAY] %s: overlays %s; drew %d of %d layers",
-                _item_title(meta), overlays, len(selected), len(every_element))
-    logger.info("[OVERLAY]   Data: %s", overlay_engine.data_summary(ctx, every_element))
+    # v2.2.0-beta.32: one INFO line per render, with what was drawn; the data
+    # the rules saw and why the rest wasn't drawn are at DEBUG (they were 4 lines
+    # per title card, two thirds of a day's log).
+    logger.debug("[OVERLAY]   Data: %s", overlay_engine.data_summary(ctx, every_element))
 
     selected_ids = {id(e) for e in selected}
     explained = dict((id(e), why) for e, why in overlay_engine.explain_selection(eligible, ctx))
@@ -1755,8 +1845,7 @@ def _log_overlay_summary(meta, ctx, config_names, every_element, eligible, gated
             value = ctx.get(field) or meta.get(field)
             label += f" = {value}" if value else f" (no {overlay_engine.FIELD_LABELS.get(field, field)} for this item, so it shows nothing)"
         drawn.append(label)
-    if drawn:
-        logger.info("[OVERLAY]   Drew: %s", "; ".join(drawn))
+    drew_text = "; ".join(drawn) if drawn else "nothing"
 
     skipped = [(e, gated_reasons.get(id(e)) or explained.get(id(e)) or "not drawn")
                for e in every_element if id(e) not in selected_ids]
@@ -1773,7 +1862,9 @@ def _log_overlay_summary(meta, ctx, config_names, every_element, eligible, gated
             kinds["rules didn't match"] += 1
     if skipped:
         parts = ", ".join(f"{n} {k}" for k, n in kinds.items() if n)
-        logger.info("[OVERLAY]   Not drawn: %d (%s); set the log level to DEBUG to see why", len(skipped), parts)
+        logger.debug("[OVERLAY]   Not drawn: %d (%s)", len(skipped), parts)
+    logger.info("[OVERLAY] %s: drew %d of %d layers (%s) from %s",
+                _item_title(meta), len(selected), len(every_element), drew_text, overlays)
 
 
 def apply_overlay_config(
@@ -1910,7 +2001,7 @@ def element_design(el: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def overlay_summary(options: Dict[str, Any], template_id: str, facts: Optional[dict] = None,
-                    designs: Optional[dict] = None) -> list:
+                    designs: Optional[dict] = None, drawn: Optional[list] = None) -> list:
     """What the overlays would draw on this item right now: a list of
     {bucket, label, value, design} (design = short hash of the element's
     look settings, so restyling an element also counts as a change; its
@@ -1920,7 +2011,9 @@ def overlay_summary(options: Dict[str, Any], template_id: str, facts: Optional[d
     overlays' conditions check (kept out of the summary/signature, so a value
     that changes without changing the poster isn't a change).
     `designs`, when given, is filled with {design hash: look settings}, so a
-    later check can say what was restyled."""
+    later check can say what was restyled.
+    `drawn`, when given, is filled with the ids of the overlays that drew at
+    least one layer (kept out of the summary/signature too; v2.2.0-beta.31)."""
     import hashlib
     import json
     from .. import overlay_engine as _oe
@@ -1939,6 +2032,12 @@ def overlay_summary(options: Dict[str, Any], template_id: str, facts: Optional[d
         if facts is not None:
             from .. import overlay_engine
             facts.update(overlay_engine.condition_facts(ctx.get("_condition_elements") or [], ctx))
+        if drawn is not None:
+            owners = ctx.get("_element_config") or {}
+            for el in selected:
+                cid = owners.get(id(el))
+                if cid and cid not in drawn:
+                    drawn.append(cid)
         for el in selected:
             look = element_design(el)
             design = hashlib.sha1(json.dumps(look, sort_keys=True, default=str).encode()).hexdigest()[:12]

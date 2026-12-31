@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 const props = defineProps<{
   concurrentRenders: number
@@ -28,6 +28,11 @@ const emit = defineEmits<{
   'clear-backend-cache': []
   'save': []
 }>()
+
+// v2.2.0 release 3: the Advanced fold opens when it holds unsaved changes,
+// and stays open after a save.
+const advOpen = ref(!!props.performanceChanged || !!props.changed?.rateLimits)
+watch(() => !!props.performanceChanged || !!props.changed?.rateLimits, v => { if (v) advOpen.value = true })
 
 const localUiAnimations = computed({
   get: () => !!props.uiAnimations,
@@ -69,43 +74,6 @@ const localTrustedProxies = computed({
   <div class="tab-content">
     <h2>Performance</h2>
 
-    <!-- Rendering Performance -->
-    <div class="section" :class="{ 'unsaved-changes': performanceChanged }">
-      <h3>Rendering</h3>
-
-      <label class="checkbox-label">
-        <input type="checkbox" v-model="localUseOverlayCache" />
-        <span>Use the overlay cache</span>
-      </label>
-      <span class="help-text checkbox-help">
-        Pre-renders each preset's effects (matte, fade, vignette): 3 to 5 times faster batches. Recommended.
-      </span>
-
-      <label>
-        <span class="label-text">Posters rendered at once: {{ localConcurrentRenders }}</span>
-        <input
-          type="range"
-          v-model.number="localConcurrentRenders"
-          min="1"
-          max="10"
-          step="1"
-        />
-        <span class="help-text">In batches. Higher is faster but uses more CPU.</span>
-      </label>
-
-      <label>
-        <span class="label-text">Memory limit: {{ localMemoryLimit }} MB</span>
-        <input
-          type="range"
-          v-model.number="localMemoryLimit"
-          min="512"
-          max="8192"
-          step="256"
-        />
-        <span class="help-text">For batches.</span>
-      </label>
-    </div>
-
     <!-- UI animations (moved here from Advanced in v1.9.136) -->
     <div :class="['section', { 'section-unsaved': changed?.animations }]">
       <h3>Animations</h3>
@@ -114,55 +82,6 @@ const localTrustedProxies = computed({
         <span>UI animations</span>
       </label>
       <span class="help-text checkbox-help">Pages slide in, posters fade in one after another and lift when you point at them, windows grow into place. Things that change show it: a poster that was just replaced glows, a poster plan badge pops when it changes, a new editor preview fades in, and the Try a title table lights up the rows your ticks changed. Background jobs slide in and out of the activity tray, which pulses when one finishes (red if it failed). Messages slide away when they go and show how long they'll stay. Libraries show placeholder posters while they load. Applies to every browser once you save. Stays off if your computer is set to reduce motion.</span>
-    </div>
-
-    <!-- API rate limits + trusted proxies (merged, v1.9.10) -->
-    <div :class="['section', { 'section-unsaved': changed?.rateLimits }]">
-      <h3>Rate limits</h3>
-      <div class="rate-grid">
-      <label>
-        <span class="label-text">TMDb: {{ localTmdbRateLimit }} requests per 10 s</span>
-        <input
-          type="range"
-          v-model.number="localTmdbRateLimit"
-          min="5"
-          max="100"
-          step="5"
-        />
-        <span class="help-text">Default and free tier: 40.</span>
-      </label>
-      <label>
-        <span class="label-text">TVDB: {{ localTvdbRateLimit }} requests per 10 s</span>
-        <input
-          type="range"
-          v-model.number="localTvdbRateLimit"
-          min="5"
-          max="100"
-          step="5"
-        />
-        <span class="help-text">Default and free tier: 20.</span>
-      </label>
-      </div>
-      <details class="fold">
-        <summary>
-          <span class="fold-name">Trusted proxies</span>
-          <span class="fold-what">Addresses Simposter's own rate limits skip, such as your reverse proxy</span>
-          <span :class="['fold-status', { on: !!localTrustedProxies.trim() }]">{{ localTrustedProxies.trim() ? 'Set' : 'None' }}</span>
-        </summary>
-        <div class="fold-body">
-          <label>
-            <span class="label-text">Trusted proxy IPs</span>
-        <textarea
-          v-model="localTrustedProxies"
-          rows="3"
-          class="trusted-proxies-input"
-          placeholder="10.50.49.4
-172.17.0.0/16"
-        ></textarea>
-            <span class="help-text" title="Simposter sees everyone behind a reverse proxy as one client, so pages that refresh on their own (like Logs) can hit a limit meant for one tab. The rate-limit warnings in the log name the address.">One per line or comma-separated: IPs ("10.50.49.4") or ranges ("172.17.0.0/16"). Blank: limit every client.</span>
-          </label>
-        </div>
-      </details>
     </div>
 
     <!-- Cache Management -->
@@ -205,6 +124,102 @@ const localTrustedProxies = computed({
       </div>
     </div>
 
+    <!-- v2.2.0 release 3: the speed knobs fold under Advanced; the defaults suit most setups. -->
+    <details class="fold adv-fold" :open="advOpen" @toggle="advOpen = ($event.target as HTMLDetailsElement).open">
+      <summary>
+        <span class="fold-name">Advanced: rendering and rate limits</span>
+        <span class="fold-what">Overlay cache, posters at once, memory, TMDb and TVDB limits, trusted proxies</span>
+      </summary>
+      <div class="fold-body">
+      <!-- Rendering Performance -->
+      <div class="section" :class="{ 'unsaved-changes': performanceChanged }">
+        <h3>Rendering</h3>
+
+        <label class="checkbox-label">
+          <input type="checkbox" v-model="localUseOverlayCache" />
+          <span>Use the overlay cache</span>
+        </label>
+        <span class="help-text checkbox-help">
+          Pre-renders each preset's effects (matte, fade, vignette): 3 to 5 times faster batches. Recommended.
+        </span>
+
+        <label>
+          <span class="label-text">Posters rendered at once: {{ localConcurrentRenders }}</span>
+          <input
+            type="range"
+            v-model.number="localConcurrentRenders"
+            min="1"
+            max="10"
+            step="1"
+          />
+          <span class="help-text">In batches. Higher is faster but uses more CPU.</span>
+        </label>
+
+        <label>
+          <span class="label-text">Memory limit: {{ localMemoryLimit }} MB</span>
+          <input
+            type="range"
+            v-model.number="localMemoryLimit"
+            min="512"
+            max="8192"
+            step="256"
+          />
+          <span class="help-text">For batches.</span>
+        </label>
+      </div>
+
+      <!-- API rate limits + trusted proxies (merged, v1.9.10) -->
+      <div :class="['section', { 'section-unsaved': changed?.rateLimits }]">
+        <h3>Rate limits</h3>
+        <div class="rate-grid">
+        <label>
+          <span class="label-text">TMDb: {{ localTmdbRateLimit }} requests per 10 s</span>
+          <input
+            type="range"
+            v-model.number="localTmdbRateLimit"
+            min="5"
+            max="100"
+            step="5"
+          />
+          <span class="help-text">Default and free tier: 40.</span>
+        </label>
+        <label>
+          <span class="label-text">TVDB: {{ localTvdbRateLimit }} requests per 10 s</span>
+          <input
+            type="range"
+            v-model.number="localTvdbRateLimit"
+            min="5"
+            max="100"
+            step="5"
+          />
+          <span class="help-text">Default and free tier: 20.</span>
+        </label>
+        </div>
+        <details class="fold">
+          <summary>
+            <span class="fold-name">Trusted proxies</span>
+            <span class="fold-what">Addresses Simposter's own rate limits skip, such as your reverse proxy</span>
+            <span :class="['fold-status', { on: !!localTrustedProxies.trim() }]">{{ localTrustedProxies.trim() ? 'Set' : 'None' }}</span>
+          </summary>
+          <div class="fold-body">
+            <label>
+              <span class="label-text">Trusted proxy IPs</span>
+          <textarea
+            v-model="localTrustedProxies"
+            rows="3"
+            class="trusted-proxies-input"
+            placeholder="10.50.49.4
+  172.17.0.0/16"
+          ></textarea>
+              <span class="help-text" title="Simposter sees everyone behind a reverse proxy as one client, so pages that refresh on their own (like Logs) can hit a limit meant for one tab. The rate-limit warnings in the log name the address.">One per line or comma-separated: IPs ("10.50.49.4") or ranges ("172.17.0.0/16"). Blank: limit every client.</span>
+            </label>
+          </div>
+        </details>
+      </div>
+
+      </div>
+    </details>
+
     <div class="actions">
       <button @click="emit('save')" class="primary" :disabled="!unsavedChanges">
         {{ unsavedChanges ? 'Save Changes' : 'No Changes' }}
@@ -214,6 +229,7 @@ const localTrustedProxies = computed({
 </template>
 
 <style scoped>
+.adv-fold { margin-top: 4px; }
 .tab-content {
   padding: 20px;
   max-width: 1600px;

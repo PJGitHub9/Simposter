@@ -38,7 +38,7 @@ def setup(types):
     media_server.get_client = lambda sid: FakeClient(sid)
     media_server_send.refresh_local_art_cache = lambda *a, **k: None
     media_server_send.upload_with_stale_retry = lambda sid, client, rk, si, up: (up(rk), (rk, rk))[1]
-    poster_mode.set_manual = lambda gid, mt, items, mode: calls.setdefault("mode", []).append(mode) or 1
+    poster_mode.set_manual = lambda gid, mt, items, mode, **k: calls.setdefault("mode", []).append(mode) or 1
     import backend.api.save as save
     save.normalize_logo_for_plex = lambda b, ct="image/png": (b, "image/png")
     save.normalize_backdrop_for_plex = lambda b, ct="image/jpeg", for_plex=True: (b, "image/jpeg")

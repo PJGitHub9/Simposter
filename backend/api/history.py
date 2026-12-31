@@ -87,9 +87,9 @@ def api_poster_history_preview(history_id: int):
     try:
         resolved_path = file_to_serve.resolve()
         is_allowed = any(
-            str(resolved_path).startswith(str(root))
+            resolved_path.is_relative_to(root)
             for root in allowed_roots
-        )
+        ) and resolved_path.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp")
         if not is_allowed:
             logger.warning(f"[HISTORY] Attempted to access file outside allowed directories: {file_to_serve}")
             raise HTTPException(status_code=403, detail="Access denied")
@@ -110,6 +110,19 @@ def api_poster_history_preview(history_id: int):
         media_type=media_type,
         filename=file_to_serve.name
     )
+
+
+@router.get("/poster-history/{history_id}/card/{index}")
+def api_poster_history_card(history_id: int, index: int):
+    """One of a title card History line's previews (v2.2.0-beta.28), 0 = first."""
+    from .. import history_cards
+    record = db.get_poster_history_by_id(history_id)
+    if not record:
+        raise HTTPException(status_code=404, detail="History record not found")
+    path = history_cards.card_path(record.get("card_previews_raw"), index)
+    if path is None:
+        raise HTTPException(status_code=404, detail="No preview for this card")
+    return FileResponse(path=str(path), media_type="image/jpeg", filename=path.name)
 
 
 # ============================================================================
@@ -380,7 +393,7 @@ def api_poster_drift_resend(server_id: str, rating_key: str, asset: str = "poste
     if asset == "poster":
         mode, season_index = poster_drift.poster_mode_for(server_id, rating_key)
         if mode == "leave_alone":
-            raise HTTPException(409, "This title is set to Leave alone, so Simposter doesn't put its poster back.")
+            raise HTTPException(409, "This title is set to Don't touch, so Simposter doesn't put its poster back.")
         if mode == "overlay_only":
             # Overlay-only: the server's poster is the other app's; keep it as
             # the clean copy and draw the overlays on it again.

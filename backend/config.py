@@ -17,6 +17,14 @@ from urllib3.util.retry import Retry
 from pydantic_settings import BaseSettings
 from . import cache
 
+# Image bombs (v2.2.0): a small file that decodes to a huge picture. Pillow warns above
+# this many pixels and refuses above twice as many. 40 MP is about 5x an 8K backdrop.
+try:
+    from PIL import Image as _PILImage
+    _PILImage.MAX_IMAGE_PIXELS = 40_000_000
+except Exception:  # pragma: no cover
+    pass
+
 # Project base dir (repo root)
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -382,12 +390,16 @@ _SECRET_PARAM_RE = re.compile(
 )
 # A bare "key=" query parameter (the Poster API key, ?key=...). Only after ? or &,
 # so words ending in "key=" elsewhere aren't touched.
-_KEY_PARAM_RE = re.compile(r"(?i)([?&]key=)[^&\s'\"<>,;)]+")
+# "code=" is a sign-in code (Plex), good for a token until it expires.
+_KEY_PARAM_RE = re.compile(r"(?i)([?&](?:key|code|password|passwd)=)[^&\s'\"<>,;)]+")
 _SECRET_HEADER_RE = re.compile(r'(?i)(token=")[^"]*(")')
 _SECRET_BEARER_RE = re.compile(r"(?i)(bearer\s+)[A-Za-z0-9._~+/=-]{8,}")
 # A Discord webhook URL is itself the secret: the part after the webhook id is a
 # token. Requests' error text repeats the path ("url: /api/webhooks/<id>/<token>").
 _WEBHOOK_TOKEN_RE = re.compile(r"(?i)(/api/webhooks/[0-9]+/|discord://[0-9]+/)[A-Za-z0-9._-]+")
+
+# The password in an address like http://user:password@host.
+_URL_PASSWORD_RE = re.compile(r"(?i)(\b[a-z][a-z0-9+.-]*://[^\s/:@'\"<>]+:)[^\s/@'\"<>]+(?=@)")
 
 _known_secrets_cache: dict = {"at": 0.0, "values": ()}
 
@@ -400,7 +412,11 @@ def _media_server_secrets() -> list:
         db_path = Path(settings.SETTINGS_DIR) / "simposter.db"
         if not db_path.exists():
             return []
+        # A short wait on purpose: this runs inside log formatting (redact_secrets,
+        # once a minute), where a long wait would hold up every log line.
+        # v2.2.0-beta.33: busy_timeout set explicitly, before the first statement.
         conn = sqlite3.connect(str(db_path), timeout=2)
+        conn.execute("PRAGMA busy_timeout=2000")
         try:
             row = conn.execute("SELECT value FROM settings WHERE key = 'mediaServers' LIMIT 1").fetchone()
             arr_row = conn.execute("SELECT value FROM settings WHERE key = 'arrInstances' LIMIT 1").fetchone()
@@ -490,6 +506,7 @@ def redact_secrets(text) -> str:
     s = _SECRET_HEADER_RE.sub(r"\1***\2", s)
     s = _SECRET_BEARER_RE.sub(r"\1***", s)
     s = _WEBHOOK_TOKEN_RE.sub(r"\1***", s)
+    s = _URL_PASSWORD_RE.sub(r"\1***", s)
     for secret in _known_secrets():
         if secret in s:
             s = s.replace(secret, secret[:4] + "***")
@@ -508,6 +525,14 @@ class RedactingFormatter(logging.Formatter):
 
         return redact_secrets(super().format(record))
 
+    def formatMessage(self, record):
+        # v2.2.0-beta.32: one category per line, one name per service
+        # (backend/log_categories.py). Request lines keep their [API] tag.
+        if not record.name.startswith("uvicorn"):
+            from .log_categories import format_message
+            record.message = format_message(record.message, getattr(record, "module", ""))
+        return super().formatMessage(record)
+
 # High-frequency UI progress-polling endpoints (batch/scan/backup progress bars,
 # polled every 200ms-3s while an operation runs) add zero diagnostic value to the
 # access log and drown out everything else in it -- dropped entirely below,
@@ -519,6 +544,11 @@ _NOISY_POLL_PATHS = (
     # The top bar's server status, every minute per open tab: half of a DEBUG log.
     "/api/plex-status",
     "/api/media-server/status",
+    # v2.2.0-beta.32: polled while the Logs/Overlays/title card pages are open
+    # (2,500 of 3,400 request lines in one day's DEBUG log).
+    "GET /api/overlay-refresh/data-refresh",
+    "GET /api/activity",
+    "GET /api/title-cards/import",
 )
 
 class APILogDowngradeFilter(logging.Filter):
@@ -535,12 +565,56 @@ class APILogDowngradeFilter(logging.Filter):
                 msg = ""
             if any(p in msg for p in _NOISY_POLL_PATHS):
                 return False
+            # v2.2.0: relabelled as DEBUG, the request lines still reached the log
+            # file at INFO (one line per poster tile of a grid page). Only kept at DEBUG.
+            if logging.getLogger("simposter").getEffectiveLevel() > logging.DEBUG:
+                return False
         return True
 
 logger = logging.getLogger("simposter")
 level_name = settings.LOG_LEVEL.upper()
 level = getattr(logging, level_name, logging.INFO)
 logger.setLevel(level)
+
+
+def apply_log_level(name) -> str:
+    """Set how much Simposter logs (DEBUG, INFO, WARNING or ERROR). v2.2.0-beta.32:
+    the Level picked on the Logs page was saved but never used, so "set the log
+    level to DEBUG" did nothing unless LOG_LEVEL was set in the container."""
+    lvl = str(name or "INFO").upper()
+    if lvl not in ("DEBUG", "INFO", "WARNING", "ERROR"):
+        lvl = "INFO"
+    logger.setLevel(getattr(logging, lvl))
+    return lvl
+
+
+def _saved_log_level() -> Optional[str]:
+    """The Level saved on the Logs page, read before the database module loads."""
+    try:
+        import sqlite3
+        db_path = Path(settings.SETTINGS_DIR) / "simposter.db"
+        if not db_path.exists():
+            return None
+        # v2.2.0-beta.33: wait up to 30 s for a lock (was 5 s), set before the first statement.
+        conn = sqlite3.connect(str(db_path), timeout=30)
+        conn.execute("PRAGMA busy_timeout=30000")
+        try:
+            row = conn.execute("SELECT value FROM settings WHERE key = 'logs.level' LIMIT 1").fetchone()
+        finally:
+            conn.close()
+        if not row or not row[0]:
+            return None
+        value = str(row[0]).strip().strip('"')
+        return value or None
+    except Exception:
+        return None
+
+
+# A LOG_LEVEL set in the container wins over the Logs page, as before.
+if not os.environ.get("LOG_LEVEL"):
+    _saved = _saved_log_level()
+    if _saved:
+        apply_log_level(_saved)
 
 def _get_log_max_backups() -> int:
     """
@@ -553,7 +627,9 @@ def _get_log_max_backups() -> int:
         if not db_path.exists():
             return 7  # Default if DB doesn't exist yet
 
-        conn = sqlite3.connect(str(db_path), timeout=5)
+        # v2.2.0-beta.33: wait up to 30 s for a lock (was 5 s), set before the first statement.
+        conn = sqlite3.connect(str(db_path), timeout=30)
+        conn.execute("PRAGMA busy_timeout=30000")
         cursor = conn.cursor()
         # Try both key formats (with and without logs. prefix)
         cursor.execute(
@@ -584,7 +660,23 @@ if not logger.handlers:
     # Read maxBackups from database settings (user's UI setting)
     _max_backups = _get_log_max_backups()
 
-    fh = TimedRotatingFileHandler(
+    class _DailyLogHandler(TimedRotatingFileHandler):
+        """v2.2.0: the rotated files are named simposter-YYYYMMDD.log (see the namer),
+        which the standard clean-up never matched, so backupCount did nothing and old
+        logs were only trimmed at the next start. This keeps the newest backupCount."""
+
+        def getFilesToDelete(self):
+            if self.backupCount <= 0:
+                return []
+            log_path = Path(self.baseFilename)
+            base = Path(settings.LOG_FILE).stem
+            pat = re.compile(rf"^{re.escape(base)}-\d{{8}}\.log$")
+            files = sorted(
+                (f for f in log_path.parent.glob(f"{base}-*.log") if pat.match(f.name)),
+                key=lambda f: f.name, reverse=True)
+            return [str(f) for f in files[self.backupCount:]]
+
+    fh = _DailyLogHandler(
         settings.LOG_FILE,
         when="midnight",
         interval=1,
@@ -911,6 +1003,11 @@ def _pick_tmdb_id(tmdb_ids: List[int], imdb_id: Optional[str]) -> int:
         return _TMDB_PICKS[key]
     chosen = tmdb_ids[0]
     if imdb_id:
+        # v2.2.0-beta.12: a choice made without TMDb (no API key yet, as in the
+        # first scan of the setup wizard, or TMDb unreachable) is only a guess:
+        # don't remember it, so the next scan checks again.
+        if not settings.TMDB_API_KEY:
+            return chosen
         try:
             from .tmdb_client import find_tmdb_ids_by_imdb
             matches = [i for i in find_tmdb_ids_by_imdb(imdb_id) if i in tmdb_ids]
@@ -918,6 +1015,7 @@ def _pick_tmdb_id(tmdb_ids: List[int], imdb_id: Optional[str]) -> int:
                 chosen = matches[0]
         except Exception as e:
             logger.debug("[TMDB] Couldn't check IMDb %s against TMDb ids %s: %s", imdb_id, tmdb_ids, e)
+            return chosen
     logger.info("[TMDB] Plex lists several TMDb ids %s (IMDb %s); using %s", tmdb_ids, imdb_id or "none", chosen)
     _TMDB_PICKS[key] = chosen
     return chosen
@@ -1728,13 +1826,72 @@ def _render_cache_path(rating_key: str) -> Path:
     return Path(settings.CONFIG_DIR) / "cache" / "poster_renders" / f"{rating_key}.jpg"
 
 
+# v2.2.0: every send saves the same poster twice (by rating key and by TMDb id).
+# The JPEG is now made once, and the second file is a hard link to the first, so
+# it takes no extra space. Both files are always replaced, never written into,
+# so changing one never changes the other.
+import hashlib as _hashlib
+import threading as _threading
+from collections import OrderedDict as _OrderedDict
+
+_RENDER_LOCK = _threading.Lock()
+_SHRUNK: "_OrderedDict[str, bytes]" = _OrderedDict()   # sha256 of a render -> its JPEG
+_WRITTEN: "_OrderedDict[str, Path]" = _OrderedDict()   # sha256 of a JPEG -> a file that holds it
+
+
+def _shrunk_render(img_bytes: bytes) -> bytes:
+    from .cache_images import shrink_render  # full-size JPEG 90 (v2.2.0-beta.27)
+    key = _hashlib.sha256(img_bytes).hexdigest()
+    with _RENDER_LOCK:
+        hit = _SHRUNK.get(key)
+        if hit is not None:
+            _SHRUNK.move_to_end(key)
+            return hit
+    out = shrink_render(img_bytes)
+    with _RENDER_LOCK:
+        _SHRUNK[key] = out
+        while len(_SHRUNK) > 4:
+            _SHRUNK.popitem(last=False)
+    return out
+
+
+def _write_render_file(p: Path, data: bytes) -> None:
+    p.parent.mkdir(parents=True, exist_ok=True)
+    digest = _hashlib.sha256(data).hexdigest()
+    tmp = p.with_name(f"{p.name}.{os.getpid()}.{_threading.get_ident()}.tmp")
+    with _RENDER_LOCK:
+        other = _WRITTEN.get(digest)
+    linked = False
+    if other is not None and other != p:
+        try:
+            if other.stat().st_size == len(data):
+                if tmp.exists():
+                    tmp.unlink()
+                os.link(other, tmp)
+                linked = True
+        except OSError:
+            linked = False
+    try:
+        if not linked:
+            tmp.write_bytes(data)
+        os.replace(tmp, p)
+    finally:
+        if tmp.exists():
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
+    with _RENDER_LOCK:
+        _WRITTEN[digest] = p
+        while len(_WRITTEN) > 16:
+            _WRITTEN.popitem(last=False)
+
+
 def save_render_cache(rating_key: str, img_bytes: bytes) -> None:
     """Persist rendered poster bytes so they can be resent later."""
     try:
-        from .cache_images import shrink_render  # PNG -> full-size JPEG 95
         p = _render_cache_path(rating_key)
-        p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_bytes(shrink_render(img_bytes))
+        _write_render_file(p, _shrunk_render(img_bytes))
     except Exception as e:
         logger.debug("[RENDER_CACHE] Failed to save for %s: %s", rating_key, e)
 
@@ -1788,10 +1945,8 @@ def save_render_cache_by_tmdb(media_type: str, tmdb_id: Optional[int], img_bytes
     if not tmdb_id:
         return
     try:
-        from .cache_images import shrink_render  # PNG -> full-size JPEG 95
         p = _render_cache_path_by_tmdb(media_type, tmdb_id, season_index)
-        p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_bytes(shrink_render(img_bytes))
+        _write_render_file(p, _shrunk_render(img_bytes))
         # What the poster was made with (template/preset, fallback, source), read
         # by the "reuse cached poster" shortcut to decide whether the new item
         # still needs a retry. Removed when not given, so it never describes an
@@ -1916,16 +2071,23 @@ def get_library_group_for(server_id: str, library_id: str, media_type: str) -> O
     below -- both just pick a different field off the same group, so this is
     the one place that actually reads `libraryGroups`."""
     try:
-        from . import database as db
-        ui = db.get_ui_settings() or {}
-        groups = ui.get("libraryGroups") or []
-        for group in groups:
-            if group.get("mediaType") != media_type:
-                continue
-            members = group.get("members") or []
-            if any(m.get("serverId") == server_id and m.get("libraryId") == str(library_id) for m in members):
-                return group
-        return None
+        from . import database as db, run_cache
+
+        def _find() -> Optional[dict]:
+            ui = db.get_ui_settings() or {}
+            groups = ui.get("libraryGroups") or []
+            for group in groups:
+                if group.get("mediaType") != media_type:
+                    continue
+                members = group.get("members") or []
+                if any(m.get("serverId") == server_id and m.get("libraryId") == str(library_id) for m in members):
+                    return group
+            return None
+
+        # v2.2.0-beta.33: once per Overlay Refresh run (run_cache); a copy each
+        # time, since callers may change the group they get.
+        return run_cache.get_or_load(("library_group_for", server_id, str(library_id), media_type), _find,
+                                     copy=True)
     except Exception as e:
         logger.debug("[LIBRARY_GROUP] Failed to resolve group for %s/%s (%s): %s", server_id, library_id, media_type, e)
         return None

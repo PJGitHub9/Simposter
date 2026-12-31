@@ -43,7 +43,7 @@ Open `http://localhost:8003` and the setup wizard takes it from there. Unraid, b
 
 ## Links
 
-- [Docs](https://pjgithub9.github.io/Simposter/) · [Setup wizard](https://pjgithub9.github.io/Simposter/getting-started/setup-wizard.html) · [Troubleshooting](https://pjgithub9.github.io/Simposter/reference/troubleshooting.html) · [Why Simposter?](https://pjgithub9.github.io/Simposter/getting-started/why-simposter.html)
+- [Docs](https://pjgithub9.github.io/Simposter/) · [Setup wizard](https://pjgithub9.github.io/Simposter/getting-started/setup-wizard.html) · [Troubleshooting](https://pjgithub9.github.io/Simposter/reference/troubleshooting.html) · [Why Simposter?](https://pjgithub9.github.io/Simposter/index.html)
 - [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 - The docs' source is in [`docs/`](docs/index.md).
 

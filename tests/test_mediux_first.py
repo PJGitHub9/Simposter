@@ -1,7 +1,7 @@
 """v1.9.30: MediUX first poster mode. Each piece from the best-ranked creator
 that has it, else the template; upgraded when a better-ranked creator posts."""
 import _harness
-from backend import database as db, mediux_client, custom_posters, poster_mode, overlay_only
+from backend import database as db, mediux_client, custom_posters, poster_mode, overlay_only, design_preset
 from backend import mediux_follow as mf, mediux_ranking as mr, mediux_first as mx, title_cards as tc
 
 GID = "group-tv-2"
@@ -58,6 +58,8 @@ def setup(sets, seasons=(1, 2, 3, 4, 5), ranking=("willtong93", "pejamas"), mode
     custom_posters._season_keys = lambda c: dict(SEASONS)
     mr.ranking = lambda: list(ranking)
     overlay_only._group_auto_generate = lambda s, l, m: {"template_id": "uniformlogo", "preset_id": "simposter-main"}
+    # v2.2.0: an unset "If missing" is the library's design preset, scans on or off.
+    design_preset.library_preset = lambda s, l, m: {"template_id": "uniformlogo", "preset_id": "simposter-main"}
     mx._render_template = lambda copy, mt, preset, idxs: RENDERED.extend(sorted(idxs))
     mx.queue = lambda *a, **k: QUEUED.append(a)
     tc._able_copies = lambda *a: (GID, [], [{"server_id": "plex-1", "rating_key": "tv-p", "type": "plex"}])
@@ -153,17 +155,23 @@ def test_leaving_the_mode_stops_following_what_it_sent():
 def test_overlays_mode_and_gate():
     setup([show_set("w", "willtong93")], seasons=(), mode="mediux_overlay")
     real = overlay_only._overlay_lists
-    # The preset has no overlays (v1.9.33): nothing is sent, and the run says why
+    # The preset has no overlays: v2.2.0 sends the MediUX poster without them and
+    # says why (v1.9.33 sent nothing); the daily sweep still sends nothing.
     overlay_only._overlay_lists = lambda t, p, si, o: ([], [])
     overlay_only._legacy_overlay = lambda t, p: None
-    out = refresh()
+    out = mx.refresh(GID, "tv", 1399, 383203, ask_mediux=True, sweep=True)
     assert SENT == [] and any("no overlays to draw" in e for e in out["errors"]), out
+    out = refresh()
+    assert SENT == [("willtong93", [-1], False)] and any("sent without overlays" in e for e in out["errors"]), out
+    SENT.clear()
+    # Once a preset with overlays is there, the next run sends it again with them.
     overlay_only._overlay_lists = lambda t, p, si, o: (["ov1"], [])
     try:
         refresh()
+        refresh()   # and only once
     finally:
         overlay_only._overlay_lists = real
-    assert SENT == [("willtong93", [-1], True)]
+    assert SENT == [("willtong93", [-1], True)], SENT
     nudged = []
     mx.nudge = lambda *a, **k: nudged.append(a)
     # Followed with overlays: automatic renders treat it as Overlay only

@@ -81,6 +81,17 @@ const posterApiEnabled = computed(() => !!settingsStore.posterApi.value.enabled)
 function togglePosterApi(enabled: boolean) {
   settingsStore.posterApi.value = { ...settingsStore.posterApi.value, enabled }
 }
+// v2.2.0-beta.10: with the login on, the Poster API is refused until it has a key.
+const posterApiNeedsKey = ref(false)
+async function loadPosterApiKeyState() {
+  try {
+    const r = await fetch(`${getApiBase()}/api/poster-api/status`)
+    if (!r.ok) return
+    const s = await r.json()
+    posterApiNeedsKey.value = !!s.login_requires_key && !s.key_set
+  } catch { /* only a hint */ }
+}
+onMounted(loadPosterApiKeyState)
 const { serverless } = useServerless()
 // Audience/critic rating sources: the media server's own rating (read during
 // scans, no key needed), TMDb's user score (audience only, uses the TMDb key
@@ -90,6 +101,19 @@ const serverRatingSources = [
   { value: 'plex', label: 'Plex' },
   { value: 'jellyfin', label: 'Jellyfin / Emby' },
 ]
+// v2.2.0-beta.12: only the servers you have, plus whatever is picked now.
+const ratingNote = computed(() => {
+  const kinds = (settingsStore.mediaServers.value || []).filter(s => s.enabled).map(s => s.type)
+  const out: string[] = []
+  if (settingsStore.plexActive.value) out.push("Plex uses the library's audience rating (as Kometa does).")
+  if (kinds.includes('jellyfin') || kinds.includes('emby')) out.push('Jellyfin/Emby use the community rating.')
+  return out.join(' ')
+})
+function shownServerSources(picked: string) {
+  const kinds = (settingsStore.mediaServers.value || []).filter(s => s.enabled).map(s => s.type)
+  return serverRatingSources.filter(s => s.value === picked || s.value === 'server'
+    || (s.value === 'plex' ? settingsStore.plexActive.value : kinds.includes('jellyfin') || kinds.includes('emby')))
+}
 const SERVER_SOURCE_VALUES = new Set(serverRatingSources.map(s => s.value))
 // With no media server the server choices can't produce anything. The backend
 // then uses MDBList when there's a key (IMDb for audience, Rotten Tomatoes for
@@ -224,6 +248,8 @@ const switchHandPicked = computed({
   get: () => !!settingsStore.mediux.value.switchHandPicked,
   set: (v: boolean) => { settingsStore.mediux.value = { ...settingsStore.mediux.value, switchHandPicked: v } },
 })
+// v2.2.0 release 3: the Advanced fold starts open when one of its options is on.
+const mdxAdvOpen = retryUnranked.value || switchToRanked.value
 const mdxTest = ref<{ ok: boolean; message: string } | null>(null)
 async function testMediux() {
   mdxTesting.value = true
@@ -653,8 +679,15 @@ const timezones = computed(() => {
             <input v-model="newCreator" type="text" placeholder="MediUX username" @keydown.enter.prevent="addCreator" />
             <button type="button" class="secondary" :disabled="!newCreator.trim()" @click="addCreator">Add</button>
           </div>
-          <span class="help-text" title="Titles keep retrying until they get the highest-ranked creator available. Retrying needs &quot;Retry until the preset can be met&quot; on (Settings → Automation).">Up to 5, best first. Their sets are tried first. With none listed, MediUX (auto pick) takes each title's most popular set.</span>
+          <span class="help-text" title="Titles keep retrying until they get the highest-ranked creator available. Retrying needs &quot;Retry until the preset can be met&quot; on (Settings → Automation).">Up to 5, best first. Their sets are tried first. With none listed, MediUX takes each title's most popular set.</span>
           <span v-if="mdxRanking.length && mediuxNotFirst" class="help-text mdx-warning">MediUX has to come before the other sources for these to be used (Advanced → API Source Priority).</span>
+          <!-- v2.2.0 release 3: folded under Advanced; open when one is on. -->
+          <details class="fold adv-fold" :open="mdxAdvOpen">
+            <summary>
+              <span class="fold-name">Advanced: retrying and switching sets</span>
+              <span class="fold-what">Keep retrying titles without a ranked creator, and move followed sets to a better-ranked creator</span>
+            </summary>
+            <div class="fold-body">
           <label class="mdx-unranked">
             <input v-model="retryUnranked" type="checkbox" />
             Also keep retrying titles that don't have a ranked creator's poster yet, for
@@ -665,7 +698,7 @@ const timezones = computed(() => {
             <input v-model="switchToRanked" type="checkbox" />
             <span>
               Switch followed sets to a higher-ranked creator
-              <span class="help-text">When a creator higher in this list than the one a title follows posts a set for it, the nightly check imports that set and follows it instead, and you get a notification. Creators not in this list are never switched to. Pieces you stopped or changed by hand and title cards you picked by hand stay as they are. Anything the new set doesn't have stays on the old set, or gets the show's Batch Edit fill, until the new creator adds it. MediUX (auto pick) titles already work this way.</span>
+              <span class="help-text">When a creator higher in this list than the one a title follows posts a set for it, the nightly check imports that set and follows it instead, and you get a notification. Creators not in this list are never switched to. Pieces you stopped or changed by hand and title cards you picked by hand stay as they are. Anything the new set doesn't have stays on the old set, or gets the show's Batch Edit fill, until the new creator adds it. MediUX titles already work this way.</span>
             </span>
           </label>
           <label class="mdx-unranked mdx-switch mdx-switch-sub" :class="{ 'mdx-off': !switchToRanked }">
@@ -675,8 +708,10 @@ const timezones = computed(() => {
               <span class="help-text">Off: a set you import in a title's window, or with Batch Edit's One creator, stays. Simposter knows a set was picked this way only from this version on.</span>
             </span>
           </label>
+            </div>
+          </details>
           <div class="input-with-button mdx-check">
-            <span class="help-text">Followed sets and MediUX (auto pick) titles are checked every night around 4 AM.</span>
+            <span class="help-text">Followed sets and MediUX titles are checked every night around 4 AM.</span>
             <button type="button" class="secondary" :disabled="mdxChecking" @click="checkMediuxNow">
               {{ mdxChecking ? 'Starting...' : 'Check now' }}
             </button>
@@ -695,7 +730,7 @@ const timezones = computed(() => {
           <select v-model="audienceSource">
             <optgroup label="No extra key needed">
               <template v-if="!serverless">
-                <option v-for="s in serverRatingSources" :key="s.value" :value="s.value">{{ s.label }}</option>
+                <option v-for="s in shownServerSources(audienceSource)" :key="s.value" :value="s.value">{{ s.label }}</option>
               </template>
               <option value="tmdb">TMDb (user score)</option>
             </optgroup>
@@ -704,13 +739,13 @@ const timezones = computed(() => {
             </optgroup>
           </select>
           <span v-if="serverless" class="help-text">TMDb needs no extra key. MDBList sources fall back to TMDb without the MDBList key.</span>
-          <span v-else class="help-text" title="Plex uses the library's audience rating (as Kometa does); Jellyfin/Emby use the community rating. An MDBList source without the MDBList key falls back to your servers, then TMDb.">Default: the first media server (in Media Servers order) with a rating, else TMDb.</span>
+          <span v-else class="help-text" :title="`${ratingNote} An MDBList source without the MDBList key falls back to your servers, then TMDb.`">Default: the first media server (in Media Servers order) with a rating, else TMDb.</span>
         </label>
         <label>
           <span class="label-text">Critic rating</span>
           <select v-model="criticSource">
             <optgroup v-if="!serverless" label="Your media server (no key needed)">
-              <option v-for="s in serverRatingSources" :key="s.value" :value="s.value">{{ s.label.replace(', else TMDb', '') }}</option>
+              <option v-for="s in shownServerSources(criticSource)" :key="s.value" :value="s.value">{{ s.label.replace(', else TMDb', '') }}</option>
             </optgroup>
             <option v-if="criticIsServerless" :value="settingsStore.mdblist.value.criticRatingSource" disabled>None (needs a media server or MDBList)</option>
             <optgroup label="MDBList (needs the key below)">
@@ -953,6 +988,7 @@ const timezones = computed(() => {
       </label>
       <router-link v-if="posterApiEnabled && settingsStore.posterApiEnabledSaved.value" to="/poster-api" class="poster-api-link">Open the Poster API page</router-link>
         <p class="help-text">Turning it on adds its page to the sidebar, where you set the key and default presets.</p>
+        <p v-if="posterApiEnabled && posterApiNeedsKey" class="help-text poster-api-warn">The login is on, so the Poster API refuses every request until you set a key on its page.</p>
       </div>
     </details>
     </template>
@@ -966,6 +1002,7 @@ const timezones = computed(() => {
 </template>
 
 <style scoped>
+.adv-fold { margin-top: 10px; }
 .connect-box {
   display: flex;
   flex-direction: column;
@@ -1382,6 +1419,7 @@ button:disabled {
   width: 64px;
 }
 
+.poster-api-warn { color: var(--warning, #f59e0b); }
 .poster-api-toggle { display: flex; flex-direction: row; align-items: center; gap: 8px; margin: 4px 0 0; }
 .poster-api-link { display: inline-block; margin-top: 8px; color: var(--accent); }
 .poster-api-fold { margin-bottom: 12px; }

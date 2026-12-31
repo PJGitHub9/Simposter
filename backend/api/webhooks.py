@@ -32,6 +32,7 @@ from ..media_server import get_client
 from .notifications import send_discord_notification, send_apprise_notification
 from .webhook_helpers import (  # noqa: F401  (moved out of webhooks.py; re-exported so old imports keep working)
     _normalize_template_id,
+    webhook_auto_send,
     _webhook_cooldowns,
     _webhook_cooldown_lock,
     WEBHOOK_COOLDOWN_SECONDS,
@@ -99,9 +100,19 @@ def verify_webhook_secret(request: Request) -> None:
             arr_client.note_incoming_call(app)
     secret = settings.WEBHOOK_SECRET
     if not secret:
+        # v2.2.0: with the login on, a webhook needs the secret too; otherwise anyone
+        # who can reach Simposter could still start renders and sends through it.
+        from .. import auth
+        if auth.is_enabled():
+            logger.warning("[WEBHOOK] Refused %s: the login is on and no webhook secret is set. "
+                           "Set one in Settings -> Automation and add it to the webhook.", request.url.path)
+            raise HTTPException(status_code=401, detail=(
+                "The login is on, so webhooks need a webhook secret. Set one in Simposter's "
+                "Settings -> Automation and add it to this webhook."))
         return
     supplied = request.headers.get("X-Webhook-Secret") or request.query_params.get("secret") or ""
-    if not hmac.compare_digest(supplied, secret):
+    # Bytes, so a non-ASCII value is a plain mismatch rather than an error (v2.2.0).
+    if not hmac.compare_digest(supplied.encode("utf-8"), str(secret).encode("utf-8")):
         logger.warning("[WEBHOOK] Rejected request to %s: missing or invalid webhook secret", request.url.path)
         raise HTTPException(status_code=401, detail="Invalid or missing webhook secret")
 
@@ -1276,7 +1287,7 @@ def radarr_webhook(
         logger.info(f"[RADARR_WEBHOOK{'_TEST' if test else ''}] Processing: {title} ({year}) - TMDb ID: {tmdb_id}")
 
         # Get automation settings
-        auto_send = settings.WEBHOOK_AUTO_SEND
+        auto_send = webhook_auto_send()
         auto_labels = [l.strip() for l in settings.WEBHOOK_AUTO_LABELS.split(",") if l.strip()] if settings.WEBHOOK_AUTO_LABELS else []
 
         if test:
@@ -1570,7 +1581,7 @@ def sonarr_webhook(
             pass
 
         # Get automation settings
-        auto_send = settings.WEBHOOK_AUTO_SEND
+        auto_send = webhook_auto_send()
         auto_labels = [l.strip() for l in settings.WEBHOOK_AUTO_LABELS.split(",") if l.strip()] if settings.WEBHOOK_AUTO_LABELS else []
 
         if test:
@@ -1886,7 +1897,7 @@ def tautulli_webhook(
             return {"status": "ignored", "reason": "Episode events for 'added' category are skipped to avoid duplicates. Configure Tautulli to send show-level events instead."}
 
         # Get automation settings
-        auto_send = settings.WEBHOOK_AUTO_SEND
+        auto_send = webhook_auto_send()
         auto_labels = [l.strip() for l in settings.WEBHOOK_AUTO_LABELS.split(",") if l.strip()] if settings.WEBHOOK_AUTO_LABELS else []
 
         # Test mode - detailed logging

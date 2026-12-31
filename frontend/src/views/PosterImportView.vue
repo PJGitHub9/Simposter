@@ -80,8 +80,8 @@ const MODE_LABELS: Record<Mode, string> = {
 }
 const MODE_HELP: Record<Mode, string> = {
   template: 'The imported poster becomes the background of a normal render (logo, text, effects and overlays from the preset). Later renders keep using it.',
-  overlay: 'Sets the title to Overlay only: the preset\'s overlays are drawn on the imported poster, and Overlay Refresh keeps them current.',
-  as_is: 'Uploads the poster unchanged and sets the title to Leave alone, so webhooks, scans and refreshes never replace it.',
+  overlay: 'Sets the title to Server\'s poster + overlays: the preset\'s overlays are drawn on the imported poster, and Overlay Refresh keeps them current.',
+  as_is: 'Uploads the poster unchanged and sets the title to Don\'t touch, so webhooks, scans and refreshes never replace it.',
 }
 
 const tab = ref<'once' | 'live' | 'stored'>('once')
@@ -561,7 +561,7 @@ onUnmounted(stopPoll)
     <!-- Imported posters -->
     <div v-if="tab === 'stored'" class="section">
       <p class="hint">
-        Titles in this library group with an imported poster. Renders use it instead of TMDb's posters, and Overlay only
+        Titles in this library group with an imported poster. Renders use it instead of TMDb's posters, and Server's poster + overlays
         draws on it. Remove one to go back to TMDb's posters on the next render.
       </p>
       <input v-if="stored.length > 10" v-model="storedFilter" type="search" placeholder="Filter by title" class="filter" />

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, type WritableComputedRef } from 'vue'
+import { computed, nextTick, ref, watch, type WritableComputedRef } from 'vue'
 
 const props = defineProps<{
   movieSaveLocation: string
@@ -12,6 +12,9 @@ const props = defineProps<{
   jpgQuality: number
   pngCompression: number
   webpQuality: number
+  serverUploadFormat?: 'png' | 'jpeg'
+  titleCardUploadFormat?: 'png' | 'jpeg'
+  titleCardJpgQuality?: number
   unsavedChanges: boolean
   // Per-section unsaved flags from SettingsView.vue (sectionsWithChanges)
   changed?: Record<string, boolean>
@@ -29,6 +32,9 @@ const emit = defineEmits<{
   'update:jpgQuality': [value: number]
   'update:pngCompression': [value: number]
   'update:webpQuality': [value: number]
+  'update:serverUploadFormat': [value: 'png' | 'jpeg']
+  'update:titleCardUploadFormat': [value: 'png' | 'jpeg']
+  'update:titleCardJpgQuality': [value: number]
   'save': []
 }>()
 
@@ -80,6 +86,23 @@ const localPngCompression = computed({
 const localWebpQuality = computed({
   get: () => props.webpQuality,
   set: (val) => emit('update:webpQuality', val)
+})
+
+// v2.2.0: posters sent to media servers as JPEG instead of PNG (off by default)
+const localJpegUploads = computed({
+  get: () => props.serverUploadFormat === 'jpeg',
+  set: (val: boolean) => emit('update:serverUploadFormat', val ? 'jpeg' : 'png')
+})
+
+// v2.2.0-beta.18: title cards have their own upload format (JPEG by default)
+const localTitleCardFormat = computed({
+  get: () => (props.titleCardUploadFormat === 'png' ? 'png' : 'jpeg'),
+  set: (val: 'png' | 'jpeg') => emit('update:titleCardUploadFormat', val)
+})
+
+const localTitleCardQuality = computed({
+  get: () => props.titleCardJpgQuality ?? 85,
+  set: (val: number) => emit('update:titleCardJpgQuality', val)
 })
 
 interface SavePreset {
@@ -143,6 +166,9 @@ const applyPreset = (preset: SavePreset) => {
   localTvShowSaveLocation.value = preset.tv
 }
 
+// v2.2.0 release 3: the Advanced fold for custom naming starts open when it's in use.
+const customOpen = ref(isCustomActive.value)
+watch(isCustomActive, v => { if (v) customOpen.value = true })
 const unlockCustom = () => {
   customUnlocked.value = true
 }
@@ -294,7 +320,7 @@ function insertVar(key: FieldKey, token: string) {
     <div class="section" :class="{ 'unsaved-changes': imageQualityChanged }">
       <h3>Image quality</h3>
       <p class="section-description">
-        For Preview and Save to Disk. Sends always use the best quality that fits.
+        For Preview and Save to Disk. Posters are sent as lossless PNG when it fits, unless you pick JPEG below. Title cards have their own setting below.
         <span
           class="info-dot"
           title="A send uses PNG when it's under the server's upload size limit, otherwise a high-quality JPEG. Resending an already-saved file (e.g. from Local Assets) reuses that file as it is, so a file saved at a lower quality here is resent at that quality."
@@ -324,6 +350,37 @@ function insertVar(key: FieldKey, token: string) {
           <input type="range" v-model.number="localWebpQuality" min="1" max="100" step="1" />
         </label>
       </div>
+
+      <h4 class="upload-heading">Poster uploads</h4>
+      <label class="checkbox-label jpeg-uploads">
+        <input type="checkbox" v-model="localJpegUploads" />
+        <span>Send posters to media servers as JPEG</span>
+      </label>
+      <span class="help-text checkbox-help">
+        Off: lossless PNG, as before. On: JPEG at the quality above (90 at the least), with full colour detail.
+        About 6 times smaller on your media server's disk and faster to send. Very sharp overlay text and thin
+        edges can show faint smudging up close.
+      </span>
+
+      <h4 class="upload-heading">Title card uploads</h4>
+      <div class="quality-row">
+        <label class="inline-field">
+          <span class="label-text">Format</span>
+          <select v-model="localTitleCardFormat">
+            <option value="jpeg">JPEG</option>
+            <option value="png">PNG</option>
+          </select>
+        </label>
+        <label v-if="localTitleCardFormat === 'jpeg'" class="inline-field grow">
+          <span class="label-text">Quality: {{ localTitleCardQuality }}</span>
+          <input type="range" v-model.number="localTitleCardQuality" min="50" max="100" step="1" />
+        </label>
+      </div>
+      <span class="help-text checkbox-help">
+        Title cards are photo-like 16:9 pictures, so JPEG looks the same as PNG at a fraction of the size.
+        At 85 a 1920x1080 card is usually a sixth of the PNG's size or less. A card that's already a smaller JPEG (from MediUX or
+        your server) goes as it is. TitleCardMaker uses about 70. PNG sends them lossless, like posters.
+      </span>
     </div>
 
     <!-- Saving -->
@@ -349,24 +406,60 @@ function insertVar(key: FieldKey, token: string) {
             </span>
           </span>
         </button>
-
-        <button
-          type="button"
-          class="layout-card"
-          :class="{ active: isCustomActive }"
-          @click="unlockCustom"
-        >
-          <span class="layout-title">Custom</span>
-          <span class="layout-desc">Write your own naming with variables like {title} and {year}.</span>
-          <span v-if="isCustomActive" class="layout-example">
-            <span v-for="line in examplesFor(localMovieSaveLocation, localTvShowSaveLocation)" :key="line.label" class="example-line">
-              <span class="example-kind">{{ line.label }}</span>
-              <code>{{ line.path }}</code>
-            </span>
-          </span>
-        </button>
       </div>
       <p class="help-text root-note">Paths are shown inside <code>/config/output</code>.</p>
+
+      <!-- v2.2.0 release 3: custom naming folds under Advanced. -->
+      <details class="fold adv-fold" :open="customOpen" @toggle="customOpen = ($event.target as HTMLDetailsElement).open">
+        <summary>
+          <span class="fold-name">Advanced: custom file names</span>
+          <span class="fold-what">{{ isCustomActive ? 'In use' : 'Write your own naming with variables like {title} and {year}' }}</span>
+        </summary>
+        <div class="fold-body">
+          <div class="layout-grid">
+            <button
+              type="button"
+              class="layout-card"
+              :class="{ active: isCustomActive }"
+              @click="unlockCustom"
+            >
+              <span class="layout-title">Custom</span>
+              <span class="layout-desc">Write your own naming with variables like {title} and {year}.</span>
+              <span v-if="isCustomActive" class="layout-example">
+                <span v-for="line in examplesFor(localMovieSaveLocation, localTvShowSaveLocation)" :key="line.label" class="example-line">
+                  <span class="example-kind">{{ line.label }}</span>
+                  <code>{{ line.path }}</code>
+                </span>
+              </span>
+            </button>
+          </div>
+          <!-- Templates: only when Custom is chosen -->
+          <div v-if="isCustomActive" class="custom-fields">
+            <div v-for="field in TEMPLATE_FIELDS" :key="field.key" class="template-field">
+              <span class="label-text">{{ field.label }}</span>
+              <input
+                :ref="el => setInputRef(field.key, el)"
+                :value="templateModel(field.key).value"
+                type="text"
+                :placeholder="field.placeholder"
+                @input="templateModel(field.key).value = ($event.target as HTMLInputElement).value"
+              />
+              <div class="var-chips">
+                <button
+                  v-for="v in field.vars"
+                  :key="v"
+                  type="button"
+                  class="var-chip"
+                  :title="VAR_HELP[v]"
+                  @click="insertVar(field.key, v)"
+                >{{ v }}</button>
+              </div>
+              <span class="help-text">e.g. <code>{{ fieldExample(field.key) }}</code></span>
+            </div>
+          </div>
+
+        </div>
+      </details>
 
       <label v-if="showTvStructureMode" class="inline-field structure-field">
         <span class="label-text">Show and season posters</span>
@@ -375,31 +468,6 @@ function insertVar(key: FieldKey, token: string) {
           <option value="nested">In a folder per show</option>
         </select>
       </label>
-
-      <!-- Templates: only when Custom is chosen -->
-      <div v-if="isCustomActive" class="custom-fields">
-        <div v-for="field in TEMPLATE_FIELDS" :key="field.key" class="template-field">
-          <span class="label-text">{{ field.label }}</span>
-          <input
-            :ref="el => setInputRef(field.key, el)"
-            :value="templateModel(field.key).value"
-            type="text"
-            :placeholder="field.placeholder"
-            @input="templateModel(field.key).value = ($event.target as HTMLInputElement).value"
-          />
-          <div class="var-chips">
-            <button
-              v-for="v in field.vars"
-              :key="v"
-              type="button"
-              class="var-chip"
-              :title="VAR_HELP[v]"
-              @click="insertVar(field.key, v)"
-            >{{ v }}</button>
-          </div>
-          <span class="help-text">e.g. <code>{{ fieldExample(field.key) }}</code></span>
-        </div>
-      </div>
 
       <div class="options">
         <label class="checkbox-label">
@@ -429,6 +497,7 @@ function insertVar(key: FieldKey, token: string) {
 </template>
 
 <style scoped>
+.adv-fold { margin-top: 12px; }
 .tab-content {
   padding: 20px;
   max-width: 1600px;
@@ -515,6 +584,12 @@ label {
 .checkbox-label span {
   font-weight: 500;
   color: var(--text-primary);
+}
+
+.upload-heading {
+  margin: 18px 0 6px;
+  font-size: 0.95rem;
+  font-weight: 600;
 }
 
 .checkbox-help {

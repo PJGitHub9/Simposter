@@ -1,6 +1,7 @@
 # backend/fanart_client.py
 import threading
 import time
+from collections import OrderedDict
 from typing import Dict, Any, List, Optional, Tuple
 
 import requests
@@ -21,8 +22,22 @@ class FanartError(Exception):
 # production) makes redundant calls here an even bigger contributor to slow
 # renders than the equivalent TMDb calls.
 _response_cache_lock = threading.Lock()
-_response_cache: Dict[Tuple[str, int], Tuple[float, Dict[str, Any]]] = {}
+# Bounded (v2.2.0): entries were never removed, so a long batch over a big library
+# kept every response (about 50 KB each) until restart.
+_response_cache: "OrderedDict[Tuple[str, int], Tuple[float, Dict[str, Any]]]" = OrderedDict()
 _RESPONSE_CACHE_TTL = 300  # seconds
+_RESPONSE_CACHE_MAX = 300
+
+
+def _cache_put(key: Tuple[str, int], value: Tuple[float, Dict[str, Any]]) -> None:
+    """Store under the lock; drop expired entries, then the oldest past the cap."""
+    _response_cache[key] = value
+    _response_cache.move_to_end(key)
+    now = time.time()
+    for k in [k for k, v in _response_cache.items() if v[0] <= now]:
+        del _response_cache[k]
+    while len(_response_cache) > _RESPONSE_CACHE_MAX:
+        _response_cache.popitem(last=False)
 
 
 def _fanart_get(base_url: str, lookup_id: int) -> Dict[str, Any]:
@@ -31,7 +46,7 @@ def _fanart_get(base_url: str, lookup_id: int) -> Dict[str, Any]:
     Returns raw API response with all artwork types.
     """
     if not settings.FANART_API_KEY:
-        logger.warning("[FANART] FANART_API_KEY not set - please save your API key in Settings")
+        logger.debug("[FANART] No Fanart.tv API key set, so no artwork from there")
         return {}
 
     cache_key = (base_url, lookup_id)
@@ -42,12 +57,10 @@ def _fanart_get(base_url: str, lookup_id: int) -> Dict[str, Any]:
             return cached[1]
 
     url = f"{base_url}/{lookup_id}"
-    # Redact API key in logs
-    api_key_redacted = settings.FANART_API_KEY[:8] + "..." if len(settings.FANART_API_KEY) > 8 else "***"
     params = {"api_key": settings.FANART_API_KEY}
 
     try:
-        logger.info("[FANART] Fetching artwork for id=%s (key: %s)", lookup_id, api_key_redacted)
+        logger.info("[FANART] Fetching artwork for id=%s", lookup_id)
         r = requests.get(url, params=params, timeout=15, headers={"User-Agent": api_user_agent()})
         r.raise_for_status()
         data = r.json()
@@ -75,7 +88,7 @@ def _fanart_get(base_url: str, lookup_id: int) -> Dict[str, Any]:
                 logger.debug("[FANART] First clear logo: %s", first_logo)
 
         with _response_cache_lock:
-            _response_cache[cache_key] = (now + _RESPONSE_CACHE_TTL, data)
+            _cache_put(cache_key, (now + _RESPONSE_CACHE_TTL, data))
         return data
     except requests.exceptions.HTTPError as e:
         if e.response.status_code == 404:
@@ -84,7 +97,7 @@ def _fanart_get(base_url: str, lookup_id: int) -> Dict[str, Any]:
             # one of the most common outcomes and otherwise gets re-fetched on
             # every slider debounce just like a hit would.
             with _response_cache_lock:
-                _response_cache[cache_key] = (now + _RESPONSE_CACHE_TTL, {})
+                _cache_put(cache_key, (now + _RESPONSE_CACHE_TTL, {}))
             return {}
         logger.warning("[FANART] HTTP %s error for id=%s: %s", e.response.status_code, lookup_id, e)
         return {}

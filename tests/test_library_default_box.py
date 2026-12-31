@@ -1,6 +1,6 @@
 """v1.9.90: the Library default's second box follows the plan. MediUX titles
-no ranked creator has get the chosen fallback preset (unset: the older rule,
-the design preset only with auto-generate on; "none": the server poster).
+no ranked creator has get the chosen fallback preset (unset: the design
+preset, v2.2.0; before, only with auto-generate on; "none": the server poster).
 Server poster + overlays uses the library's overlay preset."""
 import _harness
 from _harness import db
@@ -23,8 +23,11 @@ def fb():
 
 
 def test_fallback_unset_keeps_older_rule():
+    # v2.2.0 release 1: unset means the design preset, scans on or off; the
+    # older rule (scans on only) is kept for library-wide sweeps.
     setup(autoGenerateEnabled=False)
-    assert fb() is None
+    assert fb() == {"template_id": "uniformlogo", "preset_id": "libp"}
+    assert design_preset.mediux_fallback("jellyfin-1", "L1", "movie", legacy_unset=True) is None
     setup(autoGenerateEnabled=True)
     assert fb() == {"template_id": "uniformlogo", "preset_id": "libp"}
 

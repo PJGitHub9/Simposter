@@ -65,6 +65,7 @@ from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 from . import database as db
 from .config import logger
+from .db_compact import fp_from_db, fp_to_db
 
 CANVAS = (2000, 1125)  # templates/canvas.py CANVAS_SIZES["thumb"]
 KEY_PREFIX = "card:"
@@ -79,8 +80,17 @@ _TABLE = (
     "CREATE TABLE IF NOT EXISTS title_card_overlays ("
     "server_id TEXT NOT NULL, item_id TEXT NOT NULL, group_id TEXT, show_key TEXT, tmdb_id INTEGER, "
     "season INTEGER, episode INTEGER, label TEXT, template_id TEXT, preset_id TEXT, summary TEXT, "
-    "signature TEXT, fingerprint TEXT, stamp TEXT, updated_at TEXT, PRIMARY KEY (server_id, item_id))"
+    "signature TEXT, fingerprint TEXT, stamp TEXT, updated_at TEXT, drawn TEXT, facts TEXT, sent_hash TEXT, "
+    "PRIMARY KEY (server_id, item_id))"
 )
+# v2.2.0-beta.31: drawn = ids of the overlays that drew something on the card
+# at its last check, facts = the values their rules checked then (both kept out
+# of the signature), so an overlay or preset edit only re-checks the cards it
+# can change (cards_for_overlay / cards_for_preset_change). NULL: not known yet,
+# the card is always checked. sent_hash = sha1 of the bytes last uploaded, so
+# a redraw that comes out byte for byte the same isn't sent again.
+_NEW_COLUMNS = ("drawn", "facts", "sent_hash")
+_migrated: Set[str] = set()
 # fingerprint: of the card Simposter last uploaded to the episode (NULL: the
 # server shows its own image). stamp: the server's change stamp after that
 # upload, or when the image was last looked at.
@@ -322,6 +332,28 @@ def parse_keys(keys: List[str]) -> Dict[Tuple[str, str], Set[str]]:
 
 def _ensure(conn) -> None:
     conn.execute(_TABLE)
+    where = str(getattr(db, "DB_PATH", ""))
+    if where in _migrated:
+        return
+    have = {r[1] for r in conn.execute("PRAGMA table_info(title_card_overlays)").fetchall()}
+    for col in _NEW_COLUMNS:
+        if col not in have:
+            conn.execute(f"ALTER TABLE title_card_overlays ADD COLUMN {col} TEXT")
+    conn.commit()
+    _migrated.add(where)
+
+
+def _loads(value: Any, default: Any) -> Any:
+    if value is None or value == "":
+        return default
+    try:
+        return json.loads(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def _dumps(value: Any) -> Optional[str]:
+    return None if value is None else json.dumps(value, sort_keys=True)
 
 
 def _rows(server_id: str, show_key: Optional[str] = None, group_id: Optional[str] = None) -> Dict[str, Dict[str, Any]]:
@@ -337,10 +369,10 @@ def _rows(server_id: str, show_key: Optional[str] = None, group_id: Optional[str
         out = {}
         for r in conn.execute(sql, args).fetchall():
             row = dict(r)
-            try:
-                row["summary"] = json.loads(row.get("summary") or "[]")
-            except (TypeError, ValueError):
-                row["summary"] = []
+            row["fingerprint"] = fp_from_db(row.get("fingerprint"))  # bytes since v2.2.0-beta.33
+            row["summary"] = _loads(row.get("summary"), [])
+            row["drawn"] = _loads(row.get("drawn"), None)
+            row["facts"] = _loads(row.get("facts"), None)
             out[str(row["item_id"])] = row
         return out
 
@@ -352,6 +384,8 @@ def group_rows(group_id: str) -> List[Dict[str, Any]]:
             "SELECT server_id, item_id, show_key, label, fingerprint, preset_id, template_id FROM title_card_overlays "
             "WHERE group_id = ?",
             (group_id,)).fetchall()]
+    for row in rows:
+        row["fingerprint"] = fp_from_db(row.get("fingerprint"))
     return rows
 
 
@@ -371,12 +405,31 @@ def _save(row: Dict[str, Any]) -> None:
         _ensure(conn)
         conn.execute(
             "INSERT OR REPLACE INTO title_card_overlays (server_id, item_id, group_id, show_key, tmdb_id, season, "
-            "episode, label, template_id, preset_id, summary, signature, fingerprint, stamp, updated_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))",
+            "episode, label, template_id, preset_id, summary, signature, fingerprint, stamp, updated_at, "
+            "drawn, facts, sent_hash) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), ?, ?, ?)",
             (row["server_id"], str(row["item_id"]), row.get("group_id"), str(row.get("show_key") or ""),
              row.get("tmdb_id"), row.get("season"), row.get("episode"), row.get("label"), row.get("template_id"),
              row.get("preset_id"), json.dumps(row.get("summary") or []), row.get("signature"),
-             row.get("fingerprint"), row.get("stamp")))
+             fp_to_db(row.get("fingerprint")), row.get("stamp"), _dumps(row.get("drawn")), _dumps(row.get("facts")),
+             row.get("sent_hash")))
+        conn.commit()
+
+
+def _note_checked(updates: List[Tuple[Any, ...]]) -> None:
+    """Record, for unchanged cards, what the check saw (drawn overlays, the
+    values their rules checked, summary, stamp), in one write per show:
+    [(server_id, item_id, drawn, facts, summary, signature, stamp, preset_id,
+    group_id)]. Only cards whose stored values differ are passed in."""
+    if not updates:
+        return
+    with db.get_db() as conn:
+        _ensure(conn)
+        conn.executemany(
+            "UPDATE title_card_overlays SET drawn = ?, facts = ?, summary = ?, signature = ?, stamp = ?, "
+            "preset_id = ?, group_id = ?, updated_at = datetime('now') WHERE server_id = ? AND item_id = ?",
+            [(_dumps(d), _dumps(f), json.dumps(sm or []), sig, st, pid, gid, sid, str(key))
+             for sid, key, d, f, sm, sig, st, pid, gid in updates])
         conn.commit()
 
 
@@ -393,12 +446,8 @@ def _delete(server_id: str, item_id: str) -> None:
         _ensure(conn)
         conn.execute("DELETE FROM title_card_overlays WHERE server_id = ? AND item_id = ?", (server_id, str(item_id)))
         conn.commit()
-    path = clean_path(server_id, item_id)
-    if path is not None:
-        try:
-            path.unlink()
-        except OSError:
-            pass
+    from . import shared_files
+    shared_files.release(clean_path(server_id, item_id))
 
 
 def forget(server_id: str, item_id: str) -> None:
@@ -413,10 +462,12 @@ def remove_server(server_id: str) -> int:
         n = conn.execute("DELETE FROM title_card_overlays WHERE server_id = ?", (server_id,)).rowcount
         conn.commit()
     prefix = f"{_safe(server_id)}__"
+    from . import shared_files
     try:
         for f in _clean_dir().iterdir():
             if f.is_file() and f.name.startswith(prefix):
                 f.unlink(missing_ok=True)
+        shared_files.prune(_clean_dir())
     except OSError:
         pass
     return n
@@ -453,13 +504,47 @@ def _save_clean(server_id: str, item_id: str, data: bytes) -> None:
         ext = _FORMAT_EXT.get(Image.open(io.BytesIO(data)).format or "", "jpg")
     except Exception:
         ext = "jpg"
+    from . import shared_files
     old = clean_path(server_id, item_id)
     path = _clean_dir() / f"{_safe(server_id)}__{_safe(item_id)}.{ext}"
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_bytes(bytes(data))
-    os.replace(tmp, path)
+    # One file for identical copies (the same card on Plex and Jellyfin), v2.2.0-beta.27.
+    shared_files.write(path, bytes(data))
     if old is not None and old != path:
-        old.unlink(missing_ok=True)
+        shared_files.release(old)
+
+
+def leftover_bases() -> List[Path]:
+    """Clean copies nothing will draw on again, for Settings -> Cleanup
+    (v2.2.0-beta.27): a copy with no record here, or whose show is in no
+    library any more as of the last scan (a show Jellyfin re-imported under a
+    new id keeps its old episodes' copies otherwise). Never lists anything
+    when no show is known yet (no library scanned)."""
+    from .database import get_all_known_rating_keys
+    try:
+        shows = {str(k) for k in get_all_known_rating_keys()}
+    except Exception:
+        shows = set()
+    kept: Dict[str, Optional[str]] = {}
+    try:
+        with db.get_db() as conn:
+            _ensure(conn)
+            for r in conn.execute("SELECT server_id, item_id, show_key FROM title_card_overlays").fetchall():
+                kept[f"{_safe(r[0])}__{_safe(r[1])}"] = str(r[2] or "") or None
+    except Exception as e:
+        logger.debug("%s Leftover scan: %s", LOG, e)
+        return []
+    out: List[Path] = []
+    try:
+        for f in _clean_dir().iterdir():
+            if not f.is_file() or f.name.endswith(".tmp"):
+                continue
+            if f.stem not in kept:
+                out.append(f)
+            elif shows and kept[f.stem] and kept[f.stem] not in shows:
+                out.append(f)
+    except OSError:
+        pass
+    return out
 
 
 def _read_clean(server_id: str, item_id: str) -> Optional[bytes]:
@@ -519,10 +604,25 @@ def season_metadata(show: Dict[str, Any], season_key: Optional[str]) -> Dict[str
 
 
 def summarize(options: Dict[str, Any], template_id: str) -> Tuple[List[dict], str]:
-    from .overlay_refresh import _summary
-    from .templates.universal import overlay_signature
-    summary = _summary(options, template_id)
-    return summary, overlay_signature(summary)
+    summary, sig, _drawn, _facts = summarize_full(options, template_id)
+    return summary, sig
+
+
+def summarize_full(options: Dict[str, Any], template_id: str) -> Tuple[List[dict], str, List[str], Dict[str, Any]]:
+    """(summary, signature, drawn overlay ids, condition values) of one card.
+    The last two aren't part of the signature (v2.2.0-beta.31)."""
+    from .templates.universal import overlay_signature, overlay_summary
+    facts: Dict[str, Any] = {}
+    drawn: List[str] = []
+    summary = overlay_summary(options, template_id, facts, None, drawn)
+    labels = (options.get("metadata") or {}).get("labels")
+    facts.setdefault("label", sorted({str(x) for x in (labels or []) if x not in (None, "")}))
+    return summary, overlay_signature(summary), drawn, facts
+
+
+def _sha(data: bytes) -> str:
+    import hashlib
+    return hashlib.sha1(data).hexdigest()
 
 
 def render(base: bytes, options: Dict[str, Any], template_id: str) -> bytes:
@@ -568,13 +668,14 @@ def designed_card(show: Dict[str, Any], ep: Dict[str, Any], base: bytes, ids: Li
     if season_key not in cache:
         cache[season_key] = season_metadata(show, season_key)
     opts = episode_options(show, ep, TEMPLATE, None, ids, below, cache[season_key])
-    summary, sig = summarize(opts, TEMPLATE)
+    summary, sig, drawn, facts = summarize_full(opts, TEMPLATE)
     payload = render(base, opts, TEMPLATE) if summary else base
     record = {"server_id": show["server_id"], "item_id": str(ep["key"]), "group_id": group_id,
               "show_key": str(show["rating_key"]), "tmdb_id": show.get("tmdb_id"), "season": int(ep["season"]),
               "episode": int(ep["episode"]), "label": _label(show, ep), "template_id": DESIGNED,
               "preset_id": preset_id or None, "summary": summary, "signature": sig,
-              "fingerprint": poster_drift.fingerprint(payload) if summary else None, "stamp": None}
+              "fingerprint": poster_drift.fingerprint(payload) if summary else None, "stamp": None,
+              "drawn": drawn, "facts": facts, "sent_hash": _sha(payload) if summary else None}
     return payload, record
 
 
@@ -764,7 +865,8 @@ def process_show(show: Dict[str, Any], group_id: str, preset_id: Optional[str], 
 
     eps = tc.episodes(server_id, show_key, refresh=True)
     rows = _rows(server_id, show_key)
-    own = tc._sent_rows(server_id)
+    # v2.2.0-beta.33: the server's sent rows, read once per run (not per show copy) while nothing writes them.
+    own = tc.sent_rows_for_run(server_id)
     seasons: Dict[Any, Dict[str, Any]] = {}
     mx: Dict[str, Any] = {}
 
@@ -781,6 +883,7 @@ def process_show(show: Dict[str, Any], group_id: str, preset_id: Optional[str], 
         return mx["pid"]
     uploaded: List[str] = []
     seen: Set[str] = set()
+    noted: List[Tuple[Any, ...]] = []  # unchanged cards whose checked values moved (one write at the end)
     for ep in sorted(eps, key=lambda e: (int(e["season"]), int(e["episode"]))):
         key = str(ep["key"])
         seen.add(key)
@@ -809,7 +912,7 @@ def process_show(show: Dict[str, Any], group_id: str, preset_id: Optional[str], 
             from_set = sent.get("origin") == "set"
             if row and row.get("template_id") == DESIGNED:
                 _designed_step(show, typ, ep, row, sent, mode, force, counts, emit, seasons,
-                               preset=mx_preset() if from_set else _UNSET)
+                               preset=mx_preset() if from_set else _UNSET, noted=noted)
             elif from_set and mode != "remove" and mx_preset() not in (None, _UNSET):
                 _adopt_set_card(show, group_id, typ, ep, sent, mx_preset(), mode, counts, emit, seasons)
             continue
@@ -830,7 +933,7 @@ def process_show(show: Dict[str, Any], group_id: str, preset_id: Optional[str], 
                         counts["failed"] += 1
                         emit(_entry(show, key, label, "failed", "the server's own image wasn't kept"))
                         continue
-                    tc.upload(typ, server_id, key, base)
+                    tc.upload(typ, server_id, key, base, keep_original=True)
                     counts["removed"] += 1
                     emit(_entry(show, key, label, "removed", "overlays removed"))
                 if row:
@@ -841,7 +944,7 @@ def process_show(show: Dict[str, Any], group_id: str, preset_id: Optional[str], 
             if season_key not in seasons:
                 seasons[season_key] = season_metadata(show, season_key)
             opts = episode_options(show, ep, template_id, None, ids, below, seasons[season_key])
-            summary, sig = summarize(opts, template_id)
+            summary, sig, drawn, facts = summarize_full(opts, template_id)
             want = bool(summary)
             ours = bool(row and row.get("fingerprint"))
             same_stamp = bool(row and stamp and row.get("stamp") == stamp)
@@ -861,6 +964,18 @@ def process_show(show: Dict[str, Any], group_id: str, preset_id: Optional[str], 
                     emit(_entry(show, key, label, "changed", reason, summary))
                 else:
                     counts["unchanged"] += 1
+                continue
+
+            # v2.2.0-beta.31: settle an unchanged card before any image work
+            # (no clean copy read, no download), and note what the check saw.
+            if same_stamp and not force and row is not None and (
+                    (ours and want and sig == row.get("signature"))
+                    or (not ours and not want and row.get("template_id") != DESIGNED)):
+                counts["unchanged"] += 1
+                if (row.get("drawn") != drawn or row.get("facts") != facts or sig != row.get("signature")
+                        or (row.get("summary") or []) != summary or row.get("preset_id") != preset_id
+                        or row.get("group_id") != group_id):
+                    noted.append((server_id, key, drawn, facts, summary, sig, row.get("stamp"), preset_id, group_id))
                 continue
 
             # apply: which image is the base, and does the server show ours?
@@ -890,11 +1005,12 @@ def process_show(show: Dict[str, Any], group_id: str, preset_id: Optional[str], 
                       "tmdb_id": show.get("tmdb_id"), "season": int(ep["season"]), "episode": int(ep["episode"]),
                       "label": label, "template_id": CARD_TEMPLATE, "preset_id": preset_id,
                       "summary": summary, "signature": sig, "fingerprint": row.get("fingerprint") if ours else None,
-                      "stamp": stamp}
+                      "stamp": stamp, "drawn": drawn, "facts": facts,
+                      "sent_hash": row.get("sent_hash") if ours else None}
             if not want:
                 if ours:
-                    tc.upload(typ, server_id, key, base)  # put the server's own image back
-                    record.update(fingerprint=None, stamp=None)
+                    tc.upload(typ, server_id, key, base, keep_original=True)  # put the server's own image back
+                    record.update(fingerprint=None, stamp=None, sent_hash=None)
                     uploaded.append(key)
                     counts["updated"] += 1
                     emit(_entry(show, key, label, "updated", "no overlay applies any more"))
@@ -904,12 +1020,19 @@ def process_show(show: Dict[str, Any], group_id: str, preset_id: Optional[str], 
                 continue
             if ours and sig == row.get("signature") and not force:
                 counts["unchanged"] += 1
-                if row.get("stamp") != stamp:
-                    _set_stamp(server_id, key, stamp)
+                if (row.get("stamp") != stamp or row.get("drawn") != drawn or row.get("facts") != facts
+                        or row.get("preset_id") != preset_id or row.get("group_id") != group_id):
+                    noted.append((server_id, key, drawn, facts, summary, sig, stamp, preset_id, group_id))
                 continue
             payload = render(base, opts, template_id)
+            digest = _sha(payload)
+            if ours and not new_image and not force and row.get("sent_hash") == digest:
+                # Redrawn byte for byte the same as the card on the server: not sent again.
+                _save({**record, "stamp": stamp})
+                counts["unchanged"] += 1
+                continue
             tc.upload(typ, server_id, key, payload)
-            record.update(fingerprint=poster_drift.fingerprint(payload), stamp=None)
+            record.update(fingerprint=poster_drift.fingerprint(payload), stamp=None, sent_hash=digest)
             _save(record)
             uploaded.append(key)
             if replaced is not None:
@@ -931,6 +1054,10 @@ def process_show(show: Dict[str, Any], group_id: str, preset_id: Optional[str], 
             logger.warning("%s %s on %s failed: %s", LOG, label, server_id, e)
             emit(_entry(show, key, label, "failed", str(getattr(e, "detail", None) or e)))
 
+    try:
+        _note_checked(noted)
+    except Exception as e:
+        logger.debug("%s Couldn't note the checked values of %s on %s: %s", LOG, show.get("title"), server_id, e)
     if mode != "check" and only is None:
         for key in set(rows) - seen:
             _delete(server_id, key)  # the episode left the server
@@ -948,7 +1075,8 @@ def process_show(show: Dict[str, Any], group_id: str, preset_id: Optional[str], 
 
 def _designed_step(show: Dict[str, Any], typ: str, ep: Dict[str, Any], row: Dict[str, Any], sent: Dict[str, Any],
                    mode: str, force: bool, counts: Dict[str, int], emit: Callable[[Dict[str, Any]], None],
-                   seasons: Dict[Any, Dict[str, Any]], preset: Any = _UNSET) -> None:
+                   seasons: Dict[Any, Dict[str, Any]], preset: Any = _UNSET,
+                   noted: Optional[List[Tuple[Any, ...]]] = None) -> None:
     """One designed card in a run: redraw its preset's overlays on the card as
     designed when what they show changed ("remove": the card as designed).
     `preset` (a MediUX card's preset now; _UNSET: keep the card's own): a
@@ -967,7 +1095,7 @@ def _designed_step(show: Dict[str, Any], typ: str, ep: Dict[str, Any], row: Dict
         if mode == "remove":
             base = _read_clean(server_id, key)
             if row.get("fingerprint") and base is not None:
-                tc.upload(typ, server_id, key, base)
+                tc.upload(typ, server_id, key, base, keep_original=True)
                 tc._remember_sent(server_id, key, base, sent.get("origin") or "made")  # drops the record
                 counts["removed"] += 1
                 emit(_entry(show, key, label, "removed", "overlays removed"))
@@ -986,7 +1114,7 @@ def _designed_step(show: Dict[str, Any], typ: str, ep: Dict[str, Any], row: Dict
                     counts["failed"] += 1
                     emit(_entry(show, key, label, "failed", "the card as MediUX made it wasn't kept"))
                     return
-                tc.upload(typ, server_id, key, base)
+                tc.upload(typ, server_id, key, base, keep_original=True)
                 tc._remember_sent(server_id, key, base, sent.get("origin") or "set")  # drops the record
                 counts["updated"] += 1
                 emit(_entry(show, key, label, "updated", "overlays turned off"))
@@ -1000,9 +1128,12 @@ def _designed_step(show: Dict[str, Any], typ: str, ep: Dict[str, Any], row: Dict
         if season_key not in seasons:
             seasons[season_key] = season_metadata(show, season_key)
         opts = episode_options(show, ep, TEMPLATE, None, ids, below, seasons[season_key])
-        summary, sig = summarize(opts, TEMPLATE)
+        summary, sig, drawn, facts = summarize_full(opts, TEMPLATE)
         if sig == row.get("signature") and not force:
             counts["unchanged"] += 1
+            if noted is not None and mode != "check" and (row.get("drawn") != drawn or row.get("facts") != facts):
+                noted.append((server_id, key, drawn, facts, summary, sig, row.get("stamp"),
+                               row.get("preset_id"), row.get("group_id")))
             return
         reason = _describe_change(row.get("summary") or [], summary) or ("forced" if force else "overlays changed")
         if preset not in (None, _UNSET) and str(preset) != str(sent_preset):
@@ -1017,10 +1148,17 @@ def _designed_step(show: Dict[str, Any], typ: str, ep: Dict[str, Any], row: Dict
             emit(_entry(show, key, label, "failed", "the card as designed wasn't kept"))
             return
         payload = render(base, opts, TEMPLATE) if summary else base
+        digest = _sha(payload)
+        if not force and row.get("sent_hash") == digest and preset in (None, _UNSET):
+            # Redrawn byte for byte the same as the card on the server: not sent again.
+            _save({**row, "summary": summary, "signature": sig, "drawn": drawn, "facts": facts})
+            counts["unchanged"] += 1
+            return
         tc.upload(typ, server_id, key, payload)
         tc._remember_sent(server_id, key, payload, sent.get("origin") or "made", keep_overlays=True)
         _save({**row, "summary": summary, "signature": sig,
-               "fingerprint": poster_drift.fingerprint(payload) if summary else None, "stamp": None})
+               "fingerprint": poster_drift.fingerprint(payload) if summary else None, "stamp": None,
+               "drawn": drawn, "facts": facts, "sent_hash": digest})
         counts["updated"] += 1
         emit(_entry(show, key, label, "updated", reason, summary))
     except Exception as e:
@@ -1094,7 +1232,7 @@ def _restore_group(group_id: str, mode: str, report: Optional[Callable[[Dict[str
         try:
             if typ is None or base is None:
                 raise ValueError("the server's own image wasn't kept" if base is None else "server not available")
-            tc.upload(typ, server_id, key, base)
+            tc.upload(typ, server_id, key, base, keep_original=True)
             _delete(server_id, key)
             counts["removed"] += 1
             if report:
@@ -1114,7 +1252,19 @@ def run_for_group(group: Dict[str, Any], mode: str = "apply", force: bool = Fals
                   only: Optional[Dict[Tuple[str, str], Set[str]]] = None) -> Dict[str, int]:
     """Every title card of the group (or of the shows in `tmdb_ids`, or only
     the episodes in `only`, {(server, show): {episode keys}}). mode: "check",
-    "apply" or "remove". Never raises. Returns counts."""
+    "apply" or "remove". Never raises. Returns counts.
+    v2.2.0-beta.33: presets, overlays, settings, plans and sent-card rows are
+    read once per run (backend/run_cache.py); progress is logged."""
+    from . import run_cache
+    with run_cache.active():
+        return _run_for_group(group, mode, force, progress, report, tmdb_ids, only)
+
+
+def _run_for_group(group: Dict[str, Any], mode: str = "apply", force: bool = False,
+                   progress: Optional[Callable[[str], None]] = None,
+                   report: Optional[Callable[[Dict[str, Any]], None]] = None,
+                   tmdb_ids: Optional[Set[int]] = None,
+                   only: Optional[Dict[Tuple[str, str], Set[str]]] = None) -> Dict[str, int]:
     total = {"checked": 0, "changed": 0, "updated": 0, "unchanged": 0, "failed": 0, "removed": 0}
     group_id = str(group.get("id") or "")
     setting = group_setting(group)
@@ -1136,7 +1286,13 @@ def run_for_group(group: Dict[str, Any], mode: str = "apply", force: bool = Fals
                 listed = {(sh["server_id"], sh["rating_key"]) for sh in shows}
                 _forget_unlisted([r for r in group_rows(group_id)
                                   if (r["server_id"], str(r.get("show_key") or "")) not in listed])
-            for show in shows:
+            from .overlay_refresh import RunProgress
+            name = group.get("name") or group_id
+            if whole and shows:
+                logger.info("%s %s: checking the title cards of %s show copies", LOG, name, f"{len(shows):,}")
+            run_progress = RunProgress(f"{name} title cards", len(shows), "show copies checked")
+            for done, show in enumerate(shows):
+                run_progress.step(done, total["changed"] + total["updated"] + total["removed"])
                 if progress:
                     progress(f"Title cards: {show.get('title') or show['rating_key']}")
                 try:
@@ -1210,10 +1366,128 @@ def _forget_unlisted(rows: List[Dict[str, Any]]) -> None:
             _delete(server_id, key)
 
 
+# --------------------------------------------------------------------------
+# Which cards an edit can change (v2.2.0-beta.31)
+# --------------------------------------------------------------------------
+# A card's record keeps the overlays that drew something on it (drawn) and the
+# values their rules checked (facts) at its last check. After an overlay is
+# edited, a card can only come out differently when that overlay drew on it
+# before (its look, text or position changed, or it stops matching) or when
+# its rules, as saved now, pass on the card's values (it starts matching).
+# Anything this can't tell for sure counts as "can change": a card checked
+# before these were recorded, a rule on a value that wasn't recorded, and
+# overlays that use group/weight or suppress (one overlay's layers can then
+# hide or show another's). Time passing (a removal date coming closer) isn't
+# an edit: the scheduled refresh picks those up, as before.
+
+def _fact_key(cond: Dict[str, Any]) -> str:
+    from . import overlay_engine as oe
+    field = str(cond.get("field") or "").strip().lower()
+    if field in oe._REGIONAL_FIELDS:
+        return oe.regional_key(field, oe.condition_region(cond))
+    if field in oe._LIST_FIELDS:
+        return "list"
+    if field == "labels":
+        return "label"
+    if field in ("file_path", "filename"):
+        return "filepath"
+    return field
+
+
+def _overlay_parts(config_id: str) -> Optional[Tuple[List[dict], List[dict]]]:
+    """(layers, whole-overlay conditions) of an overlay as saved now; None
+    when its effect on a card can't be told from the card's record alone."""
+    cfg = db.get_overlay_config(config_id) or {}
+    elements = [e for e in cfg.get("elements") or [] if isinstance(e, dict)]
+    if any(e.get("group") or e.get("suppress") for e in elements):
+        return None
+    conds = [c for c in cfg.get("conditions") or [] if isinstance(c, dict)]
+    return elements, conds
+
+
+def _facts_ctx(facts: Dict[str, Any]) -> Dict[str, Any]:
+    """A rule context from recorded values. Values stay as recorded text
+    (overlay_engine._ctx_from_facts makes "2" the number 2.0, which an "equals
+    2" rule compares as text and misses); number and date rules read text."""
+    ctx: Dict[str, Any] = {}
+    for field, values in (facts or {}).items():
+        values = [v for v in (values if isinstance(values, list) else [values]) if v not in (None, "")]
+        if field == "list":
+            ctx["lists"] = values
+        elif field == "label":
+            ctx["labels"] = values
+        elif field == "filepath":
+            ctx["file_paths"] = values
+        elif "@" in field or field == "network":
+            ctx[field] = values
+        else:
+            ctx[field] = values[0] if len(values) == 1 else (values or None)
+    return ctx
+
+
+def _rules_pass(parts: Tuple[List[dict], List[dict]], facts: Dict[str, Any]) -> bool:
+    """Could the overlay draw on a card with these values? True when unsure."""
+    from . import overlay_engine as oe
+    elements, conds = parts
+    ctx = _facts_ctx(facts)
+    if "watched_by" in facts and not facts.get("watched_by"):
+        ctx["watched_by"] = []  # nobody (or not known): "not watched by" rules can pass
+
+    def known(c: Dict[str, Any]) -> bool:
+        key = _fact_key(c)
+        return bool(key) and not key.startswith("_") and key in facts
+
+    for c in conds:
+        if not known(c):
+            return True
+        if not oe.check_condition(c, ctx):
+            return False
+    for e in elements:
+        rules = [c for c in e.get("conditions") or [] if isinstance(c, dict)]
+        if not all(known(c) for c in rules):
+            return True
+        if oe._labels_pass(e, ctx) and all(oe.check_condition(c, ctx) for c in rules):
+            return True
+    return False
+
+
+def can_change(row: Dict[str, Any], affected: Set[str], parts: Dict[str, Any]) -> bool:
+    """Can an edit of the overlays `affected` change this card? `parts`:
+    {overlay id: _overlay_parts()} of those that could start drawing on it."""
+    drawn = _loads(row.get("drawn"), None) if isinstance(row.get("drawn"), (str, type(None))) else row.get("drawn")
+    facts = _loads(row.get("facts"), None) if isinstance(row.get("facts"), (str, type(None))) else row.get("facts")
+    if drawn is None or facts is None:
+        return True
+    if affected & set(drawn):
+        return True
+    for cid, part in parts.items():
+        if part is None or _rules_pass(part, facts):
+            return True
+    return False
+
+
+def _narrow(rows: List[Dict[str, Any]], affected: Set[str], could_start: Set[str]) -> Tuple[List[Dict[str, Any]], int]:
+    """(rows an edit can change, number of show copies left out). Every row
+    when one of the overlays can't be judged (group/weight, suppress)."""
+    parts = {cid: _overlay_parts(cid) for cid in could_start}
+    if any(p is None for p in parts.values()):
+        return rows, 0
+    kept, shows_all, shows_kept = [], set(), set()
+    for r in rows:
+        show = (r["server_id"], str(r.get("show_key") or ""))
+        shows_all.add(show)
+        if can_change(r, affected, parts):
+            kept.append(r)
+            shows_kept.add(show)
+    return kept, len(shows_all - shows_kept)
+
+
 def by_overlay(config_id: str) -> List[Dict[str, Any]]:
     """Title cards drawn with a preset that has this overlay, per library
-    group: [{group_id, keys, items: [{title, server_id}]}] (one item per show
-    copy). Used to offer a refresh after the overlay is saved."""
+    group: [{group_id, keys, items: [{title, server_id}], skipped}] (one item
+    per show copy). Used to offer a refresh after the overlay is saved. Since
+    v2.2.0-beta.31 only the cards the edit can change are listed; skipped
+    counts the show copies left out."""
     presets = set(presets_using(config_id))
     if not presets:
         return []
@@ -1221,11 +1495,20 @@ def by_overlay(config_id: str) -> List[Dict[str, Any]]:
     with db.get_db() as conn:
         _ensure(conn)
         rows = [dict(r) for r in conn.execute(
-            "SELECT server_id, item_id, group_id, show_key, label, preset_id FROM title_card_overlays").fetchall()]
+            "SELECT server_id, item_id, group_id, show_key, label, preset_id, drawn, facts "
+            "FROM title_card_overlays").fetchall()]
+    rows = [r for r in rows if str(r.get("preset_id") or "") in presets and r.get("group_id")]
+    skipped: Dict[str, int] = {}
+    for gid in {r["group_id"] for r in rows}:
+        mine, n = _narrow([r for r in rows if r["group_id"] == gid], {config_id}, {config_id})
+        skipped[gid] = n
+        out.setdefault(gid, {"group_id": gid, "keys": [], "shows": {}, "presets": []})
+        for r in mine:
+            r["_keep"] = True
     for r in rows:
-        if str(r.get("preset_id") or "") not in presets or not r.get("group_id"):
+        if not r.get("_keep"):
             continue
-        g = out.setdefault(r["group_id"], {"group_id": r["group_id"], "keys": [], "shows": {}, "presets": []})
+        g = out[r["group_id"]]
         g["keys"].append(item_key(r["server_id"], str(r.get("show_key") or ""), str(r["item_id"])))
         label = str(r.get("label") or "")
         title = label.rsplit(" S", 1)[0] if " S" in label else label
@@ -1233,7 +1516,8 @@ def by_overlay(config_id: str) -> List[Dict[str, Any]]:
         if str(r["preset_id"]) not in g["presets"]:
             g["presets"].append(str(r["preset_id"]))
     return [{"group_id": g["group_id"], "keys": g["keys"], "presets": [_preset_name(p) for p in g["presets"]],
-             "items": [{"title": t, "server_id": k[0]} for k, t in g["shows"].items()]} for g in out.values()]
+             "items": [{"title": t, "server_id": k[0]} for k, t in g["shows"].items()],
+             "skipped": skipped.get(g["group_id"], 0)} for g in out.values() if g["keys"]]
 
 
 def _preset_name(preset_id: str) -> str:
@@ -1244,14 +1528,49 @@ def _preset_name(preset_id: str) -> str:
         return preset_id
 
 
-def by_preset(preset_id: str) -> List[Dict[str, Any]]:
-    """The same as by_overlay, for the title cards drawn with one preset."""
+def preset_change(old: Optional[Dict[str, Any]], preset_id: str) -> Optional[Tuple[Set[str], Set[str]]]:
+    """(overlays whose result can change, overlays that may start drawing) when
+    a title card preset's list went from `old` ({ids, below}) to what it is
+    now; None when the old list isn't known (every card is checked)."""
+    if not isinstance(old, dict) or not isinstance(old.get("ids"), list):
+        return None
+    old_ids = [str(x) for x in old.get("ids") or []]
+    old_below = {str(x) for x in old.get("below") or []}
+    new_ids, new_below = preset_lists(preset_id)
+    new_ids = [str(x) for x in new_ids]
+    new_below_set = {str(x) for x in new_below}
+    added = set(new_ids) - set(old_ids)
+    removed = set(old_ids) - set(new_ids)
+    common = [x for x in old_ids if x in new_ids]
+    moved = {x for x in common if (x in old_below) != (x in new_below_set)}
+    if common != [x for x in new_ids if x in old_ids]:
+        moved |= set(common)  # drawing order changed
+    return added | removed | moved, added
+
+
+def by_preset(preset_id: str, old: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
+    """The same as by_overlay, for the title cards drawn with one preset.
+    With the preset's list before the save (`old`), only the cards the change
+    can affect (v2.2.0-beta.31)."""
     out: Dict[str, Dict[str, Any]] = {}
     with db.get_db() as conn:
         _ensure(conn)
         rows = [dict(r) for r in conn.execute(
-            "SELECT server_id, item_id, group_id, show_key, label FROM title_card_overlays WHERE preset_id = ?",
+            "SELECT server_id, item_id, group_id, show_key, label, drawn, facts FROM title_card_overlays "
+            "WHERE preset_id = ?",
             (str(preset_id),)).fetchall()]
+    rows = [r for r in rows if r.get("group_id")]
+    change = preset_change(old, preset_id)
+    skipped: Dict[str, int] = {}
+    if change is not None:
+        affected, could_start = change
+        if not affected:
+            return []
+        kept_rows: List[Dict[str, Any]] = []
+        for gid in {r["group_id"] for r in rows}:
+            mine, skipped[gid] = _narrow([r for r in rows if r["group_id"] == gid], affected, could_start)
+            kept_rows.extend(mine)
+        rows = kept_rows
     for r in rows:
         if not r.get("group_id"):
             continue
@@ -1260,7 +1579,8 @@ def by_preset(preset_id: str) -> List[Dict[str, Any]]:
         label = str(r.get("label") or "")
         g["shows"].setdefault((r["server_id"], str(r.get("show_key") or "")), label.rsplit(" S", 1)[0])
     return [{"group_id": g["group_id"], "keys": g["keys"],
-             "items": [{"title": t, "server_id": k[0]} for k, t in g["shows"].items()]} for g in out.values()]
+             "items": [{"title": t, "server_id": k[0]} for k, t in g["shows"].items()],
+             "skipped": skipped.get(g["group_id"], 0)} for g in out.values()]
 
 
 # --------------------------------------------------------------------------

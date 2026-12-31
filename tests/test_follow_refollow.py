@@ -41,7 +41,7 @@ def setup():
     media_server.get_client = lambda sid: FakeClient(sid)
     media_server_send.refresh_local_art_cache = lambda *a, **k: None
     media_server_send.upload_with_stale_retry = lambda sid, client, rk, si, up: (up(rk), (rk, rk))[1]
-    poster_mode.set_manual = lambda gid, mt, items, mode: calls.setdefault("mode", []).append(mode) or 1
+    poster_mode.set_manual = lambda gid, mt, items, mode, **k: calls.setdefault("mode", []).append(mode) or 1
     import backend.api.save as save
     save.normalize_backdrop_for_plex = lambda b, ct="image/jpeg", for_plex=True: (b, "image/jpeg")
     mf.schedule_check = lambda: True
@@ -128,7 +128,43 @@ def test_api_refollow():
         assert e.status_code == 400
 
 
+def test_add_overlays_keeps_following_with_overlays():
+    """v2.2.0 Fix: a set imported without overlays is sent again with them and still followed."""
+    from backend import overlay_only
+    setup()
+    seen = []
+    real = (overlay_only.apply_for_title, custom_posters.store)
+    overlay_only.apply_for_title = lambda *a, **k: seen.append((k.get("include_series"), k.get("affected_seasons"))) or {
+        "status": "ok", "results": [{"status": "ok", "season_index": None}]}
+    custom_posters.store = lambda *a, **k: None
+    try:
+        out = mf.add_overlays("plex-1", "lib-plex-1", "tv", 107113, None)
+    finally:
+        overlay_only.apply_for_title, custom_posters.store = real
+    assert out["status"] == "ok", out
+    assert calls["mode"] == ["overlay_only"] and seen and seen[0][0] is True, (calls, seen)
+    rows = _rows()
+    assert rows[("poster", -1)]["status"] == "following" and rows[("poster", -1)]["with_overlays"], rows[("poster", -1)]
+
+
+def test_add_overlays_failed_send_keeps_plan():
+    """A Fix whose send fails changes nothing: the title stays flagged."""
+    from backend import overlay_only
+    setup()
+    real = (overlay_only.apply_for_title, custom_posters.store)
+    overlay_only.apply_for_title = lambda *a, **k: {"status": "error", "results": [], "error": "boom"}
+    custom_posters.store = lambda *a, **k: None
+    try:
+        mf.add_overlays("plex-1", "lib-plex-1", "tv", 107113, None)
+    finally:
+        overlay_only.apply_for_title, custom_posters.store = real
+    assert not calls.get("mode"), calls
+    assert not _rows()[("poster", -1)]["with_overlays"]
+
+
 if __name__ == "__main__":
     _harness.run([test_season_6_follows_again_and_sends_only_season_6, test_already_following_sends_nothing,
                   test_never_followed_is_an_error, test_season_missing_from_set_is_an_error,
-                  test_backdrop_follows_again, test_failed_send_stays_stopped, test_api_refollow])
+                  test_backdrop_follows_again, test_failed_send_stays_stopped, test_api_refollow,
+                  test_add_overlays_keeps_following_with_overlays,
+                  test_add_overlays_failed_send_keeps_plan])

@@ -57,6 +57,7 @@ _OWN_POSTER_PATH = re.compile(r"^/api/(movie|tv-show)/([A-Za-z0-9_-]+)/poster(?:
 # v1.9.135: a title's backdrop or logo from the media server, as the thumb art
 # and title card designers use them when TMDb has none (or no TMDb key is set).
 _OWN_ART_PATH = re.compile(r"^/api/(backdrop|logo)/([A-Za-z0-9_-]+)(?:\?[^#]*)?$")
+_OWN_UPLOAD_PATH = re.compile(r"^/api/uploaded/([A-Za-z0-9_.-]+)$")
 # v2.1.15: the media server's own poster a batch drew on when there was no
 # TMDb art (no TMDb id or no TMDb key), kept by content so Overlay Refresh can
 # draw on the same picture later (store_render_source()).
@@ -100,10 +101,33 @@ def _read_own_cached_poster(url: str) -> Optional[bytes]:
     relative /api/movie/<key>/poster or /api/tv-show/<key>/poster path (what
     /api/preview falls back to for a Jellyfin/Emby title with no TMDb poster).
     Read from disk, never fetched over HTTP. None for any other URL, or when the
-    poster isn't cached."""
-    src = _RENDER_SOURCE_PATH.match(url or "")
+    poster isn't cached.
+
+    v2.2.0: also /api/uploaded/<file> (your own uploads), and the same paths as
+    full addresses (http://simposter:8003/api/...), which the editor sends. With
+    the login on, fetching them over HTTP got "log in first"."""
+    url = url or ""
+    if url.startswith(("http://", "https://")):
+        from urllib.parse import urlsplit
+        try:
+            parts = urlsplit(url)
+        except ValueError:
+            return None
+        url = parts.path + (("?" + parts.query) if parts.query else "")
+    src = _RENDER_SOURCE_PATH.match(url)
     if src:
         candidate = _render_source_dir() / src.group(1)
+        try:
+            return candidate.read_bytes() if candidate.is_file() else None
+        except OSError:
+            return None
+    up = _OWN_UPLOAD_PATH.match(url)
+    if up:
+        from .config import settings as _settings
+        name = up.group(1)
+        if name != Path(name).name or name in ("", ".", ".."):
+            return None
+        candidate = Path(_settings.UPLOAD_DIR) / name
         try:
             return candidate.read_bytes() if candidate.is_file() else None
         except OSError:
@@ -246,26 +270,22 @@ def _download_image(url: str) -> Image.Image:
             logger.debug("Converted SVG to PNG via resvg: %s", url)
             return img.convert("RGBA")
 
-        # Strategy 1: CairoSVG (fast, high quality but needs system Cairo)
+        # The fallbacks below only ever get the cleaned SVG (v2.2.0): one with
+        # entity declarations, or too large, is not drawn at all. They used to get
+        # the raw bytes, external references included. CairoSVG is gone: the
+        # Docker image has no Cairo, and it fetched the references itself.
+        if len(resp.content) > svg_render._MAX_SVG_BYTES:
+            raise ValueError(f"SVG too large: {url[:120]}")
         try:
-            from cairosvg import svg2png  # type: ignore
-            try:
-                # Pass the URL so external refs resolve correctly
-                png_data = svg2png(bytestring=resp.content, url=url)
-                img = Image.open(BytesIO(png_data))
-                img.load()
-                logger.debug("Successfully converted SVG to PNG via CairoSVG: %s", url)
-                return img.convert("RGBA")
-            except Exception as e:
-                logger.exception("CairoSVG failed to convert SVG from URL: %s", url)
-        except Exception as e:  # pragma: no cover - optional dependency
-            logger.warning("SVG Cairo backend unavailable (cairosvg): %s", e)
+            _svg_clean = svg_render.sanitize(resp.content.decode("utf-8", errors="replace")).encode("utf-8")
+        except ValueError as e:
+            raise ValueError(f"SVG refused ({e}): {url[:120]}")
 
         # Strategy 2: pillow-resvg plugin (bundles resvg for Windows/mac/Linux)
         try:
             import pillow_resvg  # type: ignore  # noqa: F401 - registers SVG opener with Pillow
             try:
-                img = Image.open(BytesIO(resp.content))
+                img = Image.open(BytesIO(_svg_clean))
                 img.load()
                 logger.debug("Successfully converted SVG to PNG via pillow-resvg: %s", url)
                 return img.convert("RGBA")
@@ -298,7 +318,7 @@ def _download_image(url: str) -> Image.Image:
                 with tempfile.TemporaryDirectory() as td:
                     svg_fp = Path(td) / "in.svg"
                     png_fp = Path(td) / "out.png"
-                    svg_fp.write_bytes(resp.content)
+                    svg_fp.write_bytes(_svg_clean)
                     # Render at default size; allow resvg to use viewBox. Users can override with RESVG_PATH wrapper if needed.
                     subprocess.run([resvg_path, str(svg_fp), str(png_fp)], check=True, timeout=20)
                     img = Image.open(png_fp)
@@ -342,7 +362,7 @@ def _download_image(url: str) -> Image.Image:
                 with tempfile.TemporaryDirectory() as td:
                     svg_fp = Path(td) / "in.svg"
                     png_fp = Path(td) / "out.png"
-                    svg_fp.write_bytes(resp.content)
+                    svg_fp.write_bytes(_svg_clean)
                     # Inkscape 1.x syntax
                     cmd = [inkscape_path, "--export-type=png", f"--export-filename={png_fp}", str(svg_fp)]
                     subprocess.run(cmd, check=True, timeout=30)

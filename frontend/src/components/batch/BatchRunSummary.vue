@@ -180,9 +180,10 @@ function runLabel(r: RunSummary): string {
   const parts = [time, r.preset_id || r.template_id || '']
   if (r.state === 'running') parts.push('running')
   else if (r.state === 'interrupted') parts.push('interrupted')
-  else if (r.failed) parts.push(`${r.failed} failed`)
+  else if (r.failed) parts.push(r.ok ? `${r.ok} done, ${r.failed} failed` : `${r.failed} failed`)
   else if (r.not_sent) parts.push(`${r.not_sent} not sent`)
-  else parts.push(`${r.ok} sent`)
+  // Save to disk only: nothing was sent.
+  else parts.push(`${r.ok} ${!r.targets?.servers?.length && r.targets?.save_locally ? 'saved' : 'sent'}`)
   return parts.filter(Boolean).join(' — ')
 }
 
@@ -273,7 +274,7 @@ const listedItems = computed(() => {
 
 function itemProblem(i: RunItem): string {
   if (i.status === 'cancelled') return 'Not started: the batch was stopped'
-  if (i.status === 'skipped_leave_alone') return 'Keep server poster: Simposter doesn\'t touch this poster'
+  if (i.status === 'skipped_leave_alone') return 'Don\'t touch: Simposter leaves this poster alone'
   if (i.status === 'skipped_overlay_only') return `Server poster + overlays: ${i.error || 'nothing to send'}`
   if (i.status === 'no_poster_available') return 'No poster art available yet'
   if (i.status.startsWith('skipped')) return i.error || 'Skipped'

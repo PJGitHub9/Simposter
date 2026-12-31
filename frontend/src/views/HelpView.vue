@@ -41,7 +41,7 @@ async function copyDetails() {
 }
 
 interface Tip { title: string; how: string; where: string }
-const POSTER_TIPS: Tip[] = [
+const POSTER_TIPS = computed<Tip[]>(() => [
   { title: 'Same poster plan for a whole library',
     how: 'Run the poster setup guide, or set the Poster plan in the library\'s Library default. New titles get it too.',
     where: 'Settings → Libraries → the library\'s Edit' },
@@ -54,8 +54,8 @@ const POSTER_TIPS: Tip[] = [
   { title: 'Get pieces a set doesn\'t have yet',
     how: 'Pick the set, then tick a piece it lacks, such as title cards or a logo. It says Follow when added, and comes in when the creator adds it.',
     where: 'Click a poster, MediUX sets, After import' },
-  { title: 'A group of titles by label or tag',
-    how: 'Add a rule: titles with a Plex label or a Radarr/Sonarr tag get another plan, for example Keep server poster.',
+  { title: settings.plexActive.value ? 'A group of titles by label or tag' : 'A group of titles by tag',
+    how: 'Add a rule: titles with a ' + (settings.plexActive.value ? 'Plex label or a ' : '') + 'Radarr/Sonarr tag get another plan, for example Don\'t touch.',
     where: 'Settings → Libraries → the library\'s Edit → Rules' },
   { title: 'Many titles at once',
     how: 'Tick the titles, then Set poster plan. Or generate posters for all of them with one preset.',
@@ -63,15 +63,15 @@ const POSTER_TIPS: Tip[] = [
   { title: 'See which plan each title has',
     how: 'Use the Mode filter above the grid. The badge on each poster shows its plan; hover for details.',
     where: 'Movies or TV Shows grid' },
-]
+])
 interface Example { name: string; want: string; guide: string[]; settings: string; note?: string }
 const EXAMPLES: Example[] = [
-  { name: 'MediUX (auto pick), your design as the fallback',
+  { name: 'MediUX, your design as the fallback',
     want: 'Every title gets a MediUX poster from your favourite creators. A title none of them has gets your design until one of them posts it.',
     guide: ['Automatic posters: tick the library and pick your preset (this is the fallback)',
       'Use MediUX: Yes, and list your creators, best first',
-      'Priority: MediUX (auto pick)'],
-    settings: 'Settings → Libraries: Poster plan set to MediUX (auto pick), Design preset set to your preset. Creators in Settings → Sources → MediUX.',
+      'Priority: MediUX'],
+    settings: 'Settings → Libraries: Poster plan set to MediUX, Design preset set to your preset. Creators in Settings → Sources → MediUX.',
     note: 'A title moves up to a better-ranked creator\'s poster when one posts it.' },
   { name: 'Your design first, MediUX before TMDb, TVDB and Fanart',
     want: 'Every title gets your design. When it can\'t be made (no textless poster or logo), the poster with text comes from your MediUX creators first.',
@@ -85,9 +85,9 @@ const EXAMPLES: Example[] = [
     want: 'Shows and their seasons only ever get posters from MediUX sets. A show none of your creators has keeps the poster it has.',
     guide: ['Automatic posters: leave the TV library unticked',
       'Use MediUX: Yes, and list your creators',
-      'Priority: MediUX (auto pick)',
+      'Priority: MediUX',
       'Webhooks: set up Sonarr so new shows get theirs straight away'],
-    settings: 'Settings → Libraries: the TV library\'s Poster plan set to MediUX (auto pick), Also check for new titles when a library scan runs unticked.',
+    settings: 'Settings → Libraries: the TV library\'s Poster plan set to MediUX, Also check for new titles when a library scan runs unticked.',
     note: 'To have one show follow a set you picked yourself, open it and press Import + follow.' },
 ]
 

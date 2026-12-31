@@ -538,6 +538,11 @@ def post_credits_text(value: Any) -> Optional[str]:
 # --------------------------------------------------------------------------
 
 _EPISODE_MAX_AGE = 86400  # a season on air gets new episodes and votes
+# v2.2.0-beta.33: "TMDb has no such season" (404) is stored too, and trusted this
+# long. Before, nothing was stored, so every title card of the season asked TMDb
+# again on every run (one season 1,200 times a day in pj's log). After this,
+# tmdb_client's own 404 memory (6-24 h) decides when TMDb is really asked again.
+_EPISODE_MISSING_MAX_AGE = 6 * 3600
 
 
 def _tmdb_season(tmdb_id: Any, season: int) -> Tuple[Dict[str, Any], str]:
@@ -553,9 +558,14 @@ def _tmdb_season(tmdb_id: Any, season: int) -> Tuple[Dict[str, Any], str]:
         cached = None
     if cached:
         data, fetched_at = cached
-        if time.time() - fetched_at < _EPISODE_MAX_AGE:
+        if isinstance(data, dict) and "_missing" in data:
+            # A stored 404: the same answer as when it was asked.
+            if time.time() - fetched_at < _EPISODE_MISSING_MAX_AGE:
+                return {}, str(data["_missing"])
+        elif time.time() - fetched_at < _EPISODE_MAX_AGE:
             return data, ""
-        stale = data
+        else:
+            stale = data
     try:
         from . import tmdb_client
         details = tmdb_client._cached_tmdb_get(f"/tv/{int(tmdb_id)}/season/{int(season)}", {})
@@ -572,7 +582,16 @@ def _tmdb_season(tmdb_id: Any, season: int) -> Tuple[Dict[str, Any], str]:
     except Exception as e:  # noqa: BLE001
         if stale is not None:
             return stale, ""
-        return {}, f"TMDb lookup failed: {e}"
+        why = f"TMDb lookup failed: {e}"
+        if getattr(e, "status_code", None) == 404:
+            # v2.2.0-beta.33: remember it (only 404s: a failed request is asked again),
+            # without the address's query (it held the API key, masked).
+            why = re.sub(r"\?[^\s)]*", "", why)
+            try:
+                db.save_item_ratings(key, {"_missing": why}, time.time())
+            except Exception:
+                pass
+        return {}, why
     try:
         db.save_item_ratings(key, data, time.time())
     except Exception:

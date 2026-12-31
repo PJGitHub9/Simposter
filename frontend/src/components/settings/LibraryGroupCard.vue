@@ -142,25 +142,10 @@
             </div>
             <div class="lp-head-btns">
               <button type="button" class="map-toggle" @click="showArtGuide = true">Walk me through it</button>
-              <button type="button" class="map-toggle" :class="{ on: showMap }" :aria-expanded="showMap" @click="showMap = !showMap">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M9 4v16" /></svg>
-                {{ showMap ? 'Hide the map' : 'Show the map' }}
-              </button>
             </div>
           </header>
           <div class="lp-panel">
           <div class="auto-gen-section library-default">
-            <LibraryMap
-              v-if="showMap"
-              :group="group"
-              :plan="plan"
-              :rules="group.posterModeRules || []"
-              :is-tv="isTv"
-              :poster-presets="allPresets"
-              :thumb-presets="thumbPresets"
-              :card-presets="cardPresets"
-              :counts="ruleMatchCounts[group.id] || []"
-            />
             <ArtPlanEditor
               :model-value="plan"
               :is-tv="isTv"
@@ -168,6 +153,7 @@
               :thumb-presets="thumbPresets"
               :card-presets="cardPresets"
               :backdrop-presets="backdropPresets"
+              :has-thumb="hasThumb"
               @update:model-value="onArtPlan"
             />
             <LibraryArtGuide
@@ -179,10 +165,31 @@
               :thumb-presets="thumbPresets"
               :card-presets="cardPresets"
               :backdrop-presets="backdropPresets"
+              :has-thumb="hasThumb"
               :rule-count="ruleCount"
               @close="showArtGuide = false"
               @apply="(p: ArtPlan) => { onArtPlan(p); showArtGuide = false }"
             />
+            <!-- v2.2.0 release 3: the library map, folded under Advanced. -->
+            <details class="fold adv-fold" @toggle="showMap = ($event.target as HTMLDetailsElement).open">
+              <summary>
+                <span class="fold-name">Advanced: the library map</span>
+                <span class="fold-what">Every rule and the library default as one table: what each piece gets, and from where</span>
+              </summary>
+              <div class="fold-body">
+                <LibraryMap
+                  v-if="showMap"
+                  :group="group"
+                  :plan="plan"
+                  :rules="group.posterModeRules || []"
+                  :is-tv="isTv"
+                  :poster-presets="allPresets"
+                  :thumb-presets="thumbPresets"
+                  :card-presets="cardPresets"
+                  :counts="ruleMatchCounts[group.id] || []"
+                />
+              </div>
+            </details>
           </div>
           </div>
         </section>
@@ -190,7 +197,7 @@
           <header class="lp-sec-head">
             <div class="lp-sec-titles">
               <h3>Rules<span v-if="secDirty['lp-rules']" class="lp-sec-chip">Not saved yet</span></h3>
-              <p>A Plex label or a {{ arrLabel }} tag gives a title a different plan.</p>
+              <p>{{ plexMember ? `A Plex label or a ${arrLabel} tag` : `A ${arrLabel} tag` }} gives a title a different plan.</p>
             </div>
           </header>
           <div class="lp-panel">
@@ -226,7 +233,7 @@
           <header class="lp-sec-head">
             <div class="lp-sec-titles">
               <h3>Server changes<span v-if="secDirty['lp-server']" class="lp-sec-chip">Not saved yet</span></h3>
-              <p>What happens when a poster changes on the server, and labels removed on send.</p>
+              <p>What happens when a poster changes on the server{{ plexMember ? ', and labels removed on send' : '' }}.</p>
             </div>
           </header>
           <div class="lp-panel">
@@ -334,7 +341,7 @@
     </div>
     <p v-if="scanError" class="scan-error">{{ scanError }}</p>
     </template>
-    <div v-if="expanded" class="lib-pop-footer">
+    <div v-if="expanded" ref="popFooter" class="lib-pop-footer">
       <span class="lib-pop-note" :class="{ 'lib-pop-note-warn': anyDirty || canSave }">{{ footerNote }}</span>
       <button type="button" class="edit-toggle" @click="requestClose">Done</button>
       <button type="button" class="primary lib-pop-save" :disabled="!(canSave || anyDirty)" @click="saveNow">
@@ -359,6 +366,8 @@
 </template>
 
 <script setup lang="ts">
+import { useBottomBar } from '@/composables/useBottomBar'
+import { extraArtFor } from '@/services/thumbTargets'
 // Replaces LinkedServerLibraries.vue + StandaloneServerLibraries.vue with one
 // unified card -- a LibraryGroup is just a LibraryGroup now, regardless of
 // whether it happens to have a Plex member, matching the user's own direct
@@ -636,6 +645,8 @@ const whenText = (iso: string | null): string => {
   return mins >= 0 ? `${span} ago` : `in ${span}`
 }
 
+// v2.2.0-beta.12: thumb art choices only when a server here takes it.
+const hasThumb = computed(() => extraArtFor(props.group.members.map(m => m.serverId), settingsStore.mediaServers.value).thumbArt)
 const serverName = (id: string | null) => (id ? mediaServerLabel(id, settingsStore.mediaServers.value) : '?')
 
 const mirrorSummary = computed(() => {
@@ -714,6 +725,8 @@ function serverExists(serverId: string): boolean {
 
 // Plex is in use (URL + token, and its main server isn't switched off).
 const plexConfigured = computed(() => settingsStore.plexActive.value)
+const popFooter = ref<HTMLElement | null>(null)
+useBottomBar(popFooter)
 const plexMember = computed<LibraryGroupMember | undefined>(() =>
   props.group.members.find(m => m.serverId === 'plex-1')
 )
@@ -1061,6 +1074,7 @@ function removeGroup() {
 </script>
 
 <style scoped>
+.adv-fold { margin-top: 12px; }
 /* v1.9.108: the pop-out editor */
 .lib-pop-off { display: contents; }
 .lib-pop-overlay { position: fixed; inset: 0; z-index: 1200; display: flex; align-items: center; justify-content: center; padding: 3vh 16px; background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(2px); }
@@ -1085,7 +1099,8 @@ function removeGroup() {
 :root[data-theme='light'] .lib-pop-note-warn,
 :root[data-theme='light'] .lp-nav-unsaved,
 :root[data-theme='light'] .lp-sec-chip { color: color-mix(in srgb, #fbbf24 55%, black); }
-.lib-pop-save { padding: 6px 16px; }
+.lib-pop-save { padding: 6px 16px; border: 1px solid var(--accent); border-radius: 6px; background: var(--accent); color: #04130f; font-size: var(--fs-small); font-weight: 600; cursor: pointer; }
+.lib-pop-save:disabled { opacity: 0.45; cursor: not-allowed; }
 .group-card-placeholder { border-style: dashed; }
 .editing-chip { padding: 1px 8px; border-radius: 10px; background: rgba(61, 214, 183, 0.14); color: var(--accent); font-size: var(--fs-caption); }
 @media (max-width: 600px) {

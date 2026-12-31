@@ -13,6 +13,7 @@ import logging
 from typing import Any, Dict, List, Optional, Tuple
 
 from . import database as db
+from . import run_cache
 
 logger = logging.getLogger("simposter")
 
@@ -47,6 +48,23 @@ def item_key(media_type: str, tmdb_id, tvdb_id) -> Optional[Tuple[str, str]]:
     if tmdb:
         return ("tmdb", tmdb)
     return None
+
+
+def _col(row, name: str):
+    """A column that older databases (or test rows) may not have yet."""
+    try:
+        return row[name]
+    except (IndexError, KeyError):
+        return None
+
+
+def rule_plan(row, group_id: str) -> Tuple[str, str]:
+    """The plan a title would have without its hand-set one (v2.2.0): its
+    rule's, else the library default, else Simposter design."""
+    if row is not None and row["rule_mode"]:
+        return (row["rule_mode"], row["rule_reason"] or "")
+    d = default_for(group_id)
+    return (d, DEFAULT_REASON) if d else ("full", "")
 
 
 def _eff(row) -> Tuple[str, str]:
@@ -134,8 +152,14 @@ def effective_for_item(server_id: str, rating_key: str, library_id: Optional[str
         if not res:
             return ("full", "")
         group_id, media_type, key = res
-        with db.get_db() as conn:
-            return _eff_d(_row(conn, group_id, media_type, key), group_id)
+
+        def _load() -> Tuple[str, str]:
+            with db.get_db() as conn:
+                return _eff_d(_row(conn, group_id, media_type, key), group_id)
+
+        # v2.2.0-beta.33: a title's copies on Plex, Jellyfin and Silo resolve to
+        # the same row; read it once per Overlay Refresh run (run_cache).
+        return run_cache.get_or_load(("poster_mode.effective", group_id, media_type, key), _load)
     except Exception as e:
         if strict:
             raise
@@ -147,7 +171,7 @@ def _log_title(rating_key: str) -> str:
     try:
         title, year = db.get_title_for_rating_key(str(rating_key))
         if title:
-            return f"{title} ({year})" if year else str(title)
+            return f"{title} ({year})" if year and not str(title).rstrip().endswith(f"({year})") else str(title)
     except Exception:
         pass
     return f"item {rating_key}"
@@ -155,7 +179,7 @@ def _log_title(rating_key: str) -> str:
 
 def gate(server_id: Optional[str], rating_key: str, library_id: Optional[str], is_tv: bool,
          labels: Optional[List[str]] = None, tmdb_id=None, tvdb_id=None, fresh_tags: bool = False,
-         allow_followed: bool = False) -> str:
+         allow_followed: bool = False, targeted: bool = False) -> str:
     """The effective mode for an automatic path (webhook, auto-generate, retry,
     batch, drift, mirror). `labels`: fresh Plex labels (webhooks) -- applied to
     the group's rules first, so a label added a moment ago counts in the same
@@ -163,9 +187,56 @@ def gate(server_id: Optional[str], rating_key: str, library_id: Optional[str], i
     once a minute) for this title, so a tag added since the last scan counts.
     A title whose poster follows a MediUX set (backend/mediux_follow.py) is
     Leave alone (Overlay only if it follows with overlays) unless
-    `allow_followed` (the follow job itself).
+    `allow_followed` (the follow job itself). `targeted` (v2.2.0): this
+    title's own trigger (a webhook, a new item); else a MediUX title it reaches
+    is nudged as part of a sweep (Overlay Refresh, drift, retries, batches).
     Logs once at INFO for a non-full title. Never raises."""
     server_id = server_id or "plex-1"
+    memo_key = None
+    if (run_cache.is_active() and labels is None and not fresh_tags and not allow_followed and library_id
+            and tmdb_id is None and tvdb_id is None):
+        memo_key = _gate_memo_key(server_id, str(rating_key), str(library_id), is_tv, targeted)
+    if memo_key is not None:
+        # v2.2.0-beta.33: decided once per title per Overlay Refresh run, not
+        # once per server copy. Each copy still logs (only when it changes).
+        mode, reason = run_cache.get_or_load(memo_key, lambda: _gate_decide(
+            server_id, rating_key, library_id, is_tv, labels, tmdb_id, tvdb_id, fresh_tags, allow_followed, targeted))
+    else:
+        mode, reason = _gate_decide(server_id, rating_key, library_id, is_tv, labels, tmdb_id, tvdb_id,
+                                    fresh_tags, allow_followed, targeted)
+    if mode != "full":
+        _log_mode(server_id, rating_key, mode, reason)
+    return mode
+
+
+def _gate_memo_key(server_id: str, rating_key: str, library_id: str, is_tv: bool, targeted: bool):
+    """What gate() decides a title's mode from, without the server's own key:
+    its group (the server and library only count through it), media type and
+    TMDb/TVDB ids (as _resolve() and _followed_mode() find them: the item's,
+    else its show's for a season). Copies on other servers with the same values
+    get the same answer (the MediUX nudge and boxset claim are queued by these
+    values too). None: not memoized."""
+    try:
+        media_type = "tv" if is_tv else "movie"
+        tmdb, tvdb = db.get_ids_for_rating_key(rating_key)
+        if not tmdb and not tvdb and is_tv:
+            with db.get_db() as conn:
+                r = conn.execute("SELECT show_rating_key FROM season_media_info WHERE rating_key=?",
+                                 (rating_key,)).fetchone()
+            if r and r["show_rating_key"]:
+                tmdb, tvdb = db.get_ids_for_rating_key(r["show_rating_key"])
+        if not tmdb and not tvdb:
+            return None
+        return ("poster_mode.gate", group_id_for(server_id, library_id, media_type), media_type,
+                str(tmdb or ""), str(tvdb or ""), bool(targeted))
+    except Exception:
+        return None
+
+
+def _gate_decide(server_id: str, rating_key: str, library_id: Optional[str], is_tv: bool,
+                 labels: Optional[List[str]], tmdb_id, tvdb_id, fresh_tags: bool,
+                 allow_followed: bool, targeted: bool) -> Tuple[str, str]:
+    """gate()'s (mode, reason), without its log line."""
     if (labels is not None and server_id == "plex-1") or fresh_tags:
         mode, reason = evaluate_item(server_id, rating_key, library_id, is_tv,
                                      labels=labels if server_id == "plex-1" else None,
@@ -177,7 +248,7 @@ def gate(server_id: Optional[str], rating_key: str, library_id: Optional[str], i
         # MediUX first sends this title's pieces itself: an automatic render
         # only prompts it to look (new season, new title), and is skipped.
         from . import mediux_first
-        mediux_first.nudge(server_id, rating_key, library_id, is_tv, tmdb_id, tvdb_id)
+        mediux_first.nudge(server_id, rating_key, library_id, is_tv, tmdb_id, tvdb_id, sweep=not targeted)
     followed = None
     if not allow_followed and mode in ("full",) + MEDIUX_MODES:
         followed = _followed_mode(server_id, rating_key, library_id, is_tv, tmdb_id, tvdb_id)
@@ -188,9 +259,28 @@ def gate(server_id: Optional[str], rating_key: str, library_id: Optional[str], i
         box = _boxset_claim(server_id, rating_key, library_id, is_tv, tmdb_id, tvdb_id)
         if box:
             mode, reason = "leave_alone", f"{_boxset_name(box)} sends its poster"
-    if mode != "full":
-        logger.info("[MODE] %s: %s (%s)", _log_title(rating_key), mode, reason or "set")
-    return mode
+    return mode, reason
+
+
+# v2.2.0-beta.32: a title's plan was logged every time it was looked up (every
+# Overlay Refresh, every title card pass: 7,000 lines a day for ~200 shows).
+# Now at INFO the first time and when it changes, at DEBUG after that.
+_MODE_LOGGED: Dict[Tuple[str, str], Tuple[str, str]] = {}
+
+
+def _log_mode(server_id, rating_key, mode, reason) -> None:
+    key = (str(server_id or ""), str(rating_key))
+    value = (str(mode), str(reason or ""))
+    if _MODE_LOGGED.get(key) == value:
+        # v2.2.0-beta.33: the title is only looked up when the line is written.
+        if logger.isEnabledFor(logging.DEBUG):
+            logger.debug("[MODE] %s: %s (%s)", _log_title(rating_key), mode, reason or "set")
+        return
+    line = ("[MODE] %s: %s (%s)", _log_title(rating_key), mode, reason or "set")
+    if len(_MODE_LOGGED) > 20000:
+        _MODE_LOGGED.clear()
+    _MODE_LOGGED[key] = value
+    logger.info(*line)
 
 
 def _boxset_name(title: str) -> str:
@@ -263,7 +353,7 @@ def automatic_mode(mode: str, reason: str, followed: Optional[str]) -> Tuple[str
     if mode == "full" and followed:
         return followed, "following a MediUX set"
     if mode in MEDIUX_MODES:
-        return followed or "leave_alone", "MediUX (auto pick)"
+        return followed or "leave_alone", "MediUX"
     return mode, reason
 
 
@@ -310,8 +400,7 @@ def infer_is_tv(rating_key: str) -> bool:
 
 RULE_SOURCES = ("plex_label", "arr_tag")
 _ARR_REASONS = ("radarr tag", "sonarr tag")
-_MODE_NAMES = {"overlay_only": "Overlay only", "leave_alone": "Leave alone", "full": "Full",
-               "mediux": "MediUX (auto pick)", "mediux_overlay": "MediUX (auto pick) + overlays"}
+from .plan_names import MODE_NAMES as _MODE_NAMES  # noqa: E402
 # Leave alone wins over the others; among equals the earlier rule wins.
 # "full" (v1.9.89): a rule can say Simposter design, usually with its own
 # preset. It ranks below the others, so Keep server poster or MediUX still win.
@@ -789,8 +878,17 @@ def on_mode_change(group_id: str, media_type: str, id_type: str, item_id: str, n
     retry-queue rows, Overlay Refresh tracking and drift marks on every member
     server. overlay_only and MediUX first: drop its retry-queue rows and drift
     marks. full: nothing. MediUX first starts (or stops) managing it. Never raises."""
-    from . import mediux_first
+    from . import mediux_first, overlay_check
     mediux_first.on_mode_change(group_id, media_type, id_type, item_id, new_mode)
+    # v2.2.0: a new plan ends a "This is fine" on the title.
+    keys = [f"{id_type}:{item_id}"]
+    try:
+        tmdb = mediux_first._tmdb_for(media_type, id_type, item_id)
+        if tmdb:
+            keys.append(f"tmdb:{tmdb}")
+    except Exception:
+        pass
+    overlay_check.forget(group_id, media_type, keys)
     if new_mode not in ("leave_alone", "overlay_only") + MEDIUX_MODES:
         return
     try:
@@ -847,11 +945,16 @@ def annotate(items: List[Dict[str, Any]], server_id: str, library_id: Optional[s
     for it in items:
         key = item_key(media_type, it.get("tmdb_id"), it.get("tvdb_id") if media_type == "tv" else None)
         m = modes.get(key) if key else None
+        stored = m
         if default and (m is None or (m["mode"] == "full" and not m["reason"])):
             m = default_m
         it["poster_mode"] = m["mode"] if m else "full"
         it["poster_mode_reason"] = m["reason"] if m else ""
         it["poster_mode_warning"] = m["warning"] if m else ""
+        # v2.2.0 (overlay_check): who set a hand-set plan, and the plan without it.
+        it["poster_mode_set_by"] = (stored or {}).get("set_by")
+        it["poster_rule_plan"] = ((stored or {}).get("rule_plan")
+                                  or ((default, DEFAULT_REASON) if default else ("full", "")))
         # A poster that follows a MediUX set shows as that set (v1.9.42), as
         # the editor's Poster plan does; MediUX first keeps its own label.
         tmdb, tvdb = _s(it.get("tmdb_id")), _s(it.get("tvdb_id"))
@@ -879,12 +982,15 @@ def _poster_follows(server_id: str, library_id: Optional[str], media_type: str) 
         return {}
 
 
+@db._invalidates_run_cache  # v2.2.0-beta.33: a running Overlay Refresh reads plans again
 def set_manual(group_id: str, media_type: str, items: List[Dict[str, Any]], mode: Optional[str],
-               draw_overlays: bool = False) -> int:
+               draw_overlays: bool = False, set_by: Optional[str] = None) -> int:
     """Set (mode None: clear) the plan by hand. draw_overlays (v2.1.19, the
     Poster plan menu and the editor): a title that becomes "keep the server's
     poster, add overlays" gets them drawn on its current poster. Imports and
-    Batch Edit leave it False because they draw the overlays themselves."""
+    Batch Edit leave it False because they draw the overlays themselves.
+    `set_by` (v2.2.0): who set it (editor, list, import, wizard,
+    poster_import, fix); overlay_check reads it. Cleared with the plan."""
     if mode is not None and mode not in MODES:
         raise ValueError(f"Invalid poster mode: {mode!r}")
     changes: List[Tuple[str, str, str]] = []
@@ -901,17 +1007,20 @@ def set_manual(group_id: str, media_type: str, items: List[Dict[str, Any]], mode
                 if mode is None:
                     continue
                 conn.execute(
-                    "INSERT INTO poster_modes (group_id, media_type, id_type, item_id, manual_mode) VALUES (?,?,?,?,?)",
-                    args + (mode,))
+                    "INSERT INTO poster_modes (group_id, media_type, id_type, item_id, manual_mode, set_by) "
+                    "VALUES (?,?,?,?,?,?)", args + (mode, set_by))
             else:
                 if row["manual_mode"] == mode and not row["lost_mode"]:
+                    if mode is not None and set_by and _col(row, "set_by") != set_by:
+                        conn.execute(f"UPDATE poster_modes SET set_by=? WHERE {_WHERE}", (set_by,) + args)
                     continue
                 if mode is None and not row["rule_mode"]:
                     conn.execute(f"DELETE FROM poster_modes WHERE {_WHERE}", args)
                 else:
                     # Setting a mode by hand also answers a "lost its rule" heads-up.
-                    conn.execute(f"UPDATE poster_modes SET manual_mode=?, lost_mode=NULL, lost_reason=NULL, "
-                                 f"lost_at=NULL, updated_at=CURRENT_TIMESTAMP WHERE {_WHERE}", (mode,) + args)
+                    conn.execute(f"UPDATE poster_modes SET manual_mode=?, set_by=?, lost_mode=NULL, lost_reason=NULL, "
+                                 f"lost_at=NULL, updated_at=CURRENT_TIMESTAMP WHERE {_WHERE}",
+                                 (mode, set_by if mode is not None else None) + args)
             count += 1
             after = _eff_d(_row(conn, group_id, media_type, key), group_id)[0]
             if after != before:
@@ -1005,6 +1114,7 @@ def _apply_rule(conn, group_id: str, media_type: str, key: Tuple[str, str], row,
         conn.execute(f"DELETE FROM poster_modes WHERE {_WHERE}", args)
 
 
+@db._invalidates_run_cache  # v2.2.0-beta.33: a running Overlay Refresh reads plans again
 def set_rule_modes(group_id: str, media_type: str,
                    matches: Dict[Tuple[str, str], Tuple[str, str]],
                    tag_modes: Optional[Dict[Tuple[str, str], Tuple[str, str]]] = None) -> List[Tuple[str, str]]:
@@ -1052,8 +1162,8 @@ def warning_text(row) -> str:
         return ""
     was = _MODE_NAMES.get(row["lost_mode"], row["lost_mode"])
     why = f" ({row['lost_reason']})" if row["lost_reason"] else ""
-    return (f"Was {was}{why}. That rule no longer matches, so Simposter treats this title as Full "
-            f"and may replace its poster.")
+    return (f"Was {was}{why}. That rule no longer matches, so the title follows the library default "
+            f"now, and Simposter may replace its poster.")
 
 
 def clear_lost(group_id: str, media_type: str, keys: List[Tuple[str, str]]) -> int:
@@ -1094,7 +1204,8 @@ def modes_for_group(group_id: str, media_type: str) -> Dict[Tuple[str, str], Dic
                               (group_id, media_type)).fetchall():
             mode, reason = _eff(r)
             out[(r["id_type"], r["item_id"])] = {"mode": mode, "reason": reason, "manual": r["manual_mode"],
-                                                 "warning": warning_text(r)}
+                                                 "warning": warning_text(r), "set_by": _col(r, "set_by"),
+                                                 "rule_plan": rule_plan(r, group_id)}
     return out
 
 

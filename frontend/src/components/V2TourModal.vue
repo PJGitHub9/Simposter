@@ -32,7 +32,7 @@ const arrAtStart = settings.arrInstances.value.length
 
 const HIGHLIGHTS = [
   { icon: '🗂️', title: 'An artwork plan per library', text: 'Settings → Libraries: pick where each piece comes from (poster, season, backdrop, thumb art, title cards) and what is sent on its own.' },
-  { icon: '⭐', title: 'MediUX (auto pick)', text: 'Posters, backdrops and title cards from your ranked MediUX creators, followed and upgraded when a better one appears.' },
+  { icon: '⭐', title: 'MediUX', text: 'Posters, backdrops and title cards from your ranked MediUX creators, followed and upgraded when a better one appears.' },
   { icon: '🎞️', title: 'Title cards', text: 'Episode title cards from MediUX or your own title card presets, sent to Plex, Jellyfin, Emby and Silo.' },
   { icon: '🖼️', title: 'Thumb art', text: 'A 16:9 thumb designer and a Thumb Art page with a Missing filter. Thumb art is shown by Jellyfin and Emby (and by Silo as its backdrop, if you turn that on); Plex has none.' },
   { icon: '🔔', title: 'A webhook for each library', text: 'Radarr and Sonarr get one Simposter webhook per library, and each title is drawn with its library\'s design preset. Simposter can also tag the titles it manages.' },

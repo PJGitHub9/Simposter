@@ -64,9 +64,8 @@ _refresh_cache: Dict[str, Any] = {"at": 0.0, "data": None}
 
 
 def _refresh_conn():
-    import sqlite3
     from . import database as db
-    conn = sqlite3.connect(str(db.DB_PATH), timeout=10)
+    conn = db.connect_other(db.DB_PATH)  # v2.2.0-beta.33: 30 s wait, like get_db()
     conn.execute(
         "CREATE TABLE IF NOT EXISTS overlay_data_refresh ("
         "id INTEGER PRIMARY KEY CHECK (id = 1), ratings_days REAL NOT NULL, lists_hours REAL NOT NULL)"

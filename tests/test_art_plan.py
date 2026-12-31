@@ -18,8 +18,8 @@ def _behaviour(g):
     mode = g.get("posterModeDefault")
     mediux = mode in ("mediux", "mediux_overlay")
     fb = g.get("mediuxFallbackPresetId")
-    if fb is None:
-        fb = g.get("autoGeneratePresetId") if g.get("autoGenerateEnabled") else "none"
+    if fb is None:  # v2.2.0: unset is the design preset, scans on or off
+        fb = g.get("autoGeneratePresetId") or "none"
     return {
         "mode": mode, "poster": g.get("autoSendPoster", True) is not False,
         "scan": bool(g.get("autoGenerateEnabled")), "design": g.get("autoGeneratePresetId"),

@@ -21,7 +21,7 @@ The key is optional, but without one anyone who can reach Simposter can use your
 
 ## URLs
 
-Replace `603` with a TMDb id and `YOUR_KEY` with your key (leave `&key=...` off if you have no key). The **Copy** buttons on the Poster API page copy these URLs with your real key already filled in.
+Replace `603` with a TMDb id and `YOUR_KEY` with your key (leave `&key=...` off if you have no key; while Simposter's login is on, a key is required). The **Copy** buttons on the Poster API page copy these URLs with your real key already filled in.
 
 ```
 http://simposter:8003/poster?tmdb_id=603&type=movie&key=YOUR_KEY

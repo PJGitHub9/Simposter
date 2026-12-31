@@ -546,10 +546,20 @@ def api_tv_show_tmdb(rating_key: str):
         logger.debug("[PLEX] GET %s -> %s", url, r.status_code)
     except Exception as e:
         logger.warning("[PLEX] Failed to fetch metadata for TV show %s: %s", rating_key, e)
-        return {"tmdb_id": None, "tvdb_id": None}
+        # The ids from the last scan are better than none.
+        tmdb_id, tvdb_id = db.get_ids_for_rating_key(rating_key)
+        return {"tmdb_id": tmdb_id, "tvdb_id": tvdb_id}
 
     tmdb_id = extract_tmdb_id_from_metadata(r.text)
     tvdb_id = extract_tvdb_id_from_metadata(r.text)
+
+    # v2.2.0-beta.12: Plex knows some shows only by TVDB id. Keep the TMDb id a
+    # scan already found (this used to overwrite it with nothing, so the editor
+    # had no artwork and MediUX/title cards lost the show), else ask TMDb.
+    if not tmdb_id:
+        stored_tmdb, stored_tvdb = db.get_ids_for_rating_key(rating_key)
+        tvdb_id = tvdb_id or stored_tvdb
+        tmdb_id = stored_tmdb or tmdb_id_from_tvdb(None, tvdb_id, "[TV]", "", rating_key)
 
     if tmdb_id and not tvdb_id:
         try:
@@ -558,7 +568,8 @@ def api_tv_show_tmdb(rating_key: str):
         except Exception:
             tvdb_id = tvdb_id
 
-    cache.update_tv_tmdb(rating_key, tmdb_id)
+    if tmdb_id:
+        cache.update_tv_tmdb(rating_key, tmdb_id)
     if tvdb_id:
         cache.update_tv_tvdb(rating_key, tvdb_id)
 
@@ -707,12 +718,8 @@ def api_tmdb_tv_images(tmdb_id: int, season: Optional[int] = None, tvdb_id: Opti
                     logger.warning("[FANART] Failed to fetch season %d fanart for tvdb_id=%s: %s", season, tvdb_id, fanart_err)
 
             # Get API order from settings
-            from ..api.ui_settings import _read_settings
-            try:
-                ui_settings = _read_settings(include_env=False)
-                api_order = ui_settings.apiOrder or ["tmdb", "fanart", "tvdb"]
-            except Exception:
-                api_order = ["tmdb", "fanart", "tvdb"]
+            from ..api.ui_settings import api_order as _api_order
+            api_order = _api_order() or ["tmdb", "fanart", "tvdb"]
 
             image_sources = {
                 "tmdb": {"logos": tv_imgs.get("logos") or [], "posters": season_imgs.get("posters") or [], "backdrops": tv_imgs.get("backdrops") or []},
@@ -819,12 +826,8 @@ def api_tmdb_tv_images(tmdb_id: int, season: Optional[int] = None, tvdb_id: Opti
             tv_imgs = f_tmdb.result()
 
             # Get API order from settings
-            from ..api.ui_settings import _read_settings
-            try:
-                ui_settings = _read_settings(include_env=False)
-                api_order = ui_settings.apiOrder or ["tmdb", "fanart", "tvdb"]
-            except Exception:
-                api_order = ["tmdb", "fanart", "tvdb"]
+            from ..api.ui_settings import api_order as _api_order
+            api_order = _api_order() or ["tmdb", "fanart", "tvdb"]
 
             # Build image sources dictionary
             image_sources = {

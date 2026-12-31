@@ -20,6 +20,7 @@ type Cfg = {
 type Status = {
   enabled: boolean
   key_set: boolean
+  login_requires_key?: boolean
   default_movie_preset: string
   default_tv_preset: string
   default_preset_missing: boolean
@@ -455,7 +456,8 @@ onMounted(async () => {
         <div v-if="newKey && keyUnsaved" class="warn">New key, not saved yet. Click Save below to start using it; the old key keeps working until then.</div>
         <div v-else-if="newKey" class="hint">Shown in full once. It is saved and will be masked on reload.</div>
         <div v-else-if="keyUnsaved" class="warn">Key removed, not saved yet. Click Save below.</div>
-        <div v-if="keyEmpty" class="warn">Anyone who can reach Simposter can use your TMDb quota through this API — set a key.</div>
+        <div v-if="keyEmpty && status?.login_requires_key" class="warn">The login is on, so the Poster API refuses every request until you set a key. Generate one, save, and add it to the address in the other app.</div>
+        <div v-else-if="keyEmpty" class="warn">Anyone who can reach Simposter can use your TMDb quota through this API — set a key.</div>
       </div>
 
       <div class="grid2">

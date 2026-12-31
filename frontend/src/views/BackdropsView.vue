@@ -241,7 +241,7 @@ onMounted(() => {
       <template v-else-if="filter === 'missing'">No items are missing a backdrop.</template>
       <template v-else-if="filter === 'has_backdrop'">No backdrops cached yet. Run a library scan.</template>
       <template v-else-if="withBackdrop.length === 0">
-        No backdrops found in Plex for this library. Run a library scan to check for backdrops.
+        No backdrops found on your media server for this library. Run a library scan to check for backdrops.
       </template>
     </div>
 
@@ -277,7 +277,7 @@ onMounted(() => {
           </div>
           <button
             class="refresh-btn"
-            title="Refresh from Plex"
+            title="Refresh from your media server"
             :class="{ spinning: refreshingKeys.has(item.key) }"
             @click.stop="handleRefreshBackdrop(item)"
           >

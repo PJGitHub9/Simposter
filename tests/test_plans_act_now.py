@@ -149,9 +149,21 @@ def test_why_line():
     plan = {"poster": "mediux", "overlays": True, "reason": "library default", "origin": "rule",
             "mediux": {"pick": "ranked"}, "overlay_preset": {"preset_name": "pj"},
             "design_preset": {"preset_name": "pj"}, "now": None}
-    line = poster_plan.why(plan, "plex-1", "9")
-    assert line.startswith("Library default: the poster comes from your highest-ranked MediUX creator"), line
-    assert "else pj, with overlays from pj." in line, line
+    from backend import mediux_client
+    real_on = mediux_client.is_enabled
+    mediux_client.is_enabled = lambda: True
+    try:
+        line = poster_plan.why(plan, "plex-1", "9")
+        assert line.startswith("Library default: the poster comes from your highest-ranked MediUX creator"), line
+        assert "else pj, with overlays from pj." in line, line
+        # v2.2.0: no backup design: the server's poster is kept; MediUX off says so.
+        line = poster_plan.why(dict(plan, design_preset=None), "plex-1", "9")
+        assert "else the server's poster is kept" in line, line
+        mediux_client.is_enabled = lambda: False
+        line = poster_plan.why(plan, "plex-1", "9")
+        assert "MediUX is off in Settings, Sources" in line, line
+    finally:
+        mediux_client.is_enabled = real_on
     assert poster_plan.why({"poster": "design", "reason": "manual", "design_preset": {"preset_name": "pj"}},
                            "plex-1", "9") == "Set by hand: Simposter design with pj."
 

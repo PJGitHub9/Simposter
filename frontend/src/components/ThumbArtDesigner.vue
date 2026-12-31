@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useBottomBar } from '@/composables/useBottomBar'
 // Thumb art designer (v1.9.78): edit a thumb art preset with a live 16:9
 // preview, laid out like the poster editor. Left: the preview and the title,
 // backdrop and logo it is drawn with. Right: the preset's settings (the same
@@ -35,6 +36,8 @@ const props = defineProps<{
   presetId?: string | null; item?: DesignItem | null; logoScale?: number; kind?: 'thumbart' | 'titlecard' | 'backdrop'
   sendTo?: CardSendTarget | null; startEpisode?: [number, number] | null
 }>()
+const footEl = ref<HTMLElement | null>(null)
+useBottomBar(footEl)
 const emit = defineEmits<{ close: []; saved: [presetId: string]; sent: [season: number, episode: number] }>()
 // v1.9.161: 'backdrop' designs backdrop presets: the same 16:9 canvas and overlays
 // as thumb art, sent as the title's backdrop. Poster presets aren't offered.
@@ -429,6 +432,7 @@ const episodeVars = computed<Record<string, string>>(() => {
     episode_code: `S${String(s).padStart(2, '0')}E${String(n).padStart(2, '0')}`,
     season_number: String(s),
     season_text: s === 0 ? 'Specials' : `Season ${s}`,
+    season_name: seasons.value.find(x => x.season === s)?.name || '',
   }
 })
 
@@ -791,7 +795,7 @@ defineExpose({ dirty })
                     :min="f.min"
                     :max="f.max"
                     :step="sliderStep(f)"
-                    :value="values[f.key]"
+                    :value="values[f.key] ?? sliderValue(f)"
                     @input="setValue(f, ($event.target as HTMLInputElement).value)"
                   />
                 </span>
@@ -801,7 +805,7 @@ defineExpose({ dirty })
               </label>
             </section>
           </div>
-          <footer class="tad-foot">
+          <footer ref="footEl" class="tad-foot">
             <button v-if="isCard && sendTo" type="button" class="tad-btn tad-send" :disabled="!canSend || sending || saving" @click="sendOne"
               title="Sends this card as it looks now. Saving the preset isn't needed.">
               {{ sending ? 'Sending…' : `Send to ${episodeVars.episode_code}` }}
@@ -887,7 +891,7 @@ defineExpose({ dirty })
 .tad-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .tad-btn.primary { background: var(--accent, #3dd6b7); border-color: var(--accent, #3dd6b7); color: #04130f; font-weight: 600; }
 @media (max-width: 900px) {
-  .tad-body { grid-template-columns: 1fr; overflow-y: auto; }
+  .tad-body { grid-template-columns: minmax(0, 1fr); overflow-y: auto; }
   .tad-left { border-right: none; overflow: visible; }
   .tad-right { min-height: auto; }
 }

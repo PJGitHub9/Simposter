@@ -29,6 +29,8 @@ const props = defineProps<{
   // What each piece gets from the Library default, shown after "Library default".
   libraryDefaults?: Partial<Record<StackPiece, string>>
 }>()
+// Without Plex there are no Plex labels, only tags.
+const labelOrTag = computed(() => (props.hasPlex ? `A Plex label or a ${props.arrLabel} tag` : `A ${props.arrLabel} tag`))
 const designLabel = computed(() => props.designPresetName ? ` (${props.designPresetName})` : ' (none set)')
 
 const emit = defineEmits<{
@@ -46,6 +48,10 @@ function ruleOverlayValue(rule: PosterModeRule): string {
 // v1.9.104: a rule's other pieces (season posters, backdrop, thumb art,
 // title cards). A piece left out is the same as the library.
 const openPieces = ref<Set<number>>(new Set())
+// v2.2.0 release 3: Other pieces and Try a title fold under Advanced. A rule
+// that already sets another piece keeps showing it, so nothing set is hidden.
+const showAdv = ref(false)
+const showPieces = (rule: PosterModeRule, i: number) => showAdv.value || pieceCount(rule) > 0 || openPieces.value.has(i)
 function togglePieces(i: number) {
   const next = new Set(openPieces.value)
   if (next.has(i)) next.delete(i)
@@ -283,20 +289,21 @@ function inactiveNote(rule: PosterModeRule): string {
   <div class="mode-rules">
     <template v-if="canRule !== false || rules.length">
     <span class="rules-title">Poster plan rules</span>
-<p class="rules-help">A Plex label or a {{ arrLabel }} tag changes what a title gets. A title can match several rules, and they add up piece by piece.</p>
+<p class="rules-help">{{ labelOrTag }} changes what a title gets. A title can match several rules, and they add up piece by piece.</p>
+    <p class="rules-help rules-order">Set by hand beats rules, and rules beat the library default. If two rules match, the more hands-off one wins; if they still tie, a Plex label rule beats a tag rule, then the higher rule wins.</p>
     <div v-if="rules.length" class="rules-how" aria-label="How rules work together">
       <span class="how-title">How rules work together</span>
       <ol class="how-steps">
         <li>A title uses <b>every</b> rule whose label or tag it has.</li>
         <li>Each piece ({{ pieceList.map(p => PIECE_LABELS[p].toLowerCase()).join(', ') }}) is decided on its own, only by the rules that set it.</li>
         <li><b>Same as library</b> means the rule leaves that piece alone (shown dimmed below).</li>
-        <li>If two rules set a piece differently, the hands-off choice wins: <b>Don't touch</b>, <b>Keep the server's</b> or <b>Don't send</b>. If they still tie, the higher rule wins.</li>
+        <li>If two rules set a piece differently, the hands-off choice wins: <b>Don't touch</b>, <b>Keep the server's</b> or <b>Don't send</b>. If they still tie, a Plex label rule beats a tag rule, then the higher rule wins.</li>
         <li>A piece no rule sets follows the Library default. A plan you set by hand on a title beats every rule.</li>
       </ol>
     </div>
     <details class="rules-help">
       <summary>Learn more</summary>
-      The label is a Plex label, or a tag in the linked {{ arrLabel }}.
+      {{ hasPlex ? `The label is a Plex label, or a tag in the linked ${arrLabel}.` : `The tag is one in the linked ${arrLabel}.` }}
       Each rule's poster box works like the library's: <b>From</b> picks where the poster comes from,
       <b>Overlays</b> sits beside MediUX or the server's poster, and <b>If missing</b> (MediUX only) is what the title
       gets while none of your ranked creators has the poster, and for pieces a followed set doesn't have.
@@ -345,7 +352,7 @@ function inactiveNote(rule: PosterModeRule): string {
         <option value="">Title card overlays: the library's</option>
         <option v-for="p in cardPresets || []" :key="p.id" :value="p.id">Title card overlays from {{ p.name || p.id }}</option>
       </select>
-      <button type="button" class="rule-pieces-btn" :class="{ on: openPieces.has(i) }"
+      <button v-if="showPieces(rule, i)" type="button" class="rule-pieces-btn" :class="{ on: openPieces.has(i) }"
               :aria-expanded="openPieces.has(i)" title="Season posters, backdrop, thumb art and title cards for these titles"
               @click="togglePieces(i)">
         Other pieces<span v-if="pieceCount(rule)" class="rule-pieces-n">{{ pieceCount(rule) }}</span>
@@ -353,7 +360,7 @@ function inactiveNote(rule: PosterModeRule): string {
       <span v-if="inactiveNote(rule)" class="rule-inactive">{{ inactiveNote(rule) }}</span>
       <span v-else-if="counts[i] != null" class="rule-count">{{ counts[i] }} title{{ counts[i] === 1 ? '' : 's' }} matched</span>
       <button type="button" class="rule-remove" title="Remove rule" @click="remove(i)">✕</button>
-      <div class="rule-sets" :aria-label="`What rule ${i + 1} sets`">
+      <div v-if="showPieces(rule, i)" class="rule-sets" :aria-label="`What rule ${i + 1} sets`">
         <button v-for="c in chips(rule)" :key="c.piece" type="button" class="set-chip" :class="{ set: c.value }"
                 :title="c.value ? `This rule sets ${c.label.toLowerCase()}: ${c.value}` : `Same as library: this rule leaves ${c.label.toLowerCase()} alone`"
                 @click="onChip(i, c.piece)">
@@ -427,10 +434,10 @@ function inactiveNote(rule: PosterModeRule): string {
             </select>
           </div>
         </template>
-        <span class="rp-help">For new titles this rule matches, sent automatically like the Library default. "Send it" sends the backdrop from the library's source, TMDb or MediUX. "Make it with a preset" and "Make them with a preset" use the preset picked next to them (a MediUX (auto pick) title's title cards still come from MediUX; the preset is used while no creator has one). "From MediUX" takes the piece from your ranked creators' sets and follows it; while no creator has it, the title gets what the library would send. MediUX thumb art, and overlays on the server's thumb art, go to Jellyfin and Emby only.</span>
+        <span class="rp-help">For new titles this rule matches, sent automatically like the Library default. "Send it" sends the backdrop from the library's source, TMDb or MediUX. "Make it with a preset" and "Make them with a preset" use the preset picked next to them (a MediUX title's title cards still come from MediUX; the preset is used while no creator has one). "From MediUX" takes the piece from your ranked creators' sets and follows it; while no creator has it, the title gets what the library would send. MediUX thumb art, and overlays on the server's thumb art, go to Jellyfin and Emby only.</span>
       </div>
     </div>
-    <div v-if="tryChoices.length" class="rules-try">
+    <div v-if="showAdv && tryChoices.length" class="rules-try">
       <span class="how-title">Try a title</span>
       <span class="try-help">Tick the labels or tags a title has to see which rule decides each piece.</span>
       <div class="try-chips">
@@ -456,12 +463,20 @@ function inactiveNote(rule: PosterModeRule): string {
     <datalist :id="tagListId">
       <option v-for="t in knownTags" :key="t" :value="t" />
     </datalist>
-    <button type="button" class="rule-add" @click="add">+ Add rule</button>
+    <div class="rule-foot">
+      <button type="button" class="rule-add" @click="add">+ Add rule</button>
+      <button v-if="rules.length" type="button" class="rule-adv" :aria-expanded="showAdv" @click="showAdv = !showAdv">
+        {{ showAdv ? 'Hide advanced' : 'Advanced: other pieces and Try a title' }}
+      </button>
+    </div>
     </template>
   </div>
 </template>
 
 <style scoped>
+.rule-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.rule-adv { background: none; border: none; padding: 4px 0; color: var(--text-secondary); font-size: var(--fs-small); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.rule-adv:hover { color: var(--text-primary); }
 .mode-rules {
   margin-top: 14px;
   padding-top: 14px;

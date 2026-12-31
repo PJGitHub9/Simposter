@@ -5,9 +5,9 @@ Every Settings tab at a glance. Settings only take effect when you click **Save 
 | Tab | In short |
 |-----|----------|
 | [General](#general) | Theme, posters per page, timezone, library display. |
-| [Media Servers](#media-servers) | Add and test Plex, Jellyfin, Emby, Silo, Radarr and Sonarr. Only the servers you have are shown, each on one line: **Edit** opens it. Add more with the **Add a server** buttons (and **+ Radarr** / **+ Sonarr**). Radarr and Sonarr can add and remove Simposter webhooks (one for each library) |
-| [Libraries](#libraries) | Library groups: which libraries belong together, library default (poster plan, design preset, make posters for new titles), automatic sends (poster, backdrop, thumb art), merge items, poster plan rules, labels to remove |
 | [Sources](#sources) | TMDb/TVDB/Fanart.tv API keys, MediUX on/off, the Poster API switch, where overlay audience/critic ratings come from (your media server, TMDb or MDBList), the MDBList key, the OMDb key (awards), WeTrakr, SIMKL and Floppy lists, Maintainerr and Seerr (see [Ratings and lists](../overlays/ratings-and-lists.md#ratings)) |
+| [Libraries](#libraries) | Library groups: which libraries belong together, library default (poster plan, design preset, make posters for new titles), automatic sends (poster, backdrop, thumb art), merge items, poster plan rules, labels to remove |
+| [Media Servers](#media-servers) | Add and test Plex, Jellyfin, Emby, Silo, Radarr and Sonarr. Only the servers you have are shown, each on one line: **Edit** opens it. Add more with the **Add a server** buttons (and **+ Radarr** / **+ Sonarr**). Radarr and Sonarr can add and remove Simposter webhooks (one for each library) |
 | [Output](#output) | Where saved posters go and how they're named, image format and quality |
 | [Automation](#automation) | Webhooks and the webhook URL generator, existing-poster handling, retry queue, Plex labels |
 | [Performance](#performance) | Concurrent renders (up to 10 — see the tip below), overlay cache, **UI animations**, API rate limits, cache management |
@@ -29,7 +29,7 @@ Theme, posters per page, timezone (for schedules and History times), hiding dupl
 |---|---|
 | **Artwork and metadata** | TMDb, TVDB and Fanart.tv keys; the MediUX switch and creator ranking (below) |
 | **Overlay ratings** | Where audience and critic ratings come from: your media server, TMDb or MDBList; the MDBList key (see [Ratings and lists](../overlays/ratings-and-lists.md#ratings)) |
-| **OMDb** | Free key for the Awards pill and award rules when MDBList isn't used (MDBList goes first when both are set; see [Ratings & info pills](../overlays/info-pills.md#keys)) |
+| **OMDb** | Free key for the Awards pill and award rules when MDBList isn't used (MDBList goes first when both are set; see [Ratings & info pills](../overlays/ratings-and-lists.md#keys)) |
 | **Lists and other services** | WeTrakr, SIMKL and Floppy lists, Maintainerr and Seerr |
 | **Poster API** | The on/off switch (see [Poster API](../poster-api.md)) |
 
@@ -58,7 +58,6 @@ Theme, posters per page, timezone (for schedules and History times), hiding dupl
 - **Library groups** link the same library across Plex, Jellyfin and Emby (see [Media servers](../servers/index.md)). Each shows as a one-line summary.
 - **Kometa compatibility** always removes the "Overlay" label for every Plex library.
 - **Add or remove libraries**. Removing one purges that library's cache and database rows, keeping History.
-- **Scheduled scans**: scan the libraries on a schedule, to pick up new titles.
 
 Click **Edit** on a library group to see all its settings:
 
@@ -67,12 +66,12 @@ Click **Edit** on a library group to see all its settings:
 | Section | What's in it |
 |---|---|
 | **Linked libraries** | Which libraries belong together, and merging a title found on more than one server into one card |
-| **Artwork** | The Library default: poster plan, design preset, what is sent on its own (poster, backdrop, thumb art), making posters for new titles. Explained in [Poster plans and automatic posters](../guide/poster-plans.md#get-posters-automatically-for-new-movies-and-episodes) |
-| **Rules** | Poster plan rules from Plex labels or Radarr/Sonarr tags (see [Poster plans](../guide/poster-plans.md#poster-plans)) |
+| **Artwork** | The Library default: poster plan, design preset, what is sent on its own (poster, backdrop, thumb art), making posters for new titles. Explained in [Poster plans and automatic posters](../guide/poster-plans.md#the-boxes) |
+| **Rules** | Poster plan rules from Plex labels or Radarr/Sonarr tags (see [Poster plans](../guide/poster-plans.md#the-plan-box)) |
 | **Server changes** | What happens when art changes on the server, and Plex labels to remove |
 | **Scan and remove** | Scanning and removing the group |
 
-More in [Library groups](../servers/library-groups.md).
+More in [Library groups](../servers/index.md#library-groups).
 
 ## Media Servers
 
@@ -85,7 +84,7 @@ More in [Library groups](../servers/library-groups.md).
     - **Webhooks**: add and remove Simposter's webhooks (one for each library).
     - **Tag the titles Simposter manages**.
 
-See [Media servers](../servers/index.md) and [Radarr and Sonarr](../automation/radarr-sonarr.md).
+See [Media servers](../servers/index.md) and [Radarr and Sonarr](../automation/webhooks.md).
 
 ## Output
 
@@ -93,7 +92,9 @@ See [Media servers](../servers/index.md) and [Radarr and Sonarr](../automation/r
 
 - **Save-location path templates** for movies, TV shows and collections, with Kometa-compatible presets, including a `{folder}` variable that matches Radarr/Sonarr's real on-disk folder names.
 - **Batch subfolder**: put each batch run in its own folder.
-- **Image format and quality**.
+- **Image format and quality** for Preview and Save to Disk.
+- **Poster uploads: Send posters to media servers as JPEG** (off by default): lossless PNG otherwise. JPEG is about 6 times smaller on the media server's disk; very sharp text can show faint smudging up close.
+- **Title card uploads** (v2.2.0-beta.18): **JPEG** (default) or **PNG**, with its own JPEG quality (85 by default, 50 to 100; TitleCardMaker uses about 70). A 1920x1080 card is about 350 KB at 85 instead of about 2 MB as PNG. A card that's already a smaller JPEG (from MediUX, for example) goes as it is. Over Plex's upload size limit the quality steps down until it fits.
 
 ## Automation
 
@@ -105,6 +106,10 @@ See [Media servers](../servers/index.md) and [Radarr and Sonarr](../automation/r
 | **Items that already have a poster** | Regenerate or resend. **Reuse a recent poster for (days)** protects a hand-tuned poster when Radarr/Sonarr or a similar tool makes the server re-match an item under a new ID |
 | **Retry queue** | See [the retry queue](../guide/history.md#retry-queue) |
 | **When sending** | Send logos with posters by default, and an optional Plex label added after a poster is sent |
+
+## Security
+
+The optional login and which addresses Simposter answers to. See [Security and login](security.md).
 
 ## Performance
 
@@ -141,8 +146,8 @@ See [Media servers](../servers/index.md) and [Radarr and Sonarr](../automation/r
 ![Settings → Advanced](../images/settings-advanced.png)
 
 - **API Source Priority**: the order used for every poster Simposter picks.
-- **Title behind the subject**: install or remove the subject cut-out add-on, explained in [Title behind the subject](../guide/title-behind-subject.md).
-- **Settings backup** (export and restore) and the full database copy, explained in [Backups and restore](../guide/backups.md#settings-backup).
+- **Title behind the subject**: install or remove the subject cut-out add-on, explained in [Title behind the subject](../guide/poster-editor.md#title-behind-the-subject).
+- **Settings backup** (export and restore) and the full database copy, explained in [Backups and restore](../guide/history.md#settings-backup).
 - **Run setup wizard** and **Run the v2 tour** again.
 
 ## Cleanup

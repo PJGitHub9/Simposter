@@ -43,7 +43,7 @@ class SaveContext:
     rating_key: Optional[str] = None
     library_label: Optional[str] = None
     season: Optional[int] = None        # None => movie, or TV series-level poster
-    filename_override: Optional[str] = None  # used only when the template has no file suffix
+    filename_override: Optional[str] = None  # added to the name when it isn't the poster
     folder_name: Optional[str] = None   # real on-disk folder name (from Plex), movies only
 
     @property
@@ -344,6 +344,11 @@ def resolve_save_path(
     if candidate.suffix:
         base_dir = candidate.parent
         filename = f"{Path(candidate.name).stem}{output_ext}"
+        # v2.2.0-beta.12: square art and thumb art name their own file. The
+        # template's name is the poster's, so without this they replaced it.
+        own = Path(ctx.filename_override or "poster").stem
+        if own != "poster":
+            filename = f"{Path(candidate.name).stem}-{own}{output_ext}"
     else:
         base_dir = candidate
         stem = ctx.filename_override or "poster"

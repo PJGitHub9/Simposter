@@ -50,7 +50,7 @@ const isRerun = settings.onboardingCompleted.value
 // 'servers' picks any combination of Plex/Jellyfin/Emby; 'connect' then shows
 // one identical section per picked server (all three treated the same), and
 // 'libraries' lists every connected server's libraries together.
-const STEPS = ['welcome', 'servers', 'connect', 'libraries', 'groups', 'apikeys', 'look', 'arr', 'grouprules', 'extras', 'posterapi', 'automation', 'performance', 'notifications', 'firstrun', 'finish'] as const
+const STEPS = ['welcome', 'servers', 'connect', 'libraries', 'groups', 'apikeys', 'look', 'arr', 'grouprules', 'extras', 'posterapi', 'automation', 'notifications', 'firstrun', 'finish'] as const
 type Step = typeof STEPS[number]
 const step = ref<Step>('welcome')
 
@@ -496,10 +496,16 @@ const pickedCandidates = (): LibCandidate[] => {
   return out
 }
 
+// The libraries the draft was made for. Back and Next again with the same ones
+// keeps what was arranged by hand; a saved draft is rebuilt from what was saved.
+let groupDraftFor = ''
 const buildGroupDraft = () => {
   const saved = settings.libraryGroups.value.filter(g => !wizardGroupIds.has(g.id))
   const candidates = pickedCandidates()
   const picked = new Set(candidates.map(memberKey))
+  const madeFor = [...picked].sort().join('|')
+  if (groupDraft.value.length && groupDraftFor === madeFor) return
+  groupDraftFor = madeFor
   // Saved groups shown: those holding a picked library (all on a re-run: so new
   // libraries can join them). Their own members can't be moved here.
   const shown = saved.filter(g => isRerun || g.members.some(m => picked.has(memberKey(m))))
@@ -518,6 +524,7 @@ const buildGroupDraft = () => {
 }
 
 const saveGroups = async () => {
+  groupDraftFor = ''
   const all = settings.libraryGroups.value
   const before = all.filter(g => wizardGroupIds.has(g.id))
   const saved = all.filter(g => !wizardGroupIds.has(g.id))
@@ -817,6 +824,16 @@ const TEMPLATE_KIND: Record<string, string> = {
 const KIND_ORDER = ['poster', 'title card', 'thumb art', 'backdrop', 'collection', 'other']
 const finishPresetGroups = ref<{ kind: string; names: string[] }[]>([])
 const defaultPresetName = ref('')
+// v2.2.0-beta.12: whether new titles get a poster by themselves, from what was saved.
+const autoSends = computed<'all' | 'some' | 'none'>(() => {
+  const mappings = [...(settings.plex.value.libraryMappings || []), ...(settings.plex.value.tvShowLibraryMappings || [])]
+  const on = settings.libraryGroups.value.filter(g => (g.members || []).length).map(g => {
+    if (g.artPlan) return !!g.artPlan.poster?.auto
+    const plex = (g.members || []).find(m => m.serverId === 'plex-1')
+    return plex ? !!mappings.find(m => String(m.id) === String(plex.libraryId))?.autoGenerateEnabled : !!g.autoGenerateEnabled
+  })
+  return on.length && on.every(Boolean) ? 'all' : on.some(Boolean) ? 'some' : 'none'
+})
 const loadFinishPresets = async () => {
   try {
     const d = await (await fetch(`${apiBase}/api/presets?include_thumb=1`)).json()
@@ -1005,6 +1022,13 @@ const goNext = async () => {
 
 const goNextInner = async () => {
   if (step.value === 'apikeys') {
+    if (librariesPicked && !isRerun) {
+      settings.tmdb.value = { apiKey: tmdbApiKey.value.trim() }
+      settings.tvdb.value = { ...settings.tvdb.value, apiKey: tvdbApiKey.value.trim() }
+      settings.fanart.value = { apiKey: fanartApiKey.value.trim() }
+      try { await settings.save() } catch { /* the save at Finish sends it too */ }
+      startInitialScans()
+    }
     // Import the starter presets now (not at the end) so the look step can list them.
     if (!presetImported.value) await importDefaultPreset()
     if (noServer.value) await loadPosterApiStep()
@@ -1088,21 +1112,15 @@ const goNextInner = async () => {
     // First-time onboarding only: scan everything picked, in the background
     // while the user finishes setup. A re-run doesn't (its normal Settings ->
     // Libraries save scans just what changed, Quirk #33).
-    if (!isRerun && !initialScansStarted) {
-      initialScansStarted = true
-      // Queued on the server (v1.9.54), so closing the tab doesn't stop the later scans.
-      const libraries = nonPlexDiscovered.value
-        .filter(d => selectedNonPlexLibs.value.has(nonPlexKey(d)))
-        .map(d => ({ server_id: d.serverId, library_id: d.libraryId, media_type: d.mediaType, library_name: d.libraryName || d.libraryId }))
-      void fetch(`${apiBase}/api/media-server/initial-scans`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ plex: wantsPlex.value, libraries }),
-      }).catch(() => { /* the scheduled scan picks them up */ })
-    }
+    // v2.2.0-beta.12: started after the API keys step: a scan without the TMDb
+    // key can't tell which TMDb id is right when Plex lists two.
+    librariesPicked = true
   }
   if (step.value === 'libraries') buildGroupDraft()
   if (step.value === 'groups') await saveGroups()
-  if (step.value === 'performance') await saveSettings()
+  // v2.2.0 release 3: the Performance step is gone (its defaults stay, and
+  // Settings has them), so the wizard's settings save when Automation is left.
+  if (step.value === 'automation') await saveSettings()
   if (step.value === 'notifications') {
     // Save notification prefs, then auto-import the default preset in the background
     settings.notifications.value = {
@@ -1127,6 +1145,19 @@ const goNextInner = async () => {
 // after another. Starting them all at once left every library but one
 // unscanned. A 409 (another scan is running) waits and tries again.
 let initialScansStarted = false  // once per wizard, even if the user steps back
+let librariesPicked = false      // the Libraries step was passed
+const startInitialScans = () => {
+  if (isRerun || initialScansStarted || !librariesPicked) return
+  initialScansStarted = true
+  // Queued on the server (v1.9.54), so closing the tab doesn't stop the later scans.
+  const libraries = nonPlexDiscovered.value
+    .filter(d => selectedNonPlexLibs.value.has(nonPlexKey(d)))
+    .map(d => ({ server_id: d.serverId, library_id: d.libraryId, media_type: d.mediaType, library_name: d.libraryName || d.libraryId }))
+  void fetch(`${apiBase}/api/media-server/initial-scans`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ plex: wantsPlex.value, libraries }),
+  }).catch(() => { /* the scheduled scan picks them up */ })
+}
 
 const goBack = () => {
   let idx = STEPS.indexOf(step.value) - 1
@@ -1138,7 +1169,7 @@ const goBack = () => {
 const markOnboardingDone = async (saveWizardSettings = true) => {
   try {
     // Defense-in-depth: saveSettings() (above) is only ever triggered from
-    // ONE specific step-transition (`if (step.value === 'performance')` in
+    // ONE specific step-transition (`if (step.value === 'automation')` in
     // goNext()) -- if that exact moment is ever missed for any reason (an
     // odd navigation path, a step-index edge case, etc.), the wizard's real
     // collected automation/performance/Plex/library-group fields never make
@@ -1253,6 +1284,7 @@ const skip = async () => {
   // v1.9.139: Skip setup still gets the starter presets (kept if you edited them).
   if (!presetImported.value && !importingPreset.value) await importDefaultPreset()
   await markOnboardingDone(false)
+  startInitialScans()
   await settings.load()
   emit('done')
 }
@@ -1697,7 +1729,7 @@ onMounted(() => {
               <strong>Back up the artwork your servers have now</strong>
             </label>
             <div class="ob-backup-text">
-              Saves every library's posters, season posters, logos, backdrops, square art and thumb art before
+              Saves every library's posters, season posters, logos, backdrops and other artwork before
               Simposter changes anything. It runs in the background after Finish, and the existing titles above
               wait for it. A title whose artwork couldn't be saved is left as it is. You can put any of it back from Backup &amp; Restore: one title, one library or everything.
             </div>
@@ -1884,64 +1916,6 @@ onMounted(() => {
 
           <div class="ob-actions">
             <button class="ob-btn-ghost" @click="goBack">Back</button>
-            <button class="ob-btn-primary" @click="goNext">Next</button>
-          </div>
-        </template>
-
-        <!-- ── Performance ── -->
-        <template v-else-if="step === 'performance'">
-          <div class="ob-icon">⚡</div>
-          <h2 class="ob-title">Performance</h2>
-          <p class="ob-sub">Set rendering defaults. These can be changed any time in Settings → Performance.</p>
-          <div class="ob-form">
-            <div class="ob-field-group">
-              <div class="ob-field-label">When Simposter already made this poster</div>
-              <div class="ob-field-desc">For automatic sends only.</div>
-              <div class="ob-toggle-group">
-                <button class="ob-toggle-btn" :class="{ active: existingContentMode === 'regenerate' }" @click="existingContentMode = 'regenerate'">
-                  <span class="ob-toggle-icon">🔄</span>
-                  <div><div class="ob-toggle-name">Make it again</div></div>
-                </button>
-                <button class="ob-toggle-btn" :class="{ active: existingContentMode === 'resend' }" @click="existingContentMode = 'resend'">
-                  <span class="ob-toggle-icon">📤</span>
-                  <div><div class="ob-toggle-name">Send the saved copy (faster)</div></div>
-                </button>
-              </div>
-            </div>
-            <div class="ob-field-group">
-              <div class="ob-field-label">Concurrent renders</div>
-              <div class="ob-field-desc">Posters generated in parallel during batch runs (1–4).</div>
-              <div class="ob-slider-row">
-                <input v-model.number="concurrentRenders" type="range" min="1" max="4" class="ob-slider" />
-                <span class="ob-slider-val">{{ concurrentRenders }}</span>
-              </div>
-            </div>
-            <div class="ob-field-group">
-              <div class="ob-field-label">Output format</div>
-              <div class="ob-field-desc">File format for generated posters. JPEG is recommended for Plex compatibility.</div>
-              <div class="ob-seg">
-                <button class="ob-seg-btn" :class="{ active: outputFormat === 'jpg' }" @click="outputFormat = 'jpg'">JPEG</button>
-                <button class="ob-seg-btn" :class="{ active: outputFormat === 'png' }" @click="outputFormat = 'png'">PNG</button>
-                <button class="ob-seg-btn" :class="{ active: outputFormat === 'webp' }" @click="outputFormat = 'webp'">WebP</button>
-              </div>
-            </div>
-            <div v-if="outputFormat === 'jpg'" class="ob-field-group">
-              <div class="ob-field-label">JPEG quality <span class="ob-quality-val">{{ jpgQuality }}</span></div>
-              <div class="ob-slider-row">
-                <input v-model.number="jpgQuality" type="range" min="60" max="100" class="ob-slider" />
-                <span class="ob-slider-val">{{ jpgQuality }}</span>
-              </div>
-            </div>
-            <div v-if="outputFormat === 'webp'" class="ob-field-group">
-              <div class="ob-field-label">WebP quality <span class="ob-quality-val">{{ webpQuality }}</span></div>
-              <div class="ob-slider-row">
-                <input v-model.number="webpQuality" type="range" min="60" max="100" class="ob-slider" />
-                <span class="ob-slider-val">{{ webpQuality }}</span>
-              </div>
-            </div>
-          </div>
-          <div class="ob-actions">
-            <button class="ob-btn-ghost" @click="goBack">Back</button>
             <button class="ob-btn-primary" :disabled="saving" @click="goNext">
               <span v-if="saving" class="ob-spinner" />
               {{ saving ? 'Saving...' : 'Next' }}
@@ -1953,12 +1927,12 @@ onMounted(() => {
         <template v-else-if="step === 'notifications'">
           <div class="ob-icon">🔔</div>
           <h2 class="ob-title">Notifications</h2>
-          <p class="ob-sub">Get notified when posters are generated via Discord, Slack, email, or 70+ services through Apprise.</p>
+          <p class="ob-sub">Get notified when posters are made, through Apprise. It sends to Discord, Slack, Telegram, email and 70+ other services.</p>
 
           <div class="ob-switch-row" @click="wantsNotifications = !wantsNotifications">
             <div class="ob-switch-body">
               <div class="ob-switch-label">Enable notifications?</div>
-              <div class="ob-switch-desc">Uses Apprise — supports Discord, Slack, Telegram, email, and 70+ more via URL schemes.</div>
+              <div class="ob-switch-desc">Paste an Apprise URL for each place to send to. A Discord webhook URL works as it is.</div>
             </div>
             <div class="ob-switch" :class="{ on: wantsNotifications }"><div class="ob-switch-thumb" /></div>
           </div>
@@ -2013,7 +1987,9 @@ onMounted(() => {
             <div v-if="installedOverlayConfigIds.length">
               Overlays added to it: {{ installedOverlayConfigIds.length }} (movies and shows, not season posters)
             </div>
-            <div v-if="!noServer">New movies and shows get their poster automatically. Libraries set to MediUX or the server's own posters keep those instead.</div>
+            <div v-if="!noServer && autoSends === 'all'">New movies and shows get their poster automatically. Libraries set to MediUX or the server's own posters keep those instead.</div>
+            <div v-else-if="!noServer && autoSends === 'some'">New movies and shows get their poster automatically in the libraries with Auto-send on.</div>
+            <div v-else-if="!noServer">Auto-send is off, so new movies and shows keep their server's poster until you make one. Turn it on in Settings → Libraries.</div>
           </div>
 
           <div v-if="!noServer && arrSyncErrors.length" class="ob-error">
@@ -2038,7 +2014,7 @@ onMounted(() => {
             <ul class="ob-finish-list">
               <li>Title cards for episodes: Batch Edit → Title cards, or a show's window.</li>
               <li>Whole sets from MediUX creators: Batch Edit → Import from MediUX.</li>
-              <li>Thumb art and backdrops, and per-library rules by Plex label or Radarr/Sonarr tag: Settings → Libraries.</li>
+              <li>{{ wantsJellyfinServer || wantsEmbyServer ? 'Thumb art and backdrops' : 'Backdrops' }}, and per-library rules by {{ wantsPlex ? 'Plex label or ' : '' }}Radarr/Sonarr tag: Settings → Libraries.</li>
             </ul>
           </div>
 

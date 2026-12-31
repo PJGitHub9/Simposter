@@ -1,25 +1,28 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch, defineAsyncComponent } from 'vue'
+// v2.2.0: windows that only open now and then (and the 300 KB of release notes the
+// changelog carries) load when first opened, not with the first page.
 import { useRoute, useRouter } from 'vue-router'
 import Sidebar, { type MenuItem } from './components/layout/Sidebar.vue'
-import { thumbSlot } from '@/services/thumbTargets'
+import { extraArtFor, thumbSlot } from '@/services/thumbTargets'
 import TopNav from './components/layout/TopNav.vue'
 import EditorPane from './components/editor/EditorPane.vue'
 import TvShowEditorPane from './components/editor/TvShowEditorPane.vue'
-import KometaCreatorPane from './components/editor/KometaCreatorPane.vue'
+const KometaCreatorPane = defineAsyncComponent(() => import('./components/editor/KometaCreatorPane.vue'))
 import ActivityTray from './components/layout/ActivityTray.vue'
 import NotificationContainer from './components/NotificationContainer.vue'
-import UpdateAnnouncementModal from './components/UpdateAnnouncementModal.vue'
+const UpdateAnnouncementModal = defineAsyncComponent(() => import('./components/UpdateAnnouncementModal.vue'))
 import { markVersionSeen } from '@/services/lastSeenVersion'
-import ChangelogModal from './components/ChangelogModal.vue'
-import OnboardingModal from './components/OnboardingModal.vue'
-import PosterSetupGuide from './components/settings/PosterSetupGuide.vue'
-import QuickStartGuide from './components/QuickStartGuide.vue'
+const ChangelogModal = defineAsyncComponent(() => import('./components/ChangelogModal.vue'))
+const OnboardingModal = defineAsyncComponent(() => import('./components/OnboardingModal.vue'))
+const PosterSetupGuide = defineAsyncComponent(() => import('./components/settings/PosterSetupGuide.vue'))
+const QuickStartGuide = defineAsyncComponent(() => import('./components/QuickStartGuide.vue'))
 import SectionTabs, { type SectionTab } from './components/layout/SectionTabs.vue'
 import SearchEditChoiceModal, { type SearchEditChoice } from './components/SearchEditChoiceModal.vue'
-import LogoEditorModal from './components/LogoEditorModal.vue'
-import BackdropEditorModal from './components/BackdropEditorModal.vue'
-import SquareArtModal from './components/SquareArtModal.vue'
+const LogoEditorModal = defineAsyncComponent(() => import('./components/LogoEditorModal.vue'))
+const BackdropEditorModal = defineAsyncComponent(() => import('./components/BackdropEditorModal.vue'))
+const ThumbArtModal = defineAsyncComponent(() => import('./components/ThumbArtModal.vue'))
+const SquareArtModal = defineAsyncComponent(() => import('./components/SquareArtModal.vue'))
 import { useUiStore, type TabKey } from './stores/ui'
 import { useMovies } from './composables/useMovies'
 import { useTvShows } from './composables/useTvShows'
@@ -32,7 +35,7 @@ import { useOperationStatus } from './stores/operationStatus'
 import { getApiBase } from '@/services/apiBase'
 import { libraryInfo } from '@/services/libraryLabel'
 import { onboardingLaunchRequested, notifyOnboardingSaved, v2TourLaunchRequested } from '@/composables/useOnboardingLauncher'
-import V2TourModal from './components/V2TourModal.vue'
+const V2TourModal = defineAsyncComponent(() => import('./components/V2TourModal.vue'))
 import { apiEditorRequest } from '@/composables/useApiEditorLauncher'
 import { APP_VERSION } from '@/version'
 
@@ -186,6 +189,9 @@ const searchQuery = ref('')
 const sidebarOpen = ref(false)
 const sidebarCollapsed = ref(localStorage.getItem('sidebarCollapsed') === 'true')
 const showChangelog = ref(false)
+// Mounted the first time it opens, then kept (so closing still animates).
+const changelogMounted = ref(false)
+watch(showChangelog, (v) => { if (v) changelogMounted.value = true })
 const showOnboarding = ref(false)
 const settingsLoadFailed = ref(false)
 
@@ -847,10 +853,11 @@ const tryOpenEditItem = () => {
   // TMDb/TVDB id.
   const item = allItems.find((m: any) => String(m.key) === id
       || (m.other_servers || []).some((o: any) => String(o.rating_key) === id))
-    || allItems.find((m: any) => {
-      const itemId = mediaType === 'tv-show' ? (m.tvdb_id || m.key) : (m.tmdb_id || m.key)
-      return String(itemId) === id
-    })
+    || (() => {
+      // The same title can be in two libraries (4K and regular): the open one's first.
+      const same = allItems.filter((m: any) => String((mediaType === 'tv-show' ? m.tvdb_id : m.tmdb_id) || m.key) === id)
+      return same.find((m: any) => inLibrary(m, String(route.query.library || ''))) || same[0]
+    })()
   if (item) {
     ui.setSelectedMovie({ ...item, mediaType })
   }
@@ -1127,6 +1134,8 @@ type SearchResultItem = {
   tmdb_id?: string | number
   tvdb_id?: string | number
   library_id?: string | number | null
+  server_id?: string
+  other_servers?: { server_id: string; rating_key: string; library_id?: string | number | null }[]
 }
 
 // Search results already carry logo_url/art_url/square_art_url (GET /api/movies|tv-shows
@@ -1140,6 +1149,27 @@ const pendingSearchItem = ref<SearchResultItem | null>(null)
 const activeSearchLogoItem = ref<any>(null)
 const activeSearchBackdropItem = ref<any>(null)
 const activeSearchSquareArtItem = ref<any>(null)
+const activeSearchThumbArtItem = ref<any>(null)
+// Square art and thumb art only for a title on a server that takes them.
+const searchItemArt = computed(() => {
+  const i = pendingSearchItem.value
+  return extraArtFor([i?.server_id || 'plex-1', ...(i?.other_servers || []).map(s => s.server_id)], settings.mediaServers.value)
+})
+
+/** Is this title (or a copy of it on another server) in that library? */
+const inLibrary = (item: { library_id?: string | number | null; other_servers?: { library_id?: string | number | null }[] }, library: string) =>
+  !!library && [item.library_id, ...(item.other_servers || []).map(o => o.library_id)].some(l => l != null && String(l) === library)
+
+/** The library page of a title, the way the menu opens it: a group by its Plex library, else its first one. */
+const titleLibraryQuery = (item: SearchResultItem): Record<string, string> => {
+  const library = String(item.library_id ?? '')
+  if (!library) return {}
+  const server = item.server_id || 'plex-1'
+  const group = (settings.savedLibraryGroups.value || []).find(g =>
+    (g.members || []).some(m => m.serverId === server && String(m.libraryId) === library))
+  const m = group?.members?.find(x => x.serverId === 'plex-1') || group?.members?.[0] || { serverId: server, libraryId: library }
+  return { library: String(m.libraryId), ...(m.serverId === 'plex-1' ? {} : { server: m.serverId }) }
+}
 
 const openPosterEditorFor = (item: SearchResultItem) => {
   const mediaType = item.mediaType || 'movie'
@@ -1149,7 +1179,10 @@ const openPosterEditorFor = (item: SearchResultItem) => {
   // Must carry the same `edit` query param handleSelect() sets — the route.query.edit
   // watcher below treats a missing edit param as "user closed the editor" and clears
   // the selection, which is what caused search-select to bounce back to the library grid.
-  router.push({ name: routeName, query: { ...route.query, edit: String(itemId) } })
+  // On the title's own library page that page's sort and filters stay; from any
+  // other page, closing the editor shows the title's library (v2.2.0-beta.12).
+  const here = route.name === routeName && inLibrary(item, String(route.query.library || ''))
+  router.push({ name: routeName, query: { ...(here ? route.query : titleLibraryQuery(item)), edit: String(itemId) } })
 }
 
 // Search used to jump straight to the poster editor -- now it asks what to edit first
@@ -1171,7 +1204,16 @@ const handleSearchChoice = (choice: SearchEditChoice) => {
   } else if (choice === 'backdrop') {
     activeSearchBackdropItem.value = { ...item, is_tv: isTv }
   } else if (choice === 'square-art') {
-    activeSearchSquareArtItem.value = { ...item, mediaType: item.mediaType || 'movie' }
+    // Square art goes to the Plex copy, whichever server's copy the search shows.
+    const plex = (item.server_id || 'plex-1') === 'plex-1' ? null : (item.other_servers || []).find(s => s.server_id === 'plex-1')
+    activeSearchSquareArtItem.value = {
+      ...item, mediaType: item.mediaType || 'movie',
+      ...(plex ? { key: plex.rating_key, server_id: 'plex-1', library_id: plex.library_id ?? null } : {}),
+    }
+  } else if (choice === 'thumb-art') {
+    activeSearchThumbArtItem.value = {
+      ...item, mediaType: item.mediaType || 'movie', server_id: item.server_id || 'plex-1', other_servers: item.other_servers || [],
+    }
   }
 }
 
@@ -1262,11 +1304,13 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
     <!-- Mobile sidebar overlay -->
     <div v-if="sidebarOpen" class="sidebar-overlay" @click="closeSidebar"></div>
 
-    <ChangelogModal :visible="showChangelog" @close="showChangelog = false" />
+    <ChangelogModal v-if="changelogMounted" :visible="showChangelog" @close="showChangelog = false" />
 
     <SearchEditChoiceModal
       v-if="pendingSearchItem"
       :item="pendingSearchItem"
+      :square-art="searchItemArt.squareArt"
+      :thumb-art="searchItemArt.thumbArt"
       @close="pendingSearchItem = null"
       @choose="handleSearchChoice"
     />
@@ -1279,6 +1323,11 @@ const handleSubmenuClick = (parentKey: TabKey, submenuKey: string) => {
       v-if="activeSearchBackdropItem"
       :item="activeSearchBackdropItem"
       @close="activeSearchBackdropItem = null"
+    />
+    <ThumbArtModal
+      v-if="activeSearchThumbArtItem"
+      :item="activeSearchThumbArtItem"
+      @close="activeSearchThumbArtItem = null"
     />
     <SquareArtModal
       v-if="activeSearchSquareArtItem"

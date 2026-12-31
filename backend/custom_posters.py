@@ -596,13 +596,13 @@ def _set_mode(gid: str, media_type: str, entry: Dict[str, Any], mode: str) -> No
     from . import poster_mode
     item = [{"tmdb_id": entry.get("tmdb_id"), "tvdb_id": entry.get("tvdb_id")}]
     if mode == "as_is":
-        poster_mode.set_manual(gid, media_type, item, "leave_alone")
+        poster_mode.set_manual(gid, media_type, item, "leave_alone", set_by="poster_import")
     elif mode == "overlay":
-        poster_mode.set_manual(gid, media_type, item, "overlay_only")
+        poster_mode.set_manual(gid, media_type, item, "overlay_only", set_by="poster_import")
     else:
         current = poster_mode.effective(gid, media_type, entry.get("tmdb_id"), entry.get("tvdb_id"))[0]
         if current != "full":
-            poster_mode.set_manual(gid, media_type, item, "full")
+            poster_mode.set_manual(gid, media_type, item, "full", set_by="poster_import")
 
 
 def apply_entry(entry: Dict[str, Any], gid: str, media_type: str, mode: str,
@@ -667,7 +667,7 @@ def apply_entry(entry: Dict[str, Any], gid: str, media_type: str, mode: str,
                 sent.append(c["server_id"])
             except Exception as e:
                 errors.append(f"{c['server_id']}: {e}")
-        return _result(sent, errors, "uploaded as-is, set to Leave alone")
+        return _result(sent, errors, "uploaded as-is, set to Don't touch")
 
     if mode == "overlay":
         from . import overlay_only
@@ -684,7 +684,7 @@ def apply_entry(entry: Dict[str, Any], gid: str, media_type: str, mode: str,
                 errors.append(f"{r.get('server_id')}: {r.get('reason')}")
             elif r.get("reason"):
                 errors.append(f"{r.get('server_id')}: {r.get('reason')}")
-        return _result(sent, errors, "overlays applied (Overlay only)")
+        return _result(sent, errors, "overlays applied (Server's poster + overlays)")
 
     # template: a normal render; the imported poster is used as its background.
     from .api import batch

@@ -11,6 +11,10 @@ from .api import router as api_router
 from .config import FRONTEND_DIR
 from .middleware.rate_limit import RateLimitMiddleware
 from .middleware.origin_guard import OriginGuardMiddleware, allowed_origins_from_env
+from .middleware.auth_guard import AuthGuardMiddleware
+from .middleware.host_guard import HostGuardMiddleware
+from .middleware.security_headers import SecurityHeadersMiddleware
+from .middleware.gzip_json import GZipTextMiddleware
 from .scheduler import init_scheduler, shutdown_scheduler
 
 
@@ -47,6 +51,9 @@ async def startup_event():
     # Shrink image caches written before cached images were stored downscaled (once).
     from .cache_images import start_shrink_existing
     start_shrink_existing()
+    # v2.2.0-beta.33, once: rows moved to the smaller database forms, then one VACUUM.
+    from .db_compact import start as start_db_compact
+    start_db_compact()
     # Once: logo/backdrop drift fingerprints that ignore the colour under transparent pixels.
     from .poster_drift import recheck_art_fingerprints
     threading.Thread(target=recheck_art_fingerprints, daemon=True, name="drift-fp-recheck").start()
@@ -72,13 +79,17 @@ app.add_middleware(
     window_seconds=60
 )
 
+# Optional login (Settings -> Security, off by default; backend/auth.py). Inside the
+# cross-site guard below, so a refused cross-site change never reaches it.
+app.add_middleware(AuthGuardMiddleware)
+
 # Cross-site guard: refuses POST/PUT/PATCH/DELETE that a browser marks as coming from
 # another website (see middleware/origin_guard.py). Without it, any page the user opens
 # could send form/multipart/text-plain requests here with no CORS preflight.
 app.add_middleware(OriginGuardMiddleware)
 
-# allow_credentials=False: this API does not use cookies/session auth, so there is no
-# credential for another origin to ride along with.
+# allow_credentials=False: a page on another origin never gets to use the login's
+# session cookie.
 app.add_middleware(
     CORSMiddleware,
     # Only localhost (the Vite dev server calls http://localhost:8003 directly) and
@@ -92,7 +103,24 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# DNS rebinding guard: only answer to home-network names unless ALLOWED_HOSTS says
+# otherwise or the login is on (middleware/host_guard.py).
+app.add_middleware(HostGuardMiddleware)
+
+# gzip for JSON, text, JS and CSS (not images, which are already compressed).
+app.add_middleware(GZipTextMiddleware)
+
+# nosniff, Referrer-Policy, a sandbox for SVG, optional FRAME_ANCESTORS (outermost).
+app.add_middleware(SecurityHeadersMiddleware)
+
 app.include_router(api_router, prefix="/api")
+
+
+@app.get("/login")
+def login_page():
+    from fastapi.responses import HTMLResponse
+    from .login_page import LOGIN_HTML
+    return HTMLResponse(LOGIN_HTML, headers={"Cache-Control": "no-store", "X-Frame-Options": "DENY"})
 
 
 # Root alias for the public Poster API. Registered BEFORE the SPA catch-all below so

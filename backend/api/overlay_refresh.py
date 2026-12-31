@@ -129,6 +129,7 @@ def api_overlay_refresh_by_overlay(config_id: str):
         groups.append(g)
     return {"groups": groups, "total": sum(len(g["items"]) for g in groups),
             "total_cards": sum(g["card_shows"] for g in groups),
+            "total_card_skipped": sum(g.get("card_skipped") or 0 for g in groups),
             "total_thumbs": sum(g["thumb_titles"] for g in groups)}
 
 
@@ -148,6 +149,8 @@ def _with_cards(g: Dict[str, Any], card: Dict[str, Any]) -> Dict[str, Any]:
                         key=lambda r: (r.get("kind") == "card", str(r["title"]).lower()))
     g["card_shows"] = len(shows)
     g["card_presets"] = list(card.get("presets") or [])
+    # v2.2.0-beta.31: show copies whose title cards the edit can't change (left out).
+    g["card_skipped"] = int(card.get("skipped") or 0)
     return g
 
 
@@ -237,7 +240,9 @@ def _card_preset_groups(req: PresetRefreshRequest) -> List[Dict[str, Any]]:
     """v1.9.128: a title card preset's overlays changed. The title cards drawn
     with it always follow its lists, so they are all "matching"."""
     from .. import title_card_overlays
-    cards = {c["group_id"]: c for c in title_card_overlays.by_preset(req.preset_id)}
+    # v2.2.0-beta.31: with the list before the save, only the cards the change can affect.
+    old = (req.old or {}).get("series") if isinstance(req.old, dict) else None
+    cards = {c["group_id"]: c for c in title_card_overlays.by_preset(req.preset_id, old)}
     groups = []
     for group in (db.get_ui_settings() or {}).get("libraryGroups") or []:
         card = cards.get(group.get("id"))

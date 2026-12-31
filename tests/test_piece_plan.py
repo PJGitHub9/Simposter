@@ -170,8 +170,10 @@ def test_send_after_rule_override():
 def test_mediux_rule_until_then():
     setup(lib_preset="libp")
     ui = db.get_ui_settings(); ui["libraryGroups"][0]["autoGenerateEnabled"] = False; db.save_ui_settings(ui)
-    # Library choice: no fallback here (scan off, no MediUX "Until then"): as before.
-    assert design_preset.mediux_fallback("jellyfin-1", "L1", "tv") is None
+    # Library choice, unset: the design preset even with scans off (v2.2.0);
+    # the older rule (none with scans off) only for library-wide sweeps.
+    assert design_preset.mediux_fallback("jellyfin-1", "L1", "tv")["preset_id"] == "libp"
+    assert design_preset.mediux_fallback("jellyfin-1", "L1", "tv", legacy_unset=True) is None
     rule = {"mode": "mediux", "pieces": {"poster": {"waiting": "design"}}}
     assert design_preset.mediux_fallback("jellyfin-1", "L1", "tv", rule)["preset_id"] == "libp"
     rule["pieces"]["poster"] = {"waiting": "design", "templateId": "uniformlogo", "presetId": "rulep"}

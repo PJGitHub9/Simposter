@@ -37,6 +37,7 @@ const pillText = computed(() => {
   const l = lead.value
   if (!l) return ''
   if (l.state === 'running') return l.label
+  if (l.state === 'done' && / failed$/.test(l.summary || '')) return `${l.label}: ${l.summary}`
   return l.state === 'error' ? `${l.label}: failed` : `${l.label}: done`
 })
 
@@ -126,7 +127,8 @@ watch(() => shown.value.filter(j => j.state !== 'running').map(j => `${j.id}:${j
 .activity {
   position: fixed;
   right: 18px;
-  bottom: 18px;
+  bottom: calc(18px + var(--bottom-bar-h, 0px));
+  transition: bottom 0.2s ease;
   z-index: 2900;
   display: flex;
   flex-direction: column;
@@ -242,7 +244,7 @@ watch(() => shown.value.filter(j => j.state !== 'running').map(j => `${j.id}:${j
 :root[data-theme='light'] .act-bar { background: rgba(0, 0, 0, 0.08); }
 
 @media (max-width: 640px) {
-  .activity { right: 10px; bottom: 10px; left: 10px; align-items: stretch; }
+  .activity { right: 10px; bottom: calc(10px + var(--bottom-bar-h, 0px)); left: 10px; align-items: stretch; }
   .act-pill { max-width: none; }
   .act-panel { width: auto; }
 }

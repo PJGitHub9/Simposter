@@ -138,7 +138,7 @@ export type LibraryGroup = {
   autoGeneratePresetId?: string | null
   autoGenerateTemplateId?: string | null
   labelsToRemove?: string[]
-  posterModeRules?: PosterModeRule[]  // Poster modes: label/tag rules giving matching titles Overlay only / Leave alone
+  posterModeRules?: PosterModeRule[]  // Poster modes: label/tag rules giving matching titles another poster plan
   // v1.9.80: what webhooks and auto-generate send for a new title (backend/auto_extras.py)
   autoSendPoster?: boolean  // default true
   autoSendBackdrop?: boolean
@@ -262,6 +262,11 @@ export type ImageQualitySettings = {
   jpgQuality: number
   pngCompression: number
   webpQuality: number
+  // v2.2.0: posters sent to media servers as PNG (default) or JPEG
+  serverUploadFormat?: 'png' | 'jpeg'
+  // v2.2.0-beta.18: title cards on their own, JPEG (default) or PNG, with their own JPEG quality
+  titleCardUploadFormat?: 'png' | 'jpeg'
+  titleCardJpgQuality?: number
 }
 
 export type PerformanceSettings = {
@@ -453,7 +458,7 @@ const floppy = ref<FloppySettings>({ url: '', token: '' })
 const maintainerr = ref<MaintainerrSettings>({ url: '', apiKey: '' })
 const seerr = ref<SeerrSettings>({ url: '', apiKey: '' })
 const mediux = ref<MediuxSettings>({ enabled: false, apiKey: '', creatorRanking: [], retryUnranked: false, retryUnrankedDays: 90, switchToRanked: false, switchHandPicked: false })
-const imageQuality = ref<ImageQualitySettings>({ outputFormat: 'jpg', jpgQuality: 95, pngCompression: 6, webpQuality: 90 })
+const imageQuality = ref<ImageQualitySettings>({ outputFormat: 'jpg', jpgQuality: 95, pngCompression: 6, webpQuality: 90, serverUploadFormat: 'png', titleCardUploadFormat: 'jpeg', titleCardJpgQuality: 85 })
 // trustedProxies default mirrors backend/database.py's init_database() seed (every
 // private/local IP range) -- the real persisted default for every install comes from
 // that one-time DB seed, this is only the in-memory value before settings.load() resolves.
@@ -463,7 +468,7 @@ const apiOrder = ref<string[]>(['tmdb', 'tvdb', 'fanart', 'mediux'])
 export const DEFAULT_CLEANUP_CATEGORIES = [
   'poster_cache', 'logo_cache', 'backdrop_cache', 'square_art_cache',
   'overlay_effect_cache', 'uploaded_files', 'overlay_assets', 'poster_history', 'poster_api_renders', 'clean_base',
-  'poster_renders', 'drift_sent', 'history_thumbnails',
+  'title_card_base', 'poster_renders', 'drift_sent', 'history_thumbnails',
 ]
 const scheduler = ref<SchedulerSettings>({
   enabled: false, cronExpression: '0 1 * * *', libraryId: null, libraryIds: [],
@@ -624,7 +629,10 @@ async function doLoadSettings() {
       outputFormat: data.imageQuality?.outputFormat ?? 'jpg',
       jpgQuality: data.imageQuality?.jpgQuality ?? 95,
       pngCompression: data.imageQuality?.pngCompression ?? 6,
-      webpQuality: data.imageQuality?.webpQuality ?? 90
+      webpQuality: data.imageQuality?.webpQuality ?? 90,
+      serverUploadFormat: data.imageQuality?.serverUploadFormat === 'jpeg' ? 'jpeg' : 'png',
+      titleCardUploadFormat: data.imageQuality?.titleCardUploadFormat === 'png' ? 'png' : 'jpeg',
+      titleCardJpgQuality: Number(data.imageQuality?.titleCardJpgQuality ?? 85) || 85
     }
     performance.value = {
       concurrentRenders: data.performance?.concurrentRenders ?? 2,

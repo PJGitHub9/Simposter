@@ -21,6 +21,8 @@ class PosterModeSetRequest(BaseModel):
     wait_for_apply: bool = False
     # v2.1.19: also make the Simposter design posters now (the other plans start on their own).
     send_now: bool = False
+    # v2.2.0: who sets it ("editor", "list", "batch"), for the overlay check.
+    set_by: Optional[str] = None
 
 
 class PosterModeReevaluateRequest(BaseModel):
@@ -60,9 +62,11 @@ def api_set_poster_modes(req: PosterModeSetRequest):
         if req.wait_for_apply:
             from .. import mediux_first
             with mediux_first.deferring():
-                updated = poster_mode.set_manual(req.group_id, media_type, req.items, req.mode, draw_overlays=True)
+                updated = poster_mode.set_manual(req.group_id, media_type, req.items, req.mode, draw_overlays=True,
+                                                     set_by=(req.set_by or "editor")[:20])
         else:
-            updated = poster_mode.set_manual(req.group_id, media_type, req.items, req.mode, draw_overlays=True)
+            updated = poster_mode.set_manual(req.group_id, media_type, req.items, req.mode, draw_overlays=True,
+                                                     set_by=(req.set_by or "editor")[:20])
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     logger.info("[MODE] %s: %d title(s) set to %s by hand", req.group_id, updated, req.mode or "rule/default")
@@ -70,6 +74,34 @@ def api_set_poster_modes(req: PosterModeSetRequest):
     if req.send_now and updated:
         queued = poster_mode.send_now(req.group_id, media_type, req.items)
     return {"updated": updated, "queued": queued}
+
+
+class IfMissingRequest(BaseModel):
+    group_id: str
+    media_type: str = "movie"
+    items: List[Dict[str, Any]] = Field(default_factory=list)  # [{tmdb_id?, tvdb_id?}]
+    value: Optional[str] = None  # "server", "preset:<template>:<preset>", or None (rule's / library's)
+
+
+@router.post("/poster-plan/if-missing")
+def api_poster_plan_if_missing(req: IfMissingRequest):
+    """A title's own MediUX "If missing" (v2.2.0). MediUX titles are looked at
+    again now, so a new backup is sent where no ranked creator has the poster."""
+    from .. import custom_posters, mediux_first, overlay_check
+    media_type = _media_type(req.media_type)
+    if len(req.items) > MAX_SET_ITEMS:
+        raise HTTPException(status_code=400, detail=f"At most {MAX_SET_ITEMS} items per request")
+    keys = [custom_posters._item_key(media_type, it.get("tmdb_id"), it.get("tvdb_id")) for it in req.items]
+    try:
+        n = overlay_check.set_if_missing(req.group_id, media_type, [k for k in keys if k], req.value)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    for it in req.items:
+        if it.get("tmdb_id") and mediux_first.is_on(req.group_id, media_type, it.get("tmdb_id"), it.get("tvdb_id")):
+            mediux_first.queue(req.group_id, media_type, int(it["tmdb_id"]), it.get("tvdb_id"), delay=2.0,
+                               ask_mediux=True, applied=True)
+    logger.info("[MODE] %s: If missing set to %s on %d title(s)", req.group_id, req.value or "the rule's", n)
+    return {"updated": n}
 
 
 @router.post("/poster-modes/dismiss-warning")
@@ -199,3 +231,35 @@ def api_library_list(req: LibraryListRequest):
     if len(req.items) > library_list.MAX_ITEMS:
         raise HTTPException(status_code=400, detail=f"At most {library_list.MAX_ITEMS} titles per request")
     return library_list.rows_for(req.server_id, req.library_id, media_type, req.items)
+
+
+@router.post("/library-list/overlays-fine")
+def api_library_list_overlays_fine(req: LibraryListRequest):
+    """"This is fine" (v2.2.0): stop flagging these titles for missing overlays
+    while their plan stays the same."""
+    from .. import library_list
+    media_type = _media_type(req.media_type)
+    if len(req.items) > MAX_SET_ITEMS:
+        raise HTTPException(status_code=400, detail=f"At most {MAX_SET_ITEMS} items per request")
+    return library_list.overlays_fine(req.server_id, req.library_id, media_type, req.items)
+
+
+@router.post("/library-list/fix-overlays")
+def api_library_list_fix_overlays(req: LibraryListRequest):
+    """Fix (v2.2.0): give these flagged titles the overlays their plan wants."""
+    from .. import library_list
+    media_type = _media_type(req.media_type)
+    if len(req.items) > MAX_SET_ITEMS:
+        raise HTTPException(status_code=400, detail=f"At most {MAX_SET_ITEMS} items per request")
+    return library_list.fix_overlays(req.server_id, req.library_id, media_type, req.items)
+
+
+@router.post("/library-list/keep-mine")
+def api_library_list_keep_mine(req: LibraryListRequest):
+    """The List view's "Keep mine": keep the posters sent by hand on these
+    titles instead of letting the plan replace them (library_list.keep_mine)."""
+    from .. import library_list
+    media_type = _media_type(req.media_type)
+    if len(req.items) > MAX_SET_ITEMS:
+        raise HTTPException(status_code=400, detail=f"At most {MAX_SET_ITEMS} items per request")
+    return library_list.keep_mine(req.server_id, req.library_id, media_type, req.items)

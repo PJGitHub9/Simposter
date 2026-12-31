@@ -1,4 +1,4 @@
-# Setup wizard
+# Setup wizard and your first poster
 
 The first time you open Simposter, a setup wizard walks you through everything. It takes about five minutes. Have these ready:
 
@@ -50,13 +50,13 @@ Untick libraries you don't want Simposter to manage (home videos, YouTube, etc.)
 
 <img src="../images/wizard-groups.png" alt="Library groups" width="420">
 
-Libraries with the same name on different servers are put in one **library group**: Simposter treats Plex "Movies" and Jellyfin "Movies" as one library, shows each title once, and can send a poster to both. Rename a group, or use **Move to...** to put a library in another group (for example Plex "4k Movies" and Jellyfin "4k-Movies"). Only shown when you have libraries to group. More in [Media Servers](../servers/library-groups.md).
+Libraries with the same name on different servers are put in one **library group**: Simposter treats Plex "Movies" and Jellyfin "Movies" as one library, shows each title once, and can send a poster to both. Rename a group, or use **Move to...** to put a library in another group (for example Plex "4k Movies" and Jellyfin "4k-Movies"). Only shown when you have libraries to group. More in [Media Servers](../servers/index.md#library-groups).
 
 ## 5. API keys
 
 <img src="../images/wizard-api-keys.png" alt="API keys" width="420">
 
-**TMDb** is required. **TVDB** is optional: it adds TheTVDB's artwork as another source for shows, and TMDb covers shows without it. **Fanart.tv** is optional but is the only source of collection logos ([why](../guide/collections.md#fanarttv-and-collections)). **Test** checks each key. Clicking Next imports the starter presets.
+**TMDb** is required. **TVDB** is optional: it adds TheTVDB's artwork as another source for shows, and TMDb covers shows without it. **Fanart.tv** is optional but is the only source of collection logos ([why](../guide/artwork.md#fanarttv-and-collections)). **Test** checks each key. Clicking Next imports the starter presets and starts the first scan of your libraries.
 
 ## 6. Your poster look
 
@@ -92,7 +92,7 @@ Each library group is one line that sums up its plan.
 - **Edit** shows its **artwork plan**, the same boxes as Settings → Libraries: Poster, Backdrop, Thumb art and Title cards (TV), each with **Auto-send** and where it comes from (Simposter design with a preset, MediUX, TMDb for backdrops, or keep the server's). It starts on Simposter design with the preset from the look step, plus whatever you ticked under Also for new titles.
 - **MediUX creators** (shown if any group uses MediUX) ranks up to 5 creators. With none ranked, each title gets its most popular MediUX set.
 - **Radarr or Sonarr**: each library uses the one ticked on the step before (the first one unless you tick another), shown here with its address; it sends that library's webhook.
-- **Poster plan rules** (optional): titles with a certain Plex label or Radarr/Sonarr tag get another plan, for example **Keep the server's poster, add overlays** (keep another app's poster, add your overlays) or **Don't touch**. Skip this if no other app manages your posters. The rules are explained in [Poster plans](../guide/poster-plans.md#poster-plans); see also [Posters from another app](../overlays/other-artwork.md#posters-from-another-app).
+- **Poster plan rules** (optional): titles with a certain Plex label or Radarr/Sonarr tag get another plan, for example **Server's poster + overlays** (keep another app's poster, add your overlays) or **Don't touch**. Skip this if no other app manages your posters. The rules are explained in [Poster plans](../guide/poster-plans.md#the-plan-box); see also [Posters from another app](../guide/poster-plans.md#posters-from-another-app).
 
 ## 9. Extras (optional)
 
@@ -107,7 +107,7 @@ Connections for overlays: **Maintainerr** ("leaving soon" dates), **MDBList** (r
 - **Using Kometa?** (Plex) removes Kometa's "Overlay" label when Simposter sends a poster, so Kometa doesn't replace it.
 - **Apply a label after sending** (Plex) tags items Simposter made a poster for.
 - **Send logos** to your servers along with posters.
-- **Keep overlays up to date** turns on a daily [Overlay Refresh](../overlays/refresh.md).
+- **Keep overlays up to date** turns on a daily [Overlay Refresh](../overlays/other-artwork.md#overlay-refresh).
 - **Timezone** and **how often to scan** for new content.
 
 ## 11. Performance
@@ -155,7 +155,7 @@ flowchart LR
 
 - **Nothing is changed without a copy**: a group's existing-titles run waits until its libraries are backed up. A title whose artwork couldn't be saved (the server didn't answer, for example) is left as it is.
 - **If Simposter restarts** before the backup is done, the rest isn't picked up again. A message says so, and which libraries or how many titles that was, and the copy shows as **Stopped early**. Make a new backup in **Backup / Restore**, then use Batch Edit for them.
-- The copy is called **Before Simposter** in **Backup / Restore**, where you can put back one title, one library or everything. More in [Backups and restore](../guide/backups.md).
+- The copy is called **Before Simposter** in **Backup / Restore**, where you can put back one title, one library or everything. More in [Backups and restore](../guide/history.md#backups-and-restore).
 
 ## 14. Finish
 
@@ -164,3 +164,24 @@ The last page shows what was set up, lists what else Simposter v2 can do (title 
 <img src="../images/wizard-finish.png" alt="Finished" width="420">
 
 To do more titles later, use [Batch Edit](../guide/batch-edit.md). If you skipped the wizard or deleted a starter preset, Presets → **Import** → **Import Simposter defaults** brings them back.
+
+## Your first poster
+
+![Poster editor](../images/editor-movie.png)
+
+Once the [setup wizard](setup-wizard.md) is done, your libraries are in the sidebar. Here's the quickest way to one finished poster.
+
+1. Open a library in the sidebar and click a movie. For a movie or show this opens the [title window](../guide/interface.md#the-title-window); click the poster to open the editor.
+2. Pick a preset at the top of the editor (for example `simposter-main`).
+3. Change the background (**Image** tab), logo (**Logo** tab), text or overlays if you like. The preview on the right updates a moment after each change.
+4. Wait for the preview to say *Up to date*.
+5. Click **Send to Media Server** (pick the servers if the title is on more than one) and/or **Save to Disk**.
+
+To keep your changes for other titles, click the save icon next to the preset (changes the preset) or type a name and click **Save As** (new preset).
+
+### Where to next
+
+- **The whole library in one go**: [Batch Edit](../guide/batch-edit.md).
+- **Posters for new movies and episodes without lifting a finger**: [Poster plans and automatic posters](../guide/poster-plans.md) and [Webhooks](../automation/webhooks.md).
+- **A 4K or rating badge**: [Overlays](../overlays/index.md#add-a-4k-or-rating-badge).
+- **Every part of the editor explained**: [Poster editor](../guide/poster-editor.md).

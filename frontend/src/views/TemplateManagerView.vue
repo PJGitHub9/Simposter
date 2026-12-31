@@ -71,7 +71,7 @@ const previewError = ref('')
 // also carries its index and renders with the preset's season settings.
 type PreviewItem = {
   key: string; title: string; year?: string; tmdbId?: number; tmdbType?: 'movie' | 'tv'; posterUrl?: string
-  kind?: 'movie' | 'show' | 'season'; seasonIndex?: number
+  kind?: 'movie' | 'show' | 'season'; seasonIndex?: number; seasonName?: string
 }
 const previewMovie = ref<PreviewItem | null>(null)
 const previewTemplate = ref<{ templateId: string; presetName: string; presetId?: string } | null>(null)
@@ -760,9 +760,9 @@ const useRandomPreviewSeason = async () => {
       const data = await res.json()
       const seasons = (Array.isArray(data?.seasons) ? data.seasons : [])
         .filter((x: { index?: number }) => typeof x.index === 'number' && x.index > 0)
-      const season = randomOf<{ index: number }>(seasons)
+      const season = randomOf<{ index: number; title?: string }>(seasons)
       if (!season) continue
-      setPreviewItem({ ...show, kind: 'season', seasonIndex: season.index, title: `${show.title} - Season ${season.index}` })
+      setPreviewItem({ ...show, kind: 'season', seasonIndex: season.index, seasonName: season.title, title: `${show.title} - Season ${season.index}` })
       return
     }
     previewError.value = 'No show with seasons found to preview'
@@ -929,7 +929,7 @@ const previewPreset = async (templateId: string, preset: Preset) => {
         // A season renders with the preset's season settings (merged like the
         // backend's resolve_season_options) plus its {season} text.
         options: seasonIndex !== undefined
-          ? { ...(preset.options || {}), ...(preset.season_options || {}), season_text: `Season ${seasonIndex}`, season_number: String(seasonIndex) }
+          ? { ...(preset.options || {}), ...(preset.season_options || {}), season_text: `Season ${seasonIndex}`, season_number: String(seasonIndex), season_name: movie.seasonName || '', season_show_tmdb_id: movie.tmdbId || null }
           : preset.options || {},
         season_index: seasonIndex,
         preset_id: preset.id,

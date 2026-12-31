@@ -8,7 +8,6 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useSettingsStore, type PosterModeRule, type RulePosterMode, type ArtPlan, type LibraryGroup } from '@/stores/settings'
 import { getApiBase } from '@/services/apiBase'
-import PosterModeRules from '@/components/settings/PosterModeRules.vue'
 import ArtPlanEditor from '@/components/settings/ArtPlanEditor.vue'
 import LibraryArtGuide from '@/components/settings/LibraryArtGuide.vue'
 import { loadThumbPresets, loadCardPresets, loadPosterPresets, type ThumbPresetRef } from '@/services/thumbPresets'
@@ -63,7 +62,6 @@ const local = reactive<Record<string, Local>>({})
 
 const groups = computed(() => settings.libraryGroups.value.filter(g => g.members.length > 0))
 // Any Radarr (movies) / Sonarr (TV) connected.
-const hasArrKind = (type: 'movie' | 'tv') => settings.arrInstances.value.some(i => i.type === (type === 'tv' ? 'sonarr' : 'radarr'))
 const arrOf = (id: string) => settings.arrInstances.value.find(i => i.id === id)
 const plexMember = (id: string) => groups.value.find(g => g.id === id)?.members.find(m => m.serverId === 'plex-1')
 
@@ -139,8 +137,7 @@ const modeOf = (plan: ArtPlan): RulePosterMode | null => {
 }
 
 // One line per library (v1.9.139): what it gets, with Walk me through it and
-// Edit for the full editor and rules.
-const editing = ref<Record<string, boolean>>({})
+// (v2.2.0 release 3) the poster plan box. Rules and other pieces: Settings.
 const guideFor = ref<string | null>(null)
 const guideGroup = computed(() => groups.value.find(g => g.id === guideFor.value) || null)
 const presetName = (list: ThumbPresetRef[], t?: string | null, id?: string | null) => {
@@ -239,8 +236,9 @@ defineExpose({ apply, changed, planGroupIds })
   <div class="ob-form">
     <p class="ob-hint-text" style="margin-top: 0;">
       <template v-if="keepLinks">Each library keeps its current plan until you change it here.</template>
-      <template v-else>Each library starts with the look you picked.</template> Walk me through it asks one question at a time,
-      and Edit shows every setting and the rules. You can change all of this later in Settings → Libraries.
+      <template v-else>Each library starts with the look you picked.</template> Pick where each library's posters come from below,
+      or press Walk me through it for one question at a time. Season posters, backdrops, title cards and label or tag rules
+      can be set later in Settings → Libraries.
     </p>
     <div v-for="g in groups" :key="g.id" class="ob-server-form">
       <div class="gr-row">
@@ -249,40 +247,24 @@ defineExpose({ apply, changed, planGroupIds })
             {{ g.name }} <span class="ob-optional">{{ g.mediaType === 'tv' ? 'TV' : 'Movies' }}</span>
           </div>
           <div class="gr-sum">{{ summary(g).join(' · ') }}</div>
-          <div v-if="needsPreset(g)" class="gr-warn">No design preset, so new titles get no poster. Press Edit and pick one under Poster.</div>
+          <div v-if="needsPreset(g)" class="gr-warn">No design preset, so new titles get no poster. Pick one in the poster box below.</div>
         </div>
         <div class="gr-btns">
           <button type="button" class="ob-btn-ghost gr-btn" @click="guideFor = g.id">Walk me through it</button>
-          <button type="button" class="ob-btn-ghost gr-btn" :aria-expanded="!!editing[g.id]"
-                  @click="editing = { ...editing, [g.id]: !editing[g.id] }">{{ editing[g.id] ? 'Done' : 'Edit' }}</button>
         </div>
       </div>
-      <template v-if="local[g.id] && editing[g.id]">
-        <div class="ob-sub-head">Artwork</div>
-        <ArtPlanEditor
-          :model-value="local[g.id]!.plan"
-          :is-tv="g.mediaType === 'tv'"
-          :poster-presets="posterPresets"
-          :thumb-presets="thumbPresets"
-          :card-presets="cardPresets"
-          @update:model-value="onPlan(g.id, $event)"
-        />
-        <div v-if="hasArrKind(g.mediaType)" class="ob-key-row">
-          <label class="ob-label">{{ g.mediaType === 'tv' ? 'Sonarr' : 'Radarr' }}</label>
-          <div class="gr-arr">{{ linkedArr(g.id) ? arrDisplayName(linkedArr(g.id)!) : 'None' }}</div>
-          <p class="ob-hint-text">It sends this library's webhook, and rules can use its tags. To change it, go Back to the Radarr &amp; Sonarr step and tick the library there.</p>
-        </div>
-        <div v-if="linkedArr(g.id) || plexMember(g.id)" class="ob-sub-head">Rules</div>
-        <PosterModeRules
-          :group-id="g.id"
-          :rules="local[g.id]!.rules"
-          :available-labels="local[g.id]!.labels"
-          :has-plex="!!plexMember(g.id)"
-          :arr-label="g.mediaType === 'tv' ? 'Sonarr' : 'Radarr'"
-          :arr-instance-id="linkedArr(g.id)?.id || null"
-          @update:rules="local[g.id]!.rules = $event"
-        />
-      </template>
+      <!-- v2.2.0 release 3: one poster plan box per library; the rest is edited later in Settings. -->
+      <ArtPlanEditor
+        v-if="local[g.id]"
+        poster-only
+        :model-value="local[g.id]!.plan"
+        :is-tv="g.mediaType === 'tv'"
+        :poster-presets="posterPresets"
+        :thumb-presets="thumbPresets"
+        :card-presets="cardPresets"
+        :has-thumb="hasThumbServer(g)"
+        @update:model-value="onPlan(g.id, $event)"
+      />
     </div>
 
     <div v-if="anyMediux" class="ob-server-form">
@@ -310,6 +292,7 @@ defineExpose({ apply, changed, planGroupIds })
       :poster-presets="posterPresets"
       :thumb-presets="thumbPresets"
       :card-presets="cardPresets"
+      :has-thumb="hasThumbServer(guideGroup)"
       :rule-count="local[guideGroup.id]!.rules.length"
       @close="guideFor = null"
       @apply="onGuide"

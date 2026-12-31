@@ -196,7 +196,9 @@ _RETRY_AFTER_DEFAULT = 600.0
 # A 503 with no Retry-After (its usual one is ~30 s).
 _UNAVAILABLE_DEFAULT = 30.0
 _RETRY_AFTER_MAX = 600.0
-_ETAG_KEEP_SECONDS = 30 * 86400
+# v2.2.0-beta.33: stored answers are kept 30 days (db_compact.ETAG_KEEP_SECONDS),
+# pruned by the daily database tidy instead of on about 2% of writes, and stored
+# zlib-compressed (pj's 9,919 answers took 62 MB as text).
 
 
 def held_seconds() -> float:
@@ -214,19 +216,22 @@ def _etag_get(path: str) -> Optional[Tuple[str, str]]:
         with db.get_db() as conn:
             _etag_table(conn)
             row = conn.execute("SELECT etag, body FROM mediux_etags WHERE path=?", (path,)).fetchone()
-        return (str(row[0]), str(row[1])) if row and row[0] else None
+        if not row or not row[0]:
+            return None
+        from .db_compact import unpack_text
+        body = unpack_text(row[1])  # compressed since v2.2.0-beta.33; older rows are text
+        return (str(row[0]), body) if body is not None else None
     except Exception:
         return None
 
 
 def _etag_put(path: str, etag: str, body: str) -> None:
     try:
+        from .db_compact import pack_text
         now = time.time()
         with db.get_db() as conn:
             _etag_table(conn)
-            conn.execute("INSERT OR REPLACE INTO mediux_etags VALUES (?,?,?,?)", (path, etag, body, now))
-            if int(now) % 50 == 0:
-                conn.execute("DELETE FROM mediux_etags WHERE fetched_at < ?", (now - _ETAG_KEEP_SECONDS,))
+            conn.execute("INSERT OR REPLACE INTO mediux_etags VALUES (?,?,?,?)", (path, etag, pack_text(body), now))
             conn.commit()
     except Exception as e:
         logger.debug("[MEDIUX] etag store failed: %s", e)
@@ -465,7 +470,11 @@ def _read_cache(media_type: str, tmdb_id: int, any_age: bool = False) -> Optiona
             row = conn.execute("SELECT sets_json, fetched_at FROM mediux_sets WHERE media_type=? AND tmdb_id=?",
                                (media_type, tmdb_id)).fetchone()
         if row and (any_age or time.time() - float(row[1]) < CACHE_SECONDS):
-            sets = json.loads(row[0])
+            from .db_compact import unpack_text
+            text = unpack_text(row[0])  # compressed since v2.2.0-beta.33; older rows are text
+            if text is None:
+                return None
+            sets = json.loads(text)
             if sets and any("logo" not in x for x in sets):
                 return None  # cached before logos/square art/thumbs were kept
             if sets and not _entries_have_ids(sets):
@@ -488,8 +497,9 @@ def _write_cache(media_type: str, tmdb_id: int, sets: List[Dict[str, Any]]) -> N
         with db.get_db() as conn:
             conn.execute("CREATE TABLE IF NOT EXISTS mediux_sets (media_type TEXT, tmdb_id INTEGER, "
                          "sets_json TEXT, fetched_at REAL, PRIMARY KEY(media_type, tmdb_id))")
+            from .db_compact import pack_text
             conn.execute("INSERT OR REPLACE INTO mediux_sets VALUES (?,?,?,?)",
-                         (media_type, tmdb_id, json.dumps(sets), time.time()))
+                         (media_type, tmdb_id, pack_text(json.dumps(sets)), time.time()))
     except Exception as e:
         logger.debug("[MEDIUX] cache write failed: %s", config.redact_secrets(str(e)))
 

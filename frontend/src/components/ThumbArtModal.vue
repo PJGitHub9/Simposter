@@ -47,6 +47,14 @@ const isTv = computed(() => props.item.mediaType === 'tv-show')
 // The item's Jellyfin/Emby copies, and a Silo copy when Silo takes thumb art
 // as its backdrop (v1.9.98) -- the only places Thumb Art can go.
 const slotOf = (serverId: string) => thumbSlot(serverId, settings.mediaServers.value)
+// What sending does here: a Thumb image on Jellyfin/Emby, the backdrop on Silo.
+const thumbNote = computed(() => {
+  const on = (settings.mediaServers.value || []).filter(x => x.enabled)
+  const thumb = on.some(x => slotOf(x.id) === 'thumb'), back = on.some(x => slotOf(x.id) === 'backdrop')
+  if (back && !thumb) return "sends it as Silo's backdrop. The poster stays as it is."
+  const names = [on.some(x => x.type === 'jellyfin') ? 'Jellyfin' : '', on.some(x => x.type === 'emby') ? 'Emby' : ''].filter(Boolean).join(' or ') || 'Jellyfin or Emby'
+  return back ? `sends it to ${names}'s Thumb slot and as Silo's backdrop. The poster stays as it is.` : `sends it to ${names}'s Thumb slot. The poster and backdrop stay as they are.`
+})
 const targets = computed<LinkedServer[]>(() => {
   const list: LinkedServer[] = []
   const own = props.item.server_id || 'plex-1'
@@ -673,7 +681,7 @@ onMounted(async () => {
           </div>
 
           <div class="section-note">
-            Makes a 16:9 image from the backdrop and logo you pick and sends it to Jellyfin or Emby's Thumb slot. The poster and backdrop stay as they are.
+            Makes a 16:9 image from the backdrop and logo you pick and {{ thumbNote }}
           </div>
         </template>
 
@@ -807,6 +815,14 @@ onMounted(async () => {
   gap: 6px;
   justify-content: flex-end;
 }
+.control.control-save { flex-wrap: wrap; }
+.control-save .secondary {
+  padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.04); color: var(--text-primary);
+  font: inherit; font-size: var(--fs-small); cursor: pointer;
+}
+.control-save .secondary:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.control-save .secondary:disabled { opacity: 0.45; cursor: not-allowed; }
 
 .control label {
   font-size: var(--fs-caption);
@@ -1145,6 +1161,8 @@ onMounted(async () => {
 .server-toggle { display: inline-flex; gap: 2px; margin-left: auto; }
 @media (max-width: 640px) {
   .slider-pair { grid-template-columns: 1fr; }
+  .controls-row { flex-wrap: wrap; }
+  .control.control-save { flex: 1 1 100%; justify-content: flex-start; }
 }
 </style>
 

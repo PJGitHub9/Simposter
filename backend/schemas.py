@@ -218,6 +218,13 @@ class ImageQualitySettings(BaseModel):
     jpgQuality: int = 95
     pngCompression: int = 6
     webpQuality: int = 90
+    # v2.2.0: what posters are uploaded to media servers as. "png" (default): lossless,
+    # larger, slower to make. "jpeg": jpgQuality above, about 6x smaller on the server.
+    serverUploadFormat: str = "png"
+    # v2.2.0-beta.18: title cards have their own: "jpeg" (default) at titleCardJpgQuality,
+    # or "png". A 16:9 photo-like card is about a fifth of the PNG size as JPEG.
+    titleCardUploadFormat: str = "jpeg"
+    titleCardJpgQuality: int = 85
 
 
 class PerformanceSettings(BaseModel):
@@ -249,6 +256,7 @@ class PerformanceSettings(BaseModel):
 _DEFAULT_CLEANUP_CATEGORIES = [
     "poster_cache", "logo_cache", "backdrop_cache", "square_art_cache",
     "overlay_effect_cache", "uploaded_files", "overlay_assets", "poster_history", "poster_api_renders", "clean_base",
+    "title_card_base",
     "poster_renders", "drift_sent", "history_thumbnails",
 ]
 
