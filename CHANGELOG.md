@@ -1,5 +1,15 @@
 # Changelog
 
+## v2.3.0-beta.16 (2026-12-31)
+
+### Changed
+- **The share for finished posters is mapped to `/config/posters`** instead of `/posters`, so everything Simposter keeps is under `/config`. The posters you have still move over by themselves. A folder you mapped to `/posters` for beta.15 keeps working; to change it, map the same folder to `/config/posters`.
+- Without a share, finished posters stay in `config/cache`: anything in `config/posters` would be hidden once a share is mapped over it.
+
+### Fixed
+- The ownership check at each container start leaves `/config/posters` alone, so it doesn't walk through a big share or change who owns it.
+- A `/posters` folder that exists but isn't mapped is no longer used: what was in it went away with the container.
+
 ## v2.3.0-beta.15 (2026-12-31)
 
 What is cache and what isn't. Saved settings don't change, and nothing is sent by updating.

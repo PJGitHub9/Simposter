@@ -13,5 +13,5 @@ services:
     volumes:
       - ./config:/config
       # Optional: keep finished posters (to send again) on another share
-      #- /path/to/share:/posters
+      #- /path/to/share:/config/posters
     restart: unless-stopped

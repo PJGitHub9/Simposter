@@ -73,7 +73,7 @@ There's no Community Applications template yet. Add it by hand: **Docker → Add
 | Network type | `bridge` (or the custom network your Plex/Jellyfin/Radarr containers use) |
 | Port | container `8003` → host `8003` |
 | Path | container `/config` → host `/mnt/user/appdata/simposter` |
-| Path (optional) | container `/posters` → a share for [finished posters](../reference/environment.md#posters-folder) |
+| Path (optional) | container `/config/posters` → a share for [finished posters](../reference/environment.md#posters-folder) |
 | Variable `PUID` | `99` |
 | Variable `PGID` | `100` |
 | Variable `TZ` | your timezone, e.g. `America/Toronto` (Unraid usually fills this in) |

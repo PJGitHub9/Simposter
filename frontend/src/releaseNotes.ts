@@ -10,6 +10,16 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.3.0-beta.16',
+    date: '2026-12-31',
+    sections: [
+      {
+        title: 'Changed',
+        items: ['To keep finished posters on another share, map it to /config/posters. A folder mapped to /posters keeps working.'],
+      },
+    ],
+  },
+  {
     version: 'v2.3.0-beta.15',
     date: '2026-12-31',
     sections: [

@@ -34,13 +34,16 @@ chmod 0644 "$DB_FILE" || true
 # Ensure ownership on writable paths. Only files with another owner are changed
 # (v2.2.0): a full chown -R walked every cache file on every start, and on
 # Docker's overlay filesystem copied all of /app into the container's own layer.
-find /config /app \( ! -user "$PUID" -o ! -group "$PGID" \) -exec chown -h "$PUID:$PGID" {} + >/dev/null 2>&1 || true
+# Not the finished posters folder: it can be a big share.
+find /config /app -path /config/posters -prune -o \( ! -user "$PUID" -o ! -group "$PGID" \) -exec chown -h "$PUID:$PGID" {} + >/dev/null 2>&1 || true
 
 # A finished posters folder Docker just made is empty and owned by root. One with
 # files in it is never touched.
-if [ -d /posters ] && [ -z "$(ls -A /posters 2>/dev/null)" ]; then
-  chown "$PUID:$PGID" /posters >/dev/null 2>&1 || true
-fi
+for d in /config/posters /posters; do
+  if [ -d "$d" ] && [ -z "$(ls -A "$d" 2>/dev/null)" ]; then
+    chown "$PUID:$PGID" "$d" >/dev/null 2>&1 || true
+  fi
+done
 
 # Drop privileges and exec
 exec gosu "$PUID:$PGID" "$@"

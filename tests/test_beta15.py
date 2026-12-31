@@ -35,7 +35,7 @@ def raw():
 
 def test_without_a_folder_nothing_changes():
     fresh(mapped=False)
-    with raw(), mock.patch.object(kf, "DEFAULT_DIR", "/nonexistent-posters"):
+    with raw(), mock.patch.object(kf, "OLD_DIR", "/nonexistent-posters"):
         kf.posters_folder(fresh=True)
         config.save_render_cache("1", JPG)
         config.save_render_cache_by_tmdb("movie", 7, JPG, info={"a": 1})
@@ -65,7 +65,7 @@ def test_posters_go_to_the_mapped_folder():
 
 def test_existing_posters_move_once_a_folder_is_mapped():
     fresh(mapped=False)
-    with raw(), mock.patch.object(kf, "DEFAULT_DIR", "/nonexistent-posters"):
+    with raw(), mock.patch.object(kf, "OLD_DIR", "/nonexistent-posters"):
         kf.posters_folder(fresh=True)
         config.save_render_cache("1", JPG)
         config.save_render_cache_by_tmdb("tv-show", 9, JPG, 2, info={"b": 2})
@@ -145,6 +145,48 @@ def test_an_offline_share_never_draws_over_a_saved_poster():
         SHARE.mkdir()          # the share is back and has no saved poster: drawn as always
         run()
         assert drawn
+
+
+def _mounted(*points):
+    f = Path(_harness.TMP) / "mountinfo"
+    f.write_text("".join(f"36 35 0:31 / {str(p).replace(' ', chr(92) + '040')} rw - ext4 /dev/x rw\n" for p in points), encoding="utf-8")
+    return mock.patch.object(kf, "MOUNTS", str(f))
+
+
+def test_a_share_mapped_to_config_posters_is_used():
+    fresh(mapped=False)
+    here = ROOT / "posters"
+    here.mkdir(exist_ok=True)
+    try:
+        with _mounted("/config"), raw():
+            assert kf.posters_folder(fresh=True)["path"] is None   # a plain folder: a share would hide what's in it
+            config.save_render_cache("1", JPG)
+            assert (ROOT / "cache/poster_renders/1.jpg").exists()
+        with _mounted(here, kf.OLD_DIR):
+            assert kf.posters_folder(fresh=True) == {"path": str(here), "ok": True, "error": ""}
+            assert kf.move_finished() == 1 and (here / "poster_renders/1.jpg").read_bytes() == JPG
+            from backend.api import system
+            rows = [f["folder"] for f in system.api_system_storage(refresh=True)["folders"]]
+            assert "posters:poster_renders" in rows and "posters" not in rows   # once, and not in the total
+    finally:
+        shutil.rmtree(here)
+        kf.posters_folder(fresh=True)
+
+
+def test_the_beta15_folder_still_works_only_when_mapped():
+    fresh(mapped=False)
+    old = Path(_harness.TMP) / "old posters"
+    old.mkdir(exist_ok=True)
+    with mock.patch.object(kf, "OLD_DIR", str(old)):
+        with _mounted("/config"):
+            assert kf._mapped() is None
+        with _mounted("/config", old):
+            assert kf._mapped() == old
+
+
+def test_container_start_leaves_the_share_alone():
+    sh = (Path(__file__).resolve().parent.parent / "docker-entrypoint.sh").read_text(encoding="utf-8")
+    assert "find /config /app -path /config/posters -prune -o" in sh
 
 
 def _forget():

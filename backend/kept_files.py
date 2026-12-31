@@ -8,9 +8,10 @@ can't be made again. Now:
   logos/backdrops for "Put back", imported posters) are in config/originals/.
   The old folder is renamed once, and a link stays at the old place so an older
   Simposter still finds them. If the rename fails, the old folder stays in use.
-* **Finished posters** (poster_renders, poster_renders_by_tmdb) go to the folder
-  mapped to /posters (or POSTERS_DIR) when there is one, so they can be on
-  another share. Without it they stay in config/cache/ as before.
+* **Finished posters** (poster_renders, poster_renders_by_tmdb) go to
+  config/posters when a share is mapped over it (or to POSTERS_DIR). Without one
+  they stay in config/cache/: files in config/posters itself would be hidden the
+  day a share is mapped over them, and couldn't be moved to it.
 
 While that share can't be written, finished posters go to config/cache/ and are
 moved over later. A send that reaches the share removes the copy in the cache,
@@ -36,7 +37,8 @@ ORIGINALS = {
     "custom_posters": "imported_posters",
 }
 FINISHED = ("poster_renders", "poster_renders_by_tmdb")
-DEFAULT_DIR = "/posters"
+OLD_DIR = "/posters"   # where beta.15 asked for the share; still used when one is mapped there
+MOUNTS = "/proc/self/mountinfo"
 _CHECK_SECONDS = 60
 _MOVE_SECONDS = 1800
 
@@ -116,8 +118,24 @@ def _mapped() -> Optional[Path]:
     given = (os.environ.get("POSTERS_DIR") or "").strip()
     if given:
         return Path(given)
-    p = Path(DEFAULT_DIR)
-    return p if p.is_dir() else None
+    for p in (Path(settings.CONFIG_DIR) / "posters", Path(OLD_DIR)):
+        if _has_share(p):
+            return p
+    return None
+
+
+def _has_share(p: Path) -> bool:
+    """Is something mapped over this folder? A link to another place counts.
+    os.path.ismount() misses a folder mapped from the same disk, so the list of
+    mounts is asked first."""
+    if p.is_symlink():
+        return True
+    try:
+        with open(MOUNTS, encoding="utf-8", errors="replace") as f:
+            points = {line.split(" ")[4].replace("\\040", " ") for line in f if line.count(" ") > 4}
+        return os.path.realpath(p) in points
+    except OSError:
+        return os.path.ismount(p)
 
 
 def _check(path: Path) -> str:

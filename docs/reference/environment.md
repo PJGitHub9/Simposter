@@ -65,18 +65,20 @@ Legacy `presets.json` and `ui_settings.json` migrate automatically to SQLite on 
 
 ### Finished posters on another share {#posters-folder}
 
-Simposter keeps every poster it sends, about 1 to 2 MB each, so it can send it again without making it again. They are in `config/cache/poster_renders*` unless you map a folder to `/posters`:
+Simposter keeps every poster it sends, about 1 to 2 MB each, so it can send it again without making it again. They are in `config/cache/poster_renders*` unless you map a share to `/config/posters`:
 
 ```yaml
     volumes:
       - ./config:/config
-      - /mnt/user/media/simposter-posters:/posters
+      - /mnt/user/media/simposter-posters:/config/posters
 ```
 
-On Unraid, add a **Path** with container path `/posters`. Restart the container, and the posters you have move over by themselves. **Settings → Files and Kometa** shows the folder and if Simposter can write there (it needs write access for `PUID`/`PGID`).
+On Unraid, add a **Path** with container path `/config/posters`. Restart the container, and the posters you have move over by themselves. **Settings → Files and Kometa** shows the folder and if Simposter can write there (it needs write access for `PUID`/`PGID`).
 
 - While the share can't be reached, sending goes on. New posters stay in `config/cache` and move once it works. Only sending a saved poster again has to wait: Simposter then leaves the poster on your server as it is, and says so in Logs.
 - If you take the mapping away, Simposter no longer sees the posters there. Move `poster_renders` and `poster_renders_by_tmdb` back into `config/cache` to keep them.
+- Without a share, don't put posters in `config/posters` yourself: a share mapped there later would hide them.
+- A folder mapped to `/posters` (2.3.0-beta.15) keeps working. To change it, map the same folder to `/config/posters` instead; nothing has to move.
 - To use another path inside the container, set `POSTERS_DIR`.
 - This is not the same as **Also save a copy when sending**, which writes posters with readable names, for Kometa.
 

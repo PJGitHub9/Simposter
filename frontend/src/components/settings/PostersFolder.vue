@@ -34,7 +34,7 @@ onMounted(load)
         <p class="now"><StatusBadge>In the config folder</StatusBadge></p>
         <p>To move them to another share, add a folder to Simposter's container and restart it. The ones you have move by themselves.</p>
         <dl>
-          <dt>Container path</dt><dd><code>/posters</code></dd>
+          <dt>Container path</dt><dd><code>/config/posters</code></dd>
           <dt>Host path</dt><dd>any folder, like <code>/mnt/user/media/simposter-posters</code></dd>
         </dl>
       </template>
