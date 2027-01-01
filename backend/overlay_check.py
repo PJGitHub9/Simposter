@@ -25,6 +25,7 @@ TEXTS = {
     "mediux_waiting": "MediUX has no poster yet, waiting",
     "no_overlays": "Sent without overlays: no design with overlays",
     "not_drawn": "Overlays not drawn yet",
+    "not_sent": "New on this server: its poster with overlays hasn't been sent here yet",
 }
 
 _FINE = ("CREATE TABLE IF NOT EXISTS overlay_fine (group_id TEXT NOT NULL, media_type TEXT NOT NULL, "
@@ -37,11 +38,12 @@ _IF_MISSING = ("CREATE TABLE IF NOT EXISTS poster_plan_if_missing (group_id TEXT
 
 def status(mode: str, reason: str, set_by: Optional[str], rule_plan: Tuple[str, str],
            follow: Optional[Dict[str, Any]], src: str, poster_ov: Optional[str],
-           mx_piece: Optional[str]) -> Optional[Dict[str, str]]:
+           mx_piece: Optional[str], sent: bool = True) -> Optional[Dict[str, str]]:
     """{code, text} when the title should have overlays and has none on
     record, else None. `follow`: the poster's MediUX follow ({overlays}) when
     it follows a set outside a MediUX plan; `src`: library_list's poster
-    source; `mx_piece`: mediux_first_pieces source of the poster."""
+    source; `mx_piece`: mediux_first_pieces source of the poster; `sent`: this copy
+    has a send on record (a title added again under a new id has none)."""
     if poster_ov or src in ("by_hand", "design", "fallback"):
         return None
     not_chosen = reason == "manual" and set_by in NOT_CHOSEN
@@ -56,6 +58,8 @@ def status(mode: str, reason: str, set_by: Optional[str], rule_plan: Tuple[str, 
         code = "no_overlays" if mx_piece == "mediux" or src in ("mediux", "mediux_set") else "mediux_waiting"
     else:
         code = "not_drawn"
+    if not sent and code in ("no_overlays", "not_drawn") and src in ("mediux", "mediux_set"):
+        code = "not_sent"
     return {"code": code, "text": TEXTS[code]}
 
 

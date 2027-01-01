@@ -423,7 +423,7 @@ def rows_for(server_id: str, library_id: Optional[str], media_type: str,
             mode, reason, it.get("poster_mode_set_by"), tuple(it.get("poster_rule_plan") or ("full", "")),
             ({"overlays": bool(poster_follow["with_overlays"])} if poster_follow is not None
              and mode not in poster_mode.MEDIUX_MODES else None),
-            src, poster_ov, mxs)
+            src, poster_ov, mxs, sent=h is not None)
         pkey = overlay_check.plan_key(mode, reason, it.get("poster_mode_set_by"),
                                       tuple(it.get("poster_rule_plan") or ("full", "")))
         dismissed = bool(check) and overlay_check.is_dismissed(fine, ikey, *pkey)

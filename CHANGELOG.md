@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.3.0-beta.21 (2027-01-01)
+
+### Fixed
+- **Fix: add overlays** and **Preview and send** did nothing on a title that follows a MediUX set you imported. They now send the set's poster again with its overlays, and the page says where it was sent and where it couldn't be.
+- A title that Plex, Jellyfin or Silo lists under a new id (removed and added again) could stay without its overlays. Simposter now notices it from the library scan, and the next overlay refresh sends its poster with overlays again.
+- The warning on such a title said "no design with overlays". It now says the poster hasn't been sent to that server yet.
+
 ## v2.3.0-beta.20 (2026-12-31)
 
 ### Added

@@ -10,6 +10,19 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.3.0-beta.21',
+    date: '2027-01-01',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          '"Fix: add overlays" and "Preview and send" work again on titles that follow an imported MediUX set, and say where the poster was sent.',
+          'A title your server lists under a new id gets its overlays back at the next overlay refresh.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.3.0-beta.20',
     date: '2026-12-31',
     sections: [

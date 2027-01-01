@@ -271,7 +271,11 @@ export function usePosterPlan(
     const names = (l: CopyFacts[]) => [...new Set(l.map(f => hooks.serverName(f.server_id)))].join(', ')
     const bad = done.filter(f => f.failed)
     const ok = done.filter(f => !f.failed)
+    // A server that couldn't be reached has no record of its own; the run's first problem names it.
+    const problem = ended ? plan.value?.mediux_checked?.text || '' : ''
+    const missed = waiting.value.map(k => k.slice(0, k.indexOf(':'))).filter((s, i, l) => l.indexOf(s) === i && problem.includes(`poster on ${s}:`))
     hooks.say([ok.length ? `Sent to ${names(ok)}.` : '',
+      ok.length && missed.length ? `Couldn't send to ${missed.map(hooks.serverName).join(', ')}.` : '',
       bad.length ? `Not sent to ${names(bad)}: ${bad[0]!.failed!.error || 'the last send failed'}` : '',
       done.length ? '' : ended && plan.value?.mediux_checked?.text ? `Nothing was sent. ${plan.value.mediux_checked.text}.` : 'Nothing was sent yet. Logs says why.',
     ].filter(Boolean).join(' '), !!bad.length)
@@ -434,12 +438,15 @@ export function usePosterPlan(
     }
     saving.value = true
     try {
+      const before = action === 'fix-overlays' ? await marks() : null
       const d = await post(`/api/library-list/${action}`, { server_id: serverId.value, library_id: libraryId.value,
         media_type: mediaType.value, items: rowItems() })
       hooks.say(action === 'overlays-fine' ? 'No longer flagged.' : d.fixed ? 'Sending it again with overlays.' : (d.errors?.[0] || 'Nothing to fix.'))
       await loadRow()
       hooks.changed()
-      later(reload)
+      // Say how the send ended, not just that it started.
+      if (before && d.fixed) void followSend(before)
+      else later(reload)
     } catch {
       hooks.say("Couldn't do that.", true)
     } finally {

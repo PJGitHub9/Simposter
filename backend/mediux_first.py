@@ -814,6 +814,17 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
             continue
         cur = mr.rank_of(row["creator"], rk) if row and row["status"] == "following" else None
         best = _pick(ranked, preferred, lambda s: _poster_entry(s, idx))
+        # v2.3.0-beta.21: asked for (Fix, Preview and send), a followed poster goes
+        # out again whoever started the follow: an import follows a set without
+        # a row in mediux_first_pieces, and Fix then sent nothing. From the set
+        # that's followed, unless a better one is there now.
+        if resend and row and row["status"] == "following" and not (best and _better(row, best[0], rk, preferred)):
+            own = next((s for s in sets if str(s.get("set_id")) == str(row["set_id"]) and _poster_entry(s, idx)), None)
+            if own:
+                sid = str(own["set_id"])
+                send.setdefault(sid, {})[idx] = _poster_entry(own, idx)
+                set_by_id[sid] = own
+                continue
         if best:
             # resend: the overlays changed, so the current MediUX pieces go out again.
             add_overlays = (ov_now is not None and sources.get(idx) == MEDIUX and row is not None

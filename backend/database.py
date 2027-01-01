@@ -3697,6 +3697,18 @@ def delete_parked_overlay_state(server_id: str, rating_key: str, season_index: O
         )
 
 
+def cached_item_ids(pairs: List[tuple]) -> set:
+    """{(server_id, item id)} of every movie and show the scan cache has in the
+    given (server_id, library_id) pairs."""
+    out: set = set()
+    with get_db() as conn:
+        for sid, lib in pairs:
+            for table in ("movie_cache", "tv_cache"):
+                out.update((sid, str(r[0])) for r in conn.execute(
+                    f"SELECT rating_key FROM {table} WHERE server_id = ? AND library_id = ?", (sid, str(lib))))
+    return out
+
+
 def find_cached_key_by_tmdb(server_id: str, library_id: Optional[str], media_type: str, tmdb_id: int) -> Optional[str]:
     """The current cached item id for a TMDb id on one server/library (the
     scan cache), or None."""

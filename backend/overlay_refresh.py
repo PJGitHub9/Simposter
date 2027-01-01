@@ -242,6 +242,7 @@ def _fresh_options(state: Dict[str, Any]) -> Dict[str, Any]:
     opts.pop("_facts", None)
     opts.pop("_designs", None)
     opts.pop("_adopted", None)
+    opts.pop("_restored", None)
     opts["metadata"] = base_meta
     meta_key = state.get("meta_rating_key") or state.get("rating_key")
     tmdb_id = state.get("tmdb_id")
@@ -705,6 +706,7 @@ def refresh_state(state: Dict[str, Any], checked: Optional[Dict[str, Any]] = Non
 
     stored_opts = dict(state.get("options") or {})
     stored_opts.pop("_adopted", None)
+    stored_opts.pop("_restored", None)
     stored_opts["_facts"] = checked.get("facts") or {}
     stored_opts["_designs"] = checked.get("designs") or {}
     db.upsert_overlay_state({
@@ -944,6 +946,35 @@ def _relocate_parked(row: Dict[str, Any]) -> Optional[str]:
     return str(season_key)
 
 
+RESTORED_REASON = "came back under a new id; re-sending its poster with overlays"
+
+
+def park_moved(pairs: List[tuple]) -> int:
+    """Park tracked posters whose item the library scan now lists under another
+    id, so restore_parked() moves them over and sends them again. Until
+    v2.3.0-beta.21 only a failed upload showed that an item was gone. A title
+    with the server's poster or a MediUX one plus overlays never got that far:
+    its poster couldn't be read, which counted as "waiting for the other app's
+    poster", and the new copy never got overlays. Only when the new id is in
+    the scan cache and no poster was sent to it (by hand, say)."""
+    from .overlay_only import _show_key_for_season
+    states = [s for s in db.get_overlay_states(pairs) if s.get("tmdb_id") and not s.get("is_collection")]
+    known = db.cached_item_ids(pairs)
+    n = 0
+    for st in states:
+        sid, key, season = st["server_id"], str(st["rating_key"]), st.get("season_index")
+        own = key if season is None else _show_key_for_season(key)
+        if not own or (sid, str(own)) in known:
+            continue
+        new = db.find_cached_key_by_tmdb(sid, st.get("library_id"), st.get("media_type") or "movie", st["tmdb_id"])
+        if not new or new == str(own) or (season is None and not db.get_overlay_state(sid, new, None)
+                                          and db.poster_already_sent(sid, new)):
+            continue
+        if db.park_overlay_state(sid, key, season):
+            n += 1
+    return n
+
+
 def restore_parked(pairs: List[tuple]) -> Dict[str, str]:
     """Re-attach parked posters (item was gone) whose title is back in the
     library under a new id. Returns {state_key: reason} for the restored rows,
@@ -972,9 +1003,11 @@ def restore_parked(pairs: List[tuple]) -> Dict[str, str]:
             row["meta_rating_key"] = new_key
         row["rating_key"] = new_key
         row.pop("parked_at", None)
+        # Kept with the record until it's sent: this run may only be looking, or be for other titles.
+        row["options"] = {**(row.get("options") or {}), "_restored": True}
         db.upsert_overlay_state(row)
         st = {"server_id": server_id, "rating_key": new_key, "season_index": season_index}
-        restored[state_key(st)] = "came back under a new id; re-sending its poster with overlays"
+        restored[state_key(st)] = RESTORED_REASON
         logger.info("[OVERLAY_REFRESH] %s is back on its server (%s is now %s); tracking it again",
                     row.get("title") or old_key, old_key, new_key)
     return restored
@@ -1346,6 +1379,11 @@ def _run_group(group_id: str, apply: bool, only_keys: Optional[List[str]] = None
             do_posters = False
         if do_posters:
             prune_without_overlays(group_pairs(group))
+            if not remove:
+                try:
+                    park_moved(group_pairs(group))
+                except Exception as e:
+                    logger.warning("[OVERLAY_REFRESH] looking for titles under a new id failed: %s", e)
             restored = {} if remove else restore_parked(group_pairs(group))
             if not remove:
                 try:
@@ -1427,11 +1465,11 @@ def _run_group(group_id: str, apply: bool, only_keys: Optional[List[str]] = None
                     _update_status(group_id, {**counts, "items": items[-500:]})
                     continue
                 checked = check_state(state)
-                if state_key(state) in restored:
+                if state_key(state) in restored or (state.get("options") or {}).get("_restored"):
                     # Back under a new id: whatever poster it has now wasn't
                     # rendered by this record, so always send ours.
                     checked["changed"] = True
-                    checked["reason"] = restored[state_key(state)]
+                    checked["reason"] = RESTORED_REASON
                 elif (state.get("options") or {}).get("_adopted"):
                     checked["changed"] = True
                     checked["reason"] = ADOPTED_REASON
