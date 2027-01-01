@@ -15,11 +15,11 @@ interface Value { field: string; label: string; group: string; value: string; us
 interface Overlay { id: string; name: string; layers: number; drawn: { label: string; value: string }[]; skipped: { label: string; why: string }[] }
 interface Data { planned: boolean; change: string; values: Value[]; overlays: Overlay[] }
 
-const props = defineProps<{ movie: MovieInput; facts: CopyFacts[]; design?: { template_id: string; preset_id: string } | null }>()
+const props = defineProps<{ movie: MovieInput; facts: CopyFacts[]; /** The server picked for the whole tab. */ server: string; design?: { template_id: string; preset_id: string } | null }>()
+defineEmits<{ (e: 'update:server', id: string): void }>()
 
 const settings = useSettingsStore()
-const picked = ref('')
-const copy = computed(() => props.facts.find(f => f.server_id === picked.value)
+const copy = computed(() => props.facts.find(f => f.server_id === props.server)
   || props.facts.find(f => f.rating_key === String(props.movie.key)) || props.facts[0] || null)
 const servers = computed(() => [...new Set(props.facts.map(f => f.server_id))])
 
@@ -46,7 +46,7 @@ async function load() {
     if (mine === seq) loading.value = false
   }
 }
-watch(() => props.movie.key, () => { picked.value = ''; data.value = null })
+watch(() => props.movie.key, () => { data.value = null })
 // Another copy, a send, a check or another plan: read it again.
 watch(() => JSON.stringify([copy.value, props.design?.template_id, props.design?.preset_id]), load, { immediate: true })
 onBeforeUnmount(() => { seq++ })
@@ -76,7 +76,7 @@ const tip = (v: Value) => [v.raw && `A rule compares: ${v.raw}`, v.note, v.used 
   <SectionCard v-if="facts.length" title="What your overlays see">
     <template #actions>
       <div v-if="servers.length > 1" class="od-servers" role="group" aria-label="Server">
-        <button v-for="s in servers" :key="s" type="button" :aria-pressed="copy?.server_id === s" :class="{ on: copy?.server_id === s }" @click="picked = s">{{ mediaServerLabel(s, settings.mediaServers.value) }}</button>
+        <button v-for="s in servers" :key="s" type="button" :aria-pressed="copy?.server_id === s" :class="{ on: copy?.server_id === s }" @click="$emit('update:server', s)">{{ mediaServerLabel(s, settings.mediaServers.value) }}</button>
       </div>
     </template>
     <LoadingBlock v-if="!data && loading" label="Loading the overlay values" :count="4" />

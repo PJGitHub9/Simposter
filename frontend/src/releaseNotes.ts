@@ -10,6 +10,20 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.3.0-beta.20',
+    date: '2026-12-31',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          "On a title's Poster tab you can choose which server's poster you see.",
+          'Season posters show their pictures there. Click one to see it big.',
+          'Following lists every piece of a title and the creator it follows, title cards included.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.3.0-beta.19',
     date: '2026-12-31',
     sections: [

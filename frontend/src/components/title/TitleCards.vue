@@ -388,7 +388,18 @@ const followCounts = computed(() => {
   for (const f of Object.values(server.value?.follows || {})) if (f.status === 'following') out[f.creator || 'Unknown creator'] = (out[f.creator || 'Unknown creator'] || 0) + 1
   return out
 })
-defineExpose({ followSets, followCounts, doImport, tickedCount, running, setLoading, cardOverlayDefault, cardOverlayPresets, loaded: computed(() => !!server.value) })
+// Per season, who the cards follow: for the Poster tab's overview.
+const overview = computed(() => seasons.value.map(s => {
+  const following: Record<string, number> = {}
+  let made = 0
+  for (const e of s.episodes) {
+    const f = server.value?.follows[k(s.season, e.episode)]
+    if (isFollowed(s.season, e)) following[f?.creator || 'a creator'] = (following[f?.creator || 'a creator'] || 0) + 1
+    else if (followTag(s.season, e).kind === 'made') made++
+  }
+  return { season: s.season, total: s.episodes.length, following, made }
+}))
+defineExpose({ overview, loadError, followSets, followCounts, doImport, tickedCount, running, setLoading, cardOverlayDefault, cardOverlayPresets, loaded: computed(() => !!server.value) })
 
 watch(() => props.chosen?.set_id, loadSetCards)
 onMounted(async () => {

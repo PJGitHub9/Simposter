@@ -15,7 +15,9 @@ import { useRoute, useRouter } from 'vue-router'
 import EditorPane from '../editor/EditorPane.vue'
 import OverlayPresetSelect from './OverlayPresetSelect.vue'
 import TitleArt from './TitleArt.vue'
+import type { SeasonCards } from './TitleSeasons.vue'
 import TitleCards from './TitleCards.vue'
+import TitleFollows, { type FollowLine } from './TitleFollows.vue'
 import TitlePoster from './TitlePoster.vue'
 import { usePosterPlan } from './usePosterPlan'
 import { getTitleFacts, type CopyFacts } from './titleFacts'
@@ -486,7 +488,7 @@ const waitPieces = computed<FollowPiece[]>(() => PIECES.filter(p => waitTicked.v
 // TV: Import + follow also starts the title card import for the cards ticked
 // under Title cards (v1.9.62), when Title cards is ticked in the bar.
 const cardsRef = ref<{ doImport: () => Promise<number | null>; tickedCount: number; running: boolean; setLoading: boolean;
-  followSets: string[]; followCounts: Record<string, number>; cardOverlayDefault: string | null; cardOverlayPresets: { id: string; name: string }[]; loaded: boolean } | null>(null)
+  followSets: string[]; followCounts: Record<string, number>; cardOverlayDefault: string | null; cardOverlayPresets: { id: string; name: string }[]; loaded: boolean; loadError: string; overview: SeasonCards[] } | null>(null)
 const withCards = ref(true)
 // pr-116 edits: Simposter overlays on the MediUX title cards too, from a title
 // card preset, apart from the poster's. Starts on the show's own choice (its
@@ -814,6 +816,49 @@ function onTabKey(e: KeyboardEvent) {
   void nextTick(() => document.getElementById(`tp-tab-${tab.value}`)?.focus())
 }
 
+// ── Following, at a glance ───────────────────────────────────────────────
+const tally = (names: (string | undefined)[], total: number) => {
+  const by = new Map<string, number>()
+  for (const n of names) by.set(n || 'a creator', (by.get(n || 'a creator') || 0) + 1)
+  return [...by].sort((a, b) => b[1] - a[1]).map(([name, n]) => ({ name, count: `${n} of ${total}` }))
+}
+const followLines = computed<FollowLine[]>(() => {
+  const one = (p: FollowPiece): FollowLine => {
+    const row = rowFor(p)
+    const w = waitingFor(p)
+    const on = row?.status === 'following'
+    const tag = tagFor(p)
+    return {
+      id: p, label: PIECE_LABELS[p], opens: p !== 'poster' && tabs.value.some(t => t.id === p),
+      who: on ? [{ name: row!.creator || 'a creator', count: '' }] : [],
+      text: on ? '' : w ? tag.text : !row ? 'Not followed' : row.status === 'gone' ? `${row.creator || 'The creator'} removed it` : row.status_reason === 'Stopped by you' ? 'Stopped following' : 'Changed by hand',
+      warn: !on && !w && row?.status === 'gone', tip: on ? `Updates when ${row!.creator || 'the creator'} changes it.` : undefined,
+      action: on || w ? 'stop' : row?.status === 'dropped' ? 'again' : undefined,
+    }
+  }
+  const out = shownPieces.value.filter(canTake).map(one)
+  if (isTv.value) {
+    const rows = seasonRows.value
+    const seasons = Math.max(rows.length, (cardsRef.value?.overview || []).length)
+    const on = rows.filter(r => r.status === 'following')
+    out.splice(1, 0, { id: 'seasons', label: 'Season posters', who: tally(on.map(r => r.creator), seasons), text: on.length ? '' : 'Not followed' })
+    if (title.value?.tmdb_id) {
+      const c = cardsRef.value
+      const total = (c?.overview || []).reduce((a, s) => a + s.total, 0)
+      const made = (c?.overview || []).reduce((a, s) => a + s.made, 0)
+      const who = tally((c?.overview || []).flatMap(s => Object.entries(s.following).flatMap(([n, k]) => Array<string>(k).fill(n))), total)
+      out.push({ id: 'cards', label: 'Title cards', opens: true, who,
+        text: who.length ? '' : !c?.loaded ? (c?.loadError ? "Couldn't read the episodes" : 'Checking…') : cardsWaiting.value ? `Waiting for ${cardsWaiting.value.creator || 'a creator'}` : made ? `Made in Simposter, ${made} of ${total}` : 'Not followed' })
+    }
+  }
+  return out
+})
+function followAction(id: string, action: 'stop' | 'again') {
+  const p = id as FollowPiece
+  if (action === 'stop') void stopPiece(p)
+  else if (rowFor(p)) void followAgain(p, rowFor(p)!)
+}
+
 // Backdrop, logo, thumb art and square art: what each server copy has cached.
 const artPiece = computed<FollowPiece | null>(() =>
   (['backdrop', 'logo', 'thumb', 'square_art'] as Tab[]).includes(tab.value) ? tab.value as FollowPiece : null)
@@ -1023,29 +1068,10 @@ watch(() => props.movie.key, async () => {
 
       <div v-show="tab === 'poster'" role="tabpanel" aria-labelledby="tp-tab-poster">
         <TitlePoster ref="posterTab" :movie="item" :p="posterPlan" :poster="shownPoster" :poster-loading="!('poster' in images)" :facts="facts" :facts-loading="!factsKnown"
+          :season-rows="seasonRows" :season-cards="cardsRef?.overview || []" :busy="busy" @stop-season="stopSeason" @again-season="followAgain('poster', $event)"
           @edit="edit('poster')" @image-error="onImageError('poster')">
-          <section v-if="rowFor('poster') || waitingFor('poster')" class="tp-follow">
-            <span class="tw-tag" :class="'tw-tag-' + tagFor('poster').kind">Poster: {{ tagFor('poster').text }}</span>
-            <button v-if="rowFor('poster')?.status === 'following' || waitingFor('poster')" type="button" class="tw-btn tw-btn-sm" :disabled="busy" @click="stopPiece('poster')">Stop following</button>
-            <button v-else-if="rowFor('poster')?.status === 'dropped'" type="button" class="tw-btn tw-btn-sm" :disabled="busy"
-              @click="followAgain('poster', rowFor('poster')!)">Follow {{ rowFor('poster')?.creator || 'the set' }} again</button>
-          </section>
-          <section v-if="isTv" class="tp-seasons" aria-label="Season posters">
-            <div class="tp-follow">
-              <h2 class="tw-h">Season posters</h2>
-              <button type="button" class="tw-btn tw-btn-sm" @click="edit('poster')">Edit season posters</button>
-            </div>
-            <ul v-if="seasonRows.length" class="tw-seasons">
-              <li v-for="r in seasonRows" :key="r.season_index" class="tw-season">
-                <span class="tw-season-name">{{ seasonLabel(r.season_index) }}</span>
-                <span class="tw-tag" :class="'tw-tag-' + pieceTag(r).kind">{{ pieceTag(r).text }}</span>
-                <button v-if="r.status === 'following'" type="button" class="tw-btn tw-btn-sm" :disabled="busy" @click="stopSeason(r)">Stop</button>
-                <button v-else-if="r.status === 'dropped'" type="button" class="tw-btn tw-btn-sm" :disabled="busy"
-                  :title="`Send ${r.creator || 'the creator'}'s ${seasonLabel(r.season_index).toLowerCase()} poster again and follow it`"
-                  @click="followAgain('poster', r)">Follow again</button>
-              </li>
-            </ul>
-          </section>
+          <TitleFollows v-if="info && followLines.length" :lines="followLines" :busy="busy" :can-import="tabs.some(t => t.id === 'mediux')"
+            @open="tab = $event as Tab" @import="tab = 'mediux'" @action="followAction" />
         </TitlePoster>
       </div>
 
@@ -1382,11 +1408,6 @@ watch(() => props.movie.key, async () => {
 .tw-pv-season img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 6px; border: 1px solid var(--accent); display: block; }
 .tw-pv-season figcaption { font-size: var(--fs-small); color: var(--text-secondary); margin-top: 4px; text-align: center; }
 .tw-pv-season-off img { opacity: 0.4; border-color: var(--border); }
-.tw-seasons { list-style: none; margin: 0; padding: 0; }
-.tw-season { display: flex; align-items: center; gap: 12px; padding: 7px 0; border-top: 1px solid var(--border); }
-.tw-season:last-child { border-bottom: 1px solid var(--border); }
-.tw-season-name { min-width: 90px; font-size: var(--fs-small); color: var(--text-primary); }
-.tw-season .tw-btn { margin-left: auto; }
 .tw-refollow { align-self: flex-start; font-size: var(--fs-meta); }
 .tw-refollow:disabled { opacity: 0.5; cursor: default; }
 

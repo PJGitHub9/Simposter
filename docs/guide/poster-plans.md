@@ -34,6 +34,12 @@ A title that follows a set you imported shows **MediUX: (creator)'s set**, with 
 
 **Overlays always have a design.** When a title or rule names none, the overlays come from the design last drawn on the title, else the rule's overlay design, else the design it was last sent with, else the library's overlay design, else its design.
 
+## A title's Poster tab {#poster-tab}
+
+- **The server buttons** above the poster choose whose copy you see. The season posters and [What your overlays see](../overlays/index.md#check-a-title) follow the same choice. **Reload** reads the picture from that server again.
+- **Following** lists every piece of the title and the MediUX creator it follows, with how many season posters and title cards. **Stop** ends following and leaves the picture as it is. **Follow again** sends the creator's version, after asking.
+- **Season posters** shows each season's poster and who it and the season's title cards follow. Click one to see it big.
+
 ## Which plan a title has {#which-plan-a-title-has}
 
 Set by hand beats rules, and rules beat the library default.

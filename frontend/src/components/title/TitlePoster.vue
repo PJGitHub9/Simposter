@@ -6,6 +6,7 @@ import SiloCorners from '@/components/ui/SiloCorners.vue'
 import LoadingBlock from '@/components/ui/LoadingBlock.vue'
 import { computed, ref, watch } from 'vue'
 import OverlayData from './OverlayData.vue'
+import TitleSeasons, { type SeasonCards } from './TitleSeasons.vue'
 import PlanBox from '@/components/common/PlanBox.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import SectionCard from '@/components/ui/SectionCard.vue'
@@ -16,13 +17,70 @@ import { mediaServerLabel } from '@/services/mediaServerLabel'
 import type { PosterPlan } from './usePosterPlan'
 import type { CopyFacts } from './titleFacts'
 import type { MovieInput } from '@/services/types'
+import type { FollowRow } from '@/services/mediuxFollow'
 
-const props = defineProps<{ movie: MovieInput; p: PosterPlan; poster: string | null; posterLoading?: boolean; facts: CopyFacts[]; factsLoading?: boolean }>()
-const emit = defineEmits<{ (e: 'edit'): void; (e: 'image-error'): void }>()
+const props = defineProps<{ movie: MovieInput; p: PosterPlan; poster: string | null; posterLoading?: boolean; facts: CopyFacts[]; factsLoading?: boolean; seasonRows: FollowRow[]; seasonCards: SeasonCards[]; busy?: boolean }>()
+const emit = defineEmits<{ (e: 'edit'): void; (e: 'image-error'): void; (e: 'stop-season' | 'again-season', r: FollowRow): void }>()
 
 const apiBase = getApiBase()
 const settings = useSettingsStore()
 const server = (id: string) => mediaServerLabel(id, settings.mediaServers.value)
+
+// ── Whose picture ───────────────────────────────────────────────────────
+// One server for the whole tab: the poster, the seasons and the overlay values.
+const isTv = computed(() => props.movie.mediaType === 'tv-show')
+const pickedServer = ref('')
+const servers = computed(() => [...new Set(props.facts.map(f => f.server_id))])
+const own = computed(() => props.facts.find(f => f.rating_key === String(props.movie.key)) || props.facts[0] || null)
+const copy = computed(() => props.facts.find(f => f.server_id === pickedServer.value && f.server_id !== own.value?.server_id) || own.value)
+const season = ref<{ index: number; key: string } | null>(null)
+const seasonName = computed(() => (!season.value ? '' : season.value.index === 0 ? 'Specials' : `Season ${season.value.index}`))
+// The show's own poster on the server the list came from is loaded by the page.
+const pageHasIt = computed(() => !season.value && (!copy.value || copy.value === own.value))
+const other = ref<string | null>(null)
+const otherLoading = ref(false)
+const reloaded = ref<string | null>(null)
+let seq = 0
+async function pictureUrl(refresh: boolean): Promise<string | null> {
+  const c = copy.value
+  const rk = encodeURIComponent(season.value?.key || c?.rating_key || String(props.movie.key))
+  // A season has no row of its own, so its server is named.
+  const path = isTv.value && !season.value ? `tv-show/${rk}/poster?` : `movie/${rk}/poster?server_id=${encodeURIComponent(c?.server_id || props.movie.server_id || 'plex-1')}&`
+  try {
+    const res = await fetch(`${apiBase}/api/${path}meta=1${refresh ? '&force_refresh=1' : ''}`)
+    const url = res.ok ? (await res.json()).url : null
+    return url ? apiBase + url : null
+  } catch { return null }
+}
+async function loadOther(refresh = false) {
+  const mine = ++seq
+  otherLoading.value = true
+  if (!refresh) other.value = null
+  const url = await pictureUrl(refresh)
+  if (mine !== seq) return
+  if (refresh && pageHasIt.value) reloaded.value = url || reloaded.value
+  else other.value = url || (refresh ? other.value : null)
+  otherLoading.value = false
+}
+const factsStamp = computed(() => props.facts.map(f => f.sent?.at || '').join())
+watch(() => [copy.value?.server_id, copy.value?.rating_key, season.value?.key, props.poster, factsStamp.value].join('|'), () => {
+  reloaded.value = null
+  if (pageHasIt.value) { seq++; otherLoading.value = false; other.value = null } else void loadOther()
+})
+watch(() => props.movie.key, () => { pickedServer.value = ''; season.value = null })
+function pickServer(id: string) { season.value = null; view.value = 'now'; pickedServer.value = id }
+const artBox = ref<HTMLElement | null>(null)
+function pickSeason(s: { index: number; key: string } | null) {
+  season.value = s
+  view.value = 'now'
+  // On a phone the poster is above, out of sight.
+  const top = artBox.value?.getBoundingClientRect().top ?? 0
+  if (s && (top < 0 || top > window.innerHeight)) artBox.value?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+}
+const picture = computed(() => (pageHasIt.value ? reloaded.value || props.poster : other.value))
+const pictureLoading = computed(() => (pageHasIt.value ? props.posterLoading : otherLoading.value))
+function pictureFailed() { if (pageHasIt.value) emit('image-error'); else other.value = null }
+const pictureAlt = computed(() => `${seasonName.value || 'Current'} poster${copy.value ? ` on ${server(copy.value.server_id)}` : ''}`)
 
 // ── Now / After ─────────────────────────────────────────────────────────
 // After only where the existing preview can draw it without sending: overlays
@@ -45,6 +103,9 @@ watch(() => [props.movie.key, props.p.overlayPreset?.preset_id, canPreview.value
 async function showAfter(): Promise<boolean> {
   const preset = props.p.overlayPreset
   if (!canPreview.value || !preset) return false
+  // It's drawn on the poster of the server this page is for.
+  season.value = null
+  pickedServer.value = ''
   view.value = 'after'
   if (after.value) return true
   if (drawing.value) return false
@@ -205,11 +266,14 @@ function state(f: CopyFacts): { text: string; tone: 'success' | 'warning' | 'dan
     </div>
 
     <div class="tpo-cols">
-      <div class="tpo-art">
+      <div ref="artBox" class="tpo-art">
+        <div v-if="servers.length > 1" class="tpo-seg" role="group" aria-label="Server whose poster is shown">
+          <button v-for="s in servers" :key="s" type="button" :class="{ on: copy?.server_id === s }" :aria-pressed="copy?.server_id === s" @click="pickServer(s)">{{ server(s) }}</button>
+        </div>
         <button type="button" class="tpo-poster silo-cut" aria-label="Edit poster in the designer" @click="emit('edit')">
           <img v-if="view === 'after' && after" :src="after" alt="Poster after the plan" />
-          <img v-else-if="poster" :src="poster" alt="Current poster" @error="emit('image-error')" />
-          <span v-else-if="posterLoading" class="tpo-wait"><span class="sr-only">Loading the poster…</span></span>
+          <img v-else-if="picture" :src="picture" :alt="pictureAlt" @error="pictureFailed" />
+          <span v-else-if="pictureLoading" class="tpo-wait"><span class="sr-only">Loading the poster…</span></span>
           <span v-else class="tpo-none">No poster found</span>
           <span v-if="drawing" class="tpo-drawing">Drawing preview…</span>
         </button>
@@ -217,7 +281,14 @@ function state(f: CopyFacts): { text: string; tone: 'success' | 'warning' | 'dan
           <button type="button" :class="{ on: view === 'now' }" :aria-pressed="view === 'now'" @click="view = 'now'">Now</button>
           <button type="button" :class="{ on: view === 'after' }" :aria-pressed="view === 'after'" :disabled="drawing" @click="showAfter()">After</button>
         </div>
-        <SiloCorners />
+        <div v-if="season" class="tpo-shown">
+          <strong>{{ seasonName }}</strong>
+          <UiButton size="sm" @click="season = null">Back to the show's poster</UiButton>
+        </div>
+        <div class="tpo-shown">
+          <SiloCorners />
+          <UiButton v-if="view === 'now' && copy" size="sm" variant="ghost" :busy="otherLoading" :title="`Read this poster from ${server(copy.server_id)} again`" @click="loadOther(true)">Reload</UiButton>
+        </div>
         <p v-if="afterNote" class="tpo-note" role="status">{{ afterNote }}</p>
       </div>
 
@@ -272,7 +343,7 @@ function state(f: CopyFacts): { text: string; tone: 'success' | 'warning' | 'dan
           </template>
         </SectionCard>
 
-        <OverlayData :movie="movie" :facts="facts" :design="planDesign" />
+        <OverlayData :movie="movie" :facts="facts" :server="copy?.server_id || ''" :design="planDesign" @update:server="pickServer" />
         </div>
         <div class="tpo-col">
         <SectionCard title="On your servers">
@@ -297,14 +368,17 @@ function state(f: CopyFacts): { text: string; tone: 'success' | 'warning' | 'dan
           </p>
         </SectionCard>
 
+        <slot />
+
+        <TitleSeasons v-if="isTv" :copy="copy" :rows="seasonRows" :cards="seasonCards" :selected="season?.index ?? null" :busy="busy" :stamp="factsStamp"
+          @select="pickSeason" @edit="emit('edit')" @stop="emit('stop-season', $event)" @again="emit('again-season', $event)" />
+
         <SectionCard v-if="reasons.length" title="Why this poster">
           <dl class="tpo-why">
             <div v-for="(r, i) in reasons" :key="i" :title="r.text"><dt>{{ r.title.includes(': ') ? r.title.split(': ')[0] : 'Decided by' }}</dt><dd>{{ r.title.includes(': ') ? r.title.slice(r.title.indexOf(': ') + 2) : r.title }}</dd></div>
           </dl>
           <details class="tpo-more"><summary>Explain</summary><ul><li v-for="(r, i) in reasons.filter(x => x.text)" :key="i">{{ r.text }}</li></ul></details>
         </SectionCard>
-
-        <slot />
         </div>
       </div>
     </div>
@@ -328,6 +402,8 @@ function state(f: CopyFacts): { text: string; tone: 'success' | 'warning' | 'dan
 .tpo-seg button { flex: 1; min-height: 34px; border: 0; background: transparent; color: var(--text-secondary); font: inherit; font-size: var(--fs-small); cursor: pointer; }
 .tpo-seg button + button { border-left: 1px solid var(--border); }
 .tpo-seg button.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--text-primary); font-weight: 600; }
+.tpo-shown { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); font-size: var(--fs-small); }
+.tpo-shown:empty { display: none; }
 .tpo-main { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
 .tpo-note { margin: 0; font-size: var(--fs-small); color: var(--text-secondary); line-height: 1.5; }
 .tpo-draft { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-top: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border)); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); font-size: var(--fs-small); }

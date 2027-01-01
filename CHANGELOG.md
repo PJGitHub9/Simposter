@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.3.0-beta.20 (2026-12-31)
+
+### Added
+- **Choose whose poster you see** on a title's Poster tab: buttons for each server above the poster. The season posters and **What your overlays see** follow the same choice. **Reload** reads the picture from that server again.
+- **Season posters with their pictures**, with the creator each poster follows and how many of the season's title cards follow one. Click a season to see it big.
+- **Following**: one list with every piece of the title (poster, season posters, logo, backdrop, square art, thumb art, title cards), the creator it follows and how many of them, with **Stop** and **Follow again**.
+
 ## v2.3.0-beta.19 (2026-12-31)
 
 ### Added
