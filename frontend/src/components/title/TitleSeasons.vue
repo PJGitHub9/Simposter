@@ -22,7 +22,9 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ (e: 'select', s: { index: number; key: string } | null): void; (e: 'stop' | 'again', r: FollowRow): void; (e: 'edit'): void }>()
 
-const list = ref<{ key: string; index: number }[]>([])
+interface Season { key: string; index: number; v?: number }
+const list = ref<Season[]>([])
+const listServer = ref('')   // whose seasons these are: ids differ per server
 const loading = ref(false)
 const error = ref(false)
 const broken = ref<Set<string>>(new Set())
@@ -37,8 +39,8 @@ async function load() {
   try {
     const res = await fetch(`${getApiBase()}/api/tv-show/${encodeURIComponent(c.rating_key)}/seasons`)
     if (!res.ok) throw new Error()
-    const got = ((await res.json()).seasons || []) as { key: string; index: number }[]
-    if (mine === seq) list.value = [...got].sort((a, b) => a.index - b.index)
+    const got = ((await res.json()).seasons || []) as Season[]
+    if (mine === seq) { list.value = [...got].sort((a, b) => a.index - b.index); listServer.value = c.server_id }
   } catch {
     if (mine === seq) { list.value = []; error.value = true }
   } finally {
@@ -51,7 +53,7 @@ onBeforeUnmount(() => { seq++ })
 const label = (i: number) => (i === 0 ? 'Specials' : `Season ${i}`)
 const tiles = computed(() => {
   // A followed season the server doesn't list still shows, without a picture.
-  const all = [...list.value, ...props.rows.filter(r => !loading.value && !list.value.some(s => s.index === r.season_index)).map(r => ({ key: '', index: r.season_index }))]
+  const all = [...list.value, ...props.rows.filter(r => !loading.value && !list.value.some(s => s.index === r.season_index)).map((r): Season => ({ key: '', index: r.season_index }))]
   return all.sort((a, b) => a.index - b.index).map(s => {
     const row = props.rows.find(r => r.season_index === s.index)
     const c = props.cards.find(x => x.season === s.index)
@@ -59,7 +61,7 @@ const tiles = computed(() => {
     const n = who.reduce((a, b) => a + b[1], 0)
     return {
       ...s, row, tag: pieceTag(row),
-      src: s.key && props.copy ? `${getApiBase()}/api/movie/${encodeURIComponent(s.key)}/poster?thumb=1&server_id=${encodeURIComponent(props.copy.server_id)}&v=${encodeURIComponent(props.stamp)}` : '',
+      src: s.key && props.copy && props.copy.server_id === listServer.value ? `${getApiBase()}/api/movie/${encodeURIComponent(s.key)}/poster?thumb=1&server_id=${encodeURIComponent(props.copy.server_id)}&v=${s.v || encodeURIComponent(props.stamp)}` : '',
       cards: !c?.total ? null : {
         on: n > 0,
         text: n ? `${who.length > 1 ? `${who.length} creators` : who[0]![0]} ${n}/${c.total}` : c.made ? `Made here ${c.made}/${c.total}` : 'Not followed',

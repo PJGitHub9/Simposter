@@ -17,7 +17,7 @@ from typing import Any, List, Optional
 import requests
 
 from ..config import logger
-from .base import ImageType, Library, MediaItem, MediaItemMetadata, MediaServerClient
+from .base import ImageType, Library, ListingFailed, MediaItem, MediaItemMetadata, MediaServerClient
 
 
 def _name_key(name: Any) -> str:
@@ -167,7 +167,7 @@ class JellyfinClient(MediaServerClient):
             data = r.json()
         except Exception as e:
             logger.warning("[JELLYFIN_CLIENT:%s] list_items failed for library=%s: %s", self.server_id, library_id, e)
-            return []
+            raise ListingFailed("the server didn't answer") from e
 
         out: List[MediaItem] = []
         for item in data.get("Items", []):
@@ -227,7 +227,7 @@ class JellyfinClient(MediaServerClient):
             data = r.json()
         except Exception as e:
             logger.warning("[JELLYFIN_CLIENT:%s] list_collections failed: %s", self.server_id, e)
-            return []
+            raise ListingFailed("the server didn't answer") from e
 
         out: List[dict] = []
         for item in data.get("Items", []):

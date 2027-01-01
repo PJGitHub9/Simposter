@@ -681,13 +681,16 @@ def _deliver_cached_plex_render(server_id: str, library_id: str, media_type: str
                 history_title = item.get("title") or rating_key
                 if season_index is not None:
                     history_title = f"{history_title} - " + ("Specials" if season_index == 0 else f"Season {season_index}")
+                from . import hand_sent
+                tpl, pre = hand_sent.made_with(media_type, tmdb_id, season_index,
+                                               preset_info.get("template_id"), preset_info.get("preset_id"))
                 db.record_poster_history(
                     rating_key=item_id,
                     library_id=str(library_id),
                     title=history_title,
                     year=item.get("year"),
-                    template_id=preset_info.get("template_id"),
-                    preset_id=preset_info.get("preset_id"),
+                    template_id=tpl,
+                    preset_id=pre,
                     action="sent_to_media_server",
                     source=source,
                     poster_data=data,
@@ -862,6 +865,11 @@ def process_new_media_server_content(
         for item in new_items:
             if not item.get("rating_key"):
                 continue
+            # v2.3.0-beta.22: made by hand on Plex before this server had the title.
+            if _is_on_plex(item) and auto_extras.poster_on(server_id, library_id, media_type == "tv"):
+                from . import hand_sent
+                if hand_sent.deliver(server_id, library_id, media_type, item):
+                    results["delivered"] = results.get("delivered", 0) + 1
             _mode = poster_mode.gate(server_id, item["rating_key"], library_id, media_type == "tv",
                                      tmdb_id=item.get("tmdb_id"), tvdb_id=item.get("tvdb_id"), fresh_tags=True,
                                      targeted=True)

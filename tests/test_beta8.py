@@ -121,7 +121,7 @@ def test_send_poster_now_is_the_poster_alone():
     finally:
         poster_plan.plan_for, webhooks._process_webhook_poster_generation, auto_extras.poster_on, auto_extras.send_after = saved
     window = src("components/title/TitleWindow.vue")
-    assert "<template v-if=\"tab === 'poster'\" #actions>" in window
+    assert "<template v-if=\"tab === 'poster'\">" in window
     assert "poster_only: true" in src("components/title/usePosterPlan.ts")
 
 

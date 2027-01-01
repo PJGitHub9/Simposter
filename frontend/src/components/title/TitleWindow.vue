@@ -341,10 +341,40 @@ const collectionBoxsets = computed(() => {
 const looseSets = computed(() => collectionSets.value.filter(s => !s.boxset).length)
 const chosenBoxset = computed(() => (chosenSet.value ? setBoxset.value.get(String(chosenSet.value)) || null : null))
 
+const version = ref(0)
 async function reload() {
   await loadInfo()
   await loadImages()
   await loadFacts()
+  version.value++
+}
+
+// "Refresh": every picture, season and file detail read from the title's
+// servers again. Nothing is sent.
+const refreshing = ref(false)
+async function refreshTitle() {
+  if (refreshing.value) return
+  refreshing.value = true
+  const key = props.movie.key
+  try {
+    const res = await fetch(`${apiBase}/api/title-refresh`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ copies: allCopies.value, is_tv: isTv.value }),
+    })
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || res.statusText)
+    const got = (await res.json()).copies as { ok: boolean; label: string }[]
+    if (props.movie.key !== key) return
+    changedSomething.value = true
+    await reload()
+    await posterPlan.reload()
+    const off = [...new Set(got.filter(c => !c.ok).map(c => c.label))]
+    const read = [...new Set(got.filter(c => c.ok).map(c => c.label))]
+    say(read.length ? `Read again from ${read.join(' and ')}.${off.length ? ` ${off.join(' and ')} didn't answer.` : ''}` : `${off.join(' and ')} didn't answer. Nothing changed.`, !read.length)
+  } catch (e) {
+    if (props.movie.key === key) say(`Couldn't refresh: ${(e as Error).message}`, true)
+  } finally {
+    refreshing.value = false
+  }
 }
 
 // --- Set gallery: filter and order (v1.9.12) ----------------------------
@@ -1041,12 +1071,15 @@ watch(() => props.movie.key, async () => {
       <PageHeader :title="titleYear(movie.title, movie.year)" flush>
         <template #subtitle>{{ libraryName }}<template v-if="serverNames"> · on {{ serverNames }}</template></template>
         <!-- All three are about the poster; the other tabs have their own Send. -->
-        <template v-if="tab === 'poster'" #actions>
+        <template #actions>
+          <UiButton :busy="refreshing" title="Read this title's pictures and details from your servers again. Nothing is sent." @click="refreshTitle">Refresh</UiButton>
+          <template v-if="tab === 'poster'">
           <UiButton @click="edit('poster')">Open in designer</UiButton>
           <UiButton v-if="canRecheck" :busy="checking" title="Check this title's overlays. Nothing is sent." @click="recheck">Check overlays</UiButton>
           <UiButton v-if="posterPlan.applicable && posterPlan.canApply" variant="primary" :disabled="posterPlan.saving || checking || !!posterPlan.draft" :title="posterPlan.draft ? 'Finish the plan change first' : undefined" @click="previewAndSend">
             {{ canPreviewSend ? 'Preview and send' : 'Send poster now' }}
           </UiButton>
+          </template>
         </template>
       </PageHeader>
 
@@ -1068,7 +1101,7 @@ watch(() => props.movie.key, async () => {
 
       <div v-show="tab === 'poster'" role="tabpanel" aria-labelledby="tp-tab-poster">
         <TitlePoster ref="posterTab" :movie="item" :p="posterPlan" :poster="shownPoster" :poster-loading="!('poster' in images)" :facts="facts" :facts-loading="!factsKnown"
-          :season-rows="seasonRows" :season-cards="cardsRef?.overview || []" :busy="busy" @stop-season="stopSeason" @again-season="followAgain('poster', $event)"
+          :season-rows="seasonRows" :season-cards="cardsRef?.overview || []" :busy="busy" :version="version" @stop-season="stopSeason" @again-season="followAgain('poster', $event)"
           @edit="edit('poster')" @image-error="onImageError('poster')">
           <TitleFollows v-if="info && followLines.length" :lines="followLines" :busy="busy" :can-import="tabs.some(t => t.id === 'mediux')"
             @open="tab = $event as Tab" @import="tab = 'mediux'" @action="followAction" />

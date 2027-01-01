@@ -135,10 +135,20 @@ def _poster_cache_url(rating_key: str, cached: Path) -> str:
 def _save_poster_cache(rating_key: str, content: bytes, content_type: str, prefix: str = "tv") -> Optional[Path]:
     """Cached for display only, so stored 1000px tall (cache_images.py)."""
     from ..cache_images import write_display
+    _drop_plain_copy(rating_key)
     return write_display(Path(POSTER_CACHE_DIR), f"{prefix}_{rating_key}", content, "poster")
 
 
+def _drop_plain_copy(rating_key: str) -> None:
+    """A season's picture is shown through /api/movie/<id>/poster, which keeps
+    its own file. Whoever replaces or drops the TV one drops that too, or the
+    page shows the old poster after a send (v2.3.0-beta.22)."""
+    from .asset_cache import _remove_poster_cache as _remove_plain
+    _remove_plain(rating_key)
+
+
 def _remove_poster_cache(rating_key: str, prefix: str = "tv"):
+    _drop_plain_copy(rating_key)
     cache_dir = Path(POSTER_CACHE_DIR)
     removed = False
     for ext in ("jpg", "jpeg", "png", "webp"):
@@ -595,6 +605,21 @@ def api_tv_show_tmdb(rating_key: str):
 
 @router.get("/tv-show/{rating_key}/seasons")
 def api_tv_show_seasons(rating_key: str, force_refresh: bool = False):
+    """The seasons, each with `v`: the version of its saved picture (0 = none
+    saved yet), so a page asks for it again only when it changed."""
+    from .asset_cache import _poster_cache_path as _plain_path
+    out = []
+    for s in _seasons_of(rating_key, force_refresh)["seasons"] or []:
+        saved = _plain_path(str(s.get("key") or ""))
+        try:
+            v = int(saved.stat().st_mtime) if saved else 0
+        except OSError:
+            v = 0
+        out.append({**s, "v": v})
+    return {"seasons": out}
+
+
+def _seasons_of(rating_key: str, force_refresh: bool = False):
     """Get seasons for a TV show from Plex (cached if available)."""
     if not force_refresh:
         cached = db.get_cached_tv_show(rating_key)

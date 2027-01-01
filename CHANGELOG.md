@@ -1,5 +1,19 @@
 # Changelog
 
+## v2.3.0-beta.22 (2027-01-01)
+
+### Added
+- **Refresh** at the top of a title's page reads its pictures, seasons and file details from all its servers again. It sends nothing, and says so when a server doesn't answer. It replaces the small Reload under the poster.
+
+### Fixed
+- After sending a season poster, the title page and the designer kept showing the old one. They now show what was sent. The same goes for a show poster sent to Plex from the designer.
+- Closing the designer of a show goes back to the show's page, not to the library.
+- Switching servers on a title's page asked the new server for the old server's season pictures for a moment.
+- A poster you send by hand while a new title is only on Plex now also goes to your other servers in the library group, when their scan finds the title. They used to keep the automatic poster.
+- "On your servers" and History named the design that was asked for, not the one used, on Jellyfin, Emby and Silo (your design instead of its fallback).
+- A server that is off: overlay refresh no longer draws posters for it one by one. It says how many wait, and the next run sends them. The library scan no longer reports its titles as removed (they never were).
+- Showing pictures wrote to the database each time, which could hold up other work.
+
 ## v2.3.0-beta.21 (2027-01-01)
 
 ### Fixed

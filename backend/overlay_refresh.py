@@ -1372,6 +1372,18 @@ def run_group(group_id: str, apply: bool, only_keys: Optional[List[str]] = None,
         return _run_group(group_id, apply, only_keys, force, scheduled, remove, scope)
 
 
+def _server_answers(server_id: str, known: Dict[str, bool]) -> bool:
+    """Asked once per run and server, when its first poster is due."""
+    if server_id not in known:
+        from .media_server import get_client
+        client = get_client(server_id)
+        try:
+            known[server_id] = client is None or server_id == "plex-1" or bool(client.test_connection())
+        except Exception:
+            known[server_id] = False
+    return known[server_id]
+
+
 def _run_group(group_id: str, apply: bool, only_keys: Optional[List[str]] = None,
                force: bool = False, scheduled: bool = False, remove: bool = False,
                scope: str = "all") -> Dict[str, Any]:
@@ -1457,6 +1469,8 @@ def _run_group(group_id: str, apply: bool, only_keys: Optional[List[str]] = None
         if whole_run and states:
             logger.info("[OVERLAY_REFRESH] %s: checking %s poster(s)", name, f"{len(states):,}")
         progress = RunProgress(name, len(states))
+        answers: Dict[str, bool] = {}   # server -> answered when first needed (v2.3.0-beta.22)
+        waiting: Dict[str, int] = {}
         for i, state in enumerate(states):
             progress.step(i, counts["changed"])
             title = _display_title(state)
@@ -1513,7 +1527,14 @@ def _run_group(group_id: str, apply: bool, only_keys: Optional[List[str]] = None
                 counts["changed"] += 1
                 entry["reason"] = checked["reason"] or "forced"
                 entry["overlay"] = [e.get("label") + (f" = {e['value']}" if e.get("value") else "") for e in checked["summary"]]
-                if apply:
+                if apply and not _server_answers(state["server_id"], answers):
+                    # Off right now: nothing is drawn for it. The next run does it.
+                    from .media_server import get_server_label
+                    waiting[state["server_id"]] = waiting.get(state["server_id"], 0) + 1
+                    counts["waiting"] = counts.get("waiting", 0) + 1
+                    entry["status"] = "waiting"
+                    entry["reason"] = f"{get_server_label(state['server_id'])} is off; sent by the next run once it's back"
+                elif apply:
                     if state_key(state) in overlay_only_keys and not is_clean_base(state):
                         # An Overlay only title tracked from an earlier full
                         # send: never re-render a full poster over the other
@@ -1556,6 +1577,9 @@ def _run_group(group_id: str, apply: bool, only_keys: Optional[List[str]] = None
                     "status": entry.get("status"), "detail": entry.get("reason"),
                 })
             _update_status(group_id, {**counts, "items": items[-500:]})
+        for sid, n in waiting.items():
+            from .media_server import get_server_label
+            logger.warning("[OVERLAY_REFRESH] %s: %s is off, so %d poster(s) wait for the next run", name, get_server_label(sid), n)
 
         cards: Dict[str, int] = {}
         if do_cards:

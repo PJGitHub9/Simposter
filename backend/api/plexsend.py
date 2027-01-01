@@ -279,6 +279,10 @@ def api_plex_send(req: PlexSendRequest):
 
     # Refresh cached poster so future calls use the updated image
     try:
+        if is_tv:
+            # A show's pages read the TV copy of the picture (v2.3.0-beta.22).
+            from .tv_shows import fetch_and_cache_tv_poster
+            fetch_and_cache_tv_poster(req.rating_key, force_refresh=True)
         fetch_and_cache_poster(req.rating_key, force_refresh=True)
     except Exception as e:
         logger.debug("[CACHE] poster refresh after send failed for %s: %s", req.rating_key, e)

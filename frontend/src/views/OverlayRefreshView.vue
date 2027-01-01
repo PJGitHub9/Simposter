@@ -49,6 +49,7 @@ type RunStatus = {
   changed?: number
   updated?: number
   unchanged?: number
+  waiting?: number
   failed?: number
   removed?: number
   gone?: number
@@ -629,7 +630,7 @@ onUnmounted(() => {
               Overlays removed from {{ plural(status.removed || 0, 'poster', 'posters') }}, {{ status.failed || 0 }} failed.
             </template>
             <template v-else>
-              {{ status.updated || 0 }} updated, {{ status.failed || 0 }} failed, {{ status.unchanged || 0 }} unchanged<template v-if="status.gone">, {{ status.gone }} no longer in the library (picked up again if they come back)</template>.
+              {{ status.updated || 0 }} updated, {{ status.failed || 0 }} failed, {{ status.unchanged || 0 }} unchanged<template v-if="status.waiting">, {{ status.waiting }} waiting for a server that's off</template><template v-if="status.gone">, {{ status.gone }} no longer in the library (picked up again if they come back)</template>.
             </template>
           </div>
           <div v-if="ranCards && status.cards" class="kind-summary">

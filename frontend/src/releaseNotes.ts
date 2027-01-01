@@ -10,6 +10,26 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.3.0-beta.22',
+    date: '2027-01-01',
+    sections: [
+      {
+        title: 'Added',
+        items: ["Refresh at the top of a title's page reads it from all its servers again. Nothing is sent."],
+      },
+      {
+        title: 'Fixed',
+        items: [
+          'A season poster you just sent shows right away, on the page and in the designer.',
+          "Closing a show's designer goes back to the show's page.",
+          'A poster sent by hand to a title that is only on Plex so far also goes to your other servers once they have it.',
+          '"On your servers" and History name the design that was really used.',
+          'When a server is off, its overlay updates wait for the next run, and the scan no longer says its titles were removed.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.3.0-beta.21',
     date: '2027-01-01',
     sections: [

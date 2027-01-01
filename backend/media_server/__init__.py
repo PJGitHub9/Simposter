@@ -3,7 +3,7 @@
 See ai_repo/simposter/jellyfin-upgrade-plan.md for the full design and
 CLAUDE.md Quirk #58 for what shipped vs. what's still pending.
 """
-from .base import ImageType, Library, MediaItem, MediaItemMetadata, MediaServerClient
+from .base import ImageType, Library, MediaItem, MediaItemMetadata, MediaServerClient, ListingFailed
 from .plex_client import PlexClient
 from .jellyfin_client import JellyfinClient
 from .silo_client import SiloClient
@@ -15,6 +15,7 @@ __all__ = [
     "MediaItem",
     "MediaItemMetadata",
     "MediaServerClient",
+    "ListingFailed",
     "PlexClient",
     "JellyfinClient",
     "SiloClient",

@@ -469,7 +469,11 @@ def api_collections(force_refresh: bool = False, library_id: str = None, server_
                 from ..media_server import get_client as _get_client
                 member_client = _get_client(member_server_id)
                 if member_client and hasattr(member_client, "list_collections"):
-                    member_items = member_client.list_collections(member_library_id)
+                    try:
+                        member_items = member_client.list_collections(member_library_id)
+                    except Exception as e:  # off right now: the saved ones still show
+                        logger.warning("[COLLECTIONS] Couldn't list %s library %s: %s", member_server_id, member_library_id, e)
+                        member_items = []
                     if member_items:
                         db.upsert_media_server_collections(member_server_id, member_library_id, [
                             {
@@ -503,7 +507,11 @@ def api_collections(force_refresh: bool = False, library_id: str = None, server_
     client = get_client(server_id)
     if not client or not hasattr(client, "list_collections"):
         return []
-    items = client.list_collections(library_id)
+    try:
+        items = client.list_collections(library_id)
+    except Exception as e:
+        logger.warning("[COLLECTIONS] Couldn't list %s library %s: %s", server_id, library_id, e)
+        items = []
     if items:
         # list_collections() returns the same {key, title, year, addedAt,
         # poster, library_id} API-response shape _get_plex_collections() does

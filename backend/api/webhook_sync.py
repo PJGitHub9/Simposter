@@ -55,6 +55,7 @@ def _queue_pending_sync(server_id: str, member_library_id: Optional[str], plex_l
                 "server_id": server_id, "member_library_id": member_library_id, "plex_library_id": plex_library_id,
                 "media_type": find_media_type, "tmdb_id": tmdb_id, "tvdb_id": tvdb_id, "title": title, "year": year,
                 "template_id": template_id, "preset_id": preset_id, "history_action": history_action,
+                "queued_at": time.time(),
                 "posters": {},
             }
             _pending_syncs[key] = entry
@@ -79,6 +80,13 @@ def _deliver_pending_posters(client, entry: Dict[str, Any], series_item_id: str)
         if db.poster_already_sent(server_id, item_id):
             delivered.append((season_index, item_id, None))
             continue
+        made, by_hand = (entry["template_id"], entry["preset_id"]), False
+        if season_index is None:
+            # v2.3.0-beta.22: a poster sent to Plex by hand while this one waited.
+            from ..hand_sent import newer_than
+            newer = newer_than(entry["media_type"], entry["tmdb_id"], entry.get("queued_at") or time.time())
+            if newer:
+                image_bytes, made, by_hand = newer[0], (newer[1].get("template_id"), newer[1].get("preset_id")), True
         ct = "image/png" if image_bytes[1:4] == b"PNG" else "image/jpeg"
         client.upload_image(item_id, ImageType.POSTER, image_bytes, ct)
         try:
@@ -94,8 +102,8 @@ def _deliver_pending_posters(client, entry: Dict[str, Any], series_item_id: str)
         try:
             db.record_poster_history(
                 rating_key=item_id, library_id=str(entry["plex_library_id"] or ""), title=history_title,
-                year=entry["year"], template_id=entry["template_id"], preset_id=entry["preset_id"],
-                action=entry["history_action"], source="webhook", poster_data=image_bytes, server_id=server_id,
+                year=entry["year"], template_id=made[0], preset_id=made[1],
+                action=entry["history_action"], source="manual" if by_hand else "webhook", poster_data=image_bytes, server_id=server_id,
             )
         except Exception as history_err:
             logger.debug("[WEBHOOK_SYNC:%s] Failed to record history for item_id=%s: %s", server_id, item_id, history_err)
@@ -276,6 +284,8 @@ def _sync_poster_to_other_servers(tmdb_id: Optional[int], media_type: str, title
             if not cache_path.exists():
                 return synced_server_ids
             image_bytes = cache_path.read_bytes()
+            from ..hand_sent import made_with
+            template_id, preset_id = made_with(media_type, tmdb_id, season_index, template_id, preset_id)
         from ..media_server import get_server_label
 
         for client in get_enabled_clients():

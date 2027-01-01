@@ -19,7 +19,7 @@ import type { CopyFacts } from './titleFacts'
 import type { MovieInput } from '@/services/types'
 import type { FollowRow } from '@/services/mediuxFollow'
 
-const props = defineProps<{ movie: MovieInput; p: PosterPlan; poster: string | null; posterLoading?: boolean; facts: CopyFacts[]; factsLoading?: boolean; seasonRows: FollowRow[]; seasonCards: SeasonCards[]; busy?: boolean }>()
+const props = defineProps<{ movie: MovieInput; p: PosterPlan; poster: string | null; posterLoading?: boolean; facts: CopyFacts[]; factsLoading?: boolean; seasonRows: FollowRow[]; seasonCards: SeasonCards[]; busy?: boolean; version: number }>()
 const emit = defineEmits<{ (e: 'edit'): void; (e: 'image-error'): void; (e: 'stop-season' | 'again-season', r: FollowRow): void }>()
 
 const apiBase = getApiBase()
@@ -62,7 +62,9 @@ async function loadOther(refresh = false) {
   else other.value = url || (refresh ? other.value : null)
   otherLoading.value = false
 }
-const factsStamp = computed(() => props.facts.map(f => f.sent?.at || '').join())
+// `version` changes when the page read the title again (after a send in the
+// designer, a season's included, and after Refresh).
+const factsStamp = computed(() => `${props.version}:${props.facts.map(f => f.sent?.at || '').join()}`)
 watch(() => [copy.value?.server_id, copy.value?.rating_key, season.value?.key, props.poster, factsStamp.value].join('|'), () => {
   reloaded.value = null
   if (pageHasIt.value) { seq++; otherLoading.value = false; other.value = null } else void loadOther()
@@ -287,7 +289,6 @@ function state(f: CopyFacts): { text: string; tone: 'success' | 'warning' | 'dan
         </div>
         <div class="tpo-shown">
           <SiloCorners />
-          <UiButton v-if="view === 'now' && copy" size="sm" variant="ghost" :busy="otherLoading" :title="`Read this poster from ${server(copy.server_id)} again`" @click="loadOther(true)">Reload</UiButton>
         </div>
         <p v-if="afterNote" class="tpo-note" role="status">{{ afterNote }}</p>
       </div>

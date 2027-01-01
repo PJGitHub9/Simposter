@@ -702,12 +702,23 @@ const handleSelect = (movie: { key: string; title: string; year?: number | strin
   router.push({ query: { ...route.query, edit: String(itemId) } })
 }
 
-const handleBack = () => {
+// A show's designer opened from its title page closes back to that page, as a
+// movie's does.
+const backToTitle = async (item: any) => {
+  if (!item?.fromTitle) return
+  const { fromTitle: _from, ...title } = item
+  await nextTick()
+  titleToOpen.value = title
+}
+
+const handleBack = async () => {
+  const item = ui.selectedMovie.value
   ui.setSelectedMovie(null)
 
   // Remove edit parameter from URL, keep other query params
   const { edit, apiEdit, ...remainingQuery } = route.query
-  router.replace({ query: remainingQuery })
+  await router.replace({ query: remainingQuery })
+  await backToTitle(item)
 }
 
 // Library loaders (posters, library contents, scan status). Runs from onMounted, and
@@ -836,7 +847,10 @@ watch(() => route.query.edit, (editId) => {
     tryOpenEditItem()
   } else if (!editId && ui.selectedMovie.value && !(ui.selectedMovie.value as any).apiMode) {
     // Edit parameter removed, close editor (an API-mode editor tracks `apiEdit` instead)
+    const item = ui.selectedMovie.value
     ui.setSelectedMovie(null)
+    // The browser's Back landed on the title page's own entry; the menu's link doesn't.
+    if (window.history.state?.titlePage) void backToTitle(item)
   }
 })
 

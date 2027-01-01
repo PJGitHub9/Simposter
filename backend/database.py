@@ -3345,6 +3345,11 @@ def update_movie_poster(rating_key: str, poster_url: Optional[str], library_id: 
     """Update poster url for a cached movie."""
     with get_db() as conn:
         cursor = conn.cursor()
+        # v2.3.0-beta.22: every picture shown came through here, so an
+        # unchanged address is only read, not written.
+        row = cursor.execute("SELECT poster_url FROM movie_cache WHERE rating_key = ?", (rating_key,)).fetchone()
+        if row is None or row["poster_url"] == poster_url:
+            return
         cursor.execute("""
             UPDATE movie_cache
             SET poster_url = ?, updated_at = CURRENT_TIMESTAMP
@@ -4372,6 +4377,11 @@ def update_tv_tvdb(rating_key: str, tvdb_id: Optional[int], library_id: str = "d
 def update_tv_poster(rating_key: str, poster_url: Optional[str], library_id: str = "default") -> None:
     with get_db() as conn:
         cursor = conn.cursor()
+        # v2.3.0-beta.22: every picture shown came through here, so an
+        # unchanged address is only read, not written.
+        row = cursor.execute("SELECT poster_url FROM tv_cache WHERE rating_key = ?", (rating_key,)).fetchone()
+        if row is None or row["poster_url"] == poster_url:
+            return
         cursor.execute("""
             UPDATE tv_cache
             SET poster_url = ?, updated_at = CURRENT_TIMESTAMP
@@ -4548,7 +4558,8 @@ def upsert_media_server_movies(server_id: str, library_id: str, movies: List[Dic
                 "SELECT rating_key FROM movie_cache WHERE server_id = ? AND library_id = ?",
                 (server_id, library_id),
             )
-        orphaned_keys = [row["rating_key"] for row in cursor.fetchall()]
+        # An empty list deletes nothing (below), so nothing counts as removed.
+        orphaned_keys = [row["rating_key"] for row in cursor.fetchall()] if keys else []
 
         inserted = 0
         updated = 0
@@ -4606,7 +4617,8 @@ def upsert_media_server_collections(server_id: str, library_id: str, collections
                 "SELECT rating_key FROM collection_cache WHERE server_id = ? AND library_id = ?",
                 (server_id, library_id),
             )
-        orphaned_keys = [row["rating_key"] for row in cursor.fetchall()]
+        # An empty list deletes nothing (below), so nothing counts as removed.
+        orphaned_keys = [row["rating_key"] for row in cursor.fetchall()] if keys else []
 
         inserted = 0
         updated = 0
@@ -4659,7 +4671,8 @@ def upsert_media_server_tv_shows(server_id: str, library_id: str, shows: List[Di
                 "SELECT rating_key FROM tv_cache WHERE server_id = ? AND library_id = ?",
                 (server_id, library_id),
             )
-        orphaned_keys = [row["rating_key"] for row in cursor.fetchall()]
+        # An empty list deletes nothing (below), so nothing counts as removed.
+        orphaned_keys = [row["rating_key"] for row in cursor.fetchall()] if keys else []
 
         inserted = 0
         updated = 0

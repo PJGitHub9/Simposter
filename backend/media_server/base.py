@@ -86,6 +86,10 @@ class MediaItemMetadata:
     folder_name: Optional[str] = None
 
 
+class ListingFailed(RuntimeError):
+    """The server couldn't be asked what it has. Never the same as "it's empty"."""
+
+
 class MediaServerClient(ABC):
     """One instance per configured+enabled entry in the `mediaServers` setting
     (see database.py's Phase 1 seed, CLAUDE.md Quirk #57). A server_id

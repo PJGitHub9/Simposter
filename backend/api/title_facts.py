@@ -7,9 +7,11 @@ import sqlite3
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Query
+from pydantic import BaseModel
 
 from .. import database as db
 from .. import library_list
+from ..config import logger
 
 router = APIRouter()
 
@@ -112,6 +114,94 @@ def api_title_facts(copy: List[str] = Query(default=[])):
         if sep and server_id and rating_key:
             out.append(with_shared(facts_for(server_id, rating_key, names), names))
     return {"copies": out}
+
+
+class RefreshCopy(BaseModel):
+    server_id: str
+    rating_key: str
+
+
+class RefreshTitle(BaseModel):
+    copies: List[RefreshCopy]
+    is_tv: bool = False
+
+
+def _read_again(server_id: str, rating_key: str, is_tv: bool) -> Dict[str, Any]:
+    """Read one copy's pictures, seasons and file details from its server."""
+    from ..media_server import get_client, get_server_label
+    from ..middleware.validation import validate_rating_key
+    rating_key = validate_rating_key(rating_key)
+    out = {"server_id": server_id, "rating_key": rating_key, "ok": False, "label": get_server_label(server_id)}
+    client = get_client(server_id)
+    # Asked first: a picture is dropped before it's read again, so a server
+    # that's off would leave the page without one.
+    if client is None or not client.test_connection():
+        return out
+    from .asset_cache import fetch_and_cache_poster
+    from .movies import api_backdrop, api_logo
+    from .tv_shows import _seasons_of, fetch_and_cache_tv_poster, _poster_cache_url as tv_url
+    from .asset_cache import _poster_cache_url as movie_url
+
+    def attempt(what: str, fn) -> Any:
+        try:
+            return fn()
+        except Exception as e:
+            logger.debug("[TITLE_REFRESH] %s of %s on %s: %s", what, rating_key, server_id, e)
+            return None
+
+    poster = attempt("poster", lambda: (fetch_and_cache_tv_poster(rating_key, force_refresh=True) if is_tv
+                                        else fetch_and_cache_poster(rating_key, force_refresh=True, server_id_hint=server_id)))
+    if poster:
+        (db.update_tv_poster if is_tv else db.update_movie_poster)(
+            rating_key, (tv_url if is_tv else movie_url)(rating_key, poster))
+    attempt("logo", lambda: api_logo(rating_key, force_refresh=True, meta=True, is_tv=is_tv))
+    attempt("backdrop", lambda: api_backdrop(rating_key, force_refresh=True, meta=True, is_tv=is_tv))
+    if is_tv:
+        from concurrent.futures import ThreadPoolExecutor
+        seasons = (attempt("seasons", lambda: _seasons_of(rating_key, True)) or {}).get("seasons") or []
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            list(pool.map(lambda s: attempt("season picture", lambda: fetch_and_cache_poster(
+                str(s["key"]), force_refresh=True, server_id_hint=server_id)), [s for s in seasons if s.get("key")]))
+    attempt("file details", lambda: _file_details(client, server_id, rating_key, is_tv))
+    out["ok"] = True
+    return out
+
+
+def _file_details(client, server_id: str, rating_key: str, is_tv: bool) -> None:
+    """Resolution, codecs and so on, which overlays draw."""
+    from ..config import _fetch_plex_media_info, best_media_info
+    if server_id == "plex-1":
+        _fetch_plex_media_info(rating_key)
+        return
+    if is_tv:
+        episodes = client.list_episode_media(rating_key) if hasattr(client, "list_episode_media") else []
+        info = best_media_info([i for _, i in episodes]) if episodes else {}
+        by_season: Dict[str, list] = {}
+        for season_id, ep in episodes:
+            if season_id:
+                by_season.setdefault(str(season_id), []).append(ep)
+        if by_season:
+            db.set_season_media_info(server_id, rating_key, {k: best_media_info(v) for k, v in by_season.items()})
+    else:
+        m = client.get_item_metadata(rating_key)
+        info = {k: getattr(m, k, None) for k in MEDIA_FIELDS + ("edition",)}
+    if any(info.get(k) for k in MEDIA_FIELDS):
+        (db.update_tv_media_info if is_tv else db.update_movie_media_info)(rating_key, **info)
+
+
+MEDIA_FIELDS = ("video_resolution", "audio_codec", "audio_channels", "video_codec", "audio_language")
+
+
+@router.post("/title-refresh")
+def api_title_refresh(req: RefreshTitle):
+    """v2.3.0-beta.22: the title page's Refresh. Reads the title from each of
+    its servers again; sends nothing."""
+    from concurrent.futures import ThreadPoolExecutor
+    copies = req.copies[:MAX_COPIES]
+    if not copies:
+        return {"copies": []}
+    with ThreadPoolExecutor(max_workers=min(4, len(copies))) as pool:
+        return {"copies": list(pool.map(lambda c: _read_again(c.server_id, c.rating_key, req.is_tv), copies))}
 
 
 @router.get("/title-ids")

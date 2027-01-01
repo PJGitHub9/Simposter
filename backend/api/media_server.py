@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from ..config import SECRET_MASK
+from ..media_server.base import ListingFailed
 
 router = APIRouter(prefix="/media-server", tags=["media-server"])
 
@@ -246,6 +247,15 @@ def _update_scan_status(message: str) -> None:
         scan_status.update({"current": message})
     except Exception:
         pass
+
+
+def _not_scanned(server_id: str, library_name: str, e: Exception) -> str:
+    """Log a library that couldn't be read, and say what that means."""
+    from ..config import logger
+    from ..media_server import get_server_label
+    logger.warning("[MEDIA_SERVER_SCAN] %s: %s wasn't scanned, and what Simposter has for it stays as it was: %s",
+                   get_server_label(server_id), library_name or "a library", e)
+    return f"{get_server_label(server_id)} didn't answer. Nothing was changed."
 
 
 def _scan_one_library(client, server_id: str, library_id: str, media_type: str, library_name: str = "",
@@ -754,6 +764,10 @@ def api_scan_media_server(server_id: str, library_id: Optional[str] = None, medi
             from .. import arr_tags
             arr_tags.sync_after_scan(media_type)  # Simposter's tags in Radarr/Sonarr (v1.9.70)
             scan_progress.finish_scan("done")
+        except ListingFailed as e:
+            text = _not_scanned(server_id, display_name, e)
+            scan_progress.finish_scan("error", text)
+            raise HTTPException(503, text)
         except Exception as e:
             scan_progress.finish_scan("error", str(e))
             raise
@@ -993,6 +1007,7 @@ def api_scan_linked_libraries(server_id: str, library_id: str):
                                            progress=item_phase)
                 scanned.append({"server_id": member_server_id, **result})
             except Exception as e:
+                _not_scanned(member_server_id, member_library_name, e)
                 errors.append({"server_id": member_server_id, "library_id": member_library_id, "error": str(e)})
             item_phase.finish()
             # Collections are a movie-only Plex concept (Quirk #21) with no

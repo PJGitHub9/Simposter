@@ -529,7 +529,7 @@ const handleSelect = (tvShow: TvShow) => {
 const openShowEditor = () => {
   const show = windowShow.value
   windowShow.value = null
-  if (show) emit('select', show as any)
+  if (show) emit('select', { ...show, fromTitle: true } as any)   // closing it comes back here
 }
 async function jumpTo(i: number) {
   page.value = Math.floor(i / pageSize.value) + 1
