@@ -17,7 +17,9 @@ export const releaseNotes: ReleaseNote[] = [
         title: 'Fixed',
         items: [
           '"Fix: add overlays" and "Preview and send" work again on titles that follow an imported MediUX set, and say where the poster was sent.',
-          'A title your server lists under a new id gets its overlays back at the next overlay refresh.',
+          'A title your server lists under a new id gets its poster and overlays back by itself.',
+          '"If missing" posters (MediUX has none yet) keep their overlays up to date, and go to every server, not only Plex.',
+          'Titles that missed out are under "Needs a look": select them and press Fix.',
         ],
       },
     ],

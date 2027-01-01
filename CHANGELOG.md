@@ -5,7 +5,10 @@
 ### Fixed
 - **Fix: add overlays** and **Preview and send** did nothing on a title that follows a MediUX set you imported. They now send the set's poster again with its overlays, and the page says where it was sent and where it couldn't be.
 - A title that Plex, Jellyfin or Silo lists under a new id (removed and added again) could stay without its overlays. Simposter now notices it from the library scan, and the next overlay refresh sends its poster with overlays again.
-- The warning on such a title said "no design with overlays". It now says the poster hasn't been sent to that server yet.
+- The same goes for a title with your "If missing" design (MediUX has no poster yet): removed and added again, it kept the server's own poster, and Fix skipped it. It now gets its poster once, by itself.
+- Overlay refresh stopped updating the overlays on "If missing" posters, so a status could stay on "Returning" after a show ended. They're kept up to date again.
+- A show's "If missing" poster was sent to Plex only. It now goes to every server in the library group, like its season posters.
+- Titles that missed out are listed under **Needs a look** with the reason. Select them and press Fix to send them; the update itself doesn't.
 
 ## v2.3.0-beta.20 (2026-12-31)
 

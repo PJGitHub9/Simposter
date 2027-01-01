@@ -967,7 +967,11 @@ def _process_webhook_poster_generation(
                         _update_tv_cache(rating_key, library_id)
                     except Exception as cache_err:
                         logger.warning("[WEBHOOK] Failed to update TV cache for %s [%s]: %s", rating_key, show_title, cache_err, exc_info=True)
-                sub_results = result.get("results", [])
+                # A show poster rendered without seasons is the result itself, not in a
+                # list: until v2.3.0-beta.21 it reached Plex and no other server.
+                sub_results = result.get("results")
+                if sub_results is None:
+                    sub_results = [{"season_index": None, **result, "rating_key": rating_key}]
                 # Phase 6c/Quirk #100 -- sync EVERY successfully-sent sub-result
                 # (the series AND any season) to any other enabled server
                 # (Jellyfin/Emby) that also has this show, closing the deferred
@@ -1022,7 +1026,7 @@ def _process_webhook_poster_generation(
                 # Sub-results with status != "ok" mean the season was skipped (already had a poster,
                 # no poster found, etc.) — e.g. a Sonarr episode webhook for S01E03 when S01
                 # already has a poster will return "ok" at the show level but all sub-results skipped.
-                posters_created = [r for r in sub_results if r.get("status") == "ok"]
+                posters_created = [r for r in result.get("results") or [] if r.get("status") == "ok"]
                 if not posters_created:
                     logger.debug("[WEBHOOK] No new posters created for TV show %s [%s] — skipping notifications", rating_key, show_title)
                 else:

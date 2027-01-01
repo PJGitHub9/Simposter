@@ -172,6 +172,31 @@ def _pieces(group_id: str, media_type: str, item_key: str) -> Dict[int, str]:
             (group_id, media_type, item_key))}
 
 
+def _new_copies(group_id: str, media_type: str, item_key: str, copies: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Copies added to their server after this title's poster was sent, with no
+    poster sent to them: a title removed and added again has a new id, and the
+    poster counted as sent (v2.3.0-beta.21). Copies that were there at the time
+    aren't included, so an update sends them nothing."""
+    with db.get_db() as conn:
+        conn.execute(_TABLE)
+        row = conn.execute("SELECT CAST(strftime('%s', updated_at) AS INTEGER) FROM mediux_first_pieces WHERE group_id=? "
+                           "AND media_type=? AND item_key=? AND season_index=-1 AND source IN (?,?,?)",
+                           (group_id, media_type, item_key, MEDIUX, TEMPLATE, SERVER_OV)).fetchone()
+        if not row or not row[0]:
+            return []
+        table = "tv_cache" if media_type == "tv" else "movie_cache"
+        out = []
+        for c in copies:
+            a = conn.execute(f"SELECT added_at FROM {table} WHERE server_id=? AND rating_key=?",
+                             (c["server_id"], str(c["rating_key"]))).fetchone()
+            try:
+                if a and int(float(a[0] or 0)) > int(row[0]):
+                    out.append(c)
+            except (TypeError, ValueError):
+                continue
+    return [c for c in out if not db.poster_already_sent(c["server_id"], str(c["rating_key"]))]
+
+
 def _mark(group_id: str, media_type: str, item_key: str, season_index: int, source: str) -> None:
     with db.get_db() as conn:
         conn.execute(_TABLE)
@@ -804,12 +829,15 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
     # overlay preset then) again once a preset with overlays is there.
     ov_now = (overlay_preset(group_id, media_type, ikey, copies[0]["server_id"], copies[0].get("library_id"),
                              copies[0].get("rating_key"), tmdb_id) if with_overlays and not sweep else None)
+    new_copies = _new_copies(group_id, media_type, ikey, copies)
+    target = new_copies[0] if new_copies else copies[0]
+    again = resend or bool(new_copies)
     for idx in wanted:
         row = follows.get(("poster", idx))
         if _held_back(row) or sources.get(idx) == MANUAL:
             continue
         if idx >= 0 and season_pick["source"] == "design":
-            if sources.get(idx) != TEMPLATE:
+            if again or sources.get(idx) != TEMPLATE:
                 design_seasons.append(idx)
             continue
         cur = mr.rank_of(row["creator"], rk) if row and row["status"] == "following" else None
@@ -818,7 +846,7 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
         # out again whoever started the follow: an import follows a set without
         # a row in mediux_first_pieces, and Fix then sent nothing. From the set
         # that's followed, unless a better one is there now.
-        if resend and row and row["status"] == "following" and not (best and _better(row, best[0], rk, preferred)):
+        if again and row and row["status"] == "following" and not (best and _better(row, best[0], rk, preferred)):
             own = next((s for s in sets if str(s.get("set_id")) == str(row["set_id"]) and _poster_entry(s, idx)), None)
             if own:
                 sid = str(own["set_id"])
@@ -833,11 +861,11 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
             if add_overlays:
                 # Tried once per preset (until a restart), so a failed send isn't repeated every run.
                 _ov_tried.add((group_id, ikey, idx, ov_now.get("preset_id")))
-            if _better(row, best[0], rk, preferred) or ((resend or add_overlays) and sources.get(idx) == MEDIUX):
+            if _better(row, best[0], rk, preferred) or ((again or add_overlays) and sources.get(idx) == MEDIUX):
                 sid = str(best[0].get("set_id"))
                 send.setdefault(sid, {})[idx] = best[1]
                 set_by_id[sid] = best[0]
-        elif cur is None and sources.get(idx) not in (TEMPLATE, SERVER_OV):
+        elif cur is None and (again or sources.get(idx) not in (TEMPLATE, SERVER_OV)):
             need_template.append(idx)
 
     from . import design_preset
@@ -892,7 +920,7 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
         if (not preset or not preset.get("preset_id")) and with_overlays and ov and not sweep:
             # v2.2.0: "If missing" keeps the server's poster, but the plan has
             # overlays: draw them on the server's poster (once; marked).
-            c0 = copies[0]
+            c0 = target
             seasons_ov = [i for i in need_template if i >= 0]
             res = overlay_only.apply_for_title(c0["server_id"], str(c0["rating_key"]), c0.get("library_id"), is_tv,
                                                ov.get("template_id") or "uniformlogo", ov["preset_id"], SOURCE,
@@ -913,13 +941,13 @@ def _refresh(group_id, media_type, tmdb_id, tvdb_id, ask_mediux, out, resend: bo
         elif not preset or not preset.get("preset_id"):
             out["errors"].append("no auto-generate design for this library, so there's no design to fall back to")
         else:
-            _render_template(copies[0], media_type, preset, need_template)
+            _render_template(target, media_type, preset, need_template)
+            out["template"] = [_label(i) for i in need_template]
             for idx in need_template:
                 _mark(group_id, media_type, ikey, idx, TEMPLATE)
-            out["template"] = [_label(i) for i in need_template]
 
     if design_seasons and still_on():
-        _render_template(copies[0], media_type, season_pick, design_seasons)
+        _render_template(target, media_type, season_pick, design_seasons)
         for idx in design_seasons:
             mf.drop(group_id, media_type, ikey, "poster", idx, reason="Season posters are Simposter design")
             _mark(group_id, media_type, ikey, idx, TEMPLATE)

@@ -113,6 +113,15 @@ class _Names:
                 return p.get("name") or short
         return short
 
+    def has_overlays(self, template_id: Optional[str], preset_id: Optional[str]) -> bool:
+        self.name(template_id, preset_id)  # reads the designs
+        pid = str(preset_id or "")
+        short = pid.split(":", 1)[1] if ":" in pid else pid
+        for p in ((self._all or {}).get(template_id or "uniformlogo") or {}).get("presets", []) or []:
+            if p.get("id") in (pid, short):
+                return bool(_overlay_ids(json.dumps(p.get("options") or {})) or p.get("overlay_config_id"))
+        return False
+
 
 def _overlay_ids(options_json: Optional[str]) -> List[str]:
     try:
@@ -365,6 +374,17 @@ def rows_for(server_id: str, library_id: Optional[str], media_type: str,
         except Exception as e:
             logger.debug("[LIST] Library design unavailable: %s", e)
 
+    # What a MediUX title gets when MediUX has no poster ("If missing").
+    missing_design: Optional[Tuple[Any, Any]] = None
+    if library_id:
+        try:
+            from . import design_preset
+            d = design_preset.mediux_fallback(server_id, str(library_id), media_type) or {}
+            if d.get("preset_id"):
+                missing_design = (d.get("template_id") or "uniformlogo", d["preset_id"])
+        except Exception as e:
+            logger.debug("[LIST] If missing design unavailable: %s", e)
+
     from . import overlay_check
     overlay_check.backfill()
     fine = overlay_check.dismissed(gid, media_type) if gid else {}
@@ -423,7 +443,9 @@ def rows_for(server_id: str, library_id: Optional[str], media_type: str,
             mode, reason, it.get("poster_mode_set_by"), tuple(it.get("poster_rule_plan") or ("full", "")),
             ({"overlays": bool(poster_follow["with_overlays"])} if poster_follow is not None
              and mode not in poster_mode.MEDIUX_MODES else None),
-            src, poster_ov, mxs, sent=h is not None)
+            src, poster_ov, mxs, sent=h is not None,
+            design_overlays=src == "fallback" and names.has_overlays(
+                *((h["template_id"], h["preset_id"]) if h is not None and h["preset_id"] else missing_design or (None, None))))
         pkey = overlay_check.plan_key(mode, reason, it.get("poster_mode_set_by"),
                                       tuple(it.get("poster_rule_plan") or ("full", "")))
         dismissed = bool(check) and overlay_check.is_dismissed(fine, ikey, *pkey)

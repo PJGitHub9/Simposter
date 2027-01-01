@@ -949,6 +949,28 @@ def _relocate_parked(row: Dict[str, Any]) -> Optional[str]:
 RESTORED_REASON = "came back under a new id; re-sending its poster with overlays"
 
 
+def keeps_fallback(state: Dict[str, Any]) -> bool:
+    """A MediUX plan whose poster isn't from MediUX: the "If missing" design,
+    overlays on the server's poster, or one sent by hand. Simposter made it, so
+    its overlays are kept up to date. Until v2.3.0-beta.21 these counted as
+    "leave alone" and stopped being tracked at the first refresh."""
+    from . import custom_posters, mediux_first, poster_mode
+    try:
+        is_tv = state.get("media_type") == "tv"
+        mt = "tv" if is_tv else "movie"
+        sid, lib, tmdb = state["server_id"], state.get("library_id"), state.get("tmdb_id")
+        mode = poster_mode.effective_for_item(sid, str(state["rating_key"]), lib, is_tv, tmdb_id=tmdb)[0]
+        key = custom_posters._item_key(mt, tmdb, None)
+        if mode not in poster_mode.MEDIUX_MODES or not key or not lib:
+            return False
+        season = -1 if state.get("season_index") is None else int(state["season_index"])
+        source = mediux_first._pieces(poster_mode.group_id_for(sid, str(lib), mt), mt, key).get(season)
+        return source in (mediux_first.TEMPLATE, mediux_first.SERVER_OV, mediux_first.MANUAL)
+    except Exception as e:
+        logger.debug("[OVERLAY_REFRESH] plan of %s unknown: %s", state.get("title"), e)
+        return True  # never forget a poster because of a failed lookup
+
+
 def park_moved(pairs: List[tuple]) -> int:
     """Park tracked posters whose item the library scan now lists under another
     id, so restore_parked() moves them over and sends them again. Until
@@ -1407,7 +1429,7 @@ def _run_group(group_id: str, apply: bool, only_keys: Optional[List[str]] = None
                 continue
             pmode = poster_mode.gate(st["server_id"], str(st["rating_key"]), st.get("library_id"),
                                      st.get("media_type") == "tv")
-            if pmode == "leave_alone":
+            if pmode == "leave_alone" and not keeps_fallback(st):
                 db.delete_overlay_state(st["server_id"], st["rating_key"], st.get("season_index"))
             else:
                 kept_states.append(st)
