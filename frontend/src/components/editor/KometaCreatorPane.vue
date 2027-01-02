@@ -1028,7 +1028,8 @@ onMounted(async () => {
             <template v-if="textOverlayEnabled">
               <label class="field-label">
                 Text
-                <input v-model="customText" type="text" placeholder="e.g. PJ'S TV REQUESTS" />
+                <textarea v-model="customText" rows="3" placeholder="e.g. PJ'S TV REQUESTS"></textarea>
+                <span class="field-hint">Press Enter for a new line</span>
               </label>
               <label class="field-label">
                 Font
@@ -1264,7 +1265,18 @@ onMounted(async () => {
   color: var(--text-secondary);
 }
 
+.field-label textarea {
+  resize: vertical;
+  font-family: inherit;
+}
+
+.field-hint {
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
 .field-label select,
+.field-label textarea,
 .field-label input[type='color'],
 .new-preset-input,
 .color-hex-input {

@@ -79,16 +79,16 @@ const textTransforms = ['none', 'uppercase', 'lowercase', 'capitalize']
       <div class="field-group">
         <label class="field-label">
           Text Content
-          <input
+          <textarea
             :value="customText"
-            @input="emit('update:customText', ($event.target as HTMLInputElement).value)"
-            type="text"
+            @input="emit('update:customText', ($event.target as HTMLTextAreaElement).value)"
+            rows="2"
             placeholder="Enter custom text..."
             class="text-input"
-          />
+          ></textarea>
         </label>
         <div class="field-hint">
-          Use placeholders: {title}, {year}, {season} (Season 1), {season number}, {season name} (the season's own name)
+          Press Enter for a new line. Use placeholders: {title}, {year}, {season} (Season 1), {season number}, {season name} (the season's own name)
         </div>
       </div>
 
@@ -532,6 +532,11 @@ input:checked + .toggle-slider:before {
   color: var(--text-primary);
   font-size: var(--fs-small);
   transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s, transform 0.2s, box-shadow 0.2s;
+}
+
+textarea.text-input {
+  resize: vertical;
+  font-family: inherit;
 }
 
 .text-input:focus,

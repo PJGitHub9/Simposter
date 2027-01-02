@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.2.3 (2027-01-02)
+
+### Fixed
+- **New lines in custom text**: the Kometa collection creator and the editor's Custom Text Overlay panel used single-line inputs, so a name such as "Disney+ / TOP 10 / Movies" couldn't be split over three lines. Both are now multi-line boxes (press Enter). The renderer already drew new lines, so presets and posters made before look the same.
+
 ## v2.2.2 (2026-12-31)
 
 ### Changed
