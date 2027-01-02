@@ -1,8 +1,8 @@
 # Kometa overlays
 
-**📐 Overlays → Import Kometa** turns Kometa overlay files into Simposter overlays (one overlay per file).
+**Overlays → Import → Kometa overlay files** turns Kometa overlay files into Simposter overlays (one overlay per file).
 
-![Import Kometa](../images/kometa-import.png)
+![Importing Kometa overlay files](../images/kometa-import.png)
 
 > **Beta.** Kometa import and live Kometa files work, but Kometa files vary a lot and some may still import slightly differently than Kometa draws them. Please report anything that looks off.
 
@@ -18,7 +18,7 @@
 3. **Check** shows a report per file and per overlay: what imported, what was skipped and why, and which images weren't found.
 4. **Import** saves the overlays. Re-importing a file updates the same overlay instead of creating a copy.
 
-Then turn the overlays on in a design (or the editor's Extras → Overlays).
+Then turn the overlays on in a design (or the poster designer's Extras → Overlays).
 
 ### What carries over
 
@@ -59,7 +59,7 @@ Overlay files from [UMTK](https://github.com/netplexflix/Upcoming-Movies-TV-Show
 
 ## Live Kometa files
 
-Some tools rewrite their Kometa overlay files every day (UMTK and TSSK update their item lists). **📐 Overlays → Advanced → Live Kometa files** (beta) keeps an overlay in step with such a file:
+Some tools rewrite their Kometa overlay files every day (UMTK and TSSK update their item lists). **Overlays → Advanced → Live Kometa files** (beta) keeps an overlay in step with such a file:
 
 - **File path on the Simposter server**: the `.yml` file. **Browse…** lists the folders on the Simposter server so you can pick it. In Docker, mount the folder with the file into the Simposter container (for example `- /mnt/user/appdata/kometa/config:/kometa/config:ro`) and use the path inside the container.
 - **Or a link**: a file someone shares.
@@ -69,7 +69,7 @@ Some tools rewrite their Kometa overlay files every day (UMTK and TSSK update th
     - Images the file names by path are looked for relative to the link.
 - **Ask before applying changes**: a change is shown as **Changes waiting** and only imported when you press **Apply changes**. Recommended for a link someone else edits, since their changes would otherwise reach your posters at the next check.
 - **Overlay name** (optional), **Library type** (Movies / TV shows / Movies and TV shows), and **Check the file** (every hour to once a day).
-- **When it changes, re-render posters whose overlay now looks different**: runs Overlay Refresh for every library of that type after the file changes.
+- **When it changes, re-render posters whose overlay now looks different**: runs Overlay check for every library of that type after the file changes.
 
 Each entry shows when it was last checked and last changed, with **Check now**, **Open overlay**, **Edit**, **Pause/Resume** and **Remove** (removing keeps the overlay it made). Images and fonts the file uses are looked for next to the file and in the folders above it, as Kometa's own paths are relative to its config folder.
 
@@ -77,14 +77,14 @@ Rules you add to the whole overlay ("Show overlay when") are kept when the file 
 
 ## Sharing overlays
 
-To give an overlay to another Simposter user, use the **share** button on it in Overlays (or tick several and use **Share selected**). You get:
+To give an overlay to another Simposter user, select it in Overlays and use **Share as a file** in its **⋯** menu. You get:
 
 - a **.yml** file when nothing else is needed. It's plain text, so it can also be opened in a text editor or pasted into a post;
 - a **.zip** when the overlay uses images you uploaded or fonts Simposter can't download by itself: `overlay.yml`, the images and the fonts.
 
 Linked images (image links, simposter-assets badges) stay links.
 
-**On the other install**, use **Import overlay** (next to Import Kometa) and pick the file or paste the YAML. Nothing of theirs is overwritten:
+**On the other install**, use **Import → Simposter overlay** and pick the file or paste the YAML. Nothing of theirs is overwritten:
 
 | They already have | Result |
 |---|---|
@@ -92,11 +92,11 @@ Linked images (image links, simposter-assets badges) stay links.
 | A different overlay with the same id | Saved as a copy named "(imported)", unless they tick **Replace my copy**, which updates it in place (designs using it pick up the new version) |
 | A font with the same name | Kept |
 
-The imported overlay still has to be ticked in a design (poster editor → Extras → Overlays) to be drawn.
+The imported overlay still has to be ticked in a design (the poster designer's Extras → Overlays) to be drawn.
 
-To give someone a design with its overlays, use the **share** button on the design in Designs (or **Share selected** for several). Tick **Include overlays** and download:
+To give someone a design with its overlays, use **Share as a file** in the design's **⋯** menu in Designs. Tick **Include overlays** and download:
 
 - a **.zip** when the overlays use images or fonts Simposter can't download by itself: `presets.json`, the images, and the fonts from your `config/fonts`;
 - a **.json** when nothing else is needed.
 
-The other install imports it with Designs → Import / Export → **Open file**. Overlays already there with identical layers are reused; a different overlay with the same id is imported under a new id, so nothing of theirs is overwritten. Fonts with a name they already have are kept as they are. Without "Include overlays", the shared design has its overlays turned off.
+The other install imports it with Designs → **Import** → **Open file**. Overlays already there with identical layers are reused; a different overlay with the same id is imported under a new id, so nothing of theirs is overwritten. Fonts with a name they already have are kept as they are. Without "Include overlays", the shared design has its overlays turned off.

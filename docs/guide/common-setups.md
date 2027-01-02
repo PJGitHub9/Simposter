@@ -15,7 +15,7 @@ Your ranked creators' posters with your overlays; titles none of them has get yo
 
 ## Aura-labelled titles {#aura-labelled-titles}
 
-Aura picks the poster for some titles and adds a label per image type (for example `Aura-poster`). Add a rule in the library's **Rules** for that label:
+Aura picks the poster for some titles and adds a label per image type (for example `Aura-poster`). Add a rule in the group's step 4, **Tag rules**, for that label:
 
 - **Don't touch**: Simposter leaves those posters alone.
 - **Server's poster** with **Overlays** your design: Simposter keeps Aura's poster and draws your overlays on it, and draws them again when Aura changes the poster.
@@ -28,6 +28,6 @@ Poster box: **From** MediUX, **Overlays** None, and **If missing** as you like. 
 
 ## One show on another plan {#one-show-on-another-plan}
 
-Open the show and use its **Poster plan** card (or the row's plan menu in the library's **List** view). Pick **From**, **Overlays** and **If missing**, then press **Change and send**. **Back to rules** returns it to the rules and the library default.
+Open the show and use its **Poster plan** card (or the row's **Plan** button in the library's **List** view). Pick **From**, **Overlays** and **If missing**, then press **Change and send**. **Back to library default** returns it to the rules and the library default.
 
-For several shows at once, tick them in the List view and use **Set plan**, or in Batch Edit **Set poster plan...**. For every show with one label or tag, add a rule instead.
+For several shows at once, press **Select** on the library, tick them, pick the plan under **Set plan** and press **Preview and send**. For every show with one label or tag, add a rule instead.

@@ -11,7 +11,7 @@ Open **System → Poster API** and tick **Turn on the Poster API**. The rest is 
 ![The Poster API page](images/poster-api.png)
 
 1. Click **Generate** next to the key field, copy the key and **Save**. The key is shown in full only once; after that the page shows a masked value.
-2. Pick a **default movie design** and **default TV design** (poster designs only). Left on "simposter-main (default)", Simposter uses the `simposter-main` starter design (or the first poster design if that one was deleted).
+2. Pick a **default movie design** and **default TV design** (poster designs only). Left on "simposter-main (default)", Simposter uses the `simposter-main` ready-made design (or the first poster design if that one was deleted).
 3. With more than one library group of a type (for example "Movies" and "4K Movies"), pick the **movie / TV library group** a request uses when it names none. "Any library" uses whichever library has the title, Plex first.
 4. **Wait seconds** (2-30, default 10) is how long a request waits for a render before it is sent to stock TMDb art instead.
 
@@ -66,7 +66,7 @@ A title that isn't in the group's libraries is rendered without library badges. 
 
 Without `preset=`, Simposter looks in this order and serves the first hit:
 
-1. **Pinned**: a poster you pinned from the editor (see below). Never expires and never overwritten.
+1. **Pinned**: a poster you pinned from the designer (see below). Never expires and never overwritten.
 2. **Library**: a poster this install already has for the title, without rendering: the last poster Simposter sent for it, or else the poster on your media server as cached by library scans (Plex copy first). With a library group, only that group's libraries count. Seasons only use posters Simposter sent.
 3. **Rendered**: a render cached by the API itself. If you edit the design afterwards, the old render is served once while a new one is built in the background.
 
@@ -98,11 +98,11 @@ On the Poster API page every cached poster is a tile.
 
 - **Regenerate** re-renders a rendered poster now. It does not touch pinned or library posters.
 - **Clear** deletes that tile's cached entry only (it never deletes a pinned poster when you clear a rendered tile).
-- **Open in editor** opens the title in the normal editor in API mode.
-- **Pin**: in API mode the editor shows a Pin button instead of Save/Send. Pinning stores the poster you see in the preview and serves it from then on. For TV, pin the focused season or the series. Pinning also removes the old rendered copy for that title (or that season), since the pin is served instead; renders for an explicit `preset=` are kept.
+- **Open in editor** opens the title in the poster designer, in API mode.
+- **Pin**: in API mode the designer shows a Pin button instead of Save/Send. Pinning stores the poster you see in the preview and serves it from then on. For TV, pin the focused season or the series. Pinning also removes the old rendered copy for that title (or that season), since the pin is served instead; renders for an explicit `preset=` are kept.
 - **Select several**: tick the box on each tile (or click its image), or use **Select page** / **Select all**, then **Regenerate** or **Clear** them in one go. Regenerate only applies to rendered posters; Clear removes each tile's own entry, same as the single button.
 
-Rendered posters that haven't been served for **retention days** (default 90) are removed by Cleanup (System → Storage, "Poster API renders"). Pinned posters are included in database export/import.
+Rendered posters that haven't been served for **retention days** (default 90) are removed by the cleanup (System → Storage, "Poster API renders"). Pinned posters are included in database export/import.
 
 ## Why connect a media server
 
@@ -113,21 +113,21 @@ The Poster API runs without a server, but it can only use what TMDb knows about 
 | **File details for badges** (4K, HDR, Dolby Vision, codecs, audio channels, language, edition, file name rules) | Read from your actual files by library scans | Not available; those badges and rules never show |
 | **Ratings** | Audience and critic ratings from the server, updated by every scan | MDBList (needs a key) or TMDb's audience score only |
 | **Posters you already have** | Served as-is from your library (the "Library" result), no render | Every title is rendered from TMDb art |
-| **Keeping up to date** | Scans notice a changed file, poster, logo or rating; Overlay Refresh re-renders posters whose overlays now look different; Radarr/Sonarr webhooks make posters for new arrivals | A rendered poster stays as it is until you Regenerate it or edit its design |
+| **Keeping up to date** | Scans notice a changed file, poster, logo or rating; Overlay check re-renders posters whose overlays now look different; Radarr/Sonarr webhooks make posters for new arrivals | A rendered poster stays as it is until you Regenerate it or edit its design |
 | **Labels, date added, library groups** | Usable in overlay rules, and `group=` picks a 4K or regular library | Not available |
 
 TMDb data (release date, content rating, networks, streaming services, lists) works either way.
 
 ## Running without a media server
 
-On first launch the setup wizard asks whether to connect a media server. Choose **No media server - use Simposter as a poster provider**. The wizard then:
+On first launch, choose **I have no media server** in the setup. It then:
 
 1. asks for your TMDb key (TVDB and Fanart.tv are optional),
-2. imports the starter designs,
+2. imports the ready-made designs,
 3. asks you to enable the Poster API, generate a key and pick default designs,
 4. lands you on the Poster API page.
 
-In this mode the sidebar shows only Poster API, Designs, Overlays, Logs and Settings (Settings hides Library groups, New titles and Files and Kometa). Back up designs, overlays, settings and pinned posters from System → Backups. Designs and Overlay Manager previews use TMDb titles (trending and search) instead of your library, and the global search finds TMDb titles. Connect a server later in Settings → Connections and the full navigation appears; remove the last one and you are back in this mode. See [Why connect a media server](#why-connect-a-media-server) for what that adds.
+In this mode the menu has the Poster API in place of Home, the libraries and History (and Settings hides Library groups, New titles and Files and Kometa). Back up designs, overlays, settings and pinned posters from System → Backups. Designs and Overlays page previews use TMDb titles (trending and search) instead of your library, and the global search finds TMDb titles. Connect a server later in Settings → Connections and the full navigation appears; remove the last one and you are back in this mode. See [Why connect a media server](#why-connect-a-media-server) for what that adds.
 
 ## Ether and other clients
 

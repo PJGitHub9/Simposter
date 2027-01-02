@@ -58,7 +58,7 @@ Routers live in `backend/api/` (registered in `backend/api/__init__.py`). The lo
 | `log_categories.py`, `log_labels.py`, `log_problems.py` | Log line categories, names and the Problems list |
 | `debug_package.py` | The zip you send when asking for help |
 | `db_compact.py` | The daily database tidy |
-| `shared_files.py`, `run_cache.py` | One file for identical cached images; lookups remembered during an Overlay Refresh run |
+| `shared_files.py`, `run_cache.py` | One file for identical cached images; lookups remembered during an Overlay check run |
 
 ### Media servers
 
@@ -81,8 +81,22 @@ Routers live in `backend/api/` (registered in `backend/api/__init__.py`). The lo
 | `plan_names.py` | The plan names shown to people |
 | `overlay_check.py` | Flags titles that should have overlays and don't |
 | `kept_files.py` | Where finished posters and originals are kept, apart from the cache |
+| `kept.py`, `hand_sent.py` | Posters you sent by hand and kept (**Keep mine**): automatic sends leave them, overlay updates don't |
+| `plan_change.py`, `send_outcome.py` | Changing a title's plan and sending it, and what came of it |
 | `resend_policy.py` | Whether a saved poster may be sent again instead of drawn again |
-| `retry_queue.py` | What goes on the retry queue |
+| `retry_queue.py` | What is listed in Waiting for art (the code calls it the retry queue) |
+
+### What the pages read
+
+| Module | Role |
+|---|---|
+| `api/home.py` | The Home page: what needs you, the numbers and the latest sends |
+| `library_list.py` | The facts behind the library grid, its filters and the List view |
+| `api/title_facts.py` | One title's page: what each server has, what was sent and what its overlays see |
+| `api/send_preview.py` | **Preview and send**: what would change, before anything is sent |
+| `api/design_impact.py`, `api/design_pictures.py` | Which libraries and posters a design touches, and its sample pictures |
+| `api/system.py` | The System page: health, tasks, storage and the debug package |
+| `setup_later.py` | Home's **Finish setup** list |
 
 ### Making images
 
@@ -97,7 +111,7 @@ Routers live in `backend/api/` (registered in `backend/api/__init__.py`). The lo
 | `overlay_engine.py`, `overlay_cache.py` | Overlay values and rules, and cached effect layers |
 | `overlay_only.py`, `overlay_refresh.py` | Overlays on the server's own poster, and redrawing when values change |
 | `title_cards.py`, `title_card_overlays.py`, `thumb_overlays.py` | Episode title cards and thumb art |
-| `subject_cutout.py` | The optional [title-behind-the-subject](../guide/title-behind-subject.md) add-on |
+| `subject_cutout.py` | The optional [title-behind-the-subject](../guide/poster-editor.md#title-behind-the-subject) add-on |
 
 ### Features around them
 
@@ -118,7 +132,7 @@ Routers live in `backend/api/` (registered in `backend/api/__init__.py`). The lo
 
 | Function | What it does | Used by |
 |---|---|---|
-| `render_poster_image(template_id, background_url, logo_url, options)` | Downloads the art, picks the renderer from `templates/__init__.py` and draws everything | Save, Send, Overlay Refresh, title cards, batch art |
+| `render_poster_image(template_id, background_url, logo_url, options)` | Downloads the art, picks the renderer from `templates/__init__.py` and draws everything | Save, Send, Overlay check, title cards, batch art |
 | `render_with_overlay_cache(template_id, preset_id, ...)` | Puts a cached effect layer (matte, fade, vignette, wash) over the art, then draws the logo, text, border and overlays. Falls back to a full render if there's no layer | Batch Edit, webhooks, auto-generate, retries, the Poster API, preview when the cache is on for it |
 
 Cached layers are stored as `config/overlays/{template}/{preset}--{signature}.png`. The signature covers the effect settings and canvas size, so changing either makes a new layer. A missing layer is rebuilt.
@@ -133,7 +147,7 @@ All run inside the app (`scheduler.py`).
 |---|---|
 | Library scan, cleanup | Your cron schedule |
 | Retry queue | Every N hours |
-| Media Mirror, Overlay Refresh | Your cron schedule, per library group |
+| Media Mirror, Overlay check | Your cron schedule, per library group |
 | Live Kometa files, Poster Import files | Every N hours |
 | MediUX followed sets | Daily soon after 04:00, plus a full check on Sundays soon after 05:00 |
 | Boxset check | Every 24 hours (weekly where turned on) |
@@ -158,15 +172,15 @@ All run inside the app (`scheduler.py`).
 
 | Start | Entry point |
 |---|---|
-| **The editor** | `POST /api/preview`, then `POST /api/save`, `/api/plex/send` or `/api/send-poster` |
+| **The designer** | `POST /api/preview`, then `POST /api/save`, `/api/plex/send` or `/api/send-poster` |
 | **Batch Edit** | `POST /api/batch-movies` or `/api/batch-tv-shows` (`api/batch.py`) |
 | **Webhooks** | `/api/webhook/radarr`, `/sonarr`, `/tautulli`, `/jellyfin` (`api/webhooks.py`) |
 | **A library scan** | `auto_generate.process_new_content_for_library()` (Plex), `process_new_media_server_content()` (others) |
 | **The retry queue** | The scheduled retry job (`scheduler.py`) |
-| **Overlay Refresh** | `overlay_refresh.py` |
+| **Overlay check** | `overlay_refresh.py` |
 | **Another program** | `GET /poster` ([Poster API](../poster-api.md)) |
 
-The editor does what you tell it. Webhooks, scans, retries and Batch Edit first ask what the title's plan is.
+The designer does what you tell it. Webhooks, scans, retries and Batch Edit first ask what the title's plan is.
 
 ### The automatic path
 
@@ -209,7 +223,7 @@ The gate also steps aside for a title that follows a [MediUX set](../guide/mediu
 
 #### 3. Send the saved poster again?
 
-This applies to webhooks and scans, with **Items that already have a poster** set to resend (**Settings → New titles**). `resend_policy` decides whether the saved image is still what the design would make now. It isn't if the design draws overlays, if a different or fallback design was used, or if the design was edited since. Then Simposter renders fresh.
+This applies to webhooks and scans, with **If Simposter made its poster before** set to resend (**Settings → New titles**). `resend_policy` decides whether the saved image is still what the design would make now. It isn't if the design draws overlays, if a different or fallback design was used, or if the design was edited since. Then Simposter renders fresh.
 
 #### 4. Pick art and render
 
@@ -256,13 +270,13 @@ A run from the retry queue only uploads when the render now meets the design.
 
 ### Per starting point
 
-#### The editor
+#### The designer {#the-editor}
 
-The backend renders the preview on every change, with the effect cache off. **Save** and **Send** render again in full (`render_poster_image()`), so what's sent matches the preview. The plan check in step 1 doesn't apply: you asked for it. What a send means for later runs is covered in [The editor](../how-it-works/triggers.md#the-editor).
+The backend renders the preview on every change, with the effect cache off. **Save** and **Send** render again in full (`render_poster_image()`), so what's sent matches the preview. The plan check in step 1 doesn't apply: you asked for it. What a send means for later runs is covered in [The designer](../how-it-works/triggers.md#the-editor).
 
 #### Batch Edit
 
-The request runs on a thread pool sized by **Concurrent renders**. The page follows it with `GET /api/batch-progress` and can stop it with `POST /api/batch-cancel`. Past runs are at `/api/batch-runs`.
+The request runs on a thread pool sized by **Posters rendered at once**. The page follows it with `GET /api/batch-progress` and can stop it with `POST /api/batch-cancel`. Past runs are at `/api/batch-runs`.
 
 #### Webhooks
 
@@ -277,9 +291,9 @@ URLs and options are on [Webhooks](../automation/webhooks.md).
 
 A scan refreshes the library cache, then hands titles it hasn't seen before to `auto_generate`, for libraries set to make posters for new titles. A library's first scan only records what's there.
 
-#### Overlay Refresh
+#### Overlay check {#overlay-refresh}
 
-Works out each title's overlay values again and redraws only the posters where they changed. See [Overlay Refresh](../how-it-works/triggers.md#overlay-refresh).
+Works out each title's overlay values again and redraws only the posters where they changed. See [Overlay check](../how-it-works/triggers.md#overlay-refresh).
 
 #### Poster API
 
@@ -291,15 +305,15 @@ Works out each title's overlay values again and redraws only the posters where t
 |---|---|
 | `main.ts`, `App.vue`, `router.ts` | Start-up, the page frame and navigation, routes |
 | `views/` | One component per page; `views/settings/` has one per Settings section; `views/system/` has the System page |
-| `components/` | Shared parts: the editors, layout, windows |
+| `components/` | Shared parts. `ui/` has the buttons, cards, tabs and badges every page uses; `layout/` the menu and top bar; `library/`, `title/`, `home/`, `designs/`, `settings/` and `system/` the parts of those pages; `editor/` the poster designer |
 | `services/` | API helpers. `render.ts` builds preview and save requests; `overlayEngine.ts` and `overlayFields.ts` support the overlay designer |
 | `stores/` | Small shared reactive objects (settings, UI, scans, activity). No state library |
 
-The live preview in the editors is drawn by the backend (`POST /api/preview`), so it matches what gets sent.
+The live preview in the designers is drawn by the backend (`POST /api/preview`), so it matches what gets sent.
 
 ## Where files go
 
-Everything is under `/config`. See [Files and folders](../reference/files.md).
+Everything is under `/config`. See [Environment, files and fonts](../reference/environment.md).
 
 ## Working on the code
 

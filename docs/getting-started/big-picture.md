@@ -14,7 +14,7 @@ flowchart TD
   GRP --> LIB["Artwork plan<br/>what the library gets by default"]
   LIB --> TP{"This title's<br/>poster plan"}
   RULE["Poster plan rules<br/>a Plex label or a<br/>Radarr/Sonarr tag"] -- beat the library --> TP
-  HAND["Set by hand<br/>editor or Batch Edit"] -- beats the rules --> TP
+  HAND["Set by hand<br/>on the title, or with Select"] -- beats the rules --> TP
   TP -- Simposter design --> PRE["Design<br/>the look: art, logo,<br/>text, effects"]
   SRCS["Art sources<br/>TMDb · Fanart.tv · TVDB · MediUX"] --> PRE
   OVL["Overlays<br/>badges, ratings, text"] -- ticked in --> PRE
@@ -45,7 +45,7 @@ flowchart TD
 1. **Connect your servers.** Plex, Jellyfin, Emby and Silo, in any mix. Libraries that hold the same movies or shows become one **library group**, so a title shows once and its poster goes to every server.
 2. **Pick each library's artwork plan.** Where its posters come from (one of the four poster plans below), plus season posters, backdrops, thumb art and title cards.
 3. **Make the exceptions.** A rule turns a Plex label or a Radarr/Sonarr tag into another plan or design. A plan you set on a title by hand beats every rule.
-4. **Save a look as a design.** The art filter, logo box, text, fades, grain and the overlays to draw. Starter designs come with Simposter.
+4. **Save a look as a design.** The art filter, logo box, text, fades, grain and the overlays to draw. Ready-made designs come with Simposter.
 
 </div>
 
@@ -75,7 +75,7 @@ flowchart TD
 
     ---
 
-    Hands off. No automatic path changes the poster; only one you send from the editor replaces it.
+    Hands off. No automatic path changes the poster; only one you send from the designer replaces it.
 
 </div>
 
@@ -83,25 +83,25 @@ Not sure which one fits a library? **[What should I use?](#what-should-i-use)** 
 
 ## What starts a poster
 
-Seven things can start a poster. All but two ask the title's poster plan first: the editor sends what you made, and Overlay Refresh only redraws posters that already have overlays.
+Seven things can start a poster. All but two ask the title's poster plan first: the designer sends what you made, and Overlay check only redraws posters that already have overlays.
 
 ```mermaid
 flowchart LR
   A["Radarr / Sonarr<br/>a file imported or upgraded"] --> G{"Poster plan"}
   T["Tautulli<br/>added, updated, watched"] --> G
   S["Library scan<br/>new titles it finds"] --> G
-  B["Batch Edit<br/>the titles you tick"] --> G
-  R["Retry queue<br/>on its schedule"] --> G
-  O["Overlay Refresh<br/>an overlay would change"] --> RD["Redrawn with<br/>the new overlay"]
-  E["The editor<br/>you press Send"] --> D["Sent as you made it"]
+  B["Batch Edit, or<br/>Select on a library<br/>the titles you tick"] --> G
+  R["Waiting for art<br/>on its schedule"] --> G
+  O["Overlay check<br/>an overlay would change"] --> RD["Redrawn with<br/>the new overlay"]
+  E["The designer<br/>you press Send"] --> D["Sent as you made it"]
   G --> M["Made and sent"]
   click A "../how-it-works/triggers.html#radarr-and-sonarr-webhooks" "Radarr and Sonarr webhooks"
   click T "../automation/webhooks.html#tautulli" "Tautulli"
   click S "../how-it-works/triggers.html#library-scans" "Library scans"
   click B "../how-it-works/triggers.html#batch-edit" "Batch Edit"
-  click R "../how-it-works/triggers.html#the-retry-queue" "The retry queue"
-  click O "../overlays/other-artwork.html#overlay-refresh" "Overlay Refresh"
-  click E "../how-it-works/triggers.html#the-editor" "The editor"
+  click R "../how-it-works/triggers.html#the-retry-queue" "Waiting for art"
+  click O "../overlays/other-artwork.html#overlay-refresh" "Overlay check"
+  click E "../how-it-works/triggers.html#the-editor" "The designer"
   click G "../guide/poster-plans.html#which-plan-a-title-has" "The poster plan gate"
   click M "../how-it-works/triggers.html#making-a-simposter-design" "Making a Simposter design"
 ```
@@ -128,7 +128,7 @@ sequenceDiagram
   A-->>S: Poster art and logo
   Note over S: Draws the design,<br/>then its overlays on top
   S->>M: The poster, to every server in the group
-  Note over S: History row, labels,<br/>and the retry queue if the<br/>design couldn't be met yet
+  Note over S: History row, labels,<br/>and Waiting for art if the<br/>design couldn't be met yet
 ```
 
 - **Didn't arrive?** The [Poster doctor](../reference/troubleshooting.md#poster-doctor) walks you to the cause.
@@ -144,9 +144,9 @@ sequenceDiagram
 
 -   :material-cursor-default-click: **[The interface](../guide/interface.md)**
 
-    A clickable tour of the main screen, and of the [poster editor](../guide/poster-editor.md).
+    Clickable tours of the library and title pages, and of the [poster designer](../guide/poster-editor.md).
 
--   :material-view-gallery: **[Starter overlay gallery](../overlays/index.md#starter-overlay-gallery)**
+-   :material-view-gallery: **[Ready-made overlay gallery](../overlays/index.md#starter-overlay-gallery)**
 
     Every ready-made overlay, with its picture, ready to add in one click.
 
@@ -211,7 +211,7 @@ flowchart LR
   G -- MediUX --> M[MediUX sends its pieces<br/>on its own schedule]
   G -- Simposter design --> P["3. Make the poster<br/>design, art, fallbacks"]
   P --> S["4. Send to every server<br/>in the library group"]
-  S --> A["5. Afterwards<br/>labels, extras, History,<br/>retry queue"]
+  S --> A["5. Afterwards<br/>labels, extras, History,<br/>Waiting for art"]
   click T "../how-it-works/triggers.html" "Triggers"
   click G "../guide/poster-plans.html#which-plan-a-title-has" "The poster plan gate"
   click O "../guide/poster-plans.html#how-server-poster--overlays-works" "How Server's poster + overlays works"
@@ -230,7 +230,7 @@ Each box is a link to its page. **⤢ Enlarge** opens the diagram full screen.
 | [The poster plan gate](../guide/poster-plans.md#which-plan-a-title-has) | Which plan a title has, and what each plan does |
 | [Making a Simposter design](../how-it-works/triggers.md#making-a-simposter-design) | Which design, which art, what happens when art is missing |
 | [MediUX paths](../guide/mediux.md#mediux-paths) | Auto pick, followed sets and boxsets |
-| [Retries, upgrades and changes](../how-it-works/triggers.md#retries-upgrades-and-changes) | The retry queue, upgraded files, posters changed on the server |
+| [Retries, upgrades and changes](../how-it-works/triggers.md#retries-upgrades-and-changes) | Waiting for art, upgraded files, posters changed on the server |
 | [What's never touched](../guide/poster-plans.md#whats-never-touched) | Collections, hand-made posters and other things left alone |
 
 !!! tip "Read the logs alongside"

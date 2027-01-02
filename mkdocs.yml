@@ -172,17 +172,17 @@ nav:
       - Common setups: guide/common-setups.md
       - MediUX: guide/mediux.md
   - Using Simposter:
-      - The interface and the title window: guide/interface.md
-      - Poster editor and looks: guide/poster-editor.md
-      - Designs and templates: guide/presets.md
+      - The interface and the title page: guide/interface.md
+      - The poster designer and looks: guide/poster-editor.md
+      - Designs: guide/presets.md
       - Batch Edit: guide/batch-edit.md
       - Title cards: guide/title-cards.md
       - Logos, backdrops, thumb art and collections: guide/artwork.md
-      - History, backups and tools: guide/history.md
+      - History, backups and library tools: guide/history.md
   - Overlays:
       - overlays/index.md
       - Ratings, lists, pills and awards: overlays/ratings-and-lists.md
-      - Other artwork, spoiler blur and Overlay Refresh: overlays/other-artwork.md
+      - Overlay check, title cards, thumb art and spoiler blur: overlays/other-artwork.md
       - Kometa overlays: overlays/kometa.md
   - How it works:
       - How a poster is made: how-it-works/triggers.md

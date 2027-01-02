@@ -241,6 +241,8 @@ class Plex(BaseHTTPRequestHandler):
 
 # ---- Jellyfin model (same titles, ids "jf<plex rating key>") ----------------
 JF_PORT = 8096
+RADARR_PORT = 7878
+SONARR_PORT = 8989
 JF_LIBS = {"jf-lib-movies": ("Movies", "movies", "1"), "jf-lib-tv": ("TV Shows", "tvshows", "2")}
 JF_UPLOADS: dict[tuple[str, str], bytes] = {}
 _JF_TYPE = {"movie": "Movie", "show": "Series", "season": "Season", "episode": "Episode", "collection": "BoxSet"}
@@ -463,9 +465,52 @@ class Tmdb(BaseHTTPRequestHandler):
         return self._json({"status_code": 34}, 404)
 
 
+class Arr(BaseHTTPRequestHandler):
+    """Radarr and Sonarr: their tags, titles and webhooks."""
+    kind = "radarr"
+    hooks: list = []
+
+    def log_message(self, *a):
+        pass
+
+    _json = Jellyfin._json
+
+    def do_GET(self):
+        p = urlparse(self.path).path.rstrip("/")
+        if p == "/api/v3/system/status":
+            return self._json({"appName": self.kind.capitalize(), "version": "5.0.0"})
+        if p == "/api/v3/tag":
+            return self._json([{"id": 1, "label": "keep-poster"}, {"id": 2, "label": "kids"}])
+        if p == "/api/v3/movie":
+            return self._json([{"id": i, "title": m["title"], "tmdbId": m["id"], "tags": [1] if i == 3 else []} for i, m in enumerate(D.MOVIES)])
+        if p == "/api/v3/series":
+            return self._json([{"id": i, "title": s["title"], "tmdbId": s["id"], "tvdbId": s["tvdb"], "tags": []} for i, s in enumerate(D.SHOWS)])
+        if p == "/api/v3/notification/schema":
+            return self._json([{"implementation": "Webhook", "configContract": "WebhookSettings", "onDownload": False, "onUpgrade": False,
+                                "fields": [{"name": "url", "value": ""}, {"name": "method", "value": 1}]}])
+        if p == "/api/v3/notification":
+            return self._json(self.hooks)
+        return self._json({}, 404)
+
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+        body["id"] = len(self.hooks) + 1
+        self.hooks.append(body)
+        self._json(body, 201)
+
+
+class Radarr(Arr):
+    kind, hooks = "radarr", []
+
+
+class Sonarr(Arr):
+    kind, hooks = "sonarr", []
+
+
 def serve():
     servers = [ThreadingHTTPServer(("127.0.0.1", PLEX_PORT), Plex), ThreadingHTTPServer(("127.0.0.1", TMDB_PORT), Tmdb),
-               ThreadingHTTPServer(("127.0.0.1", JF_PORT), Jellyfin)]
+               ThreadingHTTPServer(("127.0.0.1", JF_PORT), Jellyfin),
+               ThreadingHTTPServer(("127.0.0.1", RADARR_PORT), Radarr), ThreadingHTTPServer(("127.0.0.1", SONARR_PORT), Sonarr)]
     for s in servers:
         threading.Thread(target=s.serve_forever, daemon=True).start()
     print(f"Demo Plex on http://localhost:{PLEX_PORT}, demo Jellyfin on http://localhost:{JF_PORT}, demo TMDb on http://localhost:{TMDB_PORT}", flush=True)

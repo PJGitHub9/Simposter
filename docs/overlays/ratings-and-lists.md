@@ -6,7 +6,7 @@ Overlay rules and text can use ratings from your media server, TMDb or MDBList, 
 
 `audience_rating` and `critic_rating` (0–10) work without any extra service. Pick where they come from in **Settings → Overlay data → Audience rating comes from / Critic rating comes from**:
 
-![Settings → Artwork sources](../images/settings-sources.png)
+![Settings → Overlay data](../images/settings-overlay-data.png)
 
 - **Your media server** (the default): the first enabled server in Settings → Connections, in the order they're listed, that has a rating for the item. With only Plex or only Jellyfin, that's simply your server. If no server has an audience rating for the item, TMDb's user score is used.
 - **Plex**: the audience and critic rating Plex shows for the item. Which site those come from (Rotten Tomatoes, IMDb, TMDb) is set per library in Plex (Edit library → Advanced → Ratings source). This is what Kometa's `audience_rating` uses.
@@ -106,12 +106,12 @@ A season nobody requested has no Seerr values, so `Requested by` layers aren't d
 - **Image layer**: set its **Source** to *Seerr: avatar of whoever requested it*.
 - **Next to text**: a Kometa-placed **Text** layer can put it beside the text the same way (*Image next to the text* → Source), e.g. a round avatar beside `Requested by {requested_by}`.
 - **Round** cuts it to a circle; at scale 1 it's 150 px square.
-- Avatars come from Seerr (local users) or from where Seerr links them (Plex, Gravatar). Each Overlay Refresh run downloads them again, so a changed picture is drawn on the next refresh (v2.1.15, v2.2.0-beta.19); between runs they're kept for up to a week.
+- Avatars come from Seerr (local users) or from where Seerr links them (Plex, Gravatar). Each Overlay check run downloads them again, so a changed picture is drawn on the next refresh (v2.1.15, v2.2.0-beta.19); between runs they're kept for up to a week.
 - In the preview, example values show a placeholder with the initial; pick a real movie to see the real avatar.
 
 - Declined requests are ignored; pending, approved and available ones count.
 - Titles are matched by TMDb ID (and TVDB ID for shows), so every server in a library group gets the same name. A title your server knows by no TMDb ID (for example a Jellyfin movie with only an IMDb ID) is matched by its item ID on the server, which Jellyseerr and Overseerr keep, or by its IMDb ID (v2.1.16); Simposter then keeps Seerr's TMDb ID for it, so no TMDb key is needed. A season poster uses the requests for that season (see above).
-- Requests are fetched at most once an hour (Overlay Refresh fetches them first). A title requested after its poster was made gets the name the next time the poster is made, so give the library group an [Overlay Refresh](other-artwork.md#overlay-refresh).
+- Requests are fetched at most once an hour (Overlay check fetches them first). A title requested after its poster was made gets the name the next time the poster is made, so give the library group an [Overlay check](other-artwork.md#overlay-refresh).
 
 Example: a text layer `Requested by {requested_by}`. Titles nobody requested (added by hand) get no layer.
 
@@ -124,7 +124,7 @@ Example: a text layer `Requested by {requested_by}`. Titles nobody requested (ad
 - **Postponing** an item in Maintainerr moves its date, and the next refresh updates the poster.
 
 !!! tip "Refresh daily"
-    Because `{leaving}` changes from day to day, give the library group a daily [Overlay Refresh](other-artwork.md#overlay-refresh) (e.g. `5 0 * * *`); the page shows a hint when it doesn't run daily. Simposter fetches Maintainerr's collections at most once an hour while rendering, and always just before an Overlay Refresh run.
+    Because `{leaving}` changes from day to day, give the library group a daily [Overlay check](other-artwork.md#overlay-refresh) (e.g. `5 0 * * *`); the page shows a hint when it doesn't run daily. Simposter fetches Maintainerr's collections at most once an hour while rendering, and always just before an Overlay check run.
 
 ## Ratings & info pills
 
@@ -239,7 +239,7 @@ Asking Wikidata itself can take up to a minute. The editor's preview never waits
 
 ### Change when it shows
 
-Each layer is an ordinary text layer with rules, so you can change them in the Overlay Manager:
+Each layer is an ordinary text layer with rules, so you can change them in the Overlays page:
 
 - **Up for:** the rule `Oscars: days to the ceremony is at most 60`. Change 60 to start earlier or later.
 - **Won / not won:** they show forever by default. Add `Oscars: days since the ceremony is at most 365` to show them for a year.

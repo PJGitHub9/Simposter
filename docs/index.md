@@ -3,7 +3,7 @@
 **Design-based poster generation for Plex, Jellyfin, Emby and Silo.** Make clean, consistent posters, title cards and artwork from TMDb, TVDB, Fanart.tv and MediUX, add overlay badges, and let it all run on its own as new titles arrive.
 
 <div class="hero" markdown>
-![Simposter's library grid](images/movies.png)
+![Simposter's Home page](images/home.png)
 </div>
 
 ## Start here
@@ -16,15 +16,15 @@
 
 -   :material-auto-fix: **[Setup wizard](getting-started/setup-wizard.md)**
 
-    Servers, libraries, API keys, Radarr and Sonarr, and your default look, step by step.
+    Four steps: servers, libraries, where posters come from, and a try-out on a few titles.
 
 -   :material-palette: **[Your first poster](getting-started/setup-wizard.md#your-first-poster)**
 
     Pick a title, pick a design, send it to your server.
 
--   :material-update: **[Upgrading to v2](getting-started/install.md#upgrading-to-v2)**
+-   :material-update: **[New in v2.3: where things moved](getting-started/install.md#where-things-moved)**
 
-    Coming from v1.8? What the v2 tour asks and what carries over.
+    Coming from an older version? Where each page went. From v1.8, see [Upgrading to v2](getting-started/install.md#upgrading-to-v2).
 
 </div>
 
@@ -40,7 +40,7 @@
 
     Answer a question or two and get the setting to use: poster plans, how titles get posters, which artwork is which, where overlays go.
 
--   :material-view-gallery: **[Starter overlay gallery](overlays/index.md#starter-overlay-gallery)**
+-   :material-view-gallery: **[Ready-made overlay gallery](overlays/index.md#starter-overlay-gallery)**
 
     Every ready-made overlay with its picture, straight from simposter-assets.
 
@@ -54,11 +54,11 @@
 
 <div class="grid cards" markdown>
 
--   :material-image-edit: **[Poster editor](guide/poster-editor.md)**
+-   :material-image-edit: **[Poster designer](guide/poster-editor.md)**
 
     Live preview for movies, shows and every season, with drag-to-place logo and text boxes.
 
--   :material-tune-variant: **[Designs and templates](guide/presets.md)**
+-   :material-tune-variant: **[Designs](guide/presets.md)**
 
     Save a look once and use it everywhere: posters, thumb art, title cards and collections.
 
@@ -92,9 +92,9 @@
 
 - **Using Simposter** is a tour of every page, in the order you'll likely meet them.
 - **Overlays** covers building badges, rules, ratings and lists, and keeping posters current.
-- **How it works** draws, as flowcharts you can click, what Simposter does when a webhook, a scan, Batch Edit or a retry runs: poster plans, MediUX, fallbacks, the retry queue and upgrades.
+- **How it works** draws, as flowcharts you can click, what Simposter does when a webhook, a scan, Batch Edit or a retry runs: poster plans, MediUX, fallbacks, Waiting for art and upgrades.
 - **Servers and automation** covers connecting servers, Radarr, Sonarr, Tautulli webhooks and the Poster API.
-- **Reference** has every Settings tab, environment variables, fonts, files on disk, troubleshooting and the full changelog.
+- **Reference** has every Settings page, environment variables, fonts, files on disk, troubleshooting and the full changelog.
 
 Use the search box at the top to jump straight to a setting or a button by its name.
 
@@ -103,7 +103,7 @@ Use the search box at the top to jump straight to a setting or a button by its n
 
 ## Why Simposter?
 
-Simposter makes posters, title cards and other artwork for your media server from designs you design once, with a live editor for the titles you want to tune by hand and automation for everything else. It works with Plex, Jellyfin, Emby and Silo, in any mix.
+Simposter makes posters, title cards and other artwork for your media server from designs you make once, with a live designer for the titles you want to tune by hand and automation for everything else. It works with Plex, Jellyfin, Emby and Silo, in any mix.
 
 ### How it compares
 

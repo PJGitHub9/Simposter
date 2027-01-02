@@ -57,31 +57,32 @@ Pick up to three titles, look at the result, and press **Send**, or **Finish wit
 | Season posters | about 0.6 MB each |
 | Every episode's title card, with **Include episode title cards** | about 0.3 MB each |
 
-With the backup ticked, sending waits until it is done. The copy is called **Before Simposter** in **System, Backups**, where you can put back one title, one library or everything. More in [Backups and restore](../guide/history.md#backups-and-restore).
+With the backup ticked, sending waits until it is done. The copy is called **Before Simposter** in a library's **More → Files and backup → Backup and restore**, where you can put back one title, one library or everything. More in [Backups and restore](../guide/history.md#backups-and-restore).
 
 ### After the setup
 
 Home shows a **Finish setup** list with what the setup didn't ask: Radarr and Sonarr, ratings, notifications and more. None of it is required.
 
-To do more titles, open a library, press **Select**, tick them, and then **Preview and send**. That uses the plan each title already has, and shows what would change before anything is sent. Designs → **Import** → **Import Simposter defaults** brings a deleted starter design back.
+To do more titles, open a library, press **Select**, tick them, and then **Preview and send**. That uses the plan each title already has, and shows what would change before anything is sent. **Designs → Ready-made** brings a deleted ready-made design back.
 
 ## Your first poster
 
-![Poster editor](../images/editor-movie.png)
+![Poster designer](../images/editor-movie.png)
 
-Once the [setup wizard](setup-wizard.md) is done, your libraries are under Movies and TV Shows in the menu. Here's the quickest way to one finished poster.
+Once the setup is done, your libraries are under Movies and TV Shows in the menu. Here's the quickest way to one finished poster.
 
 1. Open **Movies** in the menu, click a movie, then **Open in designer**.
 2. Pick a design at the top (for example `simposter-main`).
-3. Change the background (**Image** tab), logo (**Logo** tab), text or overlays if you like. The preview on the right updates a moment after each change.
+3. Change the background (**Image** tab), logo (**Logo** tab), text or overlays if you like. The preview in the middle updates a moment after each change.
 4. Wait for the preview to say *Up to date*.
-5. Click **Send to Media Server** (pick the servers if the title is on more than one) and/or **Save to Disk**.
+5. Press **Send to Media Server** (pick the servers if the title is on more than one). To save a file instead, use **More → Save to disk**.
 
-To keep your changes for other titles, click the save icon next to the design (changes the design) or type a name and click **Save As** (new design).
+To keep your changes for other titles, click the save icon next to the design (changes the design), or open **Save as a new design**.
 
 ### Where to next
 
+- **Find your way around**: [The interface](../guide/interface.md).
 - **The whole library in one go**: [Batch Edit](../guide/batch-edit.md).
 - **Posters for new movies and episodes without lifting a finger**: [Poster plans and automatic posters](../guide/poster-plans.md) and [Webhooks](../automation/webhooks.md).
 - **A 4K or rating badge**: [Overlays](../overlays/index.md#add-a-4k-or-rating-badge).
-- **Every part of the editor explained**: [Poster editor](../guide/poster-editor.md).
+- **Every part of the designer explained**: [Poster designer](../guide/poster-editor.md).

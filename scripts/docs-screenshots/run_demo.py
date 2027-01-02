@@ -38,6 +38,11 @@ sys.path.insert(0, str(HERE))
 
 import mock_servers  # noqa: E402
 
+# DEMO_FRONTEND_DIR serves another build than frontend/dist.
+if os.environ.get("DEMO_FRONTEND_DIR"):
+    from backend import config as _config  # noqa: E402
+    _config.FRONTEND_DIR = os.environ["DEMO_FRONTEND_DIR"]
+
 mock_servers.serve()
 
 from backend import tmdb_client  # noqa: E402

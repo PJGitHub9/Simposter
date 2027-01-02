@@ -1,5 +1,14 @@
 # Changelog
 
+## v2.3.0-beta.24 (2027-01-02)
+
+### Changed
+- The docs cover v2.3: every page follows the new menu, title pages, Designs, Overlays, History, System and Settings, with new screenshots. The picture tours are redone, and there is a new one for a title's page.
+- New in the docs: **Where things moved in v2.3**, a table from each old page to its new place.
+
+### Fixed
+- Other art, Backdrops could show the titles of all your movie libraries, or the same title twice, after you opened it or changed library.
+
 ## v2.3.0-beta.23 (2027-01-02)
 
 ### Changed

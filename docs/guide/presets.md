@@ -1,17 +1,19 @@
-# Designs and templates
+# Designs
 
-A **template** is a kind of image Simposter draws. A **design** is a look you save for one template, such as `simposter-main` for posters. Every render, by hand or automatic, uses a design.
+A **design** is a look you save, such as `simposter-main` for posters. Every poster Simposter makes, by hand or automatic, uses one. (Before v2.3, designs were called presets.)
 
-## The templates
+## Kinds of design {#the-templates}
 
-- **Poster** — movies and TV shows (and their season posters): places the clearlogo inside a configurable bounding box zone, with matte, fade, top-matte/top-fade, vignette, grain, and wash effects, plus optional overlay badges. (Internally `uniformlogo`.)
-- **Thumb art** — the 16:9 image Jellyfin and Emby show in thumbnail views.
-- **Title card** — an episode's 16:9 image: its still, the show's logo and the episode's name.
-- **Collection** — Plex collections (see [Collections](artwork.md#collections)), in two types: **Kometa** (flat/gradient background, centered logo, optional text and border, with its own designs; internally `kometa`) and **Simposter** (the poster editor with your poster designs).
+| Kind | What it's for | Tab on the Designs page |
+|---|---|---|
+| **Poster** | The 2:3 poster of movies, shows and seasons: a logo in its own box, fades, vignette, grain, text and overlays | Posters |
+| **Title card** | An episode's 16:9 image: its still, the show's logo and the episode's name | Title cards |
+| **Thumb art** | The 16:9 image Jellyfin and Emby show in thumbnail views | Other art |
+| **Backdrop** | The wide background behind a title. Without a backdrop design, backdrops are sent as they are | Other art |
+| **Collection (Simposter)** | A collection poster made in the poster designer. These show only for collections | Other art |
+| **Collection (Kometa)** | A collection poster with a flat or gradient background and a centred logo | Other art |
 
-Backdrops are sent as they are (from TMDb, MediUX or the server), so they have no template or designs.
-
-**Designs** store a named snapshot of a template's settings:
+A design holds:
 
 - logo zone and effect intensities,
 - text overlays (with `{title}`/`{year}`/`{season}` variables),
@@ -20,30 +22,30 @@ Backdrops are sent as they are (from TMDb, MediUX or the server), so they have n
 
 Designs can be exported and imported as JSON, and shared between installs.
 
-!!! info "Starter designs"
-    A small set ships with Simposter: a few poster designs, thumb art and title card designs (one with the episode code under the episode name), and Kometa collection designs.
+!!! info "Ready-made designs"
+    A small set comes with Simposter: a few poster designs, thumb art and title card designs (one with the episode code under the episode name), and Kometa collection designs.
 
-    - **Imported** automatically at the end of the setup wizard, or any time with **Import** → **Import Simposter defaults** at the top of the Designs page.
-    - **Kept current**: they're read from the [simposter-assets](https://github.com/PJGitHub9/simposter-assets) repository, so new or improved ones arrive without a Simposter update. Importing again updates the defaults; designs with other names aren't touched.
+    - **Imported** automatically at the end of the setup wizard, or any time from **Designs → Ready-made**.
+    - **Kept current**: they're read from the [simposter-assets](https://github.com/PJGitHub9/simposter-assets) repository, so new or improved ones arrive without a Simposter update (**Check for new**). **Replace** swaps your copy for the newest one; designs with other names aren't touched.
+
+![Designs, Ready-made](../images/starter-designs.png)
 
 ## The Designs page
 
 ![Designs](../images/templates-edit.png)
 
-This page lists your designs grouped by template. Every template has a card with its design count, a line on what that image is and a **New design** button; the bar at the top jumps to each one. (This page was called Template Manager before v1.9.123; old links to it still work.)
-
-- **Collections** come in two types: **Kometa** collections have their own designs (the **Collection (Kometa)** group), and **Simposter** collections use your poster designs.
-- **Backdrops** are sent as they are, so they have no designs.
+**Designs** in the menu has a tab for **Posters**, **Title cards** and **Other art**, and **Ready-made** for the ones that come with Simposter. Under each design's name it says which libraries use it.
 
 - **Preview** shows a design on the right. **Preview on** picks what it's shown on (a random movie, show or season, or a movie you pick) and **Another** picks a different one; the preview updates straight away. The first poster design is shown when the page opens, and the one in the preview is tagged **In preview**.
-- **New design** on a Poster or Collection (Kometa) card makes a copy of one of your designs to change here. To design one from scratch, use **Save As** in the poster editor or the Kometa collection editor.
-- **Edit** opens the design to edit its values by typing and shows it in the preview (**Close** folds it again), without the poster editor: Series/Movie and Season settings, with tabs for Image, Logo, Text, Extras, Fallback and Overlays. The **Overlays** tab sets which overlays the design draws and in what order.
-- **⋯** (More) holds **Rename**, **Duplicate**, **Share as a file** (the design with its overlays, images and fonts) and **Delete**.
+- **New design** makes a copy of one of your designs to change. To design one on a real title, use **Save as a new design** in the [poster designer](poster-editor.md).
+- **Edit** opens the design to edit its values by typing and shows it in the preview (**Close** folds it again): Series/Movie and Season settings, with tabs for Image, Logo, Text, Extras, Fallback and Overlays. The **Overlays** tab sets which overlays the design draws and in what order.
+- **Open designer**, on title card, thumb art and backdrop designs, edits them with a large live preview. **All values** is the list to type in.
+- **⋯** holds **Rename**, **Duplicate**, **Share as a file** (the design with its overlays, images and fonts) and **Delete**.
 - **Fallback** decides what happens when a title has no logo or no matching poster: keep going, skip it, or switch to another design. A tag on the design says it in words, like **No logo: skip**.
 - **Export** at the top of the page opens a window where you tick what to export, by kind (**Posters**, **Collection (Kometa)**, **Thumb art**, **Title cards**; **Only these** picks one kind, **Pick some** lists them one by one). **Download** gives you one file, a .zip when overlay images or fonts go with it. Designs you've ticked in the list start ticked.
-- **Import** at the top of the page opens a window: **Open file…** takes an exported .json or .zip, or paste JSON in the box. **Import Simposter defaults** brings back the starter designs.
+- **Import** at the top of the page opens a window: **Open file…** takes an exported .json or .zip, or paste JSON in the box. **Import Simposter defaults** brings back the ready-made ones.
 
-When you change which overlays a design uses, Simposter offers to refresh the posters already sent with it.
+When you save a design that is in use, Simposter says which libraries and how many posters it touches, and offers to update them. Nothing is sent unless you say so.
 
 ## Thumb art designs
 
@@ -51,18 +53,18 @@ When you change which overlays a design uses, Simposter offers to refresh the po
 
 1. **Create** one with **New design** on that card: give it a name and pick a poster design to start from (it begins looking the way that poster design looks as thumb art today).
 2. **Open** it to change its values, and press **Preview** to see it on a title's backdrop.
-3. **Use** it in the Thumb Art editor and in Batch Edit (the list next to **Send thumb art**).
+3. **Use** it on a title's **Thumb art** tab and in Batch Edit (the list next to **Send thumb art**).
 
 | Setting | Choices |
 |---|---|
 | **Backdrop** (Image tab) | **Textless** (the default), **With text** or **Any**. With **With text**, set the logo to None so the title isn't drawn twice. |
 | **Fallback** tab | When a title has no backdrop of that kind: use the first available backdrop, skip the title, or use a different thumb art design (for example a textless design for titles with no text backdrop) |
 
-**Thumb art designer.** Press **Design** on a thumb art design (it also opens when you create one) to edit it with a big live preview. The Thumb Art editor also has **Open designer**, for a thumb art design or a poster design.
+**Thumb art designer.** Press **Open designer** on a thumb art design (it also opens when you create one) to edit it with a big live preview. The Thumb art tab also has **Open designer**, for a thumb art design or a poster design.
 
 | Part | What it does |
 |---|---|
-| **Preview title** | Search, or **Random** (movies or shows); pick the backdrop and logo under the preview. These are only for the preview: Batch Edit and the Thumb Art editor pick them per title. |
+| **Preview title** | Search, or **Random** (movies or shows); pick the backdrop and logo under the preview. These are only for the preview: Batch Edit and the Thumb art tab pick them per title. |
 | **Tabs** (**Backdrop**, **Logo**, **Text**, **Extras**) | The design's settings; the preview follows each change |
 | **Boxes** | The logo and text boxes on the preview. Drag a box to move it, or its corner to resize it, and the sliders follow. **Boxes** turns them off. |
 | **Save** / **Save as new** / **Undo changes** | Update the design / keep the original and make a copy with your changes / go back to what's saved |
@@ -96,15 +98,11 @@ Logos are sourced from TMDb, Fanart.tv, and TVDB, then merged with priority/fall
 
 A logo drop shadow (Photoshop-style — angle, distance, size, opacity) is also available in the Logo section of poster designs.
 
-![Logo tab in the editor](../images/editor-movie-logo.png)
+![Logo tab in the designer](../images/editor-movie-logo.png)
 
 ## How a poster and logo are picked
 
-Every automatic render (Batch Edit, webhooks, auto-generate, the retry queue, the Poster API) goes through the same steps. The manual editor shows exactly what you pick and never switches to a fallback design.
-
-![How fallbacks work](../images/how-fallbacks-work.png)
-
-The full flow, including where the artwork comes from:
+Every automatic render (Batch Edit, webhooks, auto-generate, retries, the Poster API) goes through the same steps. The designer shows exactly what you pick and never switches to a fallback design.
 
 ```mermaid
 flowchart TD
@@ -123,7 +121,7 @@ flowchart TD
     G -- Skip --> X
     G -- Continue --> S
     G -- Use another design --> G1["Switch to the fallback design,<br/>pick the poster again with its filter,<br/>use its logo setting"] --> S
-    S(["6. Render and send"]) -.-> R["Stays in the retry queue if a fallback was used,<br/>a wanted logo was missing, or a better-ranked<br/>MediUX creator could still post a set"]
+    S(["6. Render and send"]) -.-> R["Listed in Waiting for art if a fallback was used,<br/>a wanted logo was missing, or a better-ranked<br/>MediUX creator could still post a set"]
 ```
 
 **Rules worth knowing**
@@ -133,18 +131,18 @@ flowchart TD
 - Overlays on a fallback poster follow the original design's **Use current overlays on fallback poster** option.
 - MediUX posters always count as having text, so a design with the Textless filter never picks one.
 - With the All filter, the first source in your order wins: put MediUX first to have it picked over TMDb.
-- The retry queue redoes the title later with the **original** design, so once a textless poster or a logo appears, it gets the intended look.
+- Waiting for art makes the title again later with the **original** design, so once a textless poster or a logo appears, it gets the intended look.
 
-**Example: a textless design with a logo fallback.** A textless poster is found but no logo exists anywhere, so the logo fallback switches to the fallback design (say, a stock poster with no logo). That poster is sent and the title stays in the retry queue; once a logo appears, the retry renders it with the original design.
+**Example: a textless design with a logo fallback.** A textless poster is found but no logo exists anywhere, so the logo fallback switches to the fallback design (say, a stock poster with no logo). That poster is sent and the title stays in Waiting for art; once a logo appears, the retry renders it with the original design.
 
-**Example: a stock-poster design using MediUX creators.** Set its filter to All (MediUX posters have text) and put MediUX first in the source order. Your rank-1 creator's set is picked first; if a lower-ranked creator's poster is sent, the title stays in the retry queue until a better-ranked creator posts a set.
+**Example: a stock-poster design using MediUX creators.** Set its filter to All (MediUX posters have text) and put MediUX first in the source order. Your rank-1 creator's set is picked first; if a lower-ranked creator's poster is sent, the title stays in Waiting for art until a better-ranked creator posts a set.
 
 ## Tips
 
-- **Textless posters** look best with matte and fade effects — filter for them in the poster picker
+- **Textless posters** look best with matte and fade effects: filter for them in the poster picker
 - **Save designs** before running a batch so you can reproduce the same look later
-- **Overlay cache** gives the biggest batch speed boost — keep it on (Settings → General → Performance)
-- **Concurrent Rendering** can go much higher than you'd expect (up to 10) — see the tip under [Settings → General](../reference/settings.md#general)
-- **Retry queue** means a missing logo today won't be missing forever — Fanart.tv gets new logos regularly
-- **A Fanart.tv key matters more than it looks like** if you make Collection posters — it's the only automatic logo source for them
-- **Check the Logs page** (bottom of the sidebar) to diagnose webhook or API key issues — every send/batch item now logs its name and how long it took, not just an internal ID
+- **Overlay cache** gives the biggest batch speed boost: keep it on (Settings → General → Performance, with **Show advanced** on)
+- **Posters rendered at once** can go much higher than you'd expect (up to 10). See the tip under [Settings → General](../reference/settings.md#general)
+- **Waiting for art** means a missing logo today won't be missing forever: Fanart.tv gets new logos regularly
+- **A Fanart.tv key matters more than it looks like** if you make collection posters: it's the only automatic logo source for them
+- **Check Logs** when a webhook or API key doesn't work: every send has its title and how long it took

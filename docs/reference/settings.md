@@ -1,6 +1,10 @@
 # Settings
 
-The menu follows the order you set things up. Settings only take effect when you click **Save Changes**; a card with unsaved changes is highlighted. Schedules are in **System → Tasks**.
+The menu follows the order you set things up.
+
+- **Nothing is saved until you press Save.** A bar at the bottom says how many changes you have, with **Discard** and **Save**. Saving sends no posters.
+- **Show advanced** shows the settings most people never need. Each page says how many it hides.
+- **Schedules** are all in **System → Tasks**.
 
 | Section | In short |
 |-----|----------|
@@ -20,7 +24,7 @@ Links to the older tabs (such as `/settings?tab=ratings` or `?tab=security`) sti
 
 ![Settings → Connections](../images/settings-media-servers.png)
 
-- **Plex, Jellyfin, Emby and Silo**: add, name, test and remove. Only the servers you have are shown, each on one line; **Edit** opens it. Add more with the **Add a server** buttons. Removing a server purges its cached data on save.
+- **Plex, Jellyfin, Emby and Silo**: add, name, test and remove. Only the servers you have are shown, each on one line; **Edit** opens it. Add more with **+ Plex**, **+ Jellyfin**, **+ Emby** and **+ Silo**. Removing a server purges its cached data on save.
 - **A new backdrop replaces all old ones** (Jellyfin and Emby, on): turned off, only the backdrop shown first is replaced and the others stay.
 - **Radarr and Sonarr** (**+ Radarr** / **+ Sonarr**):
     - **Libraries**: tick the libraries each one serves (the same choice as step 2 on the group's page).
@@ -35,10 +39,10 @@ See [Media servers](../servers/index.md) and [Radarr and Sonarr](../automation/w
 ![Settings → Library groups](../images/settings-libraries.png)
 
 - **Library groups** link the same library across Plex, Jellyfin and Emby (see [Media servers](../servers/index.md)). Each is a card with its libraries, Radarr or Sonarr, artwork and tag rules. **Edit** opens it; clicking a line opens it at that step.
-- **Every group**: send the logo with each poster, a Plex label to add, and scan all libraries now. The scan schedule is in System → Tasks.
+- **Every group** (below the cards): send the logo with each poster, a Plex label to add, and scan all libraries now. The scan schedule is in System → Tasks.
 - **Add or remove libraries**. Removing one purges that library's cache and database rows, keeping History.
 
-Click a group to open it. Its page goes in order, with **What titles end up with** beside them. On a new or unfinished group, the top of the page shows which steps are required and what is still missing:
+Click a group to open it. Its page goes in order, one step under the other. On a new or unfinished group, the top of the page shows which steps are required and what is still missing:
 
 ![A library group opened from the list](../images/settings-library-edit.png)
 
@@ -49,7 +53,8 @@ Click a group to open it. Its page goes in order, with **What titles end up with
 | **3. Artwork** | Poster, season posters, title cards, backdrop and thumb art: where each comes from, its design, overlays, and what to use when it's missing. Explained in [Poster plans and automatic posters](../guide/poster-plans.md#the-boxes) |
 | **4. Tag rules** | Exceptions from Plex labels or Radarr/Sonarr tags (see [Poster plans](../guide/poster-plans.md#the-plan-box)) |
 | **5. Plex labels to remove** | Labels Plex should lose when Simposter sends a poster, such as Kometa's Overlay. Only with a Plex library |
-| **Advanced** | What happens when art changes on the server, Media Mirror, Overlay check, one card for a title on several servers |
+| **Kept up to date** | Shortcuts to the group's [Overlay check](../overlays/other-artwork.md#overlay-refresh) and [Media Mirror](../servers/index.md#media-mirror) |
+| **Advanced** | What happens when art changes on the server, one card for a title on several servers, and **What titles end up with** |
 
 **Scan** and **Remove group** are at the top of the page.
 
@@ -65,8 +70,8 @@ More in [Library groups](../servers/index.md#library-groups).
 
 ### MediUX
 
-- **MediUX**'s switch in the list adds it as a source (no account or key needed). Its place in the list is its place in the order, which every poster pick follows (editor, Batch Edit, webhooks, automation).
-- **Smaller images** (off by default, v2.3.0-beta.12) sends MediUX's optimized JPG instead of the full file, exactly as MediUX made it. Title cards become 1280x720 and posters up to 1000x1500; both are several times smaller. Logos, and posters or title cards your overlays are drawn on, keep the original, and so does anything MediUX has no JPG of. It applies from the next send; art already on your servers stays as it is.
+- **MediUX**'s switch in the list adds it as a source (no account or key needed). Its place in the list is its place in the order, which every poster pick follows (the designer, Batch Edit, webhooks, scans).
+- **Smaller images** (off by default) sends MediUX's optimized JPG instead of the full file, exactly as MediUX made it. Title cards become 1280x720 and posters up to 1000x1500; both are several times smaller. Logos, and posters or title cards your overlays are drawn on, keep the original, and so does anything MediUX has no JPG of. It applies from the next send; art already on your servers stays as it is.
 - **Preferred MediUX creators** ranks up to 5 creators; their sets are tried first.
 - **Retry for a better creator**: with **Retry titles waiting for art** (System → Tasks) on, a title whose poster came from a lower-ranked creator keeps retrying until your highest-ranked creator available has a set. This only applies when MediUX comes before the source that supplied the poster in the order. An option also keeps retrying titles that have no ranked creator's poster yet, for a set number of days.
 
@@ -79,7 +84,7 @@ More in [Library groups](../servers/index.md#library-groups).
 | **Creators outside your list** | Never switched to. A title following one switches as soon as one of your creators has a set. |
 | **Kept** | Pieces you stopped or changed by hand, and title cards you picked by hand |
 | **Pieces the new set lacks** | Stay on the old set, or get the show's Batch Edit **Fill with** choice, until the new creator adds them |
-| **Sets you imported in a title's window** | Stay unless **Sets I imported by hand too** is on (Simposter knows a set was imported by hand only from v1.9.128 on) |
+| **Sets you imported by hand** | Stay unless **Sets I imported by hand too** is on (Simposter knows a set was imported by hand only from v1.9.128 on) |
 | **MediUX first titles** | Already pick by rank, so they're left to it |
 
 ## New titles {#automation}
@@ -88,9 +93,9 @@ More in [Library groups](../servers/index.md#library-groups).
 
 | Card | What's in it |
 |---|---|
-| **When a title arrives** | Send webhook posters to your media servers, season posters, the webhook secret and **Make a webhook URL by hand** (advanced; see [Webhooks](../automation/webhooks.md)) |
-| **When it already has a poster** | Regenerate or resend. **Reuse a recent poster for (days)** protects a hand-tuned poster when Radarr/Sonarr or a similar tool makes the server re-match an item under a new ID |
-| **When its art isn't there yet** | Whether those titles are tried again. The switch and how often are in System → Tasks (see [the retry queue](../guide/history.md#retry-queue)) |
+| **When a title arrives** | Send webhook posters to your media servers, and always regenerate season posters. Advanced: the webhook secret and **Make a webhook URL by hand** (see [Webhooks](../automation/webhooks.md)) |
+| **When it already has a poster** | Regenerate or resend. Advanced: **Reuse a recent poster for (days)** protects a hand-tuned poster when Radarr/Sonarr or a similar tool makes the server re-match an item under a new ID |
+| **When its art isn't there yet** | Whether those titles are tried again. The switch and how often are in System → Tasks (see [Waiting for art](../guide/history.md#retry-queue)) |
 
 ## Overlay data {#overlay-data}
 
@@ -107,20 +112,20 @@ Each card says whether it is set up and has its own **Test** button.
 
 ![Settings → Files and Kometa](../images/settings-output.png)
 
-- **Save-location path templates** for movies, TV shows and collections, with Kometa-compatible designs, including a `{folder}` variable that matches Radarr/Sonarr's real on-disk folder names.
-- **Batch subfolder**: put each batch run in its own folder.
-- **Image format and quality** for Preview and Save to Disk.
-- **Poster uploads: Send posters to media servers as JPEG** (off by default): lossless PNG otherwise. JPEG is about 6 times smaller on the media server's disk; very sharp text can show faint smudging up close.
-- **Title card uploads** (v2.2.0-beta.18): **JPEG** (default) or **PNG**, with its own JPEG quality (85 by default, 50 to 100; TitleCardMaker uses about 70). A 1920x1080 card is about 350 KB at 85 instead of about 2 MB as PNG. A card that's already a smaller JPEG (from MediUX, for example) goes as it is. Over Plex's upload size limit the quality steps down until it fits.
+- **Image quality**: the format and quality for previews and **Save to disk**.
+- **File naming**: **Default**, **Flat** or **Kometa asset folders**, each with examples. Advanced: write your own path, including a `{folder}` variable that matches Radarr and Sonarr's folder names.
+- **Put each batch run in its own folder**.
+- **Send posters to media servers as JPEG** (off by default): lossless PNG otherwise. JPEG is about 6 times smaller on the media server's disk; very sharp text can show faint smudging up close.
+- **Title card upload format**: **JPEG** (default) or **PNG**, with its own JPEG quality (85 by default, 50 to 100; TitleCardMaker uses about 70). A 1920x1080 card is about 350 KB at 85 instead of about 2 MB as PNG. A card that's already a smaller JPEG (from MediUX, for example) goes as it is. Over Plex's upload size limit the quality steps down until it fits.
 - **Finished posters**: where the posters Simposter sent are kept, and how to put them [on another share](environment.md#posters-folder).
-- **Kometa**: **Kometa compatibility** always removes Kometa's "Overlay" label from Plex titles when a poster is sent, **Also save a copy when sending** fills Kometa's asset folders, and one button names files the way Kometa reads them.
+- **Kometa**: **Kometa compatibility** always removes Kometa's "Overlay" label from Plex titles when a poster is sent, **Also save a copy when sending to a media server** fills Kometa's asset folders, and one button names files the way Kometa reads them.
 
 ## Notifications
 
 ![Settings → Notifications](../images/settings-notifications.png)
 
 - **Where**: Discord webhook and Apprise URLs.
-- **What**: per-event toggles (batch, manual, webhook, auto-generate, Media Mirror, Overlay Refresh, app updates), and which library groups to notify for.
+- **What**: per-event toggles (batch, manual, webhook, auto-generate, Media Mirror, Overlay check, app updates), and which library groups to notify for.
 
 **What a Discord message looks like:** the small line on top says what it's about (**Media Mirror**, **Overlay check · scheduled**), the title says what happened (**12 items copied**, **38 posters sent, 2 failed**). Apprise gets the same in its title.
 
@@ -136,10 +141,11 @@ Each card says whether it is set up and has its own **Test** button.
 
 ![Settings → General](../images/settings-general.png)
 
-- **Appearance**: theme, posters per page, **UI animations** (off by default; they stay off when your computer is set to reduce motion), and the timezone for schedules and History times.
+- **Appearance**: theme, items per page, **UI animations** (off by default; they stay off when your computer is set to reduce motion), and the timezone for schedules and History times.
 - **Library display**: hiding duplicate movies, default sort.
 - **Performance** (advanced): overlay cache, posters rendered at once (up to 10), memory limit, trusted proxy IPs, clearing caches, and the [Title behind the subject](../guide/poster-editor.md#title-behind-the-subject) add-on.
-- **Guides**: the setup wizard and the v2 tour again, and a list of settings that live on other pages.
+- **Guides**: run the setup wizard or the v2 tour again.
+- **Settings on other pages**: a list, with where to change each and what it's set to.
 
 !!! tip "Faster batches"
     - Raise **Posters rendered at once**: going from 2 to about 8-9 has been measured cutting total batch time by more than half on real libraries. Each item takes a bit longer, but the total is much shorter.

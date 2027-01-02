@@ -6,9 +6,10 @@
 | **Tautulli webhook** | The events you pick: added, updated, watched | Yes |
 | **Library scan** | New titles a scan finds, when the library makes posters for them | Yes |
 | **Batch Edit** | You, for the ticked titles | Yes (see [Batch Edit](#batch-edit)) |
-| **Retry queue** | Its schedule (System → Tasks) | Yes; titles that aren't Simposter design leave the queue |
-| **Overlay Refresh** | Its schedule, or you | Redraws only what already has overlays |
-| **The editor** | You press Send | No: what you send is what goes |
+| **Select → Preview and send** | You, for the ticked titles | Yes: each title gets what its plan says, or the plan you set there |
+| **Waiting for art** | Its schedule (System → Tasks) | Yes; titles that aren't Simposter design leave the list |
+| **Overlay check** | Its schedule, or you | Redraws only what already has overlays |
+| **The designer** | You press Send | No: what you send is what goes |
 
 The poster plan gate is the table in [What the automatic paths do with each plan](../guide/poster-plans.md#what-the-automatic-paths-do).
 
@@ -74,12 +75,12 @@ Batch Edit asks the same gate for each ticked title, with one difference:
 
 **Import from MediUX** and **Title cards** are their own modes; see [MediUX → In Batch Edit](../guide/mediux.md#in-batch-edit).
 
-## The editor
+## The designer {#the-editor}
 
 What you design is what goes, to the servers you pick. Sending by hand also changes what automatic paths do next:
 
 - a piece that followed a MediUX set **stops following**;
-- a MediUX title is **paused** (the poster plan card offers **Resume plan**);
+- a MediUX title is **paused** (its page offers **Resume plan** and **Keep mine**);
 - the poster is what **Resend** reuses later.
 
 ## Making a Simposter design
@@ -105,7 +106,7 @@ flowchart TD
 
 ### Resend or render fresh?
 
-**Items that already have a poster: Resend** (the default for new installs) re-uploads the saved poster untouched, but only when that's still what the design would make. Otherwise it renders fresh:
+**If Simposter made its poster before: Resend the last one** (Settings → New titles; the default for new installs) re-uploads the saved poster untouched, but only when that's still what the design would make. Otherwise it renders fresh:
 
 | The saved poster is rendered fresh instead when... |
 |---|
@@ -138,12 +139,12 @@ flowchart TD
     G -- Skip --> X
     G -- Continue --> S
     G -- Use another design --> G1["Switch to the fallback design,<br/>pick the poster again with its filter"] --> S
-    S(["Render and send"]) -.-> R["Into the retry queue if a fallback was used,<br/>a wanted logo was missing, or a better-ranked<br/>MediUX creator could still post a set"]
+    S(["Render and send"]) -.-> R["Into Waiting for art if a fallback was used,<br/>a wanted logo was missing, or a better-ranked<br/>MediUX creator could still post a set"]
 ```
 
 - **MediUX posters always have text**, so a textless filter never picks one.
 - **A fallback design** keeps the first design's overlays unless that design's *use current overlays on fallback poster* is off.
-- **No TMDb key**: the designers can still use the server's own backdrop and logo.
+- **No TMDb key**: the designer can still use the server's own backdrop and logo.
 
 ### Sending and afterwards
 
@@ -154,7 +155,7 @@ flowchart LR
   J -- yes --> W[Looked for again for ~40 min,<br/>and at its next scan]
   S --> LB[Plex: remove the library's<br/>labels to remove, add your<br/>label after sending]
   S --> H[History row]
-  S --> RQ[Retry queue updated]
+  S --> RQ[Waiting for art updated]
   S --> EX[New title: backdrop, thumb art,<br/>title cards, once]
 ```
 
@@ -163,16 +164,16 @@ flowchart LR
 
 ## Retries, upgrades and changes
 
-### The retry queue
+### Waiting for art {#the-retry-queue}
 
-A poster that couldn't follow its design goes into the retry queue instead of staying a compromise forever. It needs **Retry until the design can be met** on (System → Tasks).
+A poster that couldn't follow its design goes into Waiting for art instead of staying a compromise forever. Trying again by itself needs **Retry titles waiting for art** on (System → Tasks).
 
 | Goes in when | Example |
 |---|---|
 | A poster fallback switched designs | No textless poster, so the fallback design was used |
 | A logo fallback was used, or a wanted logo was missing | No clearlogo yet |
 | A better-ranked MediUX creator could still post a set | The poster came from your #3 creator |
-| A poster you queued by hand is waiting for a textless poster | **Add to Retry Queue** in the editor |
+| You asked for it | **More → Try again later** in the designer, until a textless poster exists |
 | TMDb and Fanart have no poster art for the title yet, so nothing was sent | A movie announced before its key art is out |
 
 ```mermaid
@@ -185,12 +186,12 @@ flowchart TD
   W -- "yes, none yet" --> X3[Checked cheaply, no render,<br/>no attempt counted]
   W -- "no, or one posted" --> R[Render again with the same design]
   R --> I{Ideal result now?}
-  I -- yes --> S[Sent, removed from the queue]
-  I -- no --> K[Nothing sent, attempt counted,<br/>stays queued]
+  I -- yes --> S[Sent, removed from the list]
+  I -- no --> K[Nothing sent, attempt counted,<br/>stays listed]
   R -- title gone from the server --> X4[Removed]
 ```
 
-A retry only sends when the result is **ideal**: it never replaces a poster with another compromise.
+A retry only sends when the result is **ideal**: it never replaces a poster with another compromise. A poster you sent by hand and kept (**Keep mine**) isn't replaced; its overlays still update.
 
 ### Upgraded files
 
@@ -212,7 +213,7 @@ flowchart TD
   F -- "no, just re-encoded" --> X[Nothing]
   F -- yes --> P{Title's plan}
   P -- Server's poster + overlays --> C[New image becomes the clean copy,<br/>overlays drawn again]
-  P -- other --> A{Changed Outside Simposter setting<br/>or the title's own choice}
+  P -- other --> A{Changed on server setting<br/>or the title's own choice}
   A -- List --> L[Listed in History]
   A -- Notify --> N[Listed + one summary message per scan]
   A -- Put ours back --> R[Listed + the last poster sent again]
@@ -220,6 +221,6 @@ flowchart TD
 
 Titles Simposter never sent a poster to have no fingerprint and are never reported.
 
-### Overlay Refresh
+### Overlay check {#overlay-refresh}
 
-Overlay Refresh redraws posters whose overlay would now look different (a rating changed, a 4K upgrade, a list changed). It starts from the clean art, never from a poster that already has overlays, and it never touches collections. See [Overlay Refresh](../overlays/other-artwork.md#overlay-refresh).
+Overlay check redraws posters whose overlay would now look different (a rating changed, a 4K upgrade, a list changed). It starts from the clean art, never from a poster that already has overlays, and it never touches collections. See [Overlay check](../overlays/other-artwork.md#overlay-refresh).

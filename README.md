@@ -4,17 +4,17 @@
 
 **📖 Docs: [pjgithub9.github.io/Simposter](https://pjgithub9.github.io/Simposter/)**
 
-![Simposter](docs/images/movies.png)
+![Simposter](docs/images/home.png)
 
 ## What it does
 
-- **Live poster editor** for movies, shows, every season and collections, with designs you save once and use everywhere
+- **Live poster designer** for movies, shows, every season and collections, with designs you save once and use everywhere
 - **Title cards, thumb art, logos and backdrops**, not just posters
 - **Overlays**: resolution, audio, rating and "leaving soon" badges with rules, plus Kometa overlay import
 - **Automatic posters** for new titles from Radarr and Sonarr webhooks, scheduled scans and poster plan rules
 - **MediUX** sets you can import and follow, or pick automatically from your favourite creators
 - **Plex, Jellyfin, Emby and Silo** in any mix, linked as library groups, with Media Mirror to keep them in step
-- **A setup wizard**, a full artwork backup before anything changes, and a Poster API for other apps
+- **A four-step setup**, a full artwork backup before anything changes, and a Poster API for other apps
 
 The [docs](https://pjgithub9.github.io/Simposter/) cover every feature, with screenshots.
 

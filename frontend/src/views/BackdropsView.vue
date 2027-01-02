@@ -98,14 +98,15 @@ watch([filter, search, sortBy, filterLabel], resetPage)
 // feedback while the background revalidation fetch was in flight, which invited
 // repeated clicks (and repeated overlapping GET /api/movies|tv-shows requests).
 const refreshingList = ref(false)
+let latestRefresh = 0
 async function refresh() {
-  if (refreshingList.value) return
+  const mine = ++latestRefresh
   refreshingList.value = true
   failedImages.value = new Set()
   try {
     await fetchItems(isTV.value, libraryId.value, undefined, serverId.value)
   } finally {
-    refreshingList.value = false
+    if (mine === latestRefresh) refreshingList.value = false
   }
 }
 

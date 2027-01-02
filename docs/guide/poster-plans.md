@@ -23,14 +23,14 @@ The five plans, by name:
 | **MediUX, no overlays** | The same, with no overlays. A normal choice: some people want MediUX posters as they are. |
 | **Simposter design** | Makes the whole poster with a design (art, logo, text, effects and overlays) and sends it. |
 | **Server's poster + overlays** | Never replaces the poster. Draws only a design's overlays on the poster that's on the server (another app's, or one you uploaded). |
-| **Don't touch** | Leaves the poster alone. Automatic sends skip it. A poster you send from the editor still replaces it. |
+| **Don't touch** | Leaves the poster alone. Automatic sends skip it. A poster you send from the designer still replaces it. |
 
 A title that follows a set you imported shows **MediUX: (creator)'s set**, with or without overlays as you imported it.
 
 !!! example "MediUX with overlays, else a Simposter design"
     **From** MediUX, **Overlays** your overlay design, **If missing** Simposter design with your design.
 
-**Plans act as soon as they apply.** A plan you set in the editor or the List view is sent at once; there's no separate Apply step. A title that gets **Server's poster + overlays**, by hand or because it gets a tagged label, has the overlays drawn on its current poster about a minute later.
+**Plans act as soon as they apply.** A plan you change on a title's page or in the List view is sent when you press **Change and send**; there's no separate Apply step. A title that gets **Server's poster + overlays**, by hand or because it gets a tagged label, has the overlays drawn on its current poster about a minute later.
 
 **Overlays always have a design.** When a title or rule names none, the overlays come from the design last drawn on the title, else the rule's overlay design, else the design it was last sent with, else the library's overlay design, else its design.
 
@@ -46,7 +46,7 @@ Set by hand beats rules, and rules beat the library default.
 
 ```mermaid
 flowchart TD
-  A[A title] --> H{Plan set by hand?<br/>editor, List view, Batch Edit, an import}
+  A[A title] --> H{Plan set by hand?<br/>title page, List view, Select, an import}
   H -- yes --> HP[That plan]
   H -- no --> R{A label or tag rule matches?}
   R -- yes --> RP[The rule's plan]
@@ -55,13 +55,13 @@ flowchart TD
 
 | Where | What it sets |
 |---|---|
-| The editor's **Poster plan** card, under the current poster | One title |
-| The library page's **List** view: a row's plan menu, or tick titles and **Set plan** | Those titles |
-| **Batch Edit**, **Set poster plan...** | The ticked titles |
+| The **Poster plan** card on a title's **Poster** tab | One title |
+| The library's **List** view: a row's **Plan** button | One title |
+| **Select** on the library's Titles tab, then **Set plan** (or Batch Edit, **Set poster plan...**) | The ticked titles |
 | Step 3, **Artwork**, of a group in Settings → Library groups | The library default |
-| The same window, **Rules** | Titles with a Plex label or a Radarr/Sonarr tag |
+| Step 4, **Tag rules**, of the same group | Titles with a Plex label or a Radarr/Sonarr tag |
 
-**Back to rules** on the card (and in the List view's menu) clears a plan set by hand, so the rules or the library default decide again.
+**Back to library default** on the card (**Back to rules** in the List view's menu) clears a plan set by hand, so the rules or the library default decide again.
 
 - A title with no TMDb or TVDB id can't have a plan; it is always Simposter design.
 - The plan is per library group: every server in the group shares it, and the same title in two groups can have two plans.
@@ -86,9 +86,9 @@ flowchart TD
   HO -- no --> T[A Plex label beats a tag,<br/>then the higher rule wins]
 ```
 
-**Why this poster** in the editor names the other rule and says which won and why. In the List view, hover over a title's plan to see the same line.
+**Why this poster** on the title's page names the other rule and says which won and why. In the List view, hover over a title's plan to see the same line.
 
-**When a rule stops matching**, the title follows the library default again, and Simposter may replace its poster. Its card shows an amber warning, the editor shows the reason, and the List view's filter has **Lost its rule**. The warning goes away when the label or tag comes back, you set a plan by hand, you click **Dismiss**, or Simposter sends a poster for the title.
+**When a rule stops matching**, the title follows the library default again, and Simposter may replace its poster. Its page shows **Lost its rule** with the reason, and **Filters → Poster plan** has **Lost its rule**. The warning goes away when the label or tag comes back, you set a plan by hand, you click **Dismiss**, or Simposter sends a poster for the title.
 
 ## Rules {#rules}
 
@@ -114,11 +114,13 @@ Add rules in a library group's step 4, **Tag rules** (Settings → Library group
 - Movies are matched by TMDb id, shows by TVDB id (or TMDb id).
 - If Radarr or Sonarr can't be reached, the plans its tags set earlier stay until it can be read again. The log has a warning.
 
-**Seeing it in the app:** **How rules work together** on the rules screen; under **Advanced**, a row of chips for the pieces each rule sets and **Try a title** (tick a title's labels or tags to see which rule decides each piece); the library's **Advanced: the library map**; and, in the title window, the **Poster plan** card's list of pieces and who decided each.
+**Seeing it in the app:** **How rules work together** is at the top of step 4. Under **Advanced** there are **What titles end up with** and **Try a title** (tick a title's labels or tags to see which rule decides each piece). On a title's page, **All pieces, and what decides them** in the Poster plan card lists them for that title.
 
 ## The library's artwork plan {#the-boxes}
 
 A library's **Artwork** section has one box per piece. The Poster box is the plan box above; the others say where each piece comes from.
+
+![Step 3, Artwork, of a library group](../images/settings-library-artwork.png)
 
 | Box | Choices |
 |-----|---------|
@@ -129,7 +131,7 @@ A library's **Artwork** section has one box per piece. The Poster box is the pla
 | **Title cards** (TV) | Simposter design with a title card design; keep the server's, with or without a title card design's overlays; or MediUX. See [Title cards](title-cards.md#title-cards-for-new-episodes). |
 
 - **Auto-send** in a box's corner sends that piece when Radarr or Sonarr adds a new title. The Poster box's Auto-send is only for Simposter design; MediUX and Server's poster plans are handled automatically.
-- **Also check for new titles when a library scan runs** makes a scan do the same for new titles it finds, for a library Radarr or Sonarr doesn't manage or as a backup.
+- **Check for new titles when a library scan runs** (step 2) makes a scan do the same for new titles it finds, for a library Radarr or Sonarr doesn't manage or as a backup.
 - **MediUX: keep pieces from one creator when possible**: off, each piece comes from the best-ranked creator that has it; on, the creator with the most pieces for the title is used first.
 - **If missing** on a MediUX poster also covers followed sets on TV: a new season or episode the set doesn't have yet gets a Simposter design until the creator adds theirs, or keeps the server's. For other libraries this is under **Advanced: shows that follow a MediUX set**.
 
@@ -138,12 +140,12 @@ Each title gets its backdrop and thumb art **once**, so later webhooks for it do
 ## Switching one title {#switching-one-title}
 
 1. Open the title (or find it in the library's **List** view).
-2. In the **Poster plan** card (or the row's plan menu), pick **From**, **Overlays** and **If missing**.
-3. Press **Change and send**. The plan is saved and one poster goes out with the overlays you picked. Until then nothing changes, and **Cancel** puts it back. **Back to rules** undoes a saved plan.
+2. In the **Poster plan** card (or the row's **Plan** menu), pick **From**, **Overlays** and **If missing**.
+3. Press **Change and send**. The plan is saved and one poster goes out with the overlays you picked. Until then nothing changes, and **Cancel** puts it back. **Back to library default** undoes a saved plan.
 
 A title can be on another plan than its library and its rules. That's how one show gets a MediUX poster in a library of Simposter designs, or keeps an Aura poster in a MediUX library.
 
-**If it changes on the server**: what happens when something else replaces the poster. By default it follows the library's **If a poster changes on the server** choice. Each title can have its own:
+**If it changes on the server**: what happens when something else replaces the poster. By default it follows the library's choice. Each title can have its own:
 
 | Choice | When offered | What it does |
 |---|---|---|
@@ -152,7 +154,7 @@ A title can be on another plan than its library and its rules. That's how one sh
 | **Draw the overlays again** | The plan has overlays | Redraws them on the new poster |
 | **Leave it** | Always (the only choice for Don't touch) | Listed in History; **Tell me when it happens** adds a notification |
 
-**Paused**: when you send a poster by hand to a MediUX title, or to a title following a set, that poster is kept and the card says **Paused: you sent this by hand**. **Resume plan** goes back to the plan; **Keep mine** keeps your poster. On a Simposter design title, press **Keep mine** to get the same: automatic sends leave the poster alone and its overlays keep updating. **Don't touch** is the plan that stops everything, overlays included.
+**Paused**: when you send a poster by hand to a MediUX title, or to a title following a set, that poster is kept and the title's page says **Paused: you sent this by hand**. **Resume plan** goes back to the plan; **Keep mine** keeps your poster. On a Simposter design title, press **Keep mine** to get the same: automatic sends leave the poster alone and its overlays keep updating. **Don't touch** is the plan that stops everything, overlays included.
 
 ## Posters from another app (Aura and labels) {#posters-from-another-app}
 
@@ -176,8 +178,8 @@ flowchart TD
 - Each server in a group gets its own clean copy, since the other app may only have changed one of them.
 - A library scan notices when the other app changes a poster, stores it as the new clean copy and draws the overlays again. Season posters aren't checked by scans yet.
 - For a title Simposter never sent, the first poster the scan sees is taken as the other app's (assumed clean).
-- [Overlay Refresh](../overlays/other-artwork.md#overlay-refresh) keeps these posters up to date from the clean copy. A design with no overlays leaves the title as it is.
-- Cleanup has a **Clean base posters** category for copies of titles that left the library.
+- [Overlay check](../overlays/other-artwork.md#overlay-refresh) keeps these posters up to date from the clean copy. A design with no overlays leaves the title as it is.
+- **System → Storage** has a **Clean base posters** category for copies of titles that left the library.
 
 ## What the automatic paths do with each plan {#what-the-automatic-paths-do}
 
@@ -196,11 +198,11 @@ Webhooks, scans and retries look at the plan before they make anything:
 
 | Left alone | By | Why |
 |---|---|---|
-| **Collection posters** | Webhooks, scans, Overlay Refresh, Batch Edit's poster runs | Collections are made by hand; they get no overlays |
+| **Collection posters** | Webhooks, scans, Overlay check, Batch Edit's poster runs | Collections are made by hand; they get no overlays |
 | **Don't touch titles** | Every automatic path, Media Mirror (posters), Batch Edit (unless you include them) | Another app or you own the poster |
 | **MediUX titles** | Webhooks, scans, retries, Batch Edit poster runs | MediUX sends their pieces itself |
 | **Pieces that follow a MediUX set** | Every automatic path except the follow check | The set keeps them current |
-| **A poster, season or card you sent by hand** | MediUX upgrades and followed sets | Your choice wins |
+| **A poster, season or card you sent by hand** | MediUX upgrades and followed sets | Your choice wins. Its overlays still update |
 | **Titles found by a library's first scan** | Scans | They were already there; only later arrivals count as new |
 | **New titles while setup isn't finished** | Scans | Nothing is made before the wizard's Finish |
 | **Backdrop and thumb art a title already got** | Later webhooks for it | Extras go once per title |
@@ -208,7 +210,7 @@ Webhooks, scans and retries look at the plan before they make anything:
 
 ## A title that should have overlays but doesn't {#missing-overlays}
 
-When a title's plan (from its rule or the library default) wants overlays but its poster has none, the List view flags it with the reason, and the editor's Poster plan card says so. **Fix** sends that title again with its overlays; **This is fine** stops flagging it while its plan stays the same. A title you set to no overlays yourself is never flagged. See the [Poster doctor](../reference/troubleshooting.md) for the reasons.
+When a title's plan (from its rule or the library default) wants overlays but its poster has none, its page says **Should have overlays** with the reason, and **Needs a look** on the library lists it. **Fix** sends that title again with its overlays; **This is fine** stops flagging it while its plan stays the same. A title you set to no overlays yourself is never flagged. See the [Poster doctor](../reference/troubleshooting.md) for the reasons.
 
 ## Tags in Radarr and Sonarr {#tags-in-radarr-and-sonarr}
 

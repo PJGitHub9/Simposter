@@ -39,18 +39,18 @@ Answer a question or two and the doctor points you at the likely cause and the f
     An older webhook (from before v1.9.140, or with a design in its address) and a new per-library webhook may both be in Radarr or Sonarr. Remove the older one in **Settings → Connections**. A matching **Simposter design** rule's design always wins over the library's. See [Webhooks](../automation/webhooks.md#one-webhook-for-each-library).
 
 ??? question "New titles found by a scan don't get posters"
-    Turn on **Auto-send** for the poster and **Also check for new titles when a library scan runs** in the library's artwork plan. A library's very first scan only records what is already there. See [Poster plans and automatic posters](../guide/poster-plans.md#the-boxes).
+    Turn on **Auto-send** for the poster and **Check for new titles when a library scan runs** (step 2) on its group in **Settings → Library groups**. A library's very first scan only records what is already there. See [Poster plans and automatic posters](../guide/poster-plans.md#the-boxes).
 
 ??? question "A poster went out with the fallback look"
-    The design couldn't be met yet: no textless poster, or no logo anywhere. The title stays in the [retry queue](../guide/history.md#retry-queue) and gets the intended look once the artwork appears. [How a poster and logo are picked](../guide/presets.md#how-a-poster-and-logo-are-picked) has the full flow.
+    The design couldn't be met yet: no textless poster, or no logo anywhere. The title is listed in [Waiting for art](../guide/history.md#retry-queue) and gets the intended look once the artwork appears. [How a poster and logo are picked](../guide/presets.md#how-a-poster-and-logo-are-picked) has the full flow.
 
 ## Artwork
 
 ??? question "My collection posters have no logo"
-    Collection logos only come from Fanart.tv. Add a Fanart.tv key in **Settings → Artwork sources**. For collections Fanart.tv has nothing for, use **Import Logo From Movie** in the collection editor. See [Fanart.tv and collections](../guide/artwork.md#fanarttv-and-collections).
+    Collection logos only come from Fanart.tv. Add a Fanart.tv key in **Settings → Artwork sources**. For collections Fanart.tv has nothing for, use **Import Logo From Movie** in the collection designer. See [Fanart.tv and collections](../guide/artwork.md#fanarttv-and-collections).
 
 ??? question "Kometa keeps replacing my posters"
-    Turn on **Kometa compatibility** in **Settings → Files and Kometa** (or **Using Kometa?** in the wizard) so Simposter removes Kometa's "Overlay" label when it sends. Changes made by other apps are listed under [Changed outside Simposter](../guide/history.md#changed-outside-simposter).
+    Turn on **Kometa compatibility** in **Settings → Files and Kometa** (or **Using Kometa?** in the wizard) so Simposter removes Kometa's "Overlay" label when it sends. Changes made by other apps are listed under [Changed on server](../guide/history.md#changed-outside-simposter).
 
 ??? question "Text renders in a different font than I picked"
     Arial and Helvetica aren't in the Docker image, so Simposter uses Arimo, which has the same shape. To use a font you own, put its `.ttf` or `.otf` file in `config/fonts`. See [Fonts](environment.md#fonts).
@@ -61,8 +61,8 @@ Answer a question or two and the doctor points you at the likely cause and the f
 ## Speed
 
 ??? question "Batch runs are slow"
-    Raise **Posters rendered at once** in **Settings → General → Performance** (up to 10) and keep the **overlay cache** on. Going from 2 to about 8 workers has cut total batch time by more than half on real libraries. See [Settings → Performance](settings.md#general).
+    Raise **Posters rendered at once** in **Settings → General** (up to 10; switch on **Show advanced**) and keep the **overlay cache** on. Going from 2 to about 8 workers has cut total batch time by more than half on real libraries. See [Settings → Performance](settings.md#general).
 
 ## Still stuck?
 
-[Open an issue on GitHub](https://github.com/PJGitHub9/Simposter/issues). **Help** at the bottom of the sidebar has a link to the bug form with your version filled in. Logs help a lot: copy the lines around the time it happened from the **Logs** page.
+[Open an issue on GitHub](https://github.com/PJGitHub9/Simposter/issues). **Help** in the menu has a link to the bug form with your version filled in. Logs help a lot: **Debug package** on the **Logs** page puts them in one zip, without your keys.

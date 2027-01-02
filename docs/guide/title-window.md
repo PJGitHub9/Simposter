@@ -1,3 +1,3 @@
 # This page moved
 
-It's now part of [The interface and the title window](interface.md#the-title-window).
+It's now part of [The interface and the title page](interface.md#the-title-window).

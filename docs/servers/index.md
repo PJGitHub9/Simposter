@@ -6,7 +6,7 @@ Simposter works with **Plex, Jellyfin, Emby and Silo**, in any combination: Plex
 
 ## Connecting servers
 
-**Settings → Connections** has a section for each server type. Click **+ Add a … Server**, enter its URL and credentials, and use **Test Connection** before saving:
+**Settings → Connections** lists the servers you have, one line each. Press **+ Plex**, **+ Jellyfin**, **+ Emby** or **+ Silo**, enter its address and credentials, and use **Test connection** before saving. **Edit** opens one you have:
 
 ![Settings → Connections](../images/settings-media-servers.png)
 
@@ -18,23 +18,21 @@ Give each server a **name** (e.g. "Jellyfin-main"). The name appears throughout 
 
 Plex is optional. If you use only Jellyfin or Emby, skip Plex in the setup wizard (or remove it later) and everything works from your Jellyfin/Emby libraries.
 
-The setup wizard asks which servers you use up front (any combination) and connects them all on one page.
-
 ## Server-specific artwork
 
-- **Thumb Art** (🌄, Jellyfin/Emby only): their 16:9 "Thumb" image. The page only appears for library groups that include a Jellyfin or Emby library.
+- **Thumb art** (Jellyfin and Emby): their 16:9 "Thumb" image. It appears under **Other art** for library groups with a Jellyfin or Emby library.
 
 ## Plex-only features
 
 Jellyfin and Emby have no equivalent for these:
 
 - **Square art**: it's a Plex artwork type.
-- **Labels**: the labels to remove when sending, "Plex label to add" (Settings → Library groups), Kometa compatibility, poster plan label rules, the Overlay Refresh label and the **Label** overlay rule only apply to Plex items.
+- **Labels**: the labels to remove when sending, "Plex label to add" (Settings → Library groups), Kometa compatibility, poster plan label rules, the Overlay check label and the **Label** overlay rule only apply to Plex items.
 - **Edition**: the edition overlay badge and rule read Plex's edition field. On Jellyfin/Emby, match the edition tag in the file name instead (see [Building overlays](../overlays/index.md#show-when-rules)).
 
 ## Server maintenance
 
-**System → Storage** (Media Server Maintenance) has a section for each server:
+**System → Storage**, **Media server maintenance**, has a section for each server:
 
 ![System → Storage](../images/settings-cleanup.png)
 
@@ -46,7 +44,7 @@ Jellyfin and Emby have no equivalent for these:
 Remove a server in **Settings → Connections**. When you save:
 
 - its libraries are removed from every library group, and
-- Simposter deletes everything it had cached for that server (posters, logos, backdrops, scan data, retry-queue entries).
+- Simposter deletes everything it had cached for that server (posters, logos, backdrops, scan data, Waiting for art entries).
 
 History and your saved poster files are kept. If you remove Plex, Simposter stops using any `PLEX_URL`/`PLEX_TOKEN` environment variables, so it doesn't reconnect on the next restart. Adding Plex back re-enables them.
 
@@ -63,11 +61,11 @@ A **library group** says "these libraries hold the same content". For example, P
 | **3. Artwork** | What every title gets: poster, season posters, title cards, backdrop and thumb art |
 | **4. Tag rules** | Exceptions for titles with a Plex label or a Radarr/Sonarr tag |
 
-**What titles end up with** shows the result, for each rule and for every other title. Changes are kept when you click **Save Changes**.
+Under **Advanced**, **What titles end up with** shows the result, for each rule and for every other title. Changes are kept when you press **Save** in the bar at the bottom.
 
 ![Settings → Library groups](../images/settings-libraries.png)
 
-A group can contain any mix of servers, including just a single Jellyfin library. Each group appears as its own entry in the sidebar.
+A group can contain any mix of servers, including just a single Jellyfin library. Each group is a library under **Movies** or **TV Shows**; with more than one, pick it at the top of the page.
 
 Each group also holds its **artwork plan** (step 3, **Artwork**): the poster plan, the design, and which pieces are sent on their own for new titles. See [Get posters automatically](../guide/poster-plans.md#the-boxes).
 
@@ -77,17 +75,17 @@ When the same title exists on more than one server in a group (matched by TMDb/T
 
 ![A library group opened from the list](../images/settings-library-edit.png)
 
-- **Show posters from** (top of the grid): picks which server's poster is shown for those merged cards.
-- **Show a title found on more than one server as one card** (under **Advanced** on the group's page): turn it off to show each server's copy as its own card. "Show posters from" then becomes a filter ("All", or one server).
+- **Posters from** (in **Filters**): picks which server's poster is shown for those merged cards.
+- **Show a title found on more than one server as one card** (under **Advanced** on the group's page): turn it off to show each server's copy as its own card. **Posters from** then becomes a filter (all, or one server).
 
 #### Sending to more than one server
 
-When an item exists on several servers, sending opens a picker where you choose which servers get the poster or logo, or all of them. This applies in the manual editor, the Logo and Backdrop editors, the grid's resend button, Local Assets resend and Batch Edit. Simposter finds the item's copy on each server for you, and sends one notification listing every server that got it.
+When an item exists on several servers, sending opens a picker where you choose which servers get the poster or logo, or all of them. This applies in the poster designer, on a title's other art tabs, in Local Assets and in Batch Edit. Simposter finds the item's copy on each server for you, and sends one notification listing every server that got it.
 
 ### Scans and automatic posters
 
-- **Scan** on a group (Settings → Library groups), **Scan All Libraries**, and **Scheduled Scans** cover every server in your groups, including collections. To limit the schedule, tick specific groups — each is scanned on every server it includes.
-- With **Auto-send** on for a group's poster (and **Also check for new titles when a library scan runs**), posters are generated for new items a scan finds, on Jellyfin/Emby as well as Plex. A library's very first scan is treated as importing what's already there, not as new arrivals, so linking an existing library doesn't re-render everything.
+- **Scan** on a group (Settings → Library groups), **Scan all libraries** under **Every group**, and scheduled scans (System → Tasks) cover every server in your groups, including collections. To limit the schedule, tick specific groups; each is scanned on every server it includes.
+- With **Auto-send** on for a group's poster (and **Check for new titles when a library scan runs**), posters are generated for new items a scan finds, on Jellyfin/Emby as well as Plex. A library's very first scan is treated as importing what's already there, not as new arrivals, so linking an existing library doesn't re-render everything.
 - If an item exists on both Plex and Jellyfin, it's generated once (from the Plex side) and then sent to the other servers. If Jellyfin hadn't imported the file yet when the poster was made, Jellyfin's next scan sends it the same poster.
 - A normal scan only re-downloads a poster that changed on the server since the last scan (for example after Kometa or someone else replaced it). **Scan and re-download all art** re-downloads everything.
 
@@ -97,11 +95,11 @@ Webhooks (Radarr/Sonarr) can target a whole library group. See [Webhooks](../aut
 
 Either:
 - send to both: link the libraries in one group (Settings → Library groups) and tick both servers when you send, or
-- copy one to the other: **Tools → Media Mirror**, source Plex, target Jellyfin, then **Run Now** or a schedule.
+- copy one to the other: the library's **Media Mirror** tab, **Copy from** Plex, **Copy to** Jellyfin, then **Save and copy now** or a schedule.
 
 ## Silo
 
-[Silo](https://github.com/Silo-Server/silo-server) works like Jellyfin in Simposter: link its libraries into library groups, browse, edit, send, Batch Edit, webhooks, Media Mirror, Overlay Refresh and drift detection all apply. Simposter uses Silo's own API, not its Jellyfin-compatible one.
+[Silo](https://github.com/Silo-Server/silo-server) works like Jellyfin in Simposter: link its libraries into library groups, browse, edit, send, Batch Edit, webhooks, Media Mirror, Overlay check and drift detection all apply. Simposter uses Silo's own API, not its Jellyfin-compatible one.
 
 ![Settings → Connections with a Silo server](../images/silo.png)
 
@@ -114,9 +112,9 @@ Either:
 - **Profile PIN.** Simposter reads your libraries as Silo's main profile, and Test Connection names it. If that profile has a PIN, enter it in the PIN field. Silo locks a profile for 5 minutes after 5 wrong PINs, so Simposter tries a rejected PIN only once.
 - Silo can't take square art, thumb art, season logos or TMDb box-set artwork from other apps, and has no labels.
 - **Send thumb art as the backdrop** (on the Silo server in Settings → Connections, off by default). Silo shows a title's backdrop wherever a thumb is asked for, so with this on:
-    - thumb art you send (from the **Thumb Art** tab, Batch Edit or automatic sends) goes to Silo as its backdrop;
+    - thumb art you send (from the **Thumb art** tab, Batch Edit or automatic sends) goes to Silo as its backdrop;
     - that backdrop also shows behind the title in Silo, with the thumb art's logo and text on it;
-    - on the **Thumb Art** tab, Silo is listed as **Silo (as backdrop)**.
+    - on the **Thumb art** tab, Silo is listed as **Silo (as backdrop)**.
 
     Collections you made in Silo take a poster and a backdrop.
 - Titles Silo hasn't matched yet still show, but only merge with Plex/Jellyfin copies once Silo matches them.
@@ -126,11 +124,11 @@ Either:
 
 ## Media Mirror
 
-**Media Mirror** copies artwork from one server to the others in a group, so they stay in sync. Open it from the group's **Tools** page in the sidebar (Media Mirror tab). The tab only appears once the group has more than one server.
+**Media Mirror** copies artwork from one server to the others in a group, so they stay in sync. Open it from the library's **Media Mirror** tab, which appears once the group has more than one server.
 
 ![Media Mirror](../images/media-mirror.png)
 
-- Choose the **source** server, the **target** servers, and which artwork to copy: posters, logos, backdrops and/or square art (square art is Plex-only).
-- **Also mirror Collections** copies collection artwork too, with its own artwork choices.
-- The mapping tables show which item on each target server matches each source item, with search and pages, and tabs for Movies/TV and Collections. Use the per-row **Send** button to copy a single item.
-- **Run Now** for a one-off copy, or turn on the **schedule**. Each run sends a notification with how many of each artwork type were copied (a scheduled run that copied nothing stays quiet; toggle "Media Mirror" in Settings → Notifications). Only images that changed since the last run are copied again. Tick **Re-copy everything** to force a full copy, e.g. after artwork was changed directly on a target server.
+- Turn on **Media Mirror on for this library**, then choose **Copy from**, **Copy to** and which artwork to copy: posters, logos, backdrops, square art (Plex to Plex) and thumb art (Jellyfin and Emby).
+- **Collections too** copies collection artwork too, with its own artwork choices.
+- **Titles that will be copied** shows which title on the other server matches each one. **Send** on a row copies just that title.
+- **Save and copy now** copies once; **Run on a schedule** keeps doing it. Each run sends a notification with how many of each artwork type were copied (a scheduled run that copied nothing stays quiet; toggle "Media Mirror" in Settings → Notifications). Only images that changed since the last run are copied again. Tick **Re-copy everything** to force a full copy, e.g. after artwork was changed directly on a target server.

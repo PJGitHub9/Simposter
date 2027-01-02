@@ -1,6 +1,6 @@
 # Logos, backdrops, thumb art and collections
 
-Posters aren't the only artwork Simposter handles. The **Show** switch at the top of each library has a tab per artwork type, next to **Posters**. Each shows what's on the server now, with search, sort and label filters, and a count of how many titles have one and how many are missing.
+Posters aren't the only artwork Simposter handles. Each library's **Other art** tab has one page per artwork type. Each shows what's on the server now, with search, sort and label filters, and a count of how many titles have one and how many are missing.
 
 ![Logos](../images/logos.png)
 
@@ -10,8 +10,8 @@ Posters aren't the only artwork Simposter handles. The **Show** switch at the to
 |------|---------|------------|
 | **Logos** | All | The clear logo, the transparent title graphic. Pick one from TMDb, Fanart.tv or TVDB (or upload one) and send it. |
 | **Backdrops** | All | The background art behind the poster. Pick one and send it. |
-| **Square Art** | Plex only | A 1:1 version of the poster, made with a poster design and sent to Plex's square art slot. |
-| **Thumb Art** | Jellyfin, Emby (and Silo, see below) | The 16:9 "Thumb" image shown in thumbnail views, with the logo. The tab only appears for library groups with a Jellyfin or Emby library. |
+| **Square art** | Plex only | A 1:1 version of the poster, made with a poster design and sent to Plex's square art slot. |
+| **Thumb art** | Jellyfin, Emby (and Silo, see below) | The 16:9 "Thumb" image shown in thumbnail views, with the logo. The page only appears for library groups with a Jellyfin or Emby library. |
 
 ![Square art](../images/square-art.png)
 
@@ -19,13 +19,13 @@ Silo shows its backdrop where a thumb is asked for: turn on **Send thumb art as 
 
 ## Sending one
 
-Click a tile to choose a new one from TMDb or Fanart.tv (or make one from a design, for square and thumb art) and send it. If the title is on several servers, you pick which ones get it.
+Click a tile to choose a new one (or make one from a design, for square and thumb art) and send it. If the title is on several servers, you pick which ones get it. Every title's own page has the [same tabs](interface.md#other-art-on-a-title), with each server's current one side by side.
 
 - Square and thumb art start on the **stock-poster** design (the plain poster with its logo); pick another from the list.
 - Thumb art lists your **thumb art designs** first (and starts on the first one), then your poster designs fitted to 16:9. **Save as thumb art design** keeps the current look (design, logo size and backdrop position) as a new thumb art design. See [Thumb art designs](presets.md#thumb-art-designs).
-- On the Thumb Art tab, the **Missing** filter lists the titles with no thumb art (**Has thumb art** the others); the count of missing ones is next to the title count.
+- On the Thumb art page, the **Missing** filter lists the titles with no thumb art (**Has thumb art** the others); the count of missing ones is next to the title count.
 
-In the poster editor you can also use a **backdrop as the poster background** (Image tab: Backdrops), with zoom and left/right pan.
+In the poster designer you can also use a **backdrop as the poster background** (Image tab: Backdrops), with zoom and left/right pan.
 
 ![Backdrops](../images/backdrops.png)
 
@@ -40,9 +40,9 @@ In the poster editor you can also use a **backdrop as the poster background** (I
 
 ![Collections](../images/collections.png)
 
-Your media servers' movie and TV show collections, on each library's **Collections** page. Collection posters are made by hand: Simposter never makes, replaces or redraws one on its own, and they get no overlays.
+Your media servers' movie and TV show collections, on each library's **Collections** tab. Collection posters are made by hand: Simposter never makes, replaces or redraws one on its own, and they get no overlays.
 
-Plex Collections don't have their own TMDb/TVDB entry — there's no built-in metadata match, and critically, **no built-in logo source at all**. That's why a [Fanart.tv key matters](#fanarttv-and-collections) here.
+Plex collections have no TMDb or TVDB entry of their own, so there is **no built-in logo source**. That's why a [Fanart.tv key matters](#fanarttv-and-collections) here.
 
 ### Pick a collection type
 
@@ -50,14 +50,14 @@ Click a collection to pick its **Collection type**:
 
 ![Choosing a collection type](../images/collection-type.png)
 
-- **Simposter**: the normal poster editor, with your poster designs.
+- **Simposter**: the poster designer, with your collection designs or your poster designs.
 - **Kometa**: Kometa-style collection posters: a background color or texture, a centered logo and text, with your Collection (Kometa) designs.
 
 Both types support **Save to Disk** and sending to your media servers, same as movies and shows.
 
 #### Simposter collections
 
-The same manual editor used for movies/TV, with your poster designs, made collection-aware — upload your own poster/logo, or let it pull one in automatically (see [Fanart.tv and collections](#fanarttv-and-collections)). Good if you want full manual control per collection.
+The same designer as for movies and shows. Upload your own poster and logo, or let it find a logo (see [Fanart.tv and collections](#fanarttv-and-collections)). Good if you want full manual control per collection.
 
 #### Kometa collections
 
@@ -75,9 +75,9 @@ A dedicated editor, with its own Collection (Kometa) designs, modeled directly o
 
 ### What Simposter leaves alone
 
-- **No overlays**: collection posters never get overlays. The editor's Overlays card is hidden for collections, Collection (Simposter) designs are saved without overlays, and Overlay Refresh never tracks a collection poster.
-- **No automatic posters**: Batch Edit, webhooks and scans never make collection posters. Media Mirror copies collection artwork between servers only if you tick **Also mirror Collections**, and Poster Import uploads collection posters as they are.
-- **Changes are only reported**: when a collection poster is changed on the server, it's listed under [Changed outside Simposter](history.md#changed-outside-simposter) (with a notification if you chose that), but Simposter never puts it back by itself. **Put Simposter's back** there still works when you press it.
+- **No overlays**: collection posters never get overlays. The designer's Overlays card is hidden for collections, Collection (Simposter) designs are saved without overlays, and Overlay check never tracks a collection poster.
+- **No automatic posters**: Batch Edit, webhooks and scans never make collection posters. Media Mirror copies collection artwork between servers only if you tick **Collections too**, and Poster Import uploads collection posters as they are.
+- **Changes are only reported**: when a collection poster is changed on the server, it's listed under [Changed on server](history.md#changed-outside-simposter) (with a notification if you chose that), but Simposter never puts it back by itself. **Put Simposter's back** there still works when you press it.
 
 ### Fanart.tv and collections
 
@@ -88,7 +88,7 @@ A dedicated editor, with its own Collection (Kometa) designs, modeled directly o
 - Fanart.tv's contributor community tags franchise-wide logos under the TMDb collection's own ID (inside its regular movie-artwork namespace).
 - Both collection types fetch this automatically.
 
-For collections Fanart has no art for (studio/curated/genre collections with no single representative franchise, e.g. "Christmas Movies"), the Simposter collection editor's Logo section has an **"Import Logo From Movie"** picker — pulls in a member movie's own logo instead.
+For collections Fanart has no art for (studio/curated/genre collections with no single representative franchise, e.g. "Christmas Movies"), the Simposter collection editor's Logo section has an **"Import Logo From Movie"** picker, which uses a member movie's own logo instead.
 
 ### Collections across servers
 

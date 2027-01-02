@@ -8,6 +8,8 @@ If you open Simposter to the internet, turn on the login first, or put it behind
 
 **Settings → Login and security → Ask for a login.** The user name, password, proxy and local-network settings appear once it's ticked. Pick how people log in:
 
+![Settings → Login and security](../images/settings-security.png)
+
 | Method | Use it when | How it works |
 |---|---|---|
 | **Simposter's login page** | You expose Simposter directly, or your proxy has no login of its own | A user name and password. The password is stored as a salted scrypt hash, never as text. Logging in gives the browser an `HttpOnly`, `SameSite=Lax` session cookie (marked `Secure` over HTTPS, also behind a proxy). If you use a reverse proxy, list its address so failed logins count per visitor. |

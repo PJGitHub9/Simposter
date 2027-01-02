@@ -127,6 +127,31 @@ npm install
 npm run dev
 ```
 
+## Where things moved in v2.3 {#where-things-moved}
+
+v2.3 is a new look with a shorter menu. Your settings, designs, overlays and plans all carry over, nothing is sent because of the upgrade, and old links and bookmarks open the right page.
+
+| You're looking for | It's now |
+|---|---|
+| **Presets**, **Template Manager** | [Designs](../guide/presets.md) |
+| **Overlay Manager** | [Overlays](../overlays/index.md) |
+| Each library in the sidebar | **Movies** and **TV Shows**; with more than one library, pick it at the top of the page |
+| **Tools** | The tabs on each library: **Batch Edit**, **Media Mirror**, and **Overlay check** and **Files and backup** under **More** |
+| **Logos**, **Backdrops**, **Square Art**, **Thumb Art** | The library's **Other art** tab, or the title's own tabs |
+| **Boxsets** | The library's **MediUX import** tab |
+| The title window | A [page of its own](../guide/interface.md#the-title-window) for each title |
+| The poster editor | The [poster designer](../guide/poster-editor.md): **Open in designer** on a title |
+| **Overlay Refresh** | **Overlay check** |
+| **Retry Queue** | **History → Waiting for art** |
+| **Changed Outside Simposter** | **History → Changed on server** |
+| Settings → **Media Servers**, **Integrations** | **Settings → Connections** |
+| Settings → **Automation** | **Settings → New titles**; schedules are in **System → Tasks** |
+| Settings → **Ratings** | **Settings → Overlay data** |
+| Settings → **Cleanup** | **System → Storage** |
+| Settings → **Advanced** | **Settings → General**, with **Show advanced** on |
+
+New in v2.3: the [Home page](../guide/interface.md#home), [Select](../guide/interface.md#many-titles-at-once) with a preview before anything is sent, [What your overlays see](../overlays/index.md#check-a-title) on each title, and the [System page](../guide/interface.md#the-system-page).
+
 ## Upgrading to v2
 
 Simposter v2 (v2.0.0 and later on `latest`) brings the setup wizard, per-library webhooks, an artwork plan for every library, title cards, MediUX following and full artwork backups. If you're coming from v1.8 (the `main` branch or an older `webui-overhaul-dev`), your settings, designs and posters carry over.
@@ -143,7 +168,7 @@ From v2.0.0, `latest` is Simposter v2.
 
 ### Before you upgrade
 
-Make a **Full backup** of your artwork first: open any library's **Files and backup → Backup and restore** and press **Back up everything now** (see [Full backups](../guide/history.md#full-backups)). New installs get a **Before Simposter** backup from the setup wizard, but an upgrade doesn't, so this is the copy to restore from if you don't like what v2 sends.
+Make a **Full backup** of your artwork first: open any library's **More → Files and backup → Backup and restore** and press **Back up everything now** (see [Full backups](../guide/history.md#full-backups)). New installs get a **Before Simposter** backup from the setup wizard, but an upgrade doesn't, so this is the copy to restore from if you don't like what v2 sends.
 
 ### Upgrading
 
@@ -172,7 +197,7 @@ An install set up before v2 skips the wizard and gets a short **Welcome to Simpo
 
 ![Welcome to Simposter v2](../images/v2-tour.png)
 
-1. **Starter designs**: add the new starter designs. Ones you already have are left alone.
+1. **Ready-made designs**: add the new ones. Ones you already have are left alone.
 2. **Radarr and Sonarr**: connect or check them on the same step as the wizard. Tick the libraries each one serves, pick tags, and decide on **Add a webhook for each library** (it starts unticked when Radarr or Sonarr were already connected). See [Webhooks](../automation/webhooks.md#one-webhook-for-each-library).
 3. **Artwork plans**: check each library's [artwork plan](../guide/poster-plans.md#the-boxes).
 
@@ -184,7 +209,6 @@ Nothing changes unless you change it there. **Don't show again** or **Remind me 
 - **Webhooks are per library**: Simposter adds one Radarr or Sonarr webhook for each library, drawing titles with that library's design. An older webhook with a design in its address keeps working. When you remove it in favour of per-library webhooks, a library with no design takes over the older webhook's design. The v2 tour, the wizard and **Settings → Library groups** warn about a library with no design. See [Older webhooks](../automation/webhooks.md#one-webhook-for-each-library).
 - **Items that already have a poster**: new installs default to **Resend** (send the saved copy). An install that never changed this setting keeps **Regenerate**. See [Webhooks](../automation/webhooks.md#shared-setup).
 - **Poster plan names**: Full is now **Simposter design**, Overlay only is **Server's poster + overlays**, Leave alone is **Don't touch**, and MediUX first is **MediUX**. See [Poster plans](../guide/poster-plans.md).
-- **Designs page**: it was called Template Manager. Old links to it still work.
 
 ### Going back to v1.8
 

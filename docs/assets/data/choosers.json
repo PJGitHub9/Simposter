@@ -32,7 +32,7 @@
       },
       "r-keep": {
         "r": "Don't touch",
-        "d": "Webhooks, scans, retries, Overlay Refresh and Batch Edit all leave the poster as it is. A poster you send from the editor still replaces it.",
+        "d": "Webhooks, scans, retries, Overlay check and Batch Edit all leave the poster as it is. A poster you send from the designer still replaces it.",
         "links": [["Poster plans", "guide/poster-plans.md#the-plan-box"], ["What's never touched", "guide/poster-plans.md#whats-never-touched"]]
       },
       "r-mediux": {
@@ -76,7 +76,7 @@
       },
       "r-arr": {
         "r": "A Radarr or Sonarr webhook for the library",
-        "d": "One webhook per library, added by the setup wizard or in Settings → Connections. Radarr or Sonarr calls it on import and upgrade, and the title gets its library's design a moment later. Turn on Auto-send in the library's artwork plan.",
+        "d": "One webhook per library, added in Settings → Connections. Radarr or Sonarr calls it on import and upgrade, and the title gets its library's design a moment later. Turn on Auto-send in the library's artwork plan.",
         "links": [["Webhooks", "automation/webhooks.md"], ["One webhook for each library", "automation/webhooks.md#one-webhook-for-each-library"], ["What a webhook checks", "how-it-works/triggers.md#radarr-and-sonarr-webhooks"]]
       },
       "r-tautulli": {
@@ -86,23 +86,23 @@
       },
       "r-scan": {
         "r": "Library scans",
-        "d": "Turn on Auto-send and Also check for new titles when a library scan runs in the library's artwork plan. The very first scan of a library only records what is already there.",
+        "d": "Turn on Auto-send in the library's artwork plan (step 3) and Check for new titles when a library scan runs (step 2). The very first scan of a library only records what is already there.",
         "links": [["Set the library's artwork plan", "guide/poster-plans.md#the-boxes"], ["Library scans", "how-it-works/triggers.md#library-scans"]]
       },
       "r-batch": {
         "r": "Batch Edit",
-        "d": "Tick the titles (or the whole library), pick a design and send. Titles kept as the server's poster or from MediUX are skipped unless you tick Include titles kept as the server's poster or from MediUX.",
+        "d": "Tick the titles (or the whole library), pick a design and send. To give titles what their plan says, or a new plan, use Select on the library instead. Titles kept as the server's poster or from MediUX are skipped unless you tick Include titles kept as the server's poster or from MediUX.",
         "links": [["Batch Edit", "guide/batch-edit.md"], ["Quick start", "guide/batch-edit.md#quick-start-the-whole-library-in-one-look"], ["Batch Edit and poster plans", "how-it-works/triggers.md#batch-edit"]]
       },
       "r-editor": {
-        "r": "The poster editor",
+        "r": "The poster designer",
         "d": "Open the title, change anything, watch the preview and press Send to Media Server. What you send is what goes, and a MediUX title is paused until you press Resume plan.",
-        "links": [["Poster editor", "guide/poster-editor.md"], ["The editor as a trigger", "how-it-works/triggers.md#the-editor"]]
+        "links": [["Poster designer", "guide/poster-editor.md"], ["The designer as a trigger", "how-it-works/triggers.md#the-editor"]]
       },
       "r-refresh": {
-        "r": "Overlay Refresh",
+        "r": "Overlay check",
         "d": "Finds posters whose overlay would now look different (a new rating, a list, an upgrade, an edited overlay) and sends them again, on a schedule or right after you edit an overlay.",
-        "links": [["Overlay Refresh", "overlays/other-artwork.md#overlay-refresh"]]
+        "links": [["Overlay check", "overlays/other-artwork.md#overlay-refresh"]]
       }
     }
   },
@@ -126,11 +126,11 @@
       "r-poster": {
         "r": "Poster",
         "d": "Drawn from a poster design, with overlays if the design has them. Every server gets it.",
-        "links": [["Poster editor", "guide/poster-editor.md"], ["Designs", "guide/presets.md"]]
+        "links": [["Poster designer", "guide/poster-editor.md"], ["Designs", "guide/presets.md"]]
       },
       "r-season": {
         "r": "Season posters",
-        "d": "Each season has its own poster and preview in the editor. By default they follow the show poster's choice; the library's Season posters box can give them their own design or keep the server's.",
+        "d": "Each season has its own poster and preview in the designer. By default they follow the show poster's choice; the library's Season posters box can give them their own design or keep the server's.",
         "links": [["TV shows and seasons", "guide/poster-editor.md#tv-shows-and-seasons"], ["The boxes", "guide/poster-plans.md#the-boxes"]]
       },
       "r-card": {
@@ -182,12 +182,12 @@
       },
       "r-preset": {
         "r": "Tick the overlay in the design",
-        "d": "An overlay does nothing until a design uses it: tick it in the poster editor (Extras → Overlays) or on the Designs page, then save the design. Starter overlays are the quickest start.",
-        "links": [["How overlays fit in", "overlays/index.md#how-overlays-fit-in"], ["Starter overlay gallery", "overlays/index.md#starter-overlay-gallery"]]
+        "d": "An overlay does nothing until a design uses it: tick it in the poster designer (Extras → Overlays) or on the Designs page, then save the design. Ready-made overlays are the quickest start.",
+        "links": [["How overlays fit in", "overlays/index.md#how-overlays-fit-in"], ["Ready-made overlay gallery", "overlays/index.md#starter-overlay-gallery"]]
       },
       "r-server": {
         "r": "Server's poster + overlays",
-        "d": "Set the titles' poster plan to Server's poster + overlays (by hand, in Batch Edit, or with a label or tag rule). Simposter draws only the design's overlays on the other app's poster.",
+        "d": "Set the titles' poster plan to Server's poster + overlays (on the title's page, with Select, or with a label or tag rule). Simposter draws only the design's overlays on the other app's poster.",
         "links": [["Posters from another app", "guide/poster-plans.md#posters-from-another-app"]]
       },
       "r-cards": {
@@ -201,9 +201,9 @@
         "links": [["Overlays on thumb art", "overlays/other-artwork.md#overlays-on-thumb-art"]]
       },
       "r-refresh": {
-        "r": "Overlay Refresh",
+        "r": "Overlay check",
         "d": "Sends posters again when their overlay would now look different: a new rating, a list, an upgrade, an edited overlay.",
-        "links": [["Overlay Refresh", "overlays/other-artwork.md#overlay-refresh"]]
+        "links": [["Overlay check", "overlays/other-artwork.md#overlay-refresh"]]
       },
       "r-collections": {
         "r": "Collections don't get overlays",
@@ -252,7 +252,7 @@
         "links": [["Debugging a webhook that isn't firing", "automation/webhooks.md#debugging-a-webhook-that-isnt-firing"]]
       },
       "q-noov": {
-        "q": "In the library's List view, what does the title's overlays column or badge say?",
+        "q": "Open the title. What does the top of its page say?",
         "a": [
           {"t": "Imported from MediUX without overlays", "go": "r-noov-import"},
           {"t": "MediUX has no poster yet", "go": "r-noov-waiting"},
@@ -277,17 +277,17 @@
       },
       "r-noov-plan": {
         "r": "The title's plan has no overlays",
-        "d": "A plan with no overlays (MediUX, no overlays, or Don't touch) is never flagged, because that's a choice. Change the plan in the title's Poster plan card, a rule, or the library default.",
+        "d": "A plan with no overlays (MediUX, no overlays, or Don't touch) is never flagged, because that's a choice. Change the plan on the title's page, in a rule, or the library default.",
         "links": [["Which plan a title has", "guide/poster-plans.md#which-plan-a-title-has"], ["Switching one title", "guide/poster-plans.md#switching-one-title"]]
       },
       "r-wrongplan": {
         "r": "Check where the plan comes from",
-        "d": "Why this poster, in the title's Poster plan card (or on hover in the List view), says whether the plan was set by hand, by a rule, or by the library default, and which rule won. Set by hand beats rules, and rules beat the library default. Back to rules clears a plan set by hand.",
+        "d": "Why this poster, on the title's page (or on hover in the List view), says whether the plan was set by hand, by a rule, or by the library default, and which rule won. Set by hand beats rules, and rules beat the library default. Back to library default clears a plan set by hand.",
         "links": [["Which plan a title has", "guide/poster-plans.md#which-plan-a-title-has"], ["When several rules match", "guide/poster-plans.md#when-several-rules-match-a-title"]]
       },
       "r-plan": {
         "r": "The title's poster plan says to keep the poster",
-        "d": "A plan set by hand, a label or tag rule, or the library default told Simposter to leave it. The editor's Poster plan card says where the plan came from; Back to rules removes a plan set by hand.",
+        "d": "A plan set by hand, a label or tag rule, or the library default told Simposter to leave it. The Poster plan card on the title's page says where the plan came from; Back to library default removes a plan set by hand.",
         "links": [["Which plan a title has", "guide/poster-plans.md#which-plan-a-title-has"], ["Rules", "guide/poster-plans.md#rules"]]
       },
       "r-notfound": {
@@ -302,8 +302,8 @@
       },
       "r-fallback": {
         "r": "The design couldn't be met yet",
-        "d": "No textless poster, or no logo anywhere. The title stays in the retry queue and gets the intended look once the artwork appears.",
-        "links": [["Retry queue", "guide/history.md#retry-queue"], ["How a poster and logo are picked", "guide/presets.md#how-a-poster-and-logo-are-picked"]]
+        "d": "No textless poster, or no logo anywhere. The title stays in Waiting for art and gets the intended look once the artwork appears.",
+        "links": [["Waiting for art", "guide/history.md#retry-queue"], ["How a poster and logo are picked", "guide/presets.md#how-a-poster-and-logo-are-picked"]]
       },
       "r-double": {
         "r": "Two webhooks for the same library",
@@ -317,8 +317,8 @@
       },
       "r-kometa": {
         "r": "Another app wrote over it",
-        "d": "With Kometa, turn on Kometa compatibility in Settings → Files and Kometa so Simposter removes Kometa's Overlay label when it sends. History lists posters changed outside Simposter.",
-        "links": [["Changed outside Simposter", "guide/history.md#changed-outside-simposter"], ["Retries, upgrades and changes", "how-it-works/triggers.md#retries-upgrades-and-changes"]]
+        "d": "With Kometa, turn on Kometa compatibility in Settings → Files and Kometa so Simposter removes Kometa's Overlay label when it sends. History, Changed on server, lists posters another app replaced.",
+        "links": [["Changed on server", "guide/history.md#changed-outside-simposter"], ["Retries, upgrades and changes", "how-it-works/triggers.md#retries-upgrades-and-changes"]]
       },
       "r-connect": {
         "r": "Use an address the container can reach",
@@ -327,7 +327,7 @@
       },
       "r-fanart": {
         "r": "Add a Fanart.tv key",
-        "d": "Collection logos only come from Fanart.tv. For a collection Fanart.tv has nothing for, use Import Logo From Movie in the collection editor.",
+        "d": "Collection logos only come from Fanart.tv. For a collection Fanart.tv has nothing for, use Import Logo From Movie in the collection designer.",
         "links": [["Fanart.tv and collections", "guide/artwork.md#fanarttv-and-collections"]]
       },
       "r-silo": {

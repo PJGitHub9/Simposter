@@ -10,6 +10,20 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.3.0-beta.24',
+    date: '2027-01-02',
+    sections: [
+      {
+        title: 'Changed',
+        items: ['The docs cover v2.3, with new screenshots and a table of where things moved.'],
+      },
+      {
+        title: 'Fixed',
+        items: ['Backdrops no longer lists titles from your other libraries, or the same title twice.'],
+      },
+    ],
+  },
+  {
     version: 'v2.3.0-beta.23',
     date: '2027-01-02',
     sections: [
