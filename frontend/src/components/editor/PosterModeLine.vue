@@ -116,7 +116,7 @@ type Plan = {
   on_change_default?: string
   on_change_custom?: boolean
   on_change_from?: 'library' | 'history'
-  paused?: { kind: 'mediux' | 'set'; pieces: string[]; creator?: string } | null
+  paused?: { kind: 'mediux' | 'set' | 'kept'; pieces: string[]; creator?: string } | null
   // pr-116 edits: the poster follows no set, but other pieces do.
   set_pieces?: { creators: string[]; pieces: string[] } | null
   // A fallback in use, or a wait for something better (v1.9.43).
@@ -260,6 +260,7 @@ const pauseBusy = ref(false)
 const pausedText = computed(() => {
   const p = plan.value?.paused
   if (!p) return ''
+  if (p.kind === 'kept') return 'You kept the poster you sent. Its overlays still update.'
   if (p.kind === 'set') return `Paused: you sent a poster by hand, so ${p.creator || 'the creator'}'s MediUX set stopped updating it.`
   const what = p.pieces.map(x => (x === 'poster' ? 'the poster' : x)).join(', ')
   return `Paused: you sent ${what} by hand, so MediUX leaves ${p.pieces.length === 1 ? 'it' : 'them'} alone.`

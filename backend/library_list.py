@@ -236,7 +236,7 @@ def _conflict(src: str, mode: str, kept_by_hand: bool, follows: bool,
     if mode in poster_mode.MEDIUX_MODES and not kept_by_hand:
         return {"kind": "will", "label": "Will be replaced",
                 "why": "The poster plan is MediUX, so MediUX's poster goes out over the one you sent by hand."}
-    if mode == "full" and design and not _same_preset(sent, design):
+    if mode == "full" and design and not kept_by_hand and not _same_preset(sent, design):
         return {"kind": "can", "label": "Can be replaced",
                 "why": "The poster plan is Simposter design, so the next automatic send (a new download, "
                        "an upgrade or a label change) puts the design back over the one you sent by hand."}
@@ -331,6 +331,7 @@ def rows_for(server_id: str, library_id: Optional[str], media_type: str,
 
     follows: Dict[str, List[Any]] = {}
     mx_pieces: Dict[str, str] = {}
+    kept_keys: Any = set()
     hits: Dict[Tuple[str, str], List[str]] = {}
     if gid:
         from . import mediux_follow
@@ -344,6 +345,8 @@ def rows_for(server_id: str, library_id: Optional[str], media_type: str,
         for r in _table_rows("SELECT item_key, source FROM mediux_first_pieces WHERE group_id = ? AND media_type = ? "
                              "AND season_index = -1", (gid, media_type), create=mediux_first._TABLE):
             mx_pieces[r["item_key"]] = r["source"]
+        from . import kept as kept_posters
+        kept_keys = kept_posters.keys_for(gid, media_type)
         try:
             hits = poster_mode._group_hits(gid, media_type)
         except Exception as e:
@@ -428,7 +431,8 @@ def rows_for(server_id: str, library_id: Optional[str], media_type: str,
         poster_ov = names.name(o["template_id"], o["preset_id"]) if (o is not None and ov_ids) else None
         if poster_ov is None and o is not None and ov_ids:
             poster_ov = "Overlays"
-        kept_by_hand = mxs == "manual"
+        kept_by_hand = mxs == "manual" if mode in poster_mode.MEDIUX_MODES else mode == "full" and \
+            (poster_mode.item_key(media_type, it.get("tmdb_id"), it.get("tvdb_id") if is_tv else None) in kept_keys)
         title_hits = hits.get(poster_mode.item_key(media_type, it.get("tmdb_id"),
                                                     it.get("tvdb_id") if is_tv else None) or ("", ""), [])
         matched = sorted({ident_no[h2] for h2 in title_hits if h2 in ident_no})
@@ -502,19 +506,20 @@ def keep_mine(server_id: str, library_id: Optional[str], media_type: str,
     hand on these titles.
       MediUX plan        the poster is marked kept by hand (as a hand send in
                          MediUX does): MediUX goes on with the seasons and title
-                         cards; the editor's Resume plan undoes it
-      Simposter design   the plan is set by hand to Keep server poster, so
-                         automatic sends skip the title; Back to rules undoes it
-    Titles whose poster no plan would replace are left as they are.
-    Returns {"kept": n, "plan_set": n, "skipped": n}."""
-    from . import poster_mode, mediux_first
+                         cards
+      Simposter design   automatic sends skip the poster (kept.py); until
+                         v2.3.0-beta.23 this set the plan to Don't touch
+    Either way its overlays are still updated, the plan stays as it is and
+    Resume plan undoes it. Titles whose poster no plan would replace are left
+    as they are. Returns {"kept": n, "plan_set": 0, "skipped": n}."""
+    from . import kept as kept_posters, mediux_first, poster_mode
     server_id = server_id or "plex-1"
     if not library_id:
         return {"kept": 0, "plan_set": 0, "skipped": len(items or [])}
     gid = poster_mode.group_id_for(server_id, str(library_id), media_type)
     res = rows_for(server_id, library_id, media_type, items)
-    kept = plan_set = skipped = 0
-    to_leave: List[Dict[str, Any]] = []
+    kept = skipped = 0
+    design: List[Dict[str, Any]] = []
     for it in items or []:
         row = res["rows"].get(str(it.get("key") or ""))
         if not row or not row.get("conflict"):
@@ -528,13 +533,12 @@ def keep_mine(server_id: str, library_id: Optional[str], media_type: str,
             mediux_first.on_manual(gid, media_type, ikey, -1)
             kept += 1
         else:
-            to_leave.append({"tmdb_id": it.get("tmdb_id"), "tvdb_id": it.get("tvdb_id")})
-    if to_leave:
-        plan_set = poster_mode.set_manual(gid, media_type, to_leave, "leave_alone", set_by="list")
-        skipped += len(to_leave) - plan_set
-    logger.info("[LIST] Keep mine: %d kept in MediUX, %d set to Don't touch, %d skipped",
-                kept, plan_set, skipped)
-    return {"kept": kept, "plan_set": plan_set, "skipped": skipped}
+            design.append({"tmdb_id": it.get("tmdb_id"), "tvdb_id": it.get("tvdb_id")})
+    done = kept_posters.keep(gid, media_type, design)
+    kept += done
+    skipped += len(design) - done
+    logger.info("[LIST] Keep mine: %d kept, %d skipped", kept, skipped)
+    return {"kept": kept, "plan_set": 0, "skipped": skipped}
 
 
 def _flagged(server_id: str, library_id: Optional[str], media_type: str, items: List[Dict[str, Any]]):

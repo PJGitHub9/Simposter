@@ -6,6 +6,7 @@ from typing import List, Dict, Any, Optional
 from . import database as db
 from . import retry_queue
 from . import auto_extras
+from . import kept
 from .api.batch import process_single_movie_poster, process_single_tv_show_poster
 from .api.webhooks import _get_item_labels, _get_default_remove_labels, _webhook_cooldowns, _webhook_cooldown_lock, WEBHOOK_COOLDOWN_SECONDS
 from .api.notifications import send_apprise_notification, send_discord_notification
@@ -99,6 +100,18 @@ def _poster_mode_gate(rating_key: str, library_id: str, is_tv: bool, template_id
     return res["status"]
 
 
+def _keep_poster(rating_key: str, library_id: str, is_tv: bool, template_id: str,
+                 preset_id: Optional[str], auto_send: bool) -> None:
+    """A title with "Keep mine" the scan found as new (it got a new id): its
+    season posters, title cards and art still go out, its poster doesn't."""
+    from . import auto_extras
+    from .api.webhooks import _process_webhook_poster_generation
+    _process_webhook_poster_generation(rating_key, template_id, preset_id, auto_send, [], library_id, is_tv=is_tv,
+                                       include_seasons=is_tv, source="auto_generate", mode_checked=True)
+    if auto_send:
+        auto_extras.send_after("plex-1", rating_key, library_id, is_tv, template_id, preset_id, "auto_generate")
+
+
 def process_new_content_for_library(
     library_id: str,
     new_movies: List[Dict[str, Any]],
@@ -180,6 +193,10 @@ def process_new_content_for_library(
                                 continue
                             template_id, preset_id = _rule_preset(rating_key, library_id, False, template_id, preset_id)
 
+                            if kept.for_item("plex-1", rating_key, library_id, False):
+                                _keep_poster(rating_key, library_id, False, template_id, preset_id, auto_send)
+                                results["movies_skipped"] += 1
+                                continue
                             # This library's "Send the poster" off (v1.9.80): only its backdrop / thumb art.
                             if not auto_extras.poster_on("plex-1", library_id, False):
                                 logger.info(f"[AUTO_GEN] {title}: this library's poster sending is off; poster skipped")
@@ -367,6 +384,10 @@ def process_new_content_for_library(
                                 continue
                             template_id, preset_id = _rule_preset(rating_key, library_id, True, template_id, preset_id)
 
+                            if kept.for_item("plex-1", rating_key, library_id, True):
+                                _keep_poster(rating_key, library_id, True, template_id, preset_id, auto_send)
+                                results["tv_shows_skipped"] += 1
+                                continue
                             # This library's "Send the poster" off (v1.9.80): only its backdrop / thumb art.
                             if not auto_extras.poster_on("plex-1", library_id, True):
                                 logger.info(f"[AUTO_GEN] {title}: this library's poster sending is off; poster skipped")

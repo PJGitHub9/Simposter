@@ -36,7 +36,7 @@ export type Row = {
   conflict?: { kind: 'will' | 'can'; label: string; why: string } | null
 }
 export type Rule = { n: number; source: string; value: string; mode: string }
-export type ChipKey = 'all' | 'look' | 'drift' | 'failed' | 'waiting' | 'leave'
+export type ChipKey = 'all' | 'look' | 'drift' | 'failed' | 'mediux' | 'waiting' | 'leave'
 export type PreviewAction = 'send' | 'fix-overlays' | 'recheck' | 'set-plan'
 export type PreviewRequest = {
   action: PreviewAction
@@ -192,7 +192,9 @@ export function useLibraryBrowser(opts: {
   const needsLook = (r?: Row) => !!r && (!!r.conflict || !!r.overlays?.missing)
   const waitsForMediux = (r?: Row) => !!r && (r.poster.source === 'fallback'
     || (!!r.overlays?.missing && r.overlays.reason?.code === 'mediux_waiting'))
-  const isWaiting = (it: BrowserItem) => isRetrying(it) || waitsForMediux(rows.value[it.key])
+  // What a title waits for: better art (the retry queue) or a MediUX poster.
+  const waitsFor = (it: BrowserItem): 'art' | 'mediux' | '' =>
+    waitsForMediux(rows.value[it.key]) ? 'mediux' : isRetrying(it) ? 'art' : ''
   const isLeftAlone = (r?: Row) => !!r && r.plan.mode === 'leave_alone' && !r.plan.follows
 
   // --- Filters -------------------------------------------------------------------
@@ -212,7 +214,8 @@ export function useLibraryBrowser(opts: {
       case 'look': return needsLook(rows.value[it.key])
       case 'drift': return isChanged(it)
       case 'failed': return isFailed(it)
-      case 'waiting': return isWaiting(it)
+      case 'mediux': return waitsFor(it) === 'mediux'
+      case 'waiting': return waitsFor(it) === 'art'
       case 'leave': return isLeftAlone(rows.value[it.key])
     }
     return true
@@ -233,7 +236,16 @@ export function useLibraryBrowser(opts: {
 
   // A filter that needs the rows, before they're in: not the same as no match.
   const waitingForRows = computed(() => !loaded.value && !rowsError.value && opts.all.value.length > 0
-    && (!!overlayFilter.value || !!recordFilter.value || ['look', 'waiting', 'leave'].includes(chip.value)))
+    && (!!overlayFilter.value || !!recordFilter.value || ['look', 'mediux', 'waiting', 'leave'].includes(chip.value)))
+
+  const lookText = computed(() => {
+    const list = opts.all.value.map(it => rows.value[it.key]).filter(r => needsLook(r))
+    const [mine, missing] = [list.some(r => r!.conflict), list.some(r => r!.overlays?.missing)]
+    const keep = 'You sent these posters by hand, and the plan can replace them. Open or select them, then press Keep mine.'
+    const fix = 'These should have overlays but have none. Open or select them, then press Fix.'
+    return mine && missing ? 'Posters you sent by hand that the plan can replace (Keep mine), or posters missing their overlays (Fix). Open or select them.'
+      : missing ? fix : keep
+  })
 
   const chips = computed(() => {
     const count = (key: ChipKey) => opts.all.value.reduce((n, it) => n + (inChip(it, key) ? 1 : 0), 0)
@@ -242,12 +254,13 @@ export function useLibraryBrowser(opts: {
     const byRows = (key: ChipKey) => (loaded.value ? count(key) : null)
     const out: { key: ChipKey; label: string; count: number | null; title: string }[] = [
       { key: 'all', label: 'All', count: known(opts.all.value.length), title: 'Every title in this library' },
-      { key: 'look', label: 'Needs a look', count: byRows('look'), title: 'Missing overlays, or a poster you sent by hand that the plan replaces' },
+      { key: 'look', label: 'Needs a look', count: byRows('look'), title: lookText.value },
       { key: 'drift', label: 'Changed on server', count: known(count('drift')), title: 'Posters changed outside Simposter' },
     ]
     if (failedKeys.value) out.push({ key: 'failed', label: 'Failed', count: known(count('failed')), title: 'The last send failed (from the newest 2,000 History entries)' })
     out.push(
-      { key: 'waiting', label: 'Waiting', count: byRows('waiting'), title: 'In the retry queue, or waiting for MediUX' },
+      { key: 'mediux', label: 'Waiting for MediUX', count: byRows('mediux'), title: 'None of your MediUX creators has a poster for these yet. They get one when it is posted. Nothing to do.' },
+      { key: 'waiting', label: 'Waiting for art', count: byRows('waiting'), title: 'These use your fallback until better art is out, such as a textless poster or a logo. Simposter keeps checking. Nothing to do.' },
       { key: 'leave', label: "Don't touch", count: byRows('leave'), title: "Simposter doesn't send to these on its own" },
     )
     // A chip that counts 0 says nothing (v2.3); the picked one stays, so it can be left.
@@ -375,7 +388,7 @@ export function useLibraryBrowser(opts: {
   return {
     rows, rules, groupId, loadingRows, rowsError, loaded, loadRows,
     chip, chips, recordFilter, overlayFilter, overlayPresets, matches, waitingForRows, routeView,
-    isChanged, isFailed, isWaiting, isLeftAlone, copies, failedKeys,
+    isChanged, isFailed, waitsFor, isLeftAlone, copies, failedKeys,
     picked, pickedItems, selecting, toggle, setPicked, clearPicked, keepOnly,
     busy, preview, ask, afterSend, quiet,
   }

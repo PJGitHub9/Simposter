@@ -990,8 +990,15 @@ def _run_poster_retry():
                 _mdx["upgraded"] += 1
 
             logger.info("[RETRY] Retrying %s (%s) attempt #%d", title, media_type, retry_count + 1)
-            db.update_retry_attempt(rating_key)
             template_id, preset_id, include_seasons = retry_queue.retry_with(item)
+            # "Keep mine" (v2.3.0-beta.23): only a show's seasons are drawn again.
+            from . import kept
+            _keep = kept.skips_retry(item, db.get_server_id_for_rating_key(rating_key) or "plex-1")
+            if _keep and not (media_type == "tv" and include_seasons):
+                db.remove_from_retry_queue(rating_key)
+                logger.info("[RETRY] Removed %s from the retry queue (you kept your poster)", title)
+                continue
+            db.update_retry_attempt(rating_key)
             _retry_item_start = time.time()
 
             # Merge global auto_labels with per-library default labels for this item
@@ -1017,6 +1024,7 @@ def _run_poster_retry():
                         send_logos_to_plex=send_logos,
                         send_only_if_ideal=True,
                         require_textless_poster=require_textless_poster,
+                        include_series=not _keep,
                         **mediux_ranking.retry_kwargs(item),
                     )
                     # A dict without a populated "results" list means the render errored out

@@ -257,7 +257,7 @@ def plan_for(server_id: str, rating_key: str, library_id: Optional[str], is_tv: 
         plan = from_mode(mode, reason, followed, follow, drift_on_change=drift, on_change_override=override)
         plan["on_change_from"] = "library" if drift else "history"
         plan.update(group_id=group_id, media_type=media_type, item_key=ikey)
-        plan["paused"] = _paused(plan, group_id, media_type, ikey) if group_id and ikey else None
+        plan["paused"] = _paused(plan, group_id, media_type, ikey, res[2]) if group_id and ikey else None
         plan["set_pieces"] = (other_follows(group_id, media_type, ikey)
                               if group_id and ikey and plan.get("origin") != "following" else None)
         if with_presets:
@@ -327,6 +327,7 @@ def reconcile(server_id: str, rating_key: str, library_id: Optional[str], is_tv:
     preset = plan.get("design_preset")
     if not preset:
         return {"action": "design", "status": "skipped", "reason": "this library has no auto-generate design"}
+    _unkeep(server_id, rating_key, library_id, is_tv, tmdb_id, tvdb_id)  # asked for: "Keep mine" is over
     from .api import webhooks
     from . import send_outcome
     with send_outcome.collect() as sent:
@@ -625,9 +626,9 @@ def why(plan: Dict[str, Any], server_id: str, rating_key: str) -> str:
 
 # --- Paused by a hand send (v1.9.38) --------------------------------------------------
 
-def _paused(plan: Dict[str, Any], group_id: str, media_type: str, ikey: str) -> Optional[Dict[str, Any]]:
-    """What a hand send paused: MediUX pieces kept as you sent them, or a
-    followed MediUX set that stopped because you changed its poster."""
+def _paused(plan: Dict[str, Any], group_id: str, media_type: str, ikey: str, key=None) -> Optional[Dict[str, Any]]:
+    """What a hand send paused: MediUX pieces kept as you sent them, a poster
+    with "Keep mine" on a Simposter design plan (kept.py), or a followed MediUX set that stopped because you changed its poster."""
     try:
         if plan["mode"] in ("mediux", "mediux_overlay"):
             from . import mediux_first
@@ -635,6 +636,10 @@ def _paused(plan: Dict[str, Any], group_id: str, media_type: str, ikey: str) -> 
             if pieces:
                 return {"kind": "mediux", "pieces": [mediux_first._label(i) for i in pieces]}
             return None
+        if plan["mode"] == "full" and plan["poster"] == "design":
+            from . import kept
+            if kept.is_kept(group_id, media_type, key):
+                return {"kind": "kept", "pieces": ["poster"]}
         if plan["poster"] in ("design", "server"):
             from . import mediux_follow as mf
             rows = [r for r in mf.list_for_item(group_id, media_type, ikey)
@@ -647,15 +652,32 @@ def _paused(plan: Dict[str, Any], group_id: str, media_type: str, ikey: str) -> 
     return None
 
 
+def _unkeep(server_id: str, rating_key: str, library_id: Optional[str], is_tv: bool, tmdb_id=None, tvdb_id=None) -> None:
+    from . import kept, poster_mode
+    res = poster_mode._resolve(server_id, str(rating_key), library_id, is_tv, tmdb_id, tvdb_id)
+    if res:
+        kept.forget(res[0], res[1], [res[2]])
+
+
 def resume(server_id: str, rating_key: str, library_id: Optional[str], is_tv: bool,
            tmdb_id=None, tvdb_id=None) -> Dict[str, Any]:
     """"Resume plan": undo the pause. MediUX: the paused pieces go back to
     MediUX and are sent now. A followed set: follow it again and send the
-    set's poster (and the other pieces dropped by hand) in the background."""
+    set's poster (and the other pieces dropped by hand) in the background.
+    "Keep mine" on a design: the design makes the poster again, now."""
     plan = plan_for(server_id, rating_key, library_id, is_tv, tmdb_id, tvdb_id, with_presets=False)
     paused = plan.get("paused")
     if not paused:
         return {"status": "skipped", "reason": "nothing is paused"}
+    if paused["kind"] == "kept":
+        _unkeep(server_id, rating_key, library_id, is_tv, tmdb_id, tvdb_id)
+        plan = plan_for(server_id, rating_key, library_id, is_tv, tmdb_id, tvdb_id, with_presets=False)
+        paused = plan.get("paused")
+        if not paused:  # else: kept after a followed set stopped; follow it again
+            import threading
+            threading.Thread(target=reconcile, args=(server_id, rating_key, library_id, is_tv, tmdb_id, tvdb_id, True),
+                             daemon=True).start()
+            return {"status": "queued", "reason": ""}
     lib = library_id or db.get_library_id_for_rating_key(str(rating_key))
     tmdb, tvdb = db.get_ids_for_rating_key(str(rating_key))
     tmdb, tvdb = tmdb or tmdb_id, tvdb or tvdb_id
@@ -664,6 +686,7 @@ def resume(server_id: str, rating_key: str, library_id: Optional[str], is_tv: bo
     media_type = plan["media_type"]
     if paused["kind"] == "mediux":
         from . import mediux_first
+        _unkeep(server_id, rating_key, library_id, is_tv, tmdb_id, tvdb_id)
         ok = mediux_first.resume(plan["group_id"], media_type, int(tmdb), tvdb)
         return {"status": "queued" if ok else "skipped", "reason": ""}
     from . import mediux_follow as mf, overlay_only
@@ -725,7 +748,8 @@ def choose_overlays(server_id: str, rating_key: str, library_id: Optional[str], 
 
 def keep_mine(server_id: str, rating_key: str, library_id: Optional[str], is_tv: bool,
               tmdb_id=None, tvdb_id=None) -> Dict[str, Any]:
-    """"Keep mine" for a paused followed set: stop following it for good (as Stop does)."""
+    """"Keep mine" for a paused followed set: stop following it for good (as Stop does),
+    and keep the library's design off the poster too."""
     plan = plan_for(server_id, rating_key, library_id, is_tv, tmdb_id, tvdb_id, with_presets=False)
     if not plan.get("paused") or plan["paused"]["kind"] != "set":
         return {"status": "skipped"}
@@ -735,4 +759,9 @@ def keep_mine(server_id: str, rating_key: str, library_id: Optional[str], is_tv:
         conn.execute("UPDATE mediux_follows SET status_reason='Stopped by you' WHERE group_id=? AND media_type=? "
                      "AND item_key=? AND status='dropped' AND status_reason='Changed by hand'",
                      (plan["group_id"], plan["media_type"], plan["item_key"]))
+    if plan["mode"] == "full":
+        from . import kept, poster_mode
+        res = poster_mode._resolve(server_id, str(rating_key), library_id, is_tv, tmdb_id, tvdb_id)
+        if res:
+            kept.keep(res[0], res[1], [{f"{res[2][0]}_id": res[2][1]}])
     return {"status": "done"}

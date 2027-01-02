@@ -10,6 +10,20 @@ export interface ReleaseNote {
 // Update this array with each release. Keep the last ~5 versions for users who skip updates.
 export const releaseNotes: ReleaseNote[] = [
   {
+    version: 'v2.3.0-beta.23',
+    date: '2027-01-02',
+    sections: [
+      {
+        title: 'Changed',
+        items: [
+          "Keep mine keeps the poster you sent and its overlays keep updating. Don't touch is still the choice for stopping everything.",
+          '"Waiting" is now "Waiting for MediUX" and "Waiting for art".',
+          'Picking a library filter shows one line that says what it means.',
+        ],
+      },
+    ],
+  },
+  {
     version: 'v2.3.0-beta.22',
     date: '2027-01-01',
     sections: [

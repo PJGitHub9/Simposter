@@ -720,6 +720,14 @@ def _process_webhook_poster_generation(
         if affected_seasons:
             return
         include_seasons = False
+    if include_series and source != "manual":
+        from .. import kept
+        if kept.for_item(server_id, rating_key, library_id, is_tv):
+            # "Keep mine" (v2.3.0-beta.23): the seasons go on, the poster stays.
+            logger.info("[WEBHOOK] %s: you kept the poster you sent, so its design isn't drawn over it", title_hint)
+            if not (is_tv and include_seasons):
+                return
+            include_series = False
     try:
         # ------------------------------------------------------------------
         # Resend cached poster if the setting is "resend" and a cached

@@ -153,6 +153,8 @@ def _send(run: _Run, it: Dict[str, Any], row: Dict[str, Any]) -> Tuple[str, str]
         for c in ready:
             run.call(c, it)
         return "change", "Overlays drawn on the server's poster"
+    if row.get("kept_by_hand"):
+        return "same", "You kept the poster you sent by hand"
     from .. import auto_extras, poster_plan
     first = copies[0]
     tmdb, tvdb = run.ids(it)

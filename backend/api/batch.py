@@ -857,6 +857,7 @@ def process_single_tv_show_poster(
     mediux_no_downgrade: bool = False,
     mediux_sent_creator: str = None,
     source_server_id: str = None,
+    include_series: bool = True,
 ) -> bool:
     """
     Process a single TV show poster programmatically.
@@ -889,6 +890,7 @@ def process_single_tv_show_poster(
             send_to_plex=send_to_plex,
             labels=labels or [],
             include_seasons=include_seasons,
+            include_series=include_series,
             library_id=library_id,
             send_logos_to_plex=send_logos_to_plex,
             send_only_if_ideal=send_only_if_ideal,

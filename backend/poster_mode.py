@@ -880,6 +880,14 @@ def on_mode_change(group_id: str, media_type: str, id_type: str, item_id: str, n
     marks. full: nothing. MediUX first starts (or stops) managing it. Never raises."""
     from . import mediux_first, overlay_check
     mediux_first.on_mode_change(group_id, media_type, id_type, item_id, new_mode)
+    from . import kept
+    if new_mode in MEDIUX_MODES and kept.is_kept(group_id, media_type, (id_type, item_id)):
+        # A rule moved a title with "Keep mine" to MediUX: its poster still stays.
+        from . import custom_posters
+        ikey = custom_posters._item_key(media_type, mediux_first._tmdb_for(media_type, id_type, item_id),
+                                        int(item_id) if id_type == "tvdb" else None)
+        if ikey:
+            mediux_first.on_manual(group_id, media_type, ikey, -1)
     # v2.2.0: a new plan ends a "This is fine" on the title.
     keys = [f"{id_type}:{item_id}"]
     try:
@@ -995,6 +1003,9 @@ def set_manual(group_id: str, media_type: str, items: List[Dict[str, Any]], mode
         raise ValueError(f"Invalid poster mode: {mode!r}")
     changes: List[Tuple[str, str, str]] = []
     count = 0
+    # v2.3.0-beta.23: picking a plan (or Back to rules) ends "Keep mine".
+    from . import kept
+    kept.forget(group_id, media_type, [item_key(media_type, it.get("tmdb_id"), it.get("tvdb_id")) for it in items])
     with db.get_db() as conn:
         for it in items:
             key = item_key(media_type, it.get("tmdb_id"), it.get("tvdb_id"))

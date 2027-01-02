@@ -1,11 +1,11 @@
 <script setup lang="ts">
 // The Titles toolbar: status chips, then sort, select, view and the other
 // filters behind one Filters button.
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import type { ChipKey } from './useLibraryBrowser'
 
-defineProps<{
+const props = defineProps<{
   chips: { key: ChipKey; label: string; count: number | null; title: string }[]
   chip: ChipKey
   view: 'grid' | 'list'
@@ -23,6 +23,9 @@ const emit = defineEmits<{
   (e: 'clear-filters'): void
   (e: 'clear-named'): void
 }>()
+
+// What the picked filter means (v2.3.0-beta.23).
+const note = computed(() => props.chip === 'all' ? '' : props.chips.find(c => c.key === props.chip)?.title || '')
 
 const open = ref(false)
 const root = ref<HTMLElement | null>(null)
@@ -77,6 +80,7 @@ onBeforeUnmount(() => { document.removeEventListener('click', onDoc); document.r
       </div>
       <slot name="more" />
     </div>
+    <p v-if="note" class="chip-note" role="status">{{ note }}</p>
   </div>
 </template>
 
@@ -128,4 +132,5 @@ onBeforeUnmount(() => { document.removeEventListener('click', onDoc); document.r
   .filters { position: static; }
   .panel { left: 0; right: auto; width: 100%; max-width: 100%; }
 }
+.chip-note { flex-basis: 100%; margin: 0; color: var(--text-secondary); font-size: var(--fs-small); }
 </style>

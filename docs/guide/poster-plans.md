@@ -152,7 +152,7 @@ A title can be on another plan than its library and its rules. That's how one sh
 | **Draw the overlays again** | The plan has overlays | Redraws them on the new poster |
 | **Leave it** | Always (the only choice for Don't touch) | Listed in History; **Tell me when it happens** adds a notification |
 
-**Paused**: when you send a poster by hand to a MediUX title, or to a title following a set, that poster is kept and the card says **Paused: you sent this by hand**. **Resume plan** goes back to the plan; **Keep mine** keeps your poster.
+**Paused**: when you send a poster by hand to a MediUX title, or to a title following a set, that poster is kept and the card says **Paused: you sent this by hand**. **Resume plan** goes back to the plan; **Keep mine** keeps your poster. On a Simposter design title, press **Keep mine** to get the same: automatic sends leave the poster alone and its overlays keep updating. **Don't touch** is the plan that stops everything, overlays included.
 
 ## Posters from another app (Aura and labels) {#posters-from-another-app}
 

@@ -32,7 +32,7 @@ export type Plan = {
   on_change_default?: string
   on_change_custom?: boolean
   on_change_from?: 'library' | 'history'
-  paused?: { kind: 'mediux' | 'set'; pieces: string[]; creator?: string } | null
+  paused?: { kind: 'mediux' | 'set' | 'kept'; pieces: string[]; creator?: string } | null
   set_pieces?: { creators: string[]; pieces: string[] } | null
   now?: { kind: string; text: string } | null
   if_missing_inherited?: string | null
@@ -323,7 +323,7 @@ export function usePosterPlan(
         server_id: ids().server_id, library_id: ids().library_id, media_type: ids().media_type,
         items: [{ key: String(m.key), tmdb_id: m.tmdb_id ? Number(m.tmdb_id) : null, tvdb_id: m.tvdb_id ? Number(m.tvdb_id) : null }],
       })
-      hooks.say('Your poster stays. Nothing was sent.')
+      hooks.say('Your poster stays, and its overlays keep updating. Nothing was sent.')
       hooks.changed()
       await loadGroup(seq)
       await reload()
@@ -399,6 +399,7 @@ export function usePosterPlan(
   const pausedText = computed(() => {
     const p = plan.value?.paused
     if (!p) return ''
+    if (p.kind === 'kept') return 'You kept the poster you sent. Its overlays still update.'
     if (p.kind === 'set') return `Paused: you sent a poster by hand, so ${p.creator || 'the creator'}'s MediUX set stopped updating it.`
     const what = p.pieces.map(x => (x === 'poster' ? 'the poster' : x)).join(', ')
     return `Paused: you sent ${what} by hand, so MediUX leaves ${p.pieces.length === 1 ? 'it' : 'them'} alone.`

@@ -253,9 +253,9 @@ function state(f: CopyFacts): { text: string; tone: 'success' | 'warning' | 'dan
     <div v-if="p.applicable && p.row?.conflict && !p.waiting.length && !p.draft" class="tpo-banner">
       <StatusBadge tone="warning">{{ p.row.conflict.label }}</StatusBadge>
       <span class="tpo-banner-text">{{ p.row.conflict.why }}</span>
-      <UiButton size="sm" :disabled="p.saving" title="Keep the poster you sent by hand. Sends nothing" @click="p.keepMine()">Keep mine</UiButton>
+      <UiButton size="sm" :disabled="p.saving" title="Keep the poster you sent. Its overlays still update. Sends nothing" @click="p.keepMine()">Keep mine</UiButton>
     </div>
-    <div v-if="p.pausedText" class="tpo-banner">
+    <div v-if="p.pausedText" class="tpo-banner" :class="{ calm: p.plan?.paused?.kind === 'kept' }">
       <span class="tpo-banner-text">{{ p.pausedText }}</span>
       <UiButton size="sm" :disabled="p.saving" @click="p.pauseAction('resume')">Resume plan</UiButton>
       <UiButton v-if="p.plan?.paused?.kind === 'set'" size="sm" variant="ghost" :disabled="p.saving"
@@ -390,6 +390,7 @@ function state(f: CopyFacts): { text: string; tone: 'success' | 'warning' | 'dan
 .tpo-shared { margin: var(--space-3) 0 0; font-size: var(--fs-small); color: var(--text-secondary); }
 .tpo { display: flex; flex-direction: column; gap: var(--space-4); }
 .tpo-banner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); border: 1px solid color-mix(in srgb, var(--warning) 40%, var(--border)); background: color-mix(in srgb, var(--warning) 8%, var(--surface)); }
+.tpo-banner.calm { background: var(--surface-soft); border-color: var(--border); }
 .tpo-banner-text { flex: 1 1 260px; font-size: var(--fs-small); color: var(--text-primary); }
 .tpo-cols { display: grid; grid-template-columns: minmax(200px, 300px) minmax(0, 1fr); gap: var(--space-5); align-items: start; }
 .tpo-art { display: flex; flex-direction: column; gap: var(--space-2); position: sticky; top: var(--space-4); }

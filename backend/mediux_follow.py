@@ -119,6 +119,9 @@ def follow(group_id: str, media_type: str, item_key: str, piece: str, season_ind
     if piece not in ALL_PIECES:
         raise ValueError("Unknown piece: %s" % piece)
     ensure_tables()
+    if piece == "poster" and int(season_index) == -1:
+        from . import kept  # the set's poster is on it now: "Keep mine" is over
+        kept.forget(group_id, media_type, [tuple(str(item_key).split(":", 1))] if ":" in str(item_key) else [])
     with db.get_db() as conn:
         reason = BY_HAND if by_hand else None
         if not by_hand:

@@ -73,7 +73,10 @@ Every library group opens on a grid of its posters (the screenshot above).
 - **Sort** by clicking a column heading (the header stays at the top as you scroll).
 - **Filter** (the Posters view's **Mode** menu, which in List view also has the list's own choices) lists titles by poster plan or by what Simposter last sent, for example only MediUX + overlays, server posters with overlays, posters sent by hand or shows with no title cards sent. Label and search still apply.
 - **Overlays menu** (above the table): titles with a given overlay design on any piece, titles with no overlays at all, or titles whose plan adds overlays that aren't drawn yet.
-- **Needs a look** (above the table, with a count) shows only the titles with a badge or **none yet**.
+- **Filters above the table**, each with a count. Pick one and a line under it says what it means:
+    - **Needs a look**: posters you sent by hand that the plan can replace (**Keep mine**), or posters missing their overlays (**Fix**).
+    - **Waiting for MediUX**: none of your MediUX creators has a poster for it yet. It gets one when it is posted.
+    - **Waiting for art**: it uses your fallback until better art is out, such as a textless poster or a logo. Simposter keeps checking.
 - **Should have overlays, doesn't**: a title whose plan wants overlays but whose poster has none shows the reason, with **Fix** (sends it again with its overlays, after one confirm) and **This is fine** (stops flagging it while its plan stays the same). Both also work on ticked titles. See [A title that should have overlays but doesn't](poster-plans.md#missing-overlays).
 - **Click a row** to open the title window.
 
@@ -87,7 +90,7 @@ Every library group opens on a grid of its posters (the screenshot above).
 
 - **Will be replaced** (red): the plan is MediUX, so MediUX's poster goes out over the one you sent. This happens when a rule (a label or tag) or a plan you pick moves a title into MediUX after you sent its poster by hand. A poster you send by hand while the title is already on MediUX is kept, and shows **Kept by hand**.
 - **Can be replaced** (amber): the plan is Simposter design, so the next automatic send (a new download, an upgrade or a label change) puts the design back. It only shows when the library or the rule has a design to send and you sent a different one.
-- **Keep mine** keeps your poster. On a MediUX plan it marks the poster as kept by hand, and MediUX still does the seasons and title cards (**Resume plan** in the editor undoes it). On a Simposter design plan it sets the title's plan by hand to **Don't touch**, so automatic sends skip it (**Back to rules** undoes it). With titles ticked, **Keep mine (N)** in the bottom bar does the same for each ticked title with a badge.
+- **Keep mine** keeps your poster, whatever the plan, and its overlays keep updating. Season posters and title cards still follow the plan. **Resume plan** on the title's page undoes it, and so does picking a plan. To stop everything for a title, overlays included, set its plan to **Don't touch**. With titles ticked, **Keep mine (N)** in the bottom bar does the same for each ticked title with a badge.
 
 A poster changed on the server outside Simposter still shows what Simposter last sent (the **Changed** badge in the Posters view tells you).
 

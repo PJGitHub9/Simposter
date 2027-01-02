@@ -167,14 +167,16 @@ function badges(it: T, r: Row): Badge[] {
   if (r.overlays?.missing) out.push({ tone: 'warning', text: r.overlays.reason?.text || 'Should have overlays', why: 'Fix sends this poster again with its overlays. This is fine stops flagging it until its plan changes.' })
   if (r.conflict) out.push({ tone: 'warning', text: r.conflict.label, why: r.conflict.why })
   if (b.isChanged(it)) out.push({ tone: 'info', text: 'Changed on server', why: 'The poster was changed outside Simposter. See History, Changed on server.' })
-  if (!out.length && b.isWaiting(it)) out.push({ tone: 'neutral', text: 'Waiting', why: 'In the retry queue, or waiting for MediUX to have a poster.' })
+  const wait = out.length ? '' : b.waitsFor(it)
+  if (wait === 'mediux') out.push({ tone: 'neutral', text: 'Waiting for MediUX', why: 'None of your MediUX creators has a poster for it yet.' })
+  if (wait === 'art') out.push({ tone: 'neutral', text: 'Waiting for art', why: 'It uses your fallback until better art is out. Simposter keeps checking.' })
   if (!out.length && b.isLeftAlone(r)) out.push({ tone: 'neutral', text: "Don't touch", why: "Simposter doesn't send to this title on its own." })
   return out
 }
 function keepTip(r: Row): string {
   return r.plan.mode === 'mediux' || r.plan.mode === 'mediux_overlay'
-    ? 'Keep the poster you sent. MediUX still does the seasons and title cards. Resume plan in the editor undoes it.'
-    : 'Keep the poster you sent: the plan is set by hand to Don\'t touch. Back to rules in the plan menu undoes it.'
+    ? "Keep the poster you sent. Its overlays still update, and MediUX still does the seasons and title cards. Resume plan on the title's page undoes it."
+    : "Keep the poster you sent. Its overlays still update. Resume plan on the title's page undoes it."
 }
 
 // One line per piece in the Overlays column.
@@ -293,7 +295,7 @@ function toggleRules(key: string) {
                   {{ r.poster.label }}
                   <span v-if="posterBy(r)" class="sub">{{ posterBy(r) }}</span>
                   <span v-if="sentText(r)" class="sub">{{ sentText(r) }}</span>
-                  <span v-if="r.kept_by_hand && r.poster.source === 'by_hand'" class="sub" title="MediUX leaves this poster alone. Resume plan in the editor hands it back to MediUX.">Kept by hand</span>
+                  <span v-if="r.kept_by_hand && r.poster.source === 'by_hand'" class="sub" title="The plan leaves this poster alone. Resume plan on the title's page hands it back.">Kept by hand</span>
                 </td>
                 <td class="col-extra" data-label="Overlays">
                   <div class="ov-list">

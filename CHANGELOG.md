@@ -1,5 +1,15 @@
 # Changelog
 
+## v2.3.0-beta.23 (2027-01-02)
+
+### Changed
+- **Keep mine** keeps the poster you sent and keeps its overlays updating, on every plan. On a Simposter design it used to switch the title to **Don't touch**, which also stopped the overlays. Season posters, title cards and art still follow the plan. **Resume plan** on the title's page undoes it. Titles already on Don't touch stay that way: Don't touch is the choice for stopping everything.
+- The library filter **Waiting** is now two: **Waiting for MediUX** (no poster from your creators yet) and **Waiting for art** (a fallback is used until better art is out).
+- Picking a library filter shows one line that says what it means and what to do, for example under **Needs a look**.
+
+### Fixed
+- A poster you sent by hand on a Simposter design said "Kept by hand" in the list although the plan could still replace it.
+
 ## v2.3.0-beta.22 (2027-01-01)
 
 ### Added

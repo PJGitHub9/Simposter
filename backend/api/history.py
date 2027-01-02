@@ -218,9 +218,13 @@ def api_retry_now(rating_key: str):
         return {"status": "skipped", "resolved": True,
                 "reason": "No longer waiting for a better MediUX creator"}
 
-    db.update_retry_attempt(rating_key)
-    from .. import retry_queue
+    from .. import kept, retry_queue
     template_id, preset_id, include_seasons = retry_queue.retry_with(item)
+    _keep = kept.skips_retry(item, db.get_server_id_for_rating_key(rating_key) or "plex-1")
+    if _keep and not (media_type == "tv" and include_seasons):
+        db.remove_from_retry_queue(rating_key)
+        return {"status": "skipped", "reason": "You kept the poster you sent", "resolved": True}
+    db.update_retry_attempt(rating_key)
     _retry_start = time.time()
     require_textless_poster = item.get("reason") == db.RETRY_REASON_MANUAL_TEXTLESS
     logger.info("[RETRY] Manual retry-now for %s [%s] (%s)", rating_key, title, media_type)
@@ -238,6 +242,7 @@ def api_retry_now(rating_key: str):
                 send_logos_to_plex=send_logos,
                 send_only_if_ideal=True,
                 require_textless_poster=require_textless_poster,
+                include_series=not _keep,
                 **mediux_ranking.retry_kwargs(item),
             )
             # A dict without a populated "results" list means the render errored out

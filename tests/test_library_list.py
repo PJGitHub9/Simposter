@@ -232,14 +232,14 @@ def test_conflicts_and_keep_mine():
             "items": [it for it in items() if it["key"] in ("1", "4", "5")]}
     r = client.post("/api/library-list/keep-mine", json=body)
     assert r.status_code == 200, r.text
-    assert r.json() == {"kept": 1, "plan_set": 1, "skipped": 1}
+    assert r.json() == {"kept": 2, "plan_set": 0, "skipped": 1}
     rows = library_list.rows_for("plex-1", "2", "tv", items())["rows"]
     # MediUX keeps the plan and holds the hand-sent poster back.
     assert rows["5"]["plan"]["mode"] == "mediux_overlay" and rows["5"]["kept_by_hand"] is True
     assert rows["5"]["conflict"] is None and rows["5"]["poster"]["source"] == "by_hand"
-    # Simposter design: the plan is set by hand to Keep server poster.
-    assert rows["4"]["plan"]["mode"] == "leave_alone" and rows["4"]["plan"]["manual"] is True
-    assert rows["4"]["conflict"] is None
+    # Simposter design: the plan stays, the poster is kept (v2.3.0-beta.23; tests/test_kept.py).
+    assert rows["4"]["plan"]["mode"] == "full" and rows["4"]["plan"]["manual"] is False
+    assert rows["4"]["conflict"] is None and rows["4"]["kept_by_hand"] is True
     # Back to rules brings the conflict back.
     poster_mode.set_manual(G, "tv", [{"tmdb_id": 104}], None)
     assert library_list.rows_for("plex-1", "2", "tv", items())["rows"]["4"]["conflict"]["kind"] == "can"

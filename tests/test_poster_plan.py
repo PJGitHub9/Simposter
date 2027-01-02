@@ -194,7 +194,7 @@ def test_paused_set_resume_and_keep_mine():
     time.sleep(0.3)
     assert calls and calls[0][5] == "9" and calls[0][6] == ["poster"]
     assert poster_plan.keep_mine("plex-1", "100", "1", False)["status"] == "done"
-    assert plan()["paused"] is None
+    assert plan()["paused"]["kind"] == "kept"  # v2.3.0-beta.23: the library's design leaves it alone too
 
 
 if __name__ == "__main__":
